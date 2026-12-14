@@ -1,0 +1,6 @@
+CAO-LOCK	1
+package	cao-std	0.1.0	255aea8d60125cf9680ffb915b5f36fd156948018648cebec652f35867a5d003
+use	cao-std	0.1.0	example	demo-prefix	b67fd34d0f2d03145ec750ce86203158ee4606c643d5fb829f4efb252ca72545
+use	cao-std	0.1.0	fragment	add8	c82fab1571f26ca240cd9793f7283755c964a9ec2059a654bf715025fc57e484
+use	cao-std	0.1.0	fragment	hex8	85eb9cc951ac7e371de02cc0083e2a2273183e5cfe2c79d0b66868454ce4c737
+use	cao-std	0.1.0	example	demo-suffix	d24bfea2a1b2e288a5a2112c92bf69142ab5c72da72dbd8193ce608750bcacec

@@ -72,3 +72,18 @@ cmp ./cao-rv-g1 ./cao-rv-g2
 `verification/` 记录实际检查范围。Linux x86-64 在云端原生运行；ARM64 和 RISC-V 在 QEMU user-mode 运行；Windows 用 x64 PE/WinAPI 验证环境运行，不等同真机测试。
 
 四个平台的 G0 到 G3 均已逐字节比对。ARM64 与 RISC-V 的 G3 重编虚拟机后均输出 `321`。见 [三轮自举记录](verification/bootstrap-three-rounds.txt)。
+
+## 特性库、库管理器与 CAOX 方言
+
+[stdlib/](stdlib/) 含 7 个可拼装的纯草语言模块、离线库管理器源码和 [16 字符方言指令表](stdlib/dialect/CAOX16.md)。编译器仍只接受原版四字符；管理器先将扩展源码转换为四字符源码，再交给原版编译器。库管理器的预编译文件与各平台的原版编译器同目录。
+
+以 Linux x86-64 为例，在仓库根目录运行：
+
+```sh
+./linux-x64/caolib verify stdlib/library
+./linux-x64/caolib expand stdlib/dialect/sixteen.caox sixteen.cao
+./linux-x64/cao sixteen.cao ./sixteen
+./sixteen
+```
+
+示例输出 `20`。在 Windows 上，用 `.\win64\caolib.exe` 和 `.\win64\cao.exe sixteen.cao sixteen.exe` 运行对应步骤；ARM64 和 RISC-V（RV64GC）Linux 分别使用 `linux-arm64` 和 `linux-riscv64`。
