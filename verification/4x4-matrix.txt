@@ -1,0 +1,18 @@
+PASS linux-arm64 -> linux-x64: output 1
+PASS linux-arm64 -> linux-arm64: output 1
+PASS linux-arm64 -> linux-riscv64: output 1
+PASS linux-arm64 -> win64: output 1
+PASS linux-riscv64 -> linux-x64: output 1
+PASS linux-riscv64 -> linux-arm64: output 1
+PASS linux-riscv64 -> linux-riscv64: output 1
+PASS linux-riscv64 -> win64: output 1
+PASS linux-x64 -> linux-x64: output 1
+PASS linux-x64 -> linux-arm64: output 1
+PASS linux-x64 -> linux-riscv64: output 1
+PASS linux-x64 -> win64: output 1
+PASS win64 -> linux-x64: output 1
+PASS win64 -> linux-arm64: output 1
+PASS win64 -> linux-riscv64: output 1
+PASS win64 -> win64: output 1
+
+For each target, all four host outputs compared byte-for-byte.

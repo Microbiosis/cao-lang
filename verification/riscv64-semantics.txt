@@ -1,0 +1,5 @@
+QEMU user-mode with the compressed-instruction extension disabled.
+PASS RISC-V generated arithmetic with 8-bit wrapping, nested loops, EOF and binary I/O.
+PASS RISC-V generated tape program grew more than 65,536 cells in both directions.
+PASS Recompiled VM produced 321.
+PASS RISC-V host rejected malformed source and NUL bytes, an unknown target, and output paths that already exist.

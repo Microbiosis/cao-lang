@@ -1,0 +1,5 @@
+# Cao treats line endings and BOM as invalid source; preserve input bytes.
+*.cao -text
+*.cvm binary
+*.exe binary
+linux-*/cao binary
