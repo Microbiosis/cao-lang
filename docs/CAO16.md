@@ -26,6 +26,6 @@ Windows PowerShell：
     → ELF / PE
 ```
 
-这不是外部包装器。新前端写在 `source/compiler.cao`，它自身仍只使用四个原版字符，因此可以用上一代 `cao` 启动编译，之后再由新版编译器编译自身。`caolib` 仍是可选的库管理器：支持校验与拼装 36 条指令，但直接编译一个文件不需要它。`caolib expand` 保留给需要兼容旧编译器的场合。
+这不是外部包装器。新版前端内置于编译器，[当前主源码](../source/compiler.cao) 已经使用扩展指令。如果只有最早的四字符编译器，先编译 [四字符兼容引导源码](../source/bootstrap-four.cao)，再用生成的编译器处理当前主源码。`caolib` 仍是可选的库管理器：支持校验与拼装 36 条指令，但直接编译一个文件不需要它。`caolib expand` 保留给需要兼容旧编译器的场合。
 
 [10 条基础指令](LANGUAGE.md) · [前 16 条复合指令](../stdlib/dialect/CAOX.md) · [再加入的 10 条指令](../stdlib/dialect/CAOX16.md)

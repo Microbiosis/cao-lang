@@ -26,10 +26,10 @@ Windows x86-64（PowerShell）：
 
 `cao [目标] 源文件 新输出文件`：支持 `linux-x64`、`linux-arm64`、`linux-riscv64` 和 `win64`，不指定目标时默认本机。编译单个程序不需要脚本、Zig、C 工具链或外部链接器。生成的 RISC-V 可执行文件面向 RV64IM Linux 用户态。
 
-[source/compiler.cao](source/compiler.cao) 是独立编译器主源码，仍只用原版四字符撰写。扩展指令直接在编译器内部降级。没有中间文件，也没有借助 `caolib`。历史上 TypeScript 版的插件式微内核与当前单体编译器并非同一版本。
+[source/compiler.cao](source/compiler.cao) 是当前编译器主源码，已经使用 Cao 16 的复合指令自举，文件缩小 83.78%。使用旧四字符编译器启动时，请用 [source/bootstrap-four.cao](source/bootstrap-four.cao) 先生成种子。详见 [源码与自举](source/README.md)。编译过程没有中间文件，也无需借助 `caolib`。历史上的 TypeScript 微内核与当前单体编译器并非同一版本。
 
 ## 标准库和验证
 
 [stdlib/](stdlib/) 含 7 个可组合模块和离线库管理器。还可以编译 [草语言虚拟机](examples/cao-vm.cao)，输入 `examples/countdown.cvm`，得到 `321`。
 
-[本版验证](verification/cao16-direct.txt) · [上一版四平台实跑](verification/runtime.md) · [历史三轮自举](verification/bootstrap-three-rounds.txt) · [项目演进](docs/HISTORY.md) · [MIT 许可证](LICENSE)
+[下一代源码自举记录](verification/source-migration.txt) · [Cao 16 功能验证](verification/cao16-direct.txt) · [上一版四平台实跑](verification/runtime.md) · [历史三轮自举](verification/bootstrap-three-rounds.txt) · [项目演进](docs/HISTORY.md) · [MIT 许可证](LICENSE)

@@ -1,0 +1,26 @@
+{
+  "original_instructions": 516673,
+  "new_instructions": 83777,
+  "original_bytes": 2863766,
+  "new_bytes": 464540,
+  "source_sha256": "c96822f0a4cc2d289a7e78ac4ca9c8b7ea51be5bfefef2f64caae056c342cc28",
+  "core_sha256": "43f4bb19a01c066fa51fe505807a816b6ffa495bff85f9c534fefd400ce9885b",
+  "alphabet": "艹草漕·曹曺？操嘈螬",
+  "extension_counts": {
+    "漕·": 1939,
+    "·曹": 4,
+    "曺·": 1933,
+    "操？": 589,
+    "曹·": 8369,
+    "曹草": 8191,
+    "操·": 6543,
+    "操草": 6816,
+    "操操": 1025,
+    "曹曹": 1015,
+    "曹？": 89,
+    "艹曹": 32,
+    "·操": 248,
+    "嘈·": 79,
+    "螬·": 9
+  }
+}

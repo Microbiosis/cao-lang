@@ -1,8 +1,8 @@
 72f837e2f124fb9c178edcf65b1eb7c6033b6f0acb6935de306bffdf7afa8b44  ./.gitattributes
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./LICENSE
-8e537d9f912678fa2405e8070b98f22ceedda99a6c1b6d8cb570eaedb4f58bdb  ./README.md
-e3449397507eb6f1c0b43f2aec22e061f5b41a66a1d1396ecc22bb1c1faeace3  ./docs/CAO16.md
-60cae3fbf594cb80e91cffbe7a9521b2dd17562b7335aa3f75e68183039bf0db  ./docs/HISTORY.md
+7cdcba38fe32a58b149165aa85a00757959cd5681ca5fa696870423eb7ca3172  ./README.md
+36ccb149521444df37dac19f2a954105a810643a53c119377f196f68abdddf42  ./docs/CAO16.md
+5bbc4e5a85ad5e299a420f201c23533beacdcc498688f31d5f0b9f7bbd000cdf  ./docs/HISTORY.md
 4decd6ad41400b4c3807e8d4ee0667d3b9aa9964c70793c4d08e73e99cc8ce40  ./docs/LANGUAGE.md
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./examples/MKC-LICENSE
 dd450f994e557b7eaf583ce906a877d1e71c4c293f6316a5d3a83489dd2bf123  ./examples/cao-vm.cao
@@ -19,7 +19,9 @@ fc190776b2fac162a2cafc1c424495fd3a28bf17d2ac8639029fd26fd2fa5728  ./seed/runtime
 277810b327f6a2fb9292100c48e3bd5d3ff14913c4c2d8a108c259819ed4d897  ./seed/runtime-linux-riscv64.S
 98556424d25e458ab6cf029368008b635d7cbee16366666033545ed9dcb8fbfd  ./seed/runtime-linux-x64.S
 ac7b9edeb88a6034a9585598be42506e7ea9e320d005cbd32f1c2c2991a9d1b4  ./seed/runtime-win64.S
-43f4bb19a01c066fa51fe505807a816b6ffa495bff85f9c534fefd400ce9885b  ./source/compiler.cao
+a582d81f2546cf1dd0128983ece1877bf155642175b8d129dc7b518a1ed4f45e  ./source/README.md
+43f4bb19a01c066fa51fe505807a816b6ffa495bff85f9c534fefd400ce9885b  ./source/bootstrap-four.cao
+c96822f0a4cc2d289a7e78ac4ca9c8b7ea51be5bfefef2f64caae056c342cc28  ./source/compiler.cao
 5fadf9cf0fc63a8993abd29c6fbde95af62b9c68766ef973a764f7b63d34fc43  ./stdlib/.gitattributes
 8f611334bc04c908c92e7edd53e8577383c01db3a337d229f0c21a878cc88c9a  ./stdlib/FORMAT.md
 dfb6d95c59f0a19f27d9863ff16a40c65274adf832c6e1df99cfeb07985240c2  ./stdlib/README.md
@@ -57,5 +59,7 @@ ea79eb90732362ee5e0cae8aa84947d9eea37123eb617c75f7b1a444d6250e5f  ./verification
 d7dcf1de2c393c11e964ff2b936ed8fbfb96fb42d5fec1eb8b68ab8c6bf49a44  ./verification/cao16-direct.txt
 6394d2b6dbd8715980675c1f7bdfe8e917326749c2398ca7d7c3b846aab97471  ./verification/riscv64-semantics.txt
 a58c594fba481661e49209b1cd88cf029f4f00a35a761ab24c28d67f5ed74f1a  ./verification/runtime.md
+2ca54111478fb808a509b2f339eea803ebd96c580d72b51d93fe095ea5fed4c3  ./verification/source-migration.json
+80a780ab179576279f707f98502de7b13c1bfaf3700d346185eb1ab103aecb5b  ./verification/source-migration.txt
 b2452f2ea6054f197994a3c285dac90ced44451a66caffe2ddebd0c15f242a0d  ./win64/cao.exe
 c1b96a923090ba14757270baa7d125896814c9e0c68bdaca6769fececd813eeb  ./win64/caolib.exe
