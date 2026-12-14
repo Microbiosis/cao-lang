@@ -1,6 +1,6 @@
 72f837e2f124fb9c178edcf65b1eb7c6033b6f0acb6935de306bffdf7afa8b44  ./.gitattributes
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./LICENSE
-9371ca97ea8236936950a10e86d42e35d98216ea127896abb6787da9a817dd66  ./README.md
+7d9f79b74cf4381270cd89b31b8a02f29de2f975b642c12f3b86f646fecabefe  ./README.md
 0d6451f62b42749f674f6ae686f5802b5d8084d33ad275b5cfe41dc7e3d41eb9  ./docs/HISTORY.md
 67cb638b353caa70cf6769d126a8a25f4b234860ccfcd021cde4d53cd2da5ec1  ./docs/LANGUAGE.md
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./examples/MKC-LICENSE
@@ -53,6 +53,6 @@ ac12ba1f2360dab5b9f686042bdf7ebb20110c7c69da2bb67802bcf640a7090b  ./stdlib/libra
 adb8e79771aa524c7e141bef6fbc23f33f347c9413139bea96f3fafdf460b87b  ./verification/4x4-matrix.txt
 ea79eb90732362ee5e0cae8aa84947d9eea37123eb617c75f7b1a444d6250e5f  ./verification/bootstrap-three-rounds.txt
 6394d2b6dbd8715980675c1f7bdfe8e917326749c2398ca7d7c3b846aab97471  ./verification/riscv64-semantics.txt
-386766c2220e4abb328ae587e3f36d4f34a3bfb0ad1d9955a65f65fa781c9f71  ./verification/runtime.md
+4cb1942b486895b994276db722869312eb1496bc57e32e4bb7ff39613cc870fe  ./verification/runtime.md
 57a745da3ba62753afaf2896fc5e2fb3ada2899f061b2e1ef16e59edc28dc3d1  ./win64/cao.exe
 91a16ba0bc5173332dbd5832394a68ccc8d185b1e46af901d5e74ee444bd731f  ./win64/caolib.exe

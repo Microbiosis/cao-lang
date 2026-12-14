@@ -66,7 +66,7 @@ ARM64 或 RISC-V Linux 把目录名换成 `linux-arm64` 或 `linux-riscv64`。�
 
 ## 实跑与自举
 
-见 [平台实跑记录](verification/runtime.md)，其中区分实体系统执行、QEMU 仿真和仅构建。
+本轮在 **Windows x86-64 实机**、原生 Linux x86-64，以及 QEMU 下的 Linux ARM64 和 RISC-V 实跑。每平台通过 1,231 个输出用例，覆盖全部 36 条指令和 7 个库工具；库管理流程与虚拟机样例也通过。4×4 交叉编译的 16 个组合中，同一目标的产物逐字节一致。见 [平台实跑记录](verification/runtime.md)。
 
 [三轮自举记录](verification/bootstrap-three-rounds.txt)：四个目标的 G0→G1→G2→G3 都逐字节一致；该历史批次中，Windows 是 PE/WinAPI 验证环境，ARM64 与 RISC-V 是 QEMU。实跑记录与自举记录不是同一项测试。
 
