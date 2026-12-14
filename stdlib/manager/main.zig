@@ -15,14 +15,15 @@ const source_limit = 256 * 1024;
 const output_limit = 4 * 1024 * 1024;
 const row_limit = 128;
 const usage =
-    \\caolib 0.4.0 - offline Cao library manager
+    \\caolib 0.5.0 - offline Cao library manager
     \\  caolib list   <library-dir>
     \\  caolib verify <library-dir>
     \\  caolib pack   <library-dir> <index> <new-manifest>
     \\  caolib install <library-dir> <new-library-dir>
     \\  caolib lock   <library-dir> <project-dir> <recipe> <new-lock>
     \\  caolib build  <library-dir> <project-dir> <lock>   <new-output.cao>
-    \\  caolib expand <input.caox> <new-output.cao>
+    \\  caolib expand  <input.cao|input.caox> <new-output.cao>
+    \\  caolib compact <input.cao|input.caox> <new-output.cao>
     \\
 ;
 const Kind = enum { fragment, tool, example };
@@ -318,10 +319,9 @@ const extensions = [_]Extension{
     .{ .key = "螬·", .lowered = lower("Z>Z>Z<<") },
 };
 
-fn expand(c: *Context, input: Bytes, dest: Bytes) !void {
+fn expandedSource(c: *Context, input: Bytes) !Bytes {
     c.where = input;
-    if (!std.mem.endsWith(u8, input, ".caox")) return error.ExpectedCaoxFile;
-    if (!std.mem.endsWith(u8, dest, ".cao")) return error.OutputMustBeCao;
+    if (!std.mem.endsWith(u8, input, ".cao") and !std.mem.endsWith(u8, input, ".caox")) return error.ExpectedCaoSource;
     const src = try c.read(input, output_limit);
     var result: std.ArrayList(u8) = .empty;
     var i: usize = 0;
@@ -347,11 +347,82 @@ fn expand(c: *Context, input: Bytes, dest: Bytes) !void {
         }
     }
     try validate(result.items);
-    try c.save(dest, result.items);
+    return result.items;
+}
+
+const Score = struct {
+    bytes: u32 = 0,
+    instructions: u32 = 0,
+
+    fn prepend(tail: Score, count: usize) Score {
+        return .{ .bytes = tail.bytes + @as(u32, @intCast(count)), .instructions = tail.instructions + 1 };
+    }
+
+    fn less(choice: Score, best: Score) bool {
+        return choice.bytes < best.bytes or
+            (choice.bytes == best.bytes and choice.instructions < best.instructions);
+    }
+};
+
+fn compactSource(c: *Context, src: Bytes) !Bytes {
+    // Walk token boundaries backward. Both halves of each base instruction are
+    // whole UTF-8 characters and the canonical source has already been validated.
+    const best = try c.a.alloc(Score, src.len + 1);
+    const chosen = try c.a.alloc(u8, src.len);
+    best[src.len] = .{};
+    var right = src.len;
+    while (right != 0) {
+        var start = right;
+        for (0..2) |_| {
+            start -= 1;
+            while ((src[start] & 0xc0) == 0x80) start -= 1;
+        }
+        const token = src[start..right];
+        const index = for (tokens, 0..) |candidate, i| {
+            if (eq(token, candidate)) break i;
+        } else unreachable;
+        var score = best[right].prepend(token.len);
+        var pick = index;
+        for (extensions, 0..) |ext, i| {
+            if (!std.mem.startsWith(u8, src[start..], ext.lowered)) continue;
+            const candidate = best[start + ext.lowered.len].prepend(ext.key.len);
+            if (candidate.less(score)) {
+                score = candidate;
+                pick = tokens.len + i;
+            }
+        }
+        best[start] = score;
+        chosen[start] = @intCast(pick);
+        right = start;
+    }
+    var out: std.ArrayList(u8) = .empty;
+    try out.ensureTotalCapacityPrecise(c.a, best[0].bytes);
+    var cursor: usize = 0;
+    while (cursor < src.len) {
+        const pick = chosen[cursor];
+        if (pick < tokens.len) {
+            const token = tokens[pick];
+            out.appendSliceAssumeCapacity(token);
+            cursor += token.len;
+        } else {
+            const ext = extensions[pick - tokens.len];
+            out.appendSliceAssumeCapacity(ext.key);
+            cursor += ext.lowered.len;
+        }
+    }
+    return out.items;
+}
+
+fn convert(c: *Context, input: Bytes, dest: Bytes, compress: bool) !void {
+    c.where = dest;
+    if (!std.mem.endsWith(u8, dest, ".cao")) return error.OutputMustBeCao;
+    const core = try expandedSource(c, input);
+    const converted = if (compress) try compactSource(c, core) else core;
+    try c.save(dest, converted);
 }
 fn run(c: *Context, args: []const [:0]const u8) !void {
     if (args.len == 2 and (eq(args[1], "--help") or eq(args[1], "-h"))) return c.print(usage);
-    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 0.4.0\n");
+    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 0.5.0\n");
     if (args.len == 3 and (eq(args[1], "list") or eq(args[1], "verify"))) {
         const pkg = try package(c, args[2]);
         if (eq(args[1], "list")) {
@@ -364,7 +435,8 @@ fn run(c: *Context, args: []const [:0]const u8) !void {
         }
         return;
     }
-    if (args.len == 4 and eq(args[1], "expand")) return expand(c, args[2], args[3]);
+    if (args.len == 4 and eq(args[1], "expand")) return convert(c, args[2], args[3], false);
+    if (args.len == 4 and eq(args[1], "compact")) return convert(c, args[2], args[3], true);
     if (args.len == 5 and eq(args[1], "pack")) return pack(c, args[2], args[3], args[4]);
     if (args.len == 4 and eq(args[1], "install")) return install(c, args[2], args[3]);
     if (args.len == 6 and eq(args[1], "lock")) return compose(c, args[2], args[3], args[4], args[5], true);

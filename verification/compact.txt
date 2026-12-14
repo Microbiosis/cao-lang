@@ -1,0 +1,25 @@
+caolib 0.5.0 / reversible source compaction
+
+Native Linux x86-64, QEMU ARM64 and QEMU RISC-V:
+- The entire 2,863,766-byte compiler bootstrap source compacted to the current
+  464,540-byte compiler source exactly, and expanded back to the original bytes.
+- Recompaction of an already compacted file was byte-identical.
+- Prior library verification, lock, build, compile and execution passed.
+- Compacting a mixed extended input, then compiling and running it, printed 20.
+- Rejected malformed inputs, oversized expansion, and an existing destination.
+Native x86-64 additionally passed 182 comparisons against an independent
+forward dynamic-programming oracle for byte-size optimality and stable expansion.
+Cases included the 20-increment example where greedy longest-match is worse.
+
+Windows x86-64 (Windows NT 10.0.26300, native; no emulator):
+  The delivered v0.5.0 ZIP passed all 67 manifest entries.
+  caolib.exe SHA-256: 94e6dc5e85bc556a04a08eb9754f60828c7f965798c890c4ccaa65260e6a558a
+  Compaction produced the exact 464,540-byte main compiler source;
+  expansion restored all 2,863,766 bytes and recompaction was idempotent.
+  Three consecutive native self-host rounds (G1, G2, G3) matched G0 byte for byte.
+  G0/G1/G2/G3 SHA-256: b2452f2ea6054f197994a3c285dac90ced44451a66caffe2ddebd0c15f242a0d
+  Offline list/verify/install/lock/build succeeded; original and compacted
+  library examples compiled to identical executables, both printing 20 followed by LF.
+  Nine negative tests passed, including refusal to overwrite existing output.
+  The Windows executables ran directly; Python was only the external test harness.
+All four shipped Cao compiler binaries and source files are unchanged.

@@ -19,4 +19,4 @@ Windows 可用 `.\win64\cao.exe source\compiler.cao cao-g1.exe`，再用生成�
 
 将连续移动、连续加减、读入前清零等能等价展开的指令片段换成 Cao 16 自带的复合指令。例如 `漕·` 代替 16 次向右移动，`曹草` 代替 16 次加一。主源码从 516,673 条降至 83,777 条，UTF-8 字节从 2,863,766 降至 464,540，减少 83.78%。实际使用 15 条不同的复合指令，源码共出现 10 个不同字符；没有为了凑齐字母表插入无用操作。其余指令仍受编译器支持。这次没有改动语言语义或机器码生成逻辑。
 
-用兼容展开工具可以把主源码还原为与 `bootstrap-four.cao` **逐字节相同**的文件。编译器用 16 字符语法直接接受主源码，不需要这一步。可核对 [迁移统计](../verification/source-migration.json) 和 [本次自举结果](../verification/source-migration.txt)。
+用 `caolib expand source/compiler.cao restored.cao` 可以把主源码还原为与 `bootstrap-four.cao` **逐字节相同**的文件。编译器用 16 字符语法直接接受主源码，不需要这一步。可核对 [迁移统计](../verification/source-migration.json) 和 [本次自举结果](../verification/source-migration.txt)。

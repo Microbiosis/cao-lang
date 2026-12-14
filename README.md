@@ -30,6 +30,6 @@ Windows x86-64（PowerShell）：
 
 ## 标准库和验证
 
-[stdlib/](stdlib/) 含 7 个可组合模块和离线库管理器。还可以编译 [草语言虚拟机](examples/cao-vm.cao)，输入 `examples/countdown.cvm`，得到 `321`。
+[stdlib/](stdlib/) 含 7 个可组合模块和离线库管理器。管理器还支持[可逆源码缩减](stdlib/COMPACT.md)。还可以编译 [草语言虚拟机](examples/cao-vm.cao)，输入 `examples/countdown.cvm`，得到 `321`。
 
-[下一代源码自举记录](verification/source-migration.txt) · [Cao 16 功能验证](verification/cao16-direct.txt) · [上一版四平台实跑](verification/runtime.md) · [历史三轮自举](verification/bootstrap-three-rounds.txt) · [项目演进](docs/HISTORY.md) · [MIT 许可证](LICENSE)
+[下一代源码自举记录](verification/source-migration.txt) · [Cao 16 功能验证](verification/cao16-direct.txt) · [caolib 0.5.0 实跑](verification/compact.txt) · [历史四平台实跑（caolib 0.3.0）](https://github.com/Microbiosis/cao-lang/blob/c87a2037b51b409506a3c46df10c8edc31e7be0a/verification/runtime.md) · [历史三轮自举](verification/bootstrap-three-rounds.txt) · [项目演进](docs/HISTORY.md) · [MIT 许可证](LICENSE)
