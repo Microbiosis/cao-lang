@@ -1,8 +1,8 @@
 72f837e2f124fb9c178edcf65b1eb7c6033b6f0acb6935de306bffdf7afa8b44  ./.gitattributes
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./LICENSE
-ccb047458d3777e5bb60b7f88f1dfa84b52c33f054a815429b702e2fe2ab3e92  ./README.md
-5bfadb725e343c04bf80f7dcd7b82a7fdec704cbb4835bc4f489399c04a7c570  ./docs/HISTORY.md
-de27f6aa04a37a470192c1f5c0f00b24e382853d1290768002b59597a5a01390  ./docs/LANGUAGE.md
+9371ca97ea8236936950a10e86d42e35d98216ea127896abb6787da9a817dd66  ./README.md
+0d6451f62b42749f674f6ae686f5802b5d8084d33ad275b5cfe41dc7e3d41eb9  ./docs/HISTORY.md
+67cb638b353caa70cf6769d126a8a25f4b234860ccfcd021cde4d53cd2da5ec1  ./docs/LANGUAGE.md
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./examples/MKC-LICENSE
 dd450f994e557b7eaf583ce906a877d1e71c4c293f6316a5d3a83489dd2bf123  ./examples/cao-vm.cao
 f6209a5ecc0e8d616424c0e40b4f3e85b439f68c155908a146639035e2b69dd7  ./examples/countdown.cvm
@@ -20,9 +20,9 @@ ac7b9edeb88a6034a9585598be42506e7ea9e320d005cbd32f1c2c2991a9d1b4  ./seed/runtime
 8043629ae14db077f24268d4c28b0f9824aa23c7f58b78d4793eba055cc24037  ./source/compiler.cao
 5fadf9cf0fc63a8993abd29c6fbde95af62b9c68766ef973a764f7b63d34fc43  ./stdlib/.gitattributes
 4b29c58a1ca2f6c2de7a333ce2f1902dd09cf33a513d4f21e1e1f7244bfa497a  ./stdlib/FORMAT.md
-49fa45a677dc624c31f6e4f6b3a17c348a264db5e6c218c8d93e7b6bfeb7bbf2  ./stdlib/README.md
+8656919902759ab31159881104e52d133a78efbec4333c1c927d4c888d24d6cd  ./stdlib/README.md
 e678eab769d92a73cdd6c24ce9815a0a35f9567ffc4ad06baf7e7fb0e0fc369a  ./stdlib/dialect/CAOX.md
-ec96a9c06f459d924d9f4985b7c7b9dabe1dfcac12c59a4c12e15af2216c1d9f  ./stdlib/dialect/CAOX16.md
+9e6fc0a145f5b125658b1c76a8b9e8e03bd2af999a161fdf61341cd4853fa8a7  ./stdlib/dialect/CAOX16.md
 6017e90d685ac3fb2a279d04d39b6f062b8a158cf1bda5b7795ae825b211076b  ./stdlib/dialect/combine.caox
 dab00cdc089ff2ebf68535a94d3d46f146e113b27e7c0a359200fcfb066f6743  ./stdlib/dialect/eleven.caox
 cc2933a72301f6efcb51bc8a0daf67fbce426f94dc4e9072b07401f062a49c99  ./stdlib/dialect/sixteen.caox
@@ -53,5 +53,6 @@ ac12ba1f2360dab5b9f686042bdf7ebb20110c7c69da2bb67802bcf640a7090b  ./stdlib/libra
 adb8e79771aa524c7e141bef6fbc23f33f347c9413139bea96f3fafdf460b87b  ./verification/4x4-matrix.txt
 ea79eb90732362ee5e0cae8aa84947d9eea37123eb617c75f7b1a444d6250e5f  ./verification/bootstrap-three-rounds.txt
 6394d2b6dbd8715980675c1f7bdfe8e917326749c2398ca7d7c3b846aab97471  ./verification/riscv64-semantics.txt
+386766c2220e4abb328ae587e3f36d4f34a3bfb0ad1d9955a65f65fa781c9f71  ./verification/runtime.md
 57a745da3ba62753afaf2896fc5e2fb3ada2899f061b2e1ef16e59edc28dc3d1  ./win64/cao.exe
 91a16ba0bc5173332dbd5832394a68ccc8d185b1e46af901d5e74ee444bd731f  ./win64/caolib.exe

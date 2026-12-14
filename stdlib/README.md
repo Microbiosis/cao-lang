@@ -1,8 +1,6 @@
 # 草语言特性库与库管理器 v0.3.0
 
-> 下面的路径以独立 ZIP 为基准；从 GitHub 克隆使用时，见[仓库根目录的快速运行](../README.md#特性库库管理器与-caox-方言)。
-
-库由真正的四字符 `.cao` 源码组成；`caolib` 是独立的 Zig 原生程序，包内还带原版草语言编译器 `cao`。运行不需要安装 Zig、C、Python、Node，不需要运行脚本或联网。
+库由真正的四字符 `.cao` 源码组成；`caolib` 是独立的 Zig 原生程序，仓库同时提供原版草语言编译器 `cao`。运行不需要安装 Zig、C、Python、Node，不需要运行脚本或联网。
 
 ```text
 库清单 + 项目配方
@@ -15,27 +13,27 @@
 Linux ELF / Windows PE
 ```
 
-## 快速运行
-
-先解压，再在解压后的目录运行。Windows x86-64（PowerShell）：
-
-```powershell
-.\win64\caolib.exe verify library
-.\win64\caolib.exe build library . library\examples\demo.lock demo.cao
-.\win64\cao.exe demo.cao demo.exe
-.\demo.exe
-```
+## 从仓库根目录运行
 
 Linux x86-64：
 
 ```sh
-./linux-x64/caolib verify library
-./linux-x64/caolib build library . library/examples/demo.lock demo.cao
+./linux-x64/caolib verify stdlib/library
+./linux-x64/caolib build stdlib/library . stdlib/library/examples/demo.lock demo.cao
 ./linux-x64/cao demo.cao ./demo
 ./demo
 ```
 
-ARM64 或 RISC-V（RV64GC）Linux 把目录名换成 `linux-arm64` 或 `linux-riscv64`。如解压工具未保留执行位，可用 `chmod +x` 给对应的 `cao` 和 `caolib` 恢复执行位。演示把 19 和 13 相加，然后转成十六进制，输出 `20` 和换行。目标已存在时，请换个新名字。
+Windows x86-64（PowerShell）：
+
+```powershell
+.\win64\caolib.exe verify .\stdlib\library
+.\win64\caolib.exe build .\stdlib\library . .\stdlib\library\examples\demo.lock demo.cao
+.\win64\cao.exe demo.cao demo.exe
+.\demo.exe
+```
+
+这个例子用两个库片段，把 19 加 13 的结果转换为十六进制，输出 `20`。ARM64 或 RISC-V（RV64GC）Linux 使用同名平台目录。输出文件已存在时请换名。独立 ZIP 使用同样的命令，但把路径中的 `stdlib/`（或 `stdlib\\`）去掉。
 
 ## 特性库
 
@@ -51,7 +49,7 @@ ARM64 或 RISC-V（RV64GC）Linux 把目录名换成 `linux-arm64` 或 `linux-ri
 | `hex8` | A | 两个大写十六进制 ASCII 字符，不加换行 |
 | `sum8` | N，然后 N 字节 | 字节和 mod 256，十进制加换行；不足按 0 补，多余忽略 |
 
-例如 Linux 上：`./linux-x64/cao library/tools/divmod8.cao ./divmod8 && printf '\023\005' | ./divmod8`，得到 `3`、`4` 两行。
+例如 Linux 上：`./linux-x64/cao stdlib/library/tools/divmod8.cao ./divmod8 && printf '\023\005' | ./divmod8`，得到 `3`、`4` 两行。
 
 ### 可组合片段约定
 
@@ -68,10 +66,10 @@ ARM64 或 RISC-V（RV64GC）Linux 把目录名换成 `linux-arm64` 或 `linux-ri
 以下以 Linux x86-64 为例，Windows 把 `./linux-x64/caolib` 换成 `.\win64\caolib.exe`。
 
 ```sh
-./linux-x64/caolib list library
-./linux-x64/caolib verify library
-./linux-x64/caolib install library vendor-cao
-./linux-x64/caolib lock vendor-cao . library/examples/demo.recipe my-demo.lock
+./linux-x64/caolib list stdlib/library
+./linux-x64/caolib verify stdlib/library
+./linux-x64/caolib install stdlib/library vendor-cao
+./linux-x64/caolib lock vendor-cao . stdlib/library/examples/demo.recipe my-demo.lock
 ./linux-x64/caolib build vendor-cao . my-demo.lock my-demo.cao
 ```
 
@@ -81,7 +79,7 @@ ARM64 或 RISC-V（RV64GC）Linux 把目录名换成 `linux-arm64` 或 `linux-ri
 ./linux-x64/caolib pack my-library my-library/cao.index my-library/cao.package
 ```
 
-v1 管理本地离线单包，不提供网上仓库、依赖求解或签名；哈希检查完整性，不证明发布者身份。见 [库格式 v1](FORMAT.md) 和 [原版草语言编译器源码](https://github.com/Microbiosis/cao-lang)。
+v1 管理本地离线单包，不提供网上仓库、依赖求解或签名；哈希检查完整性，不证明发布者身份。见 [库格式 v1](FORMAT.md) 和 [原版草语言编译器源码](../source/compiler.cao)。
 
 ## 曹操扩展方言
 
