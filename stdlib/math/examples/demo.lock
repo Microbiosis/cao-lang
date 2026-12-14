@@ -1,0 +1,6 @@
+CAO-LOCK	1
+package	cao-math	0.1.0	7cd593c6d2b78a15ceb31a145d158478108efc26fae30342ecaa58e5492c2624
+use	cao-math	0.1.0	example	demo-prefix	a567cea664888e3bf20da12c23669c93b505556f4946f387bc8b0afe5b8e7f31
+use	cao-math	0.1.0	fragment	divmod16	d8cad4acdbc8cfee8d510058b3343193e26219eb9b3f45c83a0393e0e00f337a
+use	cao-math	0.1.0	fragment	add16	c42bd98a565ba1345b4116c0ce3e61d6b59a4a42cdf6f3afb02775853503788c
+use	cao-math	0.1.0	example	demo-suffix	a32b2ca9b9e68ce942ed71ef83db849e1540153ded6c80db1919b09ee512e6a0

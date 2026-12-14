@@ -1,0 +1,19 @@
+CAO-INDEX	1
+package	cao-math	0.1.0
+file	fragment	add16
+file	fragment	cmp16
+file	fragment	divmod16
+file	fragment	gcd16
+file	fragment	isqrt16
+file	fragment	mul16
+file	fragment	sub16
+file	tool	add16
+file	tool	cmp16
+file	tool	dec16
+file	tool	divmod16
+file	tool	gcd16
+file	tool	isqrt16
+file	tool	mul16
+file	tool	sub16
+file	example	demo-prefix
+file	example	demo-suffix
