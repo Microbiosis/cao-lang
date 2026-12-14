@@ -15,7 +15,7 @@ const source_limit = 256 * 1024;
 const output_limit = 4 * 1024 * 1024;
 const row_limit = 128;
 const usage =
-    \\caolib 0.3.0 - offline Cao library manager
+    \\caolib 0.4.0 - offline Cao library manager
     \\  caolib list   <library-dir>
     \\  caolib verify <library-dir>
     \\  caolib pack   <library-dir> <index> <new-manifest>
@@ -143,6 +143,14 @@ fn validate(src: Bytes) !void {
             }
             i += token.len;
             break;
+        }
+        if (!found) {
+            for (extensions) |op| {
+                if (!std.mem.startsWith(u8, src[i..], op.key)) continue;
+                found = true;
+                i += op.key.len;
+                break;
+            }
         }
         if (!found) return error.BadCaoToken;
     }
@@ -343,7 +351,7 @@ fn expand(c: *Context, input: Bytes, dest: Bytes) !void {
 }
 fn run(c: *Context, args: []const [:0]const u8) !void {
     if (args.len == 2 and (eq(args[1], "--help") or eq(args[1], "-h"))) return c.print(usage);
-    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 0.3.0\n");
+    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 0.4.0\n");
     if (args.len == 3 and (eq(args[1], "list") or eq(args[1], "verify"))) {
         const pkg = try package(c, args[2]);
         if (eq(args[1], "list")) {
