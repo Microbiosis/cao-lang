@@ -1,51 +1,48 @@
-# 草语言原生库调用前端 CaoLink 0.2.0
+# 草语言原生源码前端 CaoLink 0.3.0
 
-这个前端保留草语言内核不变。它把带符号的库调用编成原生 C 调用序列，再由 Zig 的 C 工具链静态链接（Windows 系统基础运行库仍由操作系统提供）。生成的 ELF/PE 不含字节码解释器，不需要启动器、Python、shell、Zig 或旧标准库工具。Cao16 基础字符层和本前端是不同入口；这里没有宣称原生库调用已写进纯草语言的自举编译器。
+实际 `.cao` 源码通过这个原生目标编译为 C，再链接成 ELF/Windows PE。常规 Cao16 指令仍是原语义；原生目标额外定义一个通用库调用字对 `曹操`。使用外部绑定声明选择库方法，不在内核写入具体库规则。纯草语言自举编译器与独立 CVM2 不接受这个新字对，不是此处的兼容回退。
 
-```text
-.caolink + 各库 ABI 声明和哈希锁
-  → 解析多库 import、检查参数类型和静态宽度
-  → 普通 C 调用序列 → 静态链接标准库 + 显式提供者
-  → 运行 ELF/EXE，直接调用进程内函数
-```
+## 一次构建
 
-## 不用脚本，运行现成原生程序
+在仓库根目录，Linux x64（其他主机用对应的前端）：
 
-Linux x64（ARM64、RISC-V64 用对应目录）：
+    ./stdlib/link/bin/linux-x64/cao-link build zig . x86_64-linux-musl ./out-cao examples/native/cross-library.cao examples/native/cross-library.caobind examples/native/provider/lab
+    ./out-cao/cao-program < examples/native/cross-library-on.bin | od -An -tx1
 
-    ./examples/native/bin/linux-x64/cross-library | od -An -tx1
+`build` 接收 Zig 程序路径、库源码根目录、目标、**尚不存在**的输出目录、Cao 文件、绑定文件和零到 31 个提供者前缀。目标为 `x86_64-linux-musl`、`aarch64-linux-musl`、`riscv64-linux-musl` 或 `x86_64-windows-gnu`。Windows 上以 `cao-link.exe build` 调用，输出 `cao-program.exe`。宿主需要 Zig 才能构建目标；运行构建后的程序无需 Zig、脚本、虚拟机、旧执行器或网络。
 
-Windows 运行 `examples\native\bin\win64\cross-library.exe`。若要保存二进制结果，在 PowerShell 使用：
+- 前端核对源码哈希、锁定的 ABI 和版本，再生成 `program.c`。
+- 对每个第三方提供者，校验 `.c.lock`，只把校验通过的 C 源码快照交给 Zig 链接。内建库源码来自指定的仓库根目录；发行包另有 `SHA256SUMS`。这不是对第三方传递依赖或系统工具链的签名。
+- 需要分步验收时，可用 `cao-link compile ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao` 生成 C，用 `compile-to OUTPUT ...` 直接写文件。旧 `.caolink` 程序、本前端原来的文本调用语法和旧 hosted 路线均不接受。
 
-    cmd /c ".\examples\native\bin\win64\cross-library.exe > result.bin"
+## `曹操` 如何用
+
+绑定文件第一行是 `CAO-SOURCE-BIND 1 源文件SHA256`；执行 `cao-link bind-header SOURCE.cao` 得到该行。随后写 `import 包名 版本`（与 ABI 锁一致），再按源码中 `曹操` **静态出现顺序**写 `bind 方法名 结果宽度或- [原始字节参数宽度...]`。静态绑定点可在循环中运行任意次，也可以因分支完全不执行。调用次数不是绑定点的编号。
+
+- 固定标量或 `same`、`void` 的结果用 `-`，固定标量的入参宽度也由声明推导。只有 `bytes` 记录需要显式长度。
+- 执行 `曹操` 时，当前纸带位置 p 和 p+1 是调用状态（小端）；p+2 起连续存放入参的原始值。编译器授权的绑定和运行时负责按类型装配参数、验收结果，不写协议帧。
+- 成功时状态为零，结果从 p+2 起覆盖；失败时状态非零，原数据不变，指针不移动。不强制终止，所以草语言程序可用自己的循环/分支处理错误。详见 [调用 ABI](../native/PROVIDER.md)。
+
+## 验收样例
+
+[真实 Cao16 源码](../../examples/native/cross-library.cao)只有字对、空格和换行。三个关键路径：
+
+- 第一个循环调用第三方库三次，把 0 变成 21。
+- 输入字节为 1 时进入分支，标准库再加 100 并取反，先输出 `86`；输入 0 或 EOF 时跳过。
+- 之后故意触发第三方库溢出。错误分支输出状态 `06` 及未被覆盖的 `FF FF`。
+
+发行包有四目标预编译示例，二进制输出记得用 hex 工具查看。在 PowerShell 把原始输入输出放进 `cmd /c`，例如：
+
+    cmd /c ".\examples\native\bin\win64\cross-library.exe < examples\native\cross-library-on.bin > result.bin"
     Format-Hex .\result.bin
 
-期望 `AB A2 00`。首字节来自「标准库的并行计算 → 独立库的异或 → 标准库的取反」；后两字节来自「标准库加法 → 独立库加偏置 → 标准库变量」。两组链都在同一原生程序内。
-
-## 从源码转成并链接原生程序
-
-Linux x64，从仓库根目录执行：
-
-```sh
-./stdlib/link/bin/linux-x64/cao-link compile stdlib/native/abi.tsv stdlib/native/abi.lock examples/native/provider/lab.tsv examples/native/provider/lab.lock examples/native/cross-library.caolink > cross-library.c
-zig cc -target x86_64-linux-musl -std=c11 -O2 -static -pthread -Istdlib/native/include cross-library.c examples/native/provider/lab.c stdlib/native/src/cao-native.c stdlib/unified/src/*.c -o cross-library
-./cross-library | cmp - examples/native/cross-library.out
-```
-
-ARM64/RISC-V64 使用 `aarch64-linux-musl` 或 `riscv64-linux-musl`。Windows 使用 `x86_64-windows-gnu`，不传 `-static -pthread`，输出 `cross-library.exe`。PowerShell 5 的重定向可能重新编码生成文件，用 `cmd /c` 或在 POSIX 工具链中交叉构建。编译原生程序有工具链依赖，运行上述预编译程序没有这些依赖。
-
-## 程序语句
-
-- `import 包名 版本`：可有多个，放在所有调用前。一个 ABI 路由只认一份锁，一条路由只能绑定到声明的提供者。
-- `call 方法 参数... -> 结果`：支持 `u8/u16/i16/bool` 精确标量或 `bytes` 记录。可引用前面的结果，`$name:偏移:长度` 可取字节切片，`+` 可拼接原始字段。
-- `read 名字 长度` 读取精确长度的标准输入，`emit $名字` 写原始字节到标准输出。短输入为错误。
-- `bytes` 返回显式写 `-> 名字:字节数`；`same` 从唯一字节入参推导宽度；无结果用 `-> -`。当前是静态宽度的直线调用，不承诺动态长度推断或任意控制流。
-
-新声明使用 `CAO-NATIVE-ABI`，新锁使用 `CAO-NATIVE-LOCK`。旧声明、旧锁和旧输出入口均拒绝。更多参见 [提供者 ABI](../native/PROVIDER.md)。
+输入 1 的期望是 `86 06 FF FF`，输入 0 或 EOF 的期望为 `06 FF FF`。
 
 ## 重建前端
 
 ```sh
 zig build-obj stdlib/link/src/sha.zig -O ReleaseSmall -target x86_64-linux-musl -femit-bin=sha.o
-zig cc -target x86_64-linux-musl -std=c11 -O2 -static stdlib/link/src/cao-link.c sha.o -o cao-link
+zig cc -target x86_64-linux-musl -std=c11 -O2 -static stdlib/link/src/cao-link.c stdlib/link/src/cao-source.c stdlib/link/src/cao-build.c sha.o -o cao-link
 ```
+
+Windows 重建前端目标用 `x86_64-windows-gnu`，去掉 `-static`。

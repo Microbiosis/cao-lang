@@ -49,6 +49,20 @@ int cao_native_require(cao_native *, const char *package, const char *version);
 int cao_native_call(cao_native *, const char *package, uint16_t service,
                     uint16_t method, const uint8_t *req, size_t n,
                     uint8_t *out, size_t expected_n, int expected_tag);
+/* These codes are reserved; providers should not use them. */
+#define CAO_NATIVE_STATUS_ROUTE   UINT16_C(0xff01)
+#define CAO_NATIVE_STATUS_LAYOUT  UINT16_C(0xff02)
+#define CAO_NATIVE_STATUS_BACKEND UINT16_C(0xff03)
+
+/*
+ * A zero return means *status was set to a provider or reserved status.
+ * Reportable failures are silent; the caller-owned output is unchanged.
+ * A nonzero return indicates invalid runtime/API arguments.
+ */
+int cao_native_try_call(cao_native *, const char *package, uint16_t service,
+                        uint16_t method, const uint8_t *req, size_t n,
+                        uint8_t *out, size_t expected_n, int expected_tag,
+                        uint16_t *status);
 int cao_native_read(uint8_t *, size_t);
 int cao_native_emit(const uint8_t *, size_t);
 void cao_native_close(cao_native *);

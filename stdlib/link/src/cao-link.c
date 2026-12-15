@@ -5,23 +5,28 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "cao-source.h"
+#include "cao-build.h"
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
 #endif
 
 extern void cao_link_sha256(const unsigned char *, size_t, unsigned char (*)[32]);
-enum { INPUT=262144, WORDS=48, PACKAGES=32, METHODS=512, SYMBOLS=512, CELLS=16384, OUTPUT=33554432 };
+enum { INPUT=262144, WORDS=48, PACKAGES=32, METHODS=512, BINDINGS=512, CELLS=16384, OUTPUT=33554432 };
 enum { NOTHING, BYTES, SAME, U8, U16, I16, BOOL };
 typedef struct { char *name, *version, *provider, *abi; int imported; } Package;
 typedef struct { char *name; unsigned owner, service, method, args[32], argc, result; } Contract;
-typedef struct { char *name; unsigned type, start, size; } Symbol;
-typedef struct { unsigned start, size, type; } Value;
+typedef struct {
+    Contract *method;
+    unsigned widths[32], result_width;
+    int tags[32], result_tag;
+} Binding;
 typedef struct {
     Package packages[PACKAGES];
     Contract methods[METHODS];
-    Symbol symbols[SYMBOLS];
-    unsigned np, nm, ns, used, line;
+    Binding bindings[BINDINGS];
+    unsigned np, nm, nb, line;
     char *code;
     size_t size, cap;
     const char *file;
@@ -40,12 +45,6 @@ static int num(const char *s, unsigned max, unsigned *out) {
         n=n*10+d;
     }
     *out=n;return 1;
-}
-static int hex(unsigned char a) {
-    if(a>='0'&&a<='9')return a-'0';
-    if(a>='a'&&a<='f')return a-'a'+10;
-    if(a>='A'&&a<='F')return a-'A'+10;
-    return -1;
 }
 static int name(const char *s, int methods) {
     unsigned n=0;int nonempty=0;
@@ -78,17 +77,18 @@ static int version(const char *s) {
     }
     return dots==2&&digits;
 }
-static char *readfile(Link*l,const char *path,size_t *size) {
+static char *readfile_n(Link*l,const char *path,size_t *size,size_t limit) {
     l->file=path;l->line=0;
     FILE *f=fopen(path,"rb");
     if(!f){err(l,"cannot open input");return NULL;}
-    char *s=malloc(INPUT+2u);
+    char *s=malloc(limit+2u);
     if(!s){fclose(f);err(l,"out of memory");return NULL;}
-    *size=fread(s,1,INPUT+1u,f);
+    *size=fread(s,1,limit+1u,f);
     int bad=ferror(f);fclose(f);
-    if(bad||*size>INPUT||memchr(s,0,*size)){free(s);err(l,"unreadable input, NUL, or size limit");return NULL;}
+    if(bad||*size>limit||memchr(s,0,*size)){free(s);err(l,"unreadable input, NUL, or size limit");return NULL;}
     s[*size]=0;return s;
 }
+static char *readfile(Link *l,const char *path,size_t *size){return readfile_n(l,path,size,INPUT);}
 static char *line(char **cursor) {
     if(!**cursor)return NULL;
     char *p=*cursor,*e=strchr(p,'\n');
@@ -224,183 +224,160 @@ static int write_c(Link *l,const char *fmt,...) {
     va_end(args);l->size+=(size_t)n;
     return 1;
 }
-static Symbol *symbol(Link*l,const char*s){
-    for(unsigned i=0;i<l->ns;++i)if(!strcmp(l->symbols[i].name,s))return &l->symbols[i];
-    return NULL;
-}
-static int add_symbol(Link*l,char*s,unsigned t,unsigned size,unsigned *start) {
-    if(!name(s,0)||symbol(l,s)||l->ns==SYMBOLS||size>CELLS-l->used)
-        return err(l,"invalid or duplicate result name, or tape budget exceeded");
-    *start=l->used;l->used+=size;
-    l->symbols[l->ns++]=(Symbol){s,t,*start,size};
+static int bind_line(Link *l,int n,char **w) {
+    if(n<3||l->nb>=BINDINGS)return err(l,"expected bind METHOD RESULT_BYTES_OR_DASH [RAW_ARG_BYTES]");
+    Contract *c=find(l,w[1]);
+    if(!c||!l->packages[c->owner].imported)return err(l,"method has not been imported");
+    Binding *b=&l->bindings[l->nb];b->method=c;
+    unsigned input=0;int next=3;
+    for(unsigned i=0;i<c->argc;++i) {
+        unsigned t=c->args[i],w_arg;
+        if(t==BYTES){
+            if(next>=n||!num(w[next++],CELLS,&w_arg))return err(l,"each raw bytes argument needs one width");
+        }else w_arg=width(t);
+        if(w_arg>CELLS-input)return err(l,"request exceeds the binding size budget");
+        input+=w_arg;
+        b->widths[i]=w_arg;b->tags[i]=t==BYTES?-1:(int)tag(t);
+    }
+    if(next!=n)return err(l,"extra raw argument widths");
+    b->result_tag=-1;
+    if(c->result==BYTES){
+        if(!num(w[2],CELLS,&b->result_width))return err(l,"raw bytes result needs its expected width");
+    }else{
+        if(strcmp(w[2],"-"))return err(l,"fixed-width, same, and void results require -");
+        if(c->result==SAME)b->result_width=input;
+        else if(c->result!=NOTHING){
+            b->result_width=width(c->result);b->result_tag=(int)tag(c->result);
+        }
+    }
+    ++l->nb;
     return 1;
 }
-static int value(Link*l,char *arg,unsigned type,Value*v) {
-    *v=(Value){0,0,0};
-    if(*arg=='$'){
-        char*s=arg+1,*p=strchr(s,':');unsigned off=0,len=0;
-        if(p)*p=0;
-        Symbol *ref=symbol(l,s);
-        if(!ref)return err(l,"unknown result reference");
-        if(p){
-            char *q=strchr(p+1,':');
-            if(!q)return err(l,"slice must be $name:offset:length");
-            *q=0;
-            if(!num(p+1,ref->size,&off)||!num(q+1,ref->size-off,&len))
-                return err(l,"slice outside the result");
-            v->type=BYTES;v->size=len;
-        }else{v->type=ref->type;v->size=ref->size;}
-        v->start=ref->start+off;
-        if(type!=v->type && type!=NOTHING)return err(l,"argument type mismatch");
-        return 1;
-    }
-    return err(l,"expected result reference");
-}
-static int argument(Link*l,char *word,unsigned type,Value*v){
-    if(*word=='$')return value(l,word,type,v);
-    *v=(Value){0,0,type};
-    if(type==BYTES){
-        if(strncmp(word,"hex:",4))return err(l,"expected hex:... or a bytes result");
-        const char *p=word+4;size_t n=strlen(p);
-        if(n%2||n/2>CELLS)return err(l,"invalid hex bytes length");
-        for(size_t i=0;i<n;++i)if(hex((unsigned char)p[i])<0)return err(l,"invalid hex byte");
-        v->size=(unsigned)(n/2);return 1;
-    }
-    unsigned a=0,neg=type==I16&&*word=='-';
-    unsigned max=type==U8?255:type==BOOL?1:type==I16?32767+neg:65535;
-    if(!num(word+neg,max,&a))return err(l,"invalid scalar literal or range");
-    v->start=neg?(65536-a)&65535:a;v->size=width(type);return 1;
-}
-static void request_piece(Link*l,const char *token,Value v,unsigned *off) {
-    if(v.type>=U8){write_c(l,"    request[%uu] = %uu;\n",*off,tag(v.type));++*off;}
-    if(*token=='$'){
-        if(v.size)write_c(l,"    memcpy(request + %uu, values + %uu, %uu);\n",*off,v.start,v.size);
-    }else if(v.type==BYTES){
-        if(v.size){
-            write_c(l,"    memcpy(request + %uu, (const uint8_t[]){",*off);
-            for(unsigned i=0;i<v.size&&!l->failed;++i){
-                if(i%16==0)write_c(l,"\n        ");
-                unsigned byte=(unsigned)(hex((unsigned char)token[4+2*i])*16+
-                                      hex((unsigned char)token[5+2*i]));
-                write_c(l,"0x%02x,",byte);
-            }
-            write_c(l,"\n    }, %uu);\n",v.size);
+static int bindings(Link *l,char *in,const char *source_hash) {
+    char *w[WORDS],*s;int header=0,started=0;unsigned imported=0;
+    while((s=line(&in))){
+        ++l->line;const int n=split(s,w);
+        if(n<0)return err(l,"too many fields");
+        if(!n)continue;
+        if(!header){
+            if(n!=3||strcmp(w[0],"CAO-SOURCE-BIND")||strcmp(w[1],"1"))return err(l,"expected CAO-SOURCE-BIND 1 SHA256");
+            if(strcmp(w[2],source_hash))return err(l,"call site binding hash does not match the Cao source");
+            header=1;continue;
         }
-    }else{
-        for(unsigned i=0;i<v.size;++i)
-            write_c(l,"    request[%uu] = %uu;\n",*off+i,(v.start>>(8*i))&255u);
-    }
-    *off+=v.size;
-}
-static int call(Link*l,int count,char **w) {
-    if(count<4)return err(l,"usage: call name args... -> result");
-    Contract *c=find(l,w[1]);
-    if(!c)return err(l,"method is not declared by a locked package");
-    Package *p=&l->packages[c->owner];
-    if(!p->imported)return err(l,"method package has not been imported");
-    if(count!=(int)c->argc+4||strcmp(w[count-2],"->"))return err(l,"wrong argument count or missing ->");
-    Value parts[256];char *tokens[256];
-    unsigned np=0,req=0;
-    for(unsigned i=0;i<c->argc;++i){
-        char *token=w[i+2];
-        for(;;){
-            char *next=c->args[i]==BYTES?strchr(token,'+'):NULL;
-            if(next)*next=0;
-            if(np==256)return err(l,"too many byte fragments");
-            if(!argument(l,token,c->args[i],&parts[np]))return 0;
-            req+=parts[np].size+(c->args[i]>=U8);
-            if(req>CELLS)return err(l,"request exceeds static limit");
-            tokens[np++]=token;
-            if(!next)break;
-            token=next+1;
+        if(!strcmp(w[0],"import")){
+            if(started)return err(l,"imports must precede call-site bindings");
+            Package *p=n==3?package(l,w[1]):NULL;
+            if(!p||strcmp(p->version,w[2]))return err(l,"import must match the locked package and version");
+            if(p->imported)return err(l,"duplicate import");
+            p->imported=1;++imported;continue;
         }
+        started=1;
+        if(!imported||strcmp(w[0],"bind")||!bind_line(l,n,w))return err(l,"invalid call-site binding");
     }
-    char *out=w[count-1],*colon=strchr(out,':');
-    unsigned t=c->result,n=0;
-    if(t==BYTES){
-        if(!colon)return err(l,"bytes result requires name:length");
-        *colon++=0;
-        if(!num(colon,CELLS,&n))return err(l,"invalid response length");
-    }else if(colon)return err(l,"length override only applies to bytes results");
-    if(t==SAME){t=BYTES;n=req;}
-    else if(t>=U8)n=width(t);
-    if(t==NOTHING&&strcmp(out,"-"))return err(l,"void calls must use -> -");
-    unsigned at=0,off=0;
-    if(t!=NOTHING&&!add_symbol(l,out,t,n,&at))return 0;
-    for(unsigned i=0;i<np;++i)request_piece(l,tokens[i],parts[i],&off);
-    return write_c(l,
-        "    if (cao_native_call(runtime, \"%s\", %uu, %uu, request, %uu, values + %uu, %uu, %d)) goto done;\n",
-        p->name,c->service,c->method,req,at,n,t>=U8?(int)tag(t):-1);
+    if(!header)return err(l,"missing binding header");
+    return 1;
 }
-static int preamble(Link*l) {
-    if(!write_c(l,"/* Generated by cao-link 0.2.0; direct native library calls. */\n"
-                  "#include <cao-native.h>\n#include <string.h>\n"
-                  "int main(void) {\n"
+static int preamble(Link *l) {
+    if(!write_c(l,"/* Generated from Cao16 source by cao-link 0.3.0. */\n"
+                  "#include <cao-tape.h>\n"))return 0;
+    if(l->nb){
+        if(!write_c(l,"static const cao_tape_binding cao_bindings[] = {\n"))return 0;
+        for(unsigned k=0;k<l->nb;++k){
+            Binding *b=&l->bindings[k];Contract *c=b->method;Package *p=&l->packages[c->owner];
+            if(!write_c(l,"    {\"%s\", %uu, %uu, %uu, {",p->name,c->service,c->method,c->argc))return 0;
+            if(!c->argc&&!write_c(l,"0"))return 0;
+            for(unsigned i=0;i<c->argc;++i)if(!write_c(l,"%uu,",b->widths[i]))return 0;
+            if(!write_c(l,"}, {"))return 0;
+            if(!c->argc&&!write_c(l,"0"))return 0;
+            for(unsigned i=0;i<c->argc;++i)if(!write_c(l,"%d,",b->tags[i]))return 0;
+            if(!write_c(l,"}, %uu, %d},\n",b->result_width,b->result_tag))return 0;
+        }
+        if(!write_c(l,"};\n"))return 0;
+    }
+    if(!write_c(l,"int main(void) {\n"
                   "    cao_native *runtime = cao_native_open();\n"
                   "    if (!runtime) return 1;\n"
-                  "    uint8_t request[%u], values[%u];\n"
-                  "    (void)request; (void)values;\n"
-                  "    int result = 1;\n",(unsigned)CELLS,(unsigned)CELLS))return 0;
+                  "    cao_tape tape;\n"
+                  "    int result = 1;\n"
+                  "    if (cao_tape_open(&tape)) { cao_native_close(runtime); return 1; }\n"))return 0;
     for(unsigned i=0;i<l->np;++i){
         Package *p=&l->packages[i];
         if(!p->imported)continue;
         if(strcmp(p->provider,"-")&&!write_c(l,"    extern const cao_native_provider %s;\n"
-              "    if (cao_native_register(runtime, &%s)) goto done;\n",p->provider,p->provider))return 0;
-        if(!write_c(l,"    if (cao_native_require(runtime, \"%s\", \"%s\")) goto done;\n",
-                    p->name,p->version))return 0;
+                "    if (cao_native_register(runtime, &%s)) goto done;\n",p->provider,p->provider))return 0;
+        if(!write_c(l,"    if (cao_native_require(runtime, \"%s\", \"%s\")) goto done;\n",p->name,p->version))return 0;
     }
     return 1;
 }
-static int compile(Link*l,char *in) {
-    char *w[WORDS],*s;unsigned imported=0;int started=0;
-    while((s=line(&in))){
-        ++l->line;int n=split(s,w);
-        if(n<0)return err(l,"too many fields");
-        if(!n)continue;
-        if(!strcmp(w[0],"import")){
-            if(started)return err(l,"imports must precede executable statements");
-            Package *p=n==3?package(l,w[1]):NULL;
-            if(!p||strcmp(w[2],p->version))return err(l,"import must match a locked package and version");
-            if(p->imported)return err(l,"duplicate import");
-            p->imported=1;++imported;continue;
-        }
-        if(!imported)return err(l,"missing import");
-        if(!started){if(!preamble(l))return 0;started=1;}
-        if(!strcmp(w[0],"call")){
-            if(!call(l,n,w))return 0;
-        }else if(!strcmp(w[0],"emit")){
-            Value b;
-            if(n!=2)return err(l,"usage: emit $result");
-            if(!value(l,w[1],NOTHING,&b))return 0;
-            if(!write_c(l,"    if (cao_native_emit(values + %uu, %uu)) goto done;\n",b.start,b.size))return 0;
-        }else if(!strcmp(w[0],"read")){
-            unsigned q,at;
-            if(n!=3||!num(w[2],CELLS,&q))return err(l,"usage: read name length");
-            if(!add_symbol(l,w[1],BYTES,q,&at))return 0;
-            if(!write_c(l,"    if (cao_native_read(values + %uu, %uu)) goto done;\n",at,q))return 0;
-        }else return err(l,"unknown statement");
+static int write_slice(void *ctx,const char *s,size_t n) {
+    Link *l=ctx;
+    if(n>OUTPUT-l->size)return !err(l,"generated C exceeds output budget");
+    const size_t need=l->size+n+1;
+    if(need>l->cap){
+        size_t next=l->cap?l->cap:1024;
+        while(next<need)next*=2;
+        char *v=realloc(l->code,next);
+        if(!v)return !err(l,"out of memory");
+        l->code=v;l->cap=next;
     }
-    if(!imported)return err(l,"missing import");
-    if(!started&&!preamble(l))return 0;
-    return write_c(l,"    result = 0;\ndone:\n    cao_native_close(runtime);\n    return result;\n}\n");
+    memcpy(l->code+l->size,s,n);l->size+=n;l->code[l->size]=0;
+    return 0;
+}
+static int source_action(int argc,char **argv) {
+    int check=argc>1&&!strcmp(argv[1],"source-check");
+    int bind=argc>1&&!strcmp(argv[1],"bind-header");
+    if(!check&&!bind&&(argc<2||strcmp(argv[1],"source-lock")))return -1;
+    if(argc!=(check?5:3)){
+        fputs("usage: cao-link source-lock SOURCE | cao-link source-check SOURCE LOCK OUTPUT | cao-link bind-header SOURCE.cao\n",stderr);
+        return 2;
+    }
+    Link *l=calloc(1,sizeof *l);
+    if(!l)return 2;
+    size_t n=0,h=0;
+    char *source=readfile_n(l,argv[2],&n,4u*1024u*1024u),*lock=NULL;
+    int rc=1;
+    if(!source)goto done;
+    char sum[65];digest(source,n,sum);
+    if(!check){
+        rc=printf("%s\t1\t%s\n",bind?"CAO-SOURCE-BIND":"CAO-SOURCE-SHA256",sum)<0||fflush(stdout)?2:0;
+        goto done;
+    }
+    if(!(lock=readfile(l,argv[3],&h)))goto done;
+    char *cursor=lock,*p=line(&cursor),*w[WORDS];
+    l->line=1;
+    if(!p||split(p,w)!=3||strcmp(w[0],"CAO-SOURCE-SHA256")||strcmp(w[1],"1")||
+        strcmp(w[2],sum)||*cursor) {err(l,"source lock does not match the bytes to be linked");goto done;}
+    FILE *dest=fopen(argv[4],"wb");
+    if(!dest){err(l,"could not open verified source output");rc=2;goto done;}
+    rc=fwrite(source,1,n,dest)!=n;
+    if(fclose(dest))rc=1;
+    if(rc){err(l,"could not write verified source");rc=2;}
+done:
+    free(source);free(lock);free(l);return rc;
 }
 int main(int argc,char **argv) {
 #ifdef _WIN32
     if(_setmode(_fileno(stdout),_O_BINARY)==-1)return 2;
 #endif
+    if(argc>1&&!strcmp(argv[1],"build"))return cao_link_build(argc,argv);
+    int act=source_action(argc,argv);
+    if(act>=0)return act;
     if(argc==2&&!strcmp(argv[1],"--version"))
-        return puts("cao-link 0.2.0 (native ABI 1)")<0||fflush(stdout)?2:0;
+        return puts("cao-link 0.3.0 (Cao16 native source, ABI 1)")<0||fflush(stdout)?2:0;
     int pin=argc==3&&!strcmp(argv[1],"lock");
-    if(!pin&&(argc<5||!(argc%2)||strcmp(argv[1],"compile")||((argc-3)/2)>PACKAGES)){
-        fputs("usage: cao-link lock ABI | cao-link compile ABI LOCK [ABI LOCK ...] file.caolink\n",stderr);
+    int to=argc>2&&!strcmp(argv[1],"compile-to");
+    int first=to?3:2;
+    int pairs=argc-first-2;
+    if(!pin&&(pairs<2||pairs%2||pairs/2>PACKAGES||(!to&&strcmp(argv[1],"compile")))){
+        fputs("usage: cao-link lock ABI | cao-link compile ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao | cao-link compile-to OUTPUT ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao\n",stderr);
         return 2;
     }
     Link *l=calloc(1,sizeof *l);
     if(!l)return 2;
-    char *input=NULL;
+    char *input=NULL,*bind=NULL;
     size_t n=0;
-    int rc=1,lim=pin?3:argc-1;
-    for(int i=2;i<lim;i+=2){
+    int rc=1,lim=pin?3:argc-2;
+    for(int i=first;i<lim;i+=2){
         char hash[65];
         Package *p=&l->packages[l->np];
         if(!(p->abi=readfile(l,argv[i],&n)))goto done;
@@ -416,10 +393,21 @@ int main(int argc,char **argv) {
         free(lock);
         if(!valid)goto done;
     }
-    if(!(input=readfile(l,argv[argc-1],&n))||!compile(l,input))goto done;
-    rc=fwrite(l->code,1,l->size,stdout)!=l->size||fflush(stdout)?2:0;
+    if(!(input=readfile_n(l,argv[argc-1],&n,4u*1024u*1024u)))goto done;
+    char source_hash[65];digest(input,n,source_hash);
+    size_t bind_size=0;
+    if(!(bind=readfile(l,argv[argc-2],&bind_size))||!bindings(l,bind,source_hash)||!preamble(l))goto done;
+    if(cao_source_codegen(argv[argc-1],(const unsigned char *)input,n,l->nb,write_slice,l))goto done;
+    if(!write_c(l,"    result = 0;\n    goto done;\ndone:\n    cao_tape_close(&tape);\n    cao_native_close(runtime);\n    return result;\n}\n"))goto done;
+    FILE *dest=to?fopen(argv[2],"wb"):stdout;
+    if(!dest){fputs("cao-link: cannot open output\n",stderr);rc=2;goto done;}
+    rc=fwrite(l->code,1,l->size,dest)!=l->size;
+    if(to){if(fclose(dest))rc=1;}
+    else if(fflush(dest))rc=1;
+    if(rc){fputs("cao-link: cannot write output\n",stderr);rc=2;}
+
 done:
-    free(input);
+    free(input);free(bind);
     for(unsigned i=0;i<PACKAGES;++i)free(l->packages[i].abi);
     free(l->code);free(l);return rc;
 }

@@ -1,7 +1,0 @@
-# Parallel map of one u32, applying add 3 to input 1.
-# Only method payloads are literal bytes, not wire headers or frames.
-import cao-unified 0.3.0
-call parallel.batch hex:0001010001000000010000000300000001000000 -> mapped:9
-# The result record holds worker count (1 byte), element count (4), then u32 results.
-call pipe.invert $mapped:5:1 -> inverted
-emit $inverted

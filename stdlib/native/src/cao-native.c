@@ -145,49 +145,76 @@ int cao_native_require(cao_native *s, const char *pkg, const char *version) {
     return 0;
 }
 
-int cao_native_call(cao_native *s, const char *pkg, uint16_t service,
-                    uint16_t method, const uint8_t *req, size_t n,
-                    uint8_t *out, size_t expected_n, int expected_tag) {
-    if (!s || !package_ok(pkg)) return diag("invalid native call target");
-    if (!service || !method || (!req && n) || (!out && expected_n) ||
+static int native_call(cao_native *s, const char *pkg, uint16_t service,
+                       uint16_t method, const uint8_t *req, size_t n,
+                       uint8_t *out, size_t expected_n, int expected_tag,
+                       uint16_t *status, int log) {
+    if (!status || !s || !package_ok(pkg))
+        return log ? diag("invalid native call target") : 1;
+    *status = 0;
+    if ((!req && n) || (!out && expected_n) ||
         n > CAO_NATIVE_MAX_PAYLOAD || expected_tag < -1 || expected_tag > 255 ||
         expected_n > CAO_NATIVE_MAX_PAYLOAD - (size_t)(expected_tag >= 0))
-        return route_diag(pkg, service, method, "invalid native call arguments");
+        return log ? route_diag(pkg, service, method, "invalid native call arguments") : 1;
     const cao_native_provider *p = find(s, pkg);
-    if (!p) return route_diag(pkg, service, method, "provider is not registered");
-    if (service < p->first_service || service > p->last_service)
-        return route_diag(pkg, service, method, "service does not belong to this provider");
+    if (!p || !service || !method || service < p->first_service || service > p->last_service) {
+        *status = CAO_NATIVE_STATUS_ROUTE;
+        if (log)
+            route_diag(pkg, service, method, !p ? "provider is not registered" :
+                       !service || !method ? "invalid service or method" :
+                       "service does not belong to this provider");
+        return 0;
+    }
 
     uint8_t *result = NULL;
     size_t size = 0;
-    uint16_t status = 0;
+    uint16_t provider_status = 0;
     const size_t offset = (size_t)(expected_tag >= 0);
-    const int result_code = p->invoke(p->ctx, service, method, req, n,
-                                      &result, &size, &status);
-    int rc = 0;
-    if (result_code) {
-        fprintf(stderr, "cao-native: %s service %u method %u: backend error %d\n",
-                pkg, (unsigned)service, (unsigned)method, result_code);
-        rc = 1;
-    } else if (status) {
-        fprintf(stderr, "cao-native: %s service %u method %u: library status %u\n",
-                pkg, (unsigned)service, (unsigned)method, (unsigned)status);
-        rc = 1;
+    const int backend = p->invoke(p->ctx, service, method, req, n,
+                                  &result, &size, &provider_status);
+    if (backend) {
+        *status = CAO_NATIVE_STATUS_BACKEND;
+        if (log)
+            fprintf(stderr, "cao-native: %s service %u method %u: backend error %d\n",
+                    pkg, (unsigned)service, (unsigned)method, backend);
+    } else if (provider_status) {
+        *status = provider_status;
+        if (log)
+            fprintf(stderr, "cao-native: %s service %u method %u: library status %u\n",
+                    pkg, (unsigned)service, (unsigned)method, (unsigned)provider_status);
     } else if (size != expected_n + offset || (size && !result)) {
-        fprintf(stderr, "cao-native: %s service %u method %u: expected %zu response bytes, got %zu%s\n",
-                pkg, (unsigned)service, (unsigned)method, expected_n + offset,
-                size, size && !result ? " (missing buffer)" : "");
-        rc = 1;
+        *status = CAO_NATIVE_STATUS_LAYOUT;
+        if (log)
+            fprintf(stderr, "cao-native: %s service %u method %u: expected %zu response bytes, got %zu%s\n",
+                    pkg, (unsigned)service, (unsigned)method, expected_n + offset,
+                    size, size && !result ? " (missing buffer)" : "");
     } else if (offset && result[0] != (uint8_t)expected_tag) {
-        fprintf(stderr, "cao-native: %s service %u method %u: expected result tag %d, got %u\n",
-                pkg, (unsigned)service, (unsigned)method, expected_tag,
-                (unsigned)result[0]);
-        rc = 1;
+        *status = CAO_NATIVE_STATUS_LAYOUT;
+        if (log)
+            fprintf(stderr, "cao-native: %s service %u method %u: expected result tag %d, got %u\n",
+                    pkg, (unsigned)service, (unsigned)method, expected_tag,
+                    (unsigned)result[0]);
     } else if (expected_n) {
         memmove(out, result + offset, expected_n);
     }
     if (result) p->release(p->ctx, result);
-    return rc;
+    return 0;
+}
+
+int cao_native_try_call(cao_native *s, const char *pkg, uint16_t service,
+                        uint16_t method, const uint8_t *req, size_t n,
+                        uint8_t *out, size_t expected_n, int expected_tag,
+                        uint16_t *status) {
+    return native_call(s, pkg, service, method, req, n, out, expected_n,
+                       expected_tag, status, 0);
+}
+
+int cao_native_call(cao_native *s, const char *pkg, uint16_t service,
+                    uint16_t method, const uint8_t *req, size_t n,
+                    uint8_t *out, size_t expected_n, int expected_tag) {
+    uint16_t status = 0;
+    return native_call(s, pkg, service, method, req, n, out, expected_n,
+                       expected_tag, &status, 1) || status != 0;
 }
 
 int cao_native_read(uint8_t *p, size_t n) {
