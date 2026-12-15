@@ -1,0 +1,6 @@
+CAO-DEPS-LOCK	1
+workspace	3d83355933a4f586feeb4d15c932e6c35c9c1657bccda927f152071fe3d40489
+package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
+use	cao-core	2.0.0	fragment	value-rabs-input	cb8b30598e14a9f682a9dc273dc56acc413431554e6b1c56e3f24d9669c560db
+use	cao-core	2.0.0	fragment	real-rabs	8896fcb1df0429584adf5e3c4d8bcb4cb14716dca3230eb0d57a18ff52d7bf11
+use	cao-core	2.0.0	fragment	value-rabs-output	7d06a08a6b523954287638ee53effdd1cc26fdb288feceac91acefa94c082231

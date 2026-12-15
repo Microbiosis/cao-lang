@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/fdiv-input.cao	beb493bab282743bea570f3d70fb5d8e7ffe49c77211873481b640ee1de0f095
-local	stdlib/float/fragments/fdiv.cao	aa9371efa50ad09445afc13923eab11fa0c44c32ef77b7b8bb2568cc405466b4
-local	stdlib/value/adapters/fdiv-output.cao	7d06a08a6b523954287638ee53effdd1cc26fdb288feceac91acefa94c082231

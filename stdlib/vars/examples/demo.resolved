@@ -1,0 +1,20 @@
+CAO-DEPS-LOCK	1
+workspace	6f98c3cf88a7bc90725e2ddd5658c33679e8c89ffbc058ee8da6246395c8c9e6
+package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
+package	cao-vars	0.1.0	d8d6c3775ba6f5b60f830c635e3c14f5644123711b066a56d6f13890007cd2c7	-
+use	cao-vars	0.1.0	fragment	var-reset	9ae8e2973d67d371943fe13dc26654ab30d01a01bf2107139867c312f7e803e3
+use	cao-vars	0.1.0	example	x1000	11e0bd7165c1ede4f9bbe34079dee1e82b57b3b9bc9243bd8e79e51bf5008748
+use	cao-vars	0.1.0	fragment	var-set	198b74be51db5454be676d700d34fccd02cdcad8ea2cbc04825a9fff9d4f30a2
+use	cao-vars	0.1.0	example	y30	3ee1a9833316b7e0b3bc3364224e4789b5181aa2fd0d265ecb4ff24b1f743ca2
+use	cao-vars	0.1.0	fragment	var-set	198b74be51db5454be676d700d34fccd02cdcad8ea2cbc04825a9fff9d4f30a2
+use	cao-vars	0.1.0	example	getx	e0eb4ceac16ff6f26a165c567b4ca42de6279f32b6597bc0e436650a4903983f
+use	cao-vars	0.1.0	fragment	var-get	358c97a1a9f31afad9a5e8d5819cf56a64ab92e7e55b0e052bb91e0a8a938038
+use	cao-vars	0.1.0	example	save-x-get-y	657be215a0f0c9ba7e68c31ba52f72e727d10981023f0212bc335d737deff609
+use	cao-vars	0.1.0	fragment	var-get	358c97a1a9f31afad9a5e8d5819cf56a64ab92e7e55b0e052bb91e0a8a938038
+use	cao-vars	0.1.0	example	math-args	b5478993ba3e5c9ef32001ad4c39d98858f2d2b65d731625489a0c3d22d3e9a7
+use	cao-core	2.0.0	fragment	math-add16	c42bd98a565ba1345b4116c0ce3e61d6b59a4a42cdf6f3afb02775853503788c
+use	cao-vars	0.1.0	example	slot-z	5f9d73cde4ccce623e98a58ef161f24de6e6e2642408384d6c8fe47332aeaffd
+use	cao-vars	0.1.0	fragment	var-set	198b74be51db5454be676d700d34fccd02cdcad8ea2cbc04825a9fff9d4f30a2
+use	cao-vars	0.1.0	example	clear-registers	99a00f04602d75646ab8dda89212c4122287fc41a655a08bcf88bb840a2ccfcd
+use	cao-vars	0.1.0	fragment	var-get	358c97a1a9f31afad9a5e8d5819cf56a64ab92e7e55b0e052bb91e0a8a938038
+use	cao-vars	0.1.0	example	print-u16	f4612d83972315c24f2c0bb0c27e7c986eca75abd47f5973a5a8777177304cf2

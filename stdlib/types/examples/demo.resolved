@@ -1,0 +1,6 @@
+CAO-DEPS-LOCK	1
+workspace	9a4d1e4f4831dd7eec28e11f0a9b1f9ae5a1fd8a4c4b8523d6050633801188cf
+package	cao-types	0.1.0	09ecaa77468c25ca3bed5c8b76b85fe2e9df9ee8c85f1b17a529ecd7ed58f380	-
+use	cao-types	0.1.0	example	demo-in	e3558775cfd7101434d7aacfcbc7a739ee9fb314e2697330709e4772af3a4d31
+use	cao-types	0.1.0	fragment	type-cast	b5761f95bb3bfdaee652c16ee0af6fd851b9bd5edd22da8026689fa4b758eda7
+use	cao-types	0.1.0	example	demo-out	2bda4deaa2a2600190982eb24536533d67b23773b4e664837867ac84b2e7de1e

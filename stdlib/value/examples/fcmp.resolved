@@ -1,0 +1,6 @@
+CAO-DEPS-LOCK	1
+workspace	bf524ad7663365e503b1a69f70f0d2dc0103de7274dea6a596e82e8459b9fc9e
+package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
+use	cao-core	2.0.0	fragment	value-fcmp-input	beb493bab282743bea570f3d70fb5d8e7ffe49c77211873481b640ee1de0f095
+use	cao-core	2.0.0	fragment	float-fcmp	b047c90beeb19d4fa62d4ddfb17faf902985e4865e42164fcd9d0eafa49ef99d
+use	cao-core	2.0.0	fragment	value-fcmp-output	4f448e03d7bbf37a6e4013cf5ecb4492d35717eb5275f8c8c2fdae72e871b33a

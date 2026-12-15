@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-float	0.1.0	4281893ffca8d882b98167625bbee4a9f1f43d9f68e5492b7b83e65e83786144
-use	cao-float	0.1.0	example	demo-prefix	9c42bdd927bc954b26a1a50f45b293319954a152c0f2374249e336593aad7387
-use	cao-float	0.1.0	fragment	fdiv	aa9371efa50ad09445afc13923eab11fa0c44c32ef77b7b8bb2568cc405466b4
-use	cao-float	0.1.0	example	demo-suffix	c5b444bf7bbe1f5f9d7ecea1296ac0b6dbd191828f30c3b1cfc46769c63761cc

@@ -1,0 +1,4 @@
+CAO-WORKSPACE	1
+require	cao-examples	2.0.0
+use	cao-examples	fragment	stage-1
+use	cao-examples	fragment	stage-2

@@ -1,14 +1,9 @@
 CAO-DEPS-LOCK	1
-workspace	327693133b7bcdc93d7c6a17d57d6cd6bd537b2e6d3300b62c7603fb1bc36a2a
-package	cao-compute	0.1.0	811849ec14fde4688de0006f9dd685861d25edc386077173a7f02198f9f110b2	318bade53bbcc3b2c87ef4003776d8a9c0bd0d1ed4078079120f820e67630494
-package	cao-float	0.1.0	4281893ffca8d882b98167625bbee4a9f1f43d9f68e5492b7b83e65e83786144	-
-package	cao-math	0.1.0	7cd593c6d2b78a15ceb31a145d158478108efc26fae30342ecaa58e5492c2624	-
-package	cao-matrix	0.1.0	b9c265dda1ab2c449d85e1dd9e19b0b277e2ded6a78095f751350b6e60c5df0b	-
-package	cao-real	0.1.0	3c6f5b35e709c46b31ce4ab6cdbbd736e9b14d3795e39108fa54695f5f5c7ca6	-
-package	cao-signed	0.1.0	b63a7304bdc881e2a9c9f4a9496d77faec6f7f7009c41bd46c2bc32826db8674	-
-package	cao-vector	0.1.0	04cb42c1cd67634258b824b8cb33cf0c9d0ed38fbcc508d762f7380956ae478c	-
-use	cao-matrix	0.1.0	example	wire-input	b385b338c7ae5ef2ade58be50aebd1953c121d8b55ea8381a57b6ebcbe05168a
-use	cao-matrix	0.1.0	fragment	matmul-u8	7017c69548573dffae060cbba0d0a70777836843d13cc045d478cabecf509d15
+workspace	4cc724047033f0ffdec3bfd84952c05a930edaed061f5ea52e60105ed1b9ca3b
+package	cao-compute	0.1.0	811849ec14fde4688de0006f9dd685861d25edc386077173a7f02198f9f110b2	7be0931bf3ee86c0f6665c0a21c84721f9d0439d1ccbf2fa93c213ead7881c77
+package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
+use	cao-core	2.0.0	fragment	matrix-example-wire-input	b385b338c7ae5ef2ade58be50aebd1953c121d8b55ea8381a57b6ebcbe05168a
+use	cao-core	2.0.0	fragment	matrix-matmul-u8	7017c69548573dffae060cbba0d0a70777836843d13cc045d478cabecf509d15
 use	cao-compute	0.1.0	fragment	row-adapt	fb02b97f4b211d7fc17f5ab73d44e4b67763dbfb1be62c7fffa3e13cc82cc44f
-use	cao-vector	0.1.0	fragment	vdot	37594c9bc32c7937b926efe7234ab7be0159ea748b4a5d5ccac9c63855dff9fa
+use	cao-core	2.0.0	fragment	vector-vdot	37594c9bc32c7937b926efe7234ab7be0159ea748b4a5d5ccac9c63855dff9fa
 use	cao-compute	0.1.0	fragment	row-out	648e4ad8acdaa3c76fb830717f715b70d6abfbb7a24770b4d5c496a51a83a1f1

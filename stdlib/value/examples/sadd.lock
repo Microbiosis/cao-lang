@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/sadd-input.cao	0ad71d442f07c1d5b9c6337182f56a53989bb4cfe786075bc4f972a2901c8eb2
-local	stdlib/signed/fragments/sadd.cao	7704d9e4e1b2dc94a3ba297410498b357d273bc009510066cdaa86516cb4b87b
-local	stdlib/value/adapters/sadd-output.cao	f83efd6f4e3d3f91b7115f8d719733af4b03781d077acb0c7fdd7d27f1eb9156

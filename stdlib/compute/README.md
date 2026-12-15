@@ -6,12 +6,12 @@
 
 | 用途 | 库 | 输入与范围 |
 |---|---|---|
-| 无符号整数 | [cao-math](../math/README.md) | u16；加减乘除、比较、GCD、整数根 |
-| 负数与有符号整数 | [cao-signed](../signed/README.md) | i16；商向零截断，检查溢出和除零 |
-| 任意位数整数 | [cao-big](../big/README.md) | 十进制文本；任意位数非负输入，可输出负差值；加减比较 |
-| 浮点 | [cao-float](../float/README.md) | 有限 Cao-F16；自定义格式，不是 IEEE 半精度 |
-| 实数运算 | [cao-real](../real/README.md) | 同一 Cao-F16 表示；平方根、取整、取符号和近似常量 |
-| 矩阵与向量 | [cao-matrix](../matrix/README.md)、[cao-vector](../vector/README.md) | 输入 u8；矩阵维度与常用向量长度 1～8 |
+| 无符号整数 | [cao-math](../value/README.md) | u16；加减乘除、比较、GCD、整数根 |
+| 负数与有符号整数 | [cao-signed](../value/README.md) | i16；商向零截断，检查溢出和除零 |
+| 任意位数整数 | [cao-big](../value/README.md) | 十进制文本；任意位数非负输入，可输出负差值；加减比较 |
+| 浮点 | [cao-float](../value/README.md) | 有限 Cao-F16；自定义格式，不是 IEEE 半精度 |
+| 实数运算 | [cao-real](../value/README.md) | 同一 Cao-F16 表示；平方根、取整、取符号和近似常量 |
+| 矩阵与向量 | [cao-matrix](../value/README.md)、[cao-vector](../value/README.md) | 输入 u8；矩阵维度与常用向量长度 1～8 |
 
 配合 [变量库](../vars/README.md)、[函数分派](../fn/README.md) 和 [运行时类型](../types/README.md) 可组合程序。这三个不是每个数学命令的运行时依赖。
 
@@ -36,7 +36,7 @@ Linux ARM64、RISC-V 64 换对应目录。Windows PowerShell 用 cmd 保留数�
 从仓库根目录运行：
 
     ./linux-x64/caolib verify stdlib/compute
-    ./linux-x64/caolib build stdlib/compute . stdlib/compute/examples/row-dot.lock row-dot.cao
+用 caolib deps-build . stdlib/compute/examples/row-dot.workspace stdlib/compute/examples/row-dot.resolved rebuilt.cao 重建。
     ./linux-x64/cao row-dot.cao row-dot
 
 可换用 gcd-i16.lock 或 root-square.lock；输出名须是新文件。预编译程序可独立运行，不依赖 Python、脚本、库管理器或编译器。

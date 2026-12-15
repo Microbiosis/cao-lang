@@ -1,4 +1,0 @@
-CAO-RECIPE	1
-local	stdlib/value/adapters/matmul-input.cao
-local	stdlib/matrix/fragments/matmul-u8.cao
-local	stdlib/value/adapters/matmul-output.cao

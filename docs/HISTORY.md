@@ -1,5 +1,7 @@
 # 草语言项目演进
 
+涉及旧方言或旧引导的内容仅为历史；旧文件见 [迁移前快照](https://github.com/Microbiosis/cao-lang/tree/1f42dccf68d9eb8385724f804d998383bc563261)，不属于本候选。
+
 这份记录按实现顺序整理，早期实现是历史节点，不是当前编译器的依赖。
 
 | 阶段 | 做成了什么 | 当时的边界 |
@@ -23,4 +25,4 @@
 
 原来的 **TypeScript 微内核** 是草语言最初的宿主；现在仓库中的 **独立草语言编译器** 自己完成前端、中端和机器码后端。这里的全链路自举指后者，不表示 TypeScript 微内核、Go 风格前端或 calc 也被这份源码自举。
 
-见 [原版指令](LANGUAGE.md)、[扩展方言](../stdlib/dialect/CAOX16.md) 与 [实跑和自举记录](../verification/)。
+见 [原版指令](LANGUAGE.md)、[扩展方言](https://github.com/Microbiosis/cao-lang/tree/1f42dccf68d9eb8385724f804d998383bc563261) 与 [实跑和自举记录](../verification/)。

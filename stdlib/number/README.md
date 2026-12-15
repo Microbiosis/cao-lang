@@ -1,4 +1,4 @@
-# caonum 0.1.0：统一数值接口
+# caonum 2.0：统一数值接口
 
 [纯草语言数值并集与全集](../value/README.md)：直接编译运行的统一二进制数值库。
 
@@ -12,7 +12,7 @@
     ./linux-x64/caonum dot 'u8vec:[1,2,3]' 'u8vec:[4,5,6]'
     ./linux-x64/caonum json stdlib/number/examples/matrix.json
 
-Linux ARM64、RISC-V 64 换对应目录；Windows x64 用 .\win64\caonum.exe。也可先指定 --root，指向可信仓库的根目录。无需 Zig、Python 或脚本；需保留 stdlib 下的原生工具布局。本版已把需要的无符号工具放入 stdlib/math/bin，保留先前的 ZIP 供旧版使用。
+Linux ARM64、RISC-V 64 换对应目录；Windows x64 用 win64 下的 caonum.exe。也可指定 --root。所有运算由当前的 stdlib/value/bin 执行；不调用旧版独立数值库。运行不需要 Zig、Python 或脚本。
 
 ## 请求和响应
 
@@ -49,4 +49,4 @@ Linux ARM64、RISC-V 64 换对应目录；Windows x64 用 .\win64\caonum.exe。�
 
 依据类型与操作从可信的库目录调用固定工具，不执行请求指定的任意命令。这个外部接口不替代草语言内部 ABI。
 
-[验收记录](../../verification/caonum-0.1.0.txt) · [数学与计算库](../compute/README.md)
+[验收记录](../../verification/clean-2.0.txt) · [数学与计算库](../compute/README.md)

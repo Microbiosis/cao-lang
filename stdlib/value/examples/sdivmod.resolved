@@ -1,0 +1,6 @@
+CAO-DEPS-LOCK	1
+workspace	412951979632291b58f5785ede8a447ce8a1f2937a8e63ac8a3a9b1dad3cecf8
+package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
+use	cao-core	2.0.0	fragment	value-sdivmod-input	0ad71d442f07c1d5b9c6337182f56a53989bb4cfe786075bc4f972a2901c8eb2
+use	cao-core	2.0.0	fragment	signed-sdivmod	aef71c0b856528751cf6cb6efa616ddbb84e13791af88d5317e9db9a262ffd92
+use	cao-core	2.0.0	fragment	value-sdivmod-output	84e18203a4e255698c93ab1fe6debe97de8cf2954ca14da523296b147b15b2de

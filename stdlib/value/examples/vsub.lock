@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/vsub-input.cao	cf2c2da5d0345c26a06813f8e1d6b5848ba76857f88334c7750c795235057244
-local	stdlib/vector/fragments/vsub.cao	e7b111309594c37ca2829257bbdede1098c0364990cb0546bfcf4cadc68af873
-local	stdlib/value/adapters/vsub-output.cao	6e2bc0e36e7c3eafd4009acceec698d3c8bbc8a5a48cda8c11a98534467e124a

@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/sneg-input.cao	ca5af1db73f6a1c3ce8bb470833e975c3e1f081aa6067deee750c577eca60eac
-local	stdlib/signed/fragments/sneg.cao	fc2897b2bacca3aac141a18b5a03a7b2965bd9dada55a8bc7f3ecbf490976b18
-local	stdlib/value/adapters/sneg-output.cao	f83efd6f4e3d3f91b7115f8d719733af4b03781d077acb0c7fdd7d27f1eb9156

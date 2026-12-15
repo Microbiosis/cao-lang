@@ -1,4 +1,0 @@
-CAO-RECIPE	1
-local	stdlib/value/adapters/sabs-input.cao
-local	stdlib/signed/fragments/sabs.cao
-local	stdlib/value/adapters/sabs-output.cao

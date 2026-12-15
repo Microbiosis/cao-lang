@@ -1,4 +1,0 @@
-CAO-RECIPE	1
-local	stdlib/value/adapters/fsub-input.cao
-local	stdlib/float/fragments/fsub.cao
-local	stdlib/value/adapters/fsub-output.cao

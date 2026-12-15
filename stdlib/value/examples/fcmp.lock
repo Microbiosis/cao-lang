@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/fcmp-input.cao	beb493bab282743bea570f3d70fb5d8e7ffe49c77211873481b640ee1de0f095
-local	stdlib/float/fragments/fcmp.cao	b047c90beeb19d4fa62d4ddfb17faf902985e4865e42164fcd9d0eafa49ef99d
-local	stdlib/value/adapters/fcmp-output.cao	4f448e03d7bbf37a6e4013cf5ecb4492d35717eb5275f8c8c2fdae72e871b33a

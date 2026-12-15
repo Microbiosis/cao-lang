@@ -1,0 +1,5 @@
+CAO-WORKSPACE	1
+require	cao-core	2.0.0
+use	cao-core	fragment	value-rneg-input
+use	cao-core	fragment	real-rneg
+use	cao-core	fragment	value-rneg-output

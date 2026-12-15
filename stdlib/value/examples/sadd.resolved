@@ -1,0 +1,6 @@
+CAO-DEPS-LOCK	1
+workspace	b77ec6c25003ce66fcceae4695892d3b3e89edd49375a73a5d1bbe1590d2dd9c
+package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
+use	cao-core	2.0.0	fragment	value-sadd-input	0ad71d442f07c1d5b9c6337182f56a53989bb4cfe786075bc4f972a2901c8eb2
+use	cao-core	2.0.0	fragment	signed-sadd	7704d9e4e1b2dc94a3ba297410498b357d273bc009510066cdaa86516cb4b87b
+use	cao-core	2.0.0	fragment	value-sadd-output	f83efd6f4e3d3f91b7115f8d719733af4b03781d077acb0c7fdd7d27f1eb9156

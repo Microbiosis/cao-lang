@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-real	0.1.0	3c6f5b35e709c46b31ce4ab6cdbbd736e9b14d3795e39108fa54695f5f5c7ca6
-use	cao-real	0.1.0	example	root-input	c8882bab9b2589137e2a6ed8b352cdc558f5abe377a3cf24605cc94e6679e750
-use	cao-real	0.1.0	fragment	rsqrt	96b7baab54a7a78b6b7b2b9f9a9c5dac00fb88086cc9125ee6f762413cf6f7db
-use	cao-real	0.1.0	example	root-output	9e270a2033529906296cd5831c4bd2cecbe91214d2184daafa6cb2f391048782

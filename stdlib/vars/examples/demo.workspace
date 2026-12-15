@@ -1,0 +1,19 @@
+CAO-WORKSPACE	1
+require	cao-core	2.0.0
+require	cao-vars	0.1.0
+use	cao-vars	fragment	var-reset
+use	cao-vars	example	x1000
+use	cao-vars	fragment	var-set
+use	cao-vars	example	y30
+use	cao-vars	fragment	var-set
+use	cao-vars	example	getx
+use	cao-vars	fragment	var-get
+use	cao-vars	example	save-x-get-y
+use	cao-vars	fragment	var-get
+use	cao-vars	example	math-args
+use	cao-core	fragment	math-add16
+use	cao-vars	example	slot-z
+use	cao-vars	fragment	var-set
+use	cao-vars	example	clear-registers
+use	cao-vars	fragment	var-get
+use	cao-vars	example	print-u16

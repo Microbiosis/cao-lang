@@ -1,0 +1,5 @@
+CAO-WORKSPACE	1
+require	cao-core	2.0.0
+use	cao-core	fragment	value-udivmod-input
+use	cao-core	fragment	math-divmod16
+use	cao-core	fragment	value-udivmod-output

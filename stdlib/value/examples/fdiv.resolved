@@ -1,0 +1,6 @@
+CAO-DEPS-LOCK	1
+workspace	99755f9935fff436538f45cd45af460fabb9fdd09d99968a82dccfb36041e802
+package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
+use	cao-core	2.0.0	fragment	value-fdiv-input	beb493bab282743bea570f3d70fb5d8e7ffe49c77211873481b640ee1de0f095
+use	cao-core	2.0.0	fragment	float-fdiv	aa9371efa50ad09445afc13923eab11fa0c44c32ef77b7b8bb2568cc405466b4
+use	cao-core	2.0.0	fragment	value-fdiv-output	7d06a08a6b523954287638ee53effdd1cc26fdb288feceac91acefa94c082231

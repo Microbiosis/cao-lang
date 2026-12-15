@@ -1,0 +1,5 @@
+CAO-WORKSPACE	1
+require	cao-core	2.0.0
+use	cao-core	fragment	value-smul-input
+use	cao-core	fragment	signed-smul
+use	cao-core	fragment	value-smul-output

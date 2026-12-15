@@ -1,4 +1,0 @@
-CAO-RECIPE	1
-local	stdlib/value/adapters/rsqrt-input.cao
-local	stdlib/real/fragments/rsqrt.cao
-local	stdlib/value/adapters/rsqrt-output.cao

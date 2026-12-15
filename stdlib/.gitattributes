@@ -1,7 +1,4 @@
 *.cao -text
 *.package text eol=lf
 *.index text eol=lf
-*.recipe text eol=lf
-*.lock text eol=lf
 
-*.caox -text

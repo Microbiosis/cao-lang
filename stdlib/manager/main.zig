@@ -15,16 +15,14 @@ const source_limit = 256 * 1024;
 pub const output_limit = 4 * 1024 * 1024;
 const row_limit = 128;
 const usage =
-    \\caolib 0.9.0 - offline Cao library manager
+    \\caolib 2.0.0 - offline Cao library manager
     \\  caolib list   <library-dir>
     \\  caolib verify <library-dir>
     \\  caolib pack   <library-dir> <index> <new-manifest>
     \\  caolib install <library-dir> <new-library-dir>
-    \\  caolib lock   <library-dir> <project-dir> <recipe> <new-lock>
-    \\  caolib build  <library-dir> <project-dir> <lock>   <new-output.cao>
-    \\  caolib expand  <input.cao|input.caox> <new-output.cao>
-    \\  caolib compact <input.cao|input.caox> <new-output.cao>
-    \\  caolib format <input.cao|input.caox> <new-output.cao>
+    \\  caolib expand  <input.cao> <new-output.cao>
+    \\  caolib compact <input.cao> <new-output.cao>
+    \\  caolib format <input.cao> <new-output.cao>
     \\  caolib deps-tree   <registry-dir> <workspace>
     \\  caolib deps-lock   <registry-dir> <workspace> <new-lock>
     \\  caolib deps-check  <registry-dir> <workspace> <lock>
@@ -66,17 +64,6 @@ pub fn ident(s: Bytes) bool {
     if (s.len == 0 or s.len > 64 or !std.ascii.isLower(s[0])) return false;
     for (s) |ch| {
         if (!std.ascii.isLower(ch) and !std.ascii.isDigit(ch) and ch != '-') return false;
-    }
-    return true;
-}
-fn localName(s: Bytes) bool {
-    if (s.len > 192 or !std.mem.endsWith(u8, s, ".cao")) return false;
-    var parts = std.mem.splitScalar(u8, s[0 .. s.len - 4], '/');
-    while (parts.next()) |p| {
-        if (!ident(p)) return false;
-        // Avoid Windows device paths, including NUL.cao and COM1.cao.
-        if (eq(p, "con") or eq(p, "prn") or eq(p, "aux") or eq(p, "nul") or
-            (p.len == 4 and (eq(p[0..3], "com") or eq(p[0..3], "lpt")) and std.ascii.isDigit(p[3]))) return false;
     }
     return true;
 }
@@ -256,53 +243,6 @@ pub fn install(c: *Context, root: Bytes, dest: Bytes) !void {
     }
     try cwd.renamePreserve(tmp, cwd, dest, c.io);
 }
-fn compose(c: *Context, root: Bytes, project: Bytes, spec: Bytes, dest: Bytes, comptime is_lock: bool) !void {
-    const pkg = try package(c, root);
-    var lines = try records(try c.read(spec, manifest_limit), if (is_lock) "CAO-RECIPE\t1" else "CAO-LOCK\t1");
-    var result: std.ArrayList(u8) = .empty;
-    const pkg_hash = hash(pkg.raw);
-    if (is_lock) {
-        try result.appendSlice(c.a, try fmt(c.a, "CAO-LOCK\t1\npackage\t{s}\t{s}\t{s}\n", .{ pkg.name, pkg.version, &pkg_hash }));
-    } else {
-        const row = try columns(4, lines.next() orelse return error.BadPackage);
-        if (!eq(row[0], "package") or !eq(row[1], pkg.name) or !eq(row[2], pkg.version)) return error.LockedPackageMismatch;
-        if (!eq(row[3], &pkg_hash)) return error.LockedManifestMismatch;
-    }
-    var count: usize = 0;
-    while (lines.next()) |line| {
-        c.where = spec;
-        count += 1;
-        if (count > row_limit) return error.TooManyRows;
-        const src: Bytes = if (std.mem.startsWith(u8, line, "local\t")) blk: {
-            const row = try columns(if (is_lock) 2 else 3, line);
-            if (!localName(row[1])) return error.BadLocalName;
-            const path = try std.fs.path.join(c.a, &.{ project, row[1] });
-            const bytes = try load(c, path, if (is_lock) null else row[2]);
-            if (is_lock) {
-                const checksum = hash(bytes);
-                try result.appendSlice(c.a, try fmt(c.a, "local\t{s}\t{s}\n", .{ row[1], &checksum }));
-            }
-            break :blk bytes;
-        } else if (std.mem.startsWith(u8, line, "use\t")) blk: {
-            const row = try columns(if (is_lock) 3 else 6, line);
-            if (!is_lock and (!eq(row[1], pkg.name) or !eq(row[2], pkg.version))) return error.LockedPackageMismatch;
-            const kind = std.meta.stringToEnum(Kind, row[if (is_lock) 1 else 3]) orelse return error.UnknownKind;
-            const e = find(pkg, kind, row[if (is_lock) 2 else 4]) orelse return error.MissingEntry;
-            if (!is_lock and !eq(row[5], e.hash)) return error.LockedHashMismatch;
-            const bytes = try load(c, try entryPath(c.*, root, e), e.hash);
-            if (is_lock) try result.appendSlice(c.a, try fmt(c.a, "use\t{s}\t{s}\t{s}\t{s}\t{s}\n", .{ pkg.name, pkg.version, @tagName(kind), e.name, e.hash }));
-            break :blk bytes;
-        } else return error.BadRecord;
-        if (!is_lock) {
-            if (result.items.len + src.len > output_limit) return error.OutputTooLarge;
-            try result.appendSlice(c.a, src);
-        }
-    }
-    if (count == 0) return error.EmptyPlan;
-    if (is_lock and result.items.len > manifest_limit) return error.ManifestTooLarge;
-    if (!is_lock and !std.mem.endsWith(u8, dest, ".cao")) return error.OutputMustBeCao;
-    try c.save(dest, result.items);
-}
 fn lower(comptime raw: Bytes) Bytes {
     comptime {
         @setEvalBranchQuota(10000);
@@ -348,7 +288,7 @@ const extensions = [_]Extension{
 
 fn expandedSource(c: *Context, input: Bytes) !Bytes {
     c.where = input;
-    if (!std.mem.endsWith(u8, input, ".cao") and !std.mem.endsWith(u8, input, ".caox")) return error.ExpectedCaoSource;
+    if (!std.mem.endsWith(u8, input, ".cao")) return error.ExpectedCaoSource;
     const src = try c.read(input, output_limit);
     var result: std.ArrayList(u8) = .empty;
     var i: usize = 0;
@@ -457,7 +397,7 @@ fn outFormat(c: *Context, out: *std.ArrayList(u8), chars: Bytes) !void {
 
 fn formatSource(c: *Context, input: Bytes, dest: Bytes) !void {
     c.where = input;
-    if (!std.mem.endsWith(u8, input, ".cao") and !std.mem.endsWith(u8, input, ".caox")) return error.ExpectedCaoSource;
+    if (!std.mem.endsWith(u8, input, ".cao")) return error.ExpectedCaoSource;
     const src = try c.read(input, output_limit);
     try validate(src);
     var out: std.ArrayList(u8) = .empty;
@@ -502,7 +442,7 @@ fn formatSource(c: *Context, input: Bytes, dest: Bytes) !void {
 
 fn run(c: *Context, args: []const [:0]const u8) !void {
     if (args.len == 2 and (eq(args[1], "--help") or eq(args[1], "-h"))) return c.print(usage);
-    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 0.9.0\n");
+    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 2.0.0\n");
     if (args.len == 3 and (eq(args[1], "list") or eq(args[1], "verify"))) {
         const pkg = try package(c, args[2]);
         if (eq(args[1], "list")) {
@@ -520,8 +460,6 @@ fn run(c: *Context, args: []const [:0]const u8) !void {
     if (args.len == 4 and eq(args[1], "compact")) return convert(c, args[2], args[3], true);
     if (args.len == 5 and eq(args[1], "pack")) return pack(c, args[2], args[3], args[4]);
     if (args.len == 4 and eq(args[1], "install")) return install(c, args[2], args[3]);
-    if (args.len == 6 and eq(args[1], "lock")) return compose(c, args[2], args[3], args[4], args[5], true);
-    if (args.len == 6 and eq(args[1], "build")) return compose(c, args[2], args[3], args[4], args[5], false);
     if (args.len >= 2 and std.mem.startsWith(u8, args[1], "deps-")) return @import("resolver.zig").run(c, args);
     if (args.len >= 2 and std.mem.startsWith(u8, args[1], "set-")) return @import("sets.zig").run(c, args);
     if (args.len >= 2 and std.mem.startsWith(u8, args[1], "registry-")) return @import("resolver.zig").dedupRun(c, args);

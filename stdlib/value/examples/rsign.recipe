@@ -1,4 +1,0 @@
-CAO-RECIPE	1
-local	stdlib/value/adapters/rsign-input.cao
-local	stdlib/real/fragments/rsign.cao
-local	stdlib/value/adapters/rsign-output.cao

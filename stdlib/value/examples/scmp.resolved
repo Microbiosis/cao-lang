@@ -1,0 +1,6 @@
+CAO-DEPS-LOCK	1
+workspace	3831ebc8d1afbcb0883d5f2f3a606663465033fb2c1dc2a840515a49ca994130
+package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
+use	cao-core	2.0.0	fragment	value-scmp-input	0ad71d442f07c1d5b9c6337182f56a53989bb4cfe786075bc4f972a2901c8eb2
+use	cao-core	2.0.0	fragment	signed-scmp	51d1ff8c81076c6b1bbae601a6c207d4d9650ec84ce33d854fa3be464fab1876
+use	cao-core	2.0.0	fragment	value-scmp-output	50e7952323f502aa21b85179f3f9344a000bf29b6525aa813eeba4f627646d5d

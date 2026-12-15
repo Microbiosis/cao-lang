@@ -1,14 +1,9 @@
 CAO-REGISTRY	1
-package	cao-big	0.1.0	stdlib/big
 package	cao-compute	0.1.0	stdlib/compute
-package	cao-float	0.1.0	stdlib/float
+package	cao-core	2.0.0	stdlib/value/core
+package	cao-examples	2.0.0	examples/libraries
 package	cao-fn	0.1.0	stdlib/fn
-package	cao-math	0.1.0	stdlib/math
-package	cao-matrix	0.1.0	stdlib/matrix
-package	cao-real	0.1.0	stdlib/real
-package	cao-signed	0.1.0	stdlib/signed
 package	cao-std	0.1.0	stdlib/library
 package	cao-types	0.1.0	stdlib/types
+package	cao-value	2.0.0	stdlib/value
 package	cao-vars	0.1.0	stdlib/vars
-package	cao-vector	0.1.0	stdlib/vector
-package	cao-value	0.1.0	stdlib/value

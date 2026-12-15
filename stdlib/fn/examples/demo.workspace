@@ -1,0 +1,12 @@
+CAO-WORKSPACE	1
+require	cao-fn	0.1.0
+use	cao-fn	example	demo-prefix
+use	cao-fn	fragment	call-init
+use	cao-fn	fragment	on-add16
+use	cao-fn	fragment	on-sub16
+use	cao-fn	fragment	on-mul16
+use	cao-fn	fragment	on-cmp16
+use	cao-fn	fragment	on-identity
+use	cao-fn	fragment	on-swap
+use	cao-fn	fragment	call-end
+use	cao-fn	example	demo-suffix

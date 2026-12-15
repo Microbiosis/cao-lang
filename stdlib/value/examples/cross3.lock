@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/cross3-input.cao	cf2c2da5d0345c26a06813f8e1d6b5848ba76857f88334c7750c795235057244
-local	stdlib/vector/fragments/cross3.cao	1c2a96d4013180b6d2ffeb8a1cbc3af42214eb5dfc5bb2fdcc7fbd8fce411ac7
-local	stdlib/value/adapters/cross3-output.cao	67e9b47d94134fa069dbccc9439a98502ae21151327b006950fdbef04e95d20f

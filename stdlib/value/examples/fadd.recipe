@@ -1,4 +1,0 @@
-CAO-RECIPE	1
-local	stdlib/value/adapters/fadd-input.cao
-local	stdlib/float/fragments/fadd.cao
-local	stdlib/value/adapters/fadd-output.cao

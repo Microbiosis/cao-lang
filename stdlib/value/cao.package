@@ -1,5 +1,5 @@
 CAO-PACKAGE	1
-package	cao-value	0.1.0
+package	cao-value	2.0.0
 license	7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c
 file	tool	bigadd	0ab4e82e87fd10594e0ab88100bb36be8b4123b9ac974c2e623d6db4148594ea
 file	tool	bigcmp	564c35ce81bba69ab8cb8309f14c4f4958ee1236cf05c56f00b1da6dd9dcb0d1

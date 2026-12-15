@@ -1,0 +1,6 @@
+CAO-DEPS-LOCK	1
+workspace	842faa8c8ec8b0bb68bb9f539c642cac23499953fd77355536c551501941e8d6
+package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
+use	cao-core	2.0.0	fragment	value-rconst-input	1dcde8262f2ca31de12c870f81c3787ba74f3c366a4356ec1a1cbfda883476ca
+use	cao-core	2.0.0	fragment	real-rconst	40e648b3b701653c1021c9cdaeb2898faf840571fa0859bc5300aecde4fd6d05
+use	cao-core	2.0.0	fragment	value-rconst-output	7d06a08a6b523954287638ee53effdd1cc26fdb288feceac91acefa94c082231

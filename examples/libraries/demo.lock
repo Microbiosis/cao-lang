@@ -1,4 +1,0 @@
-CAO-LOCK	1
-package	cao-vars	0.1.0	d8d6c3775ba6f5b60f830c635e3c14f5644123711b066a56d6f13890007cd2c7
-local	examples/libraries/parts/stage-1.cao	3d5476588932d034cbb3ac60eaac1e3a8f02ac532918928c638e1221da3bec9d
-local	examples/libraries/parts/stage-2.cao	7d92fd8f4c72b937429b7f7cc50fe44a9d8644d98d2ee9b04cec33e98c92a725

@@ -53,6 +53,6 @@ CA 是魔数，01 是版本；参数个数由命令固定；A5 是终止符。�
 
     cmd /c ".\stdlib\value\bin\win64\sdivmod.exe < .\stdlib\value\testdata\sdivmod.in.bin > out.bin"
 
-库工具源码在 tools/，可用 cao 直接重新编译。全集另附开发用 adapters/、examples/ 锁、和旧核心片段对应的配方；已组装 tools/ 不需先运行管理器。caonum 的 CLI/JSON 接口继续单独提供，适合交互；它不属于此处的原生二进制帧实现。
+库工具源码在 tools/，可用 cao 直接重新编译。全集另附当前工作区、统一锁和内部 core 的注册片段；已组装 tools/ 不需先运行管理器。caonum 的 CLI/JSON 接口继续单独提供，适合交互；它不属于此处的原生二进制帧实现。
 
 [验证记录](../../verification/cao-value-0.1.0.txt)

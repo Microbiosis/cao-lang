@@ -1,4 +1,0 @@
-CAO-RECIPE	1
-local	stdlib/value/adapters/fmul-input.cao
-local	stdlib/float/fragments/fmul.cao
-local	stdlib/value/adapters/fmul-output.cao

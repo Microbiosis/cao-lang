@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/uisqrt-input.cao	c6c5fe90bda605ac8d7636497a6b451af30db69491321aa174874a733bce8881
-local	stdlib/math/fragments/isqrt16.cao	3c2804ae6526b71309c2cca1be707f563a16e3dec1e0e024392acdd958944d27
-local	stdlib/value/adapters/uisqrt-output.cao	1c909e5c149f999e7ae7ba37dfdc56b130cc329b2882109cec38b6785add3265

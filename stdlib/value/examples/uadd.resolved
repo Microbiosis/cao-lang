@@ -1,0 +1,6 @@
+CAO-DEPS-LOCK	1
+workspace	0bfb973c6d1c301eeae3466c7f4564464cd89a5fb12a3ce428a81a244d52d57b
+package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
+use	cao-core	2.0.0	fragment	value-uadd-input	e56d0398fd21655f3fc6666dca0aa944dc0324713273c0b0b331ee7d7aad3656
+use	cao-core	2.0.0	fragment	math-add16	c42bd98a565ba1345b4116c0ce3e61d6b59a4a42cdf6f3afb02775853503788c
+use	cao-core	2.0.0	fragment	value-uadd-output	ca3ab4aad32df5788f580f9124a449c8da8f124ecc995322b80981bff7d78260

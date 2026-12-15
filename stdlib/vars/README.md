@@ -33,12 +33,12 @@ Windows（PowerShell）：` .\stdlib\vars\bin\win64\demo.exe `。ARM64 或 RISC-
 
 ```sh
 ./linux-x64/caolib verify stdlib/vars
-./linux-x64/caolib build stdlib/vars . stdlib/vars/examples/demo.lock var-demo.cao
+用 caolib deps-build . stdlib/vars/examples/demo.workspace stdlib/vars/examples/demo.resolved rebuilt.cao 重建。
 ./linux-x64/cao var-demo.cao var-demo
 ./var-demo
 ```
 
-锁文件同时校验变量库条目和数学片段，不依赖网络。安装验证过的变量包后，仍需保留仓库中的数学片段和样例锁文件来重建此示例。Windows 换用 `win64` 目录下的管理器和编译器，输出名用 `.exe`。
+统一锁同时校验变量库条目和当前 cao-core 片段，不依赖网络。安装验证过的变量包后，保留 cao-core 和示例统一锁即可重建。Windows 换用 `win64` 目录下的管理器和编译器，输出名用 `.exe`。
 
 ## 独立原始字节命令 vars16
 

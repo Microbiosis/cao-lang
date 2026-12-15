@@ -1,5 +1,0 @@
-CAO-RECIPE	1
-use	example	demo-prefix
-use	fragment	add8
-use	fragment	hex8
-use	example	demo-suffix

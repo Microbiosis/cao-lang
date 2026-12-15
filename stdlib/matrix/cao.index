@@ -1,8 +1,0 @@
-CAO-INDEX	1
-package	cao-matrix	0.1.0
-file	fragment	matmul-u8
-file	tool	matmul-u8
-file	example	wire-input
-file	example	wire-output
-file	example	demo-input
-file	example	demo-output

@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-signed	0.1.0	b63a7304bdc881e2a9c9f4a9496d77faec6f7f7009c41bd46c2bc32826db8674
-use	cao-signed	0.1.0	example	demo-input	60efd9306d807fe5866d770c3b094efd76685a20020427a6cc7083ee9ee7b149
-use	cao-signed	0.1.0	fragment	smul	adb2ca23587ca0fb45999b68ad97b4bd2242e3ca549afa0ee3047c1540288d96
-use	cao-signed	0.1.0	example	demo-output	79a9db0576d8c940a727c66910f5ae6f931da968e3c99434179dfdb20d7f7faa

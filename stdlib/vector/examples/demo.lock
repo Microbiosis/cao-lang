@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-vector	0.1.0	04cb42c1cd67634258b824b8cb33cf0c9d0ed38fbcc508d762f7380956ae478c
-use	cao-vector	0.1.0	example	dot-input	1007427378f329c3144b2c64e674000f62b24e85050076f066fb952ecb7901db
-use	cao-vector	0.1.0	fragment	vdot	37594c9bc32c7937b926efe7234ab7be0159ea748b4a5d5ccac9c63855dff9fa
-use	cao-vector	0.1.0	example	dot-output	3edf3ec5f547fc788674053391c519605d18f62d5b5aaede479cf5077ba56130

@@ -1,0 +1,6 @@
+CAO-DEPS-LOCK	1
+workspace	06da871f104df84bd6a9949f65faec0f3c990d027ec2fcac05effdc83d826c14
+package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
+use	cao-core	2.0.0	fragment	value-vdot-input	cf2c2da5d0345c26a06813f8e1d6b5848ba76857f88334c7750c795235057244
+use	cao-core	2.0.0	fragment	vector-vdot	37594c9bc32c7937b926efe7234ab7be0159ea748b4a5d5ccac9c63855dff9fa
+use	cao-core	2.0.0	fragment	value-vdot-output	f2f3126a5600b246029df9d4c32a3f11ca1535983f1c1246ed620eee2973a8c8

@@ -1,7 +1,8 @@
 CAO-WORKSPACE	1
-require	cao-compute	^0.1.0
+require	cao-compute	0.1.0
+require	cao-core	2.0.0
 use	cao-compute	fragment	root-input
-use	cao-real	fragment	rsqrt
+use	cao-core	fragment	real-rsqrt
 use	cao-compute	fragment	root-join
-use	cao-float	fragment	fmul
+use	cao-core	fragment	float-fmul
 use	cao-compute	fragment	root-out

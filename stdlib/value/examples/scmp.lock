@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/scmp-input.cao	0ad71d442f07c1d5b9c6337182f56a53989bb4cfe786075bc4f972a2901c8eb2
-local	stdlib/signed/fragments/scmp.cao	51d1ff8c81076c6b1bbae601a6c207d4d9650ec84ce33d854fa3be464fab1876
-local	stdlib/value/adapters/scmp-output.cao	50e7952323f502aa21b85179f3f9344a000bf29b6525aa813eeba4f627646d5d

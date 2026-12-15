@@ -1,4 +1,0 @@
-CAO-RECIPE	1
-local	stdlib/value/adapters/sneg-input.cao
-local	stdlib/signed/fragments/sneg.cao
-local	stdlib/value/adapters/sneg-output.cao

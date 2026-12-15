@@ -1,7 +1,0 @@
-CAO-LOCK	1
-package	cao-compute	0.1.0	811849ec14fde4688de0006f9dd685861d25edc386077173a7f02198f9f110b2
-local	stdlib/matrix/examples/wire-input.cao	b385b338c7ae5ef2ade58be50aebd1953c121d8b55ea8381a57b6ebcbe05168a
-local	stdlib/matrix/fragments/matmul-u8.cao	7017c69548573dffae060cbba0d0a70777836843d13cc045d478cabecf509d15
-use	cao-compute	0.1.0	fragment	row-adapt	fb02b97f4b211d7fc17f5ab73d44e4b67763dbfb1be62c7fffa3e13cc82cc44f
-local	stdlib/vector/fragments/vdot.cao	37594c9bc32c7937b926efe7234ab7be0159ea748b4a5d5ccac9c63855dff9fa
-use	cao-compute	0.1.0	fragment	row-out	648e4ad8acdaa3c76fb830717f715b70d6abfbb7a24770b4d5c496a51a83a1f1

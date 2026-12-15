@@ -1,7 +1,2 @@
 CAO-DEPS	1
-require	cao-math	^0.1.0
-require	cao-signed	^0.1.0
-require	cao-float	^0.1.0
-require	cao-real	^0.1.0
-require	cao-matrix	^0.1.0
-require	cao-vector	^0.1.0
+require	cao-core	2.0.0

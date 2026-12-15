@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/ucmp-input.cao	e56d0398fd21655f3fc6666dca0aa944dc0324713273c0b0b331ee7d7aad3656
-local	stdlib/math/fragments/cmp16.cao	612550901cccd249f3ca3e511ea8324a2fe11361a19ca939398cff91cd64d844
-local	stdlib/value/adapters/ucmp-output.cao	9fee340037306f7e13d3e07c9eb8db799aad79ef95a3485e9e585c109240a348

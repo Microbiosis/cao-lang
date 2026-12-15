@@ -1,4 +1,0 @@
-CAO-RECIPE	1
-use	example	demo-in
-use	fragment	type-cast
-use	example	demo-out

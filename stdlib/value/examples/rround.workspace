@@ -1,0 +1,5 @@
+CAO-WORKSPACE	1
+require	cao-core	2.0.0
+use	cao-core	fragment	value-rround-input
+use	cao-core	fragment	real-rround
+use	cao-core	fragment	value-rround-output

@@ -1,8 +1,0 @@
-CAO-INDEX	1
-package	cao-big	0.1.0
-file	fragment	decimal-add
-file	fragment	decimal-cmp
-file	fragment	decimal-sub
-file	tool	bigadd
-file	tool	bigcmp
-file	tool	bigsub

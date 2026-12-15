@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/rneg-input.cao	cb8b30598e14a9f682a9dc273dc56acc413431554e6b1c56e3f24d9669c560db
-local	stdlib/real/fragments/rneg.cao	ebfefd52c4b4a86555e37240f8bcd7197e59a25ac15642df4438938f714151c3
-local	stdlib/value/adapters/rneg-output.cao	7d06a08a6b523954287638ee53effdd1cc26fdb288feceac91acefa94c082231

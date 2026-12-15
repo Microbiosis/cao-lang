@@ -1,4 +1,0 @@
-CAO-RECIPE	1
-local	stdlib/value/adapters/vadd-input.cao
-local	stdlib/vector/fragments/vadd.cao
-local	stdlib/value/adapters/vadd-output.cao

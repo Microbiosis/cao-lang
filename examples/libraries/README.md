@@ -20,6 +20,6 @@ Windows PowerShell：
 cmd /c ".\examples\libraries\bin\win64\checked-add.exe < .\examples\libraries\example.bin"
 ```
 
-ARM64 和 RISC-V Linux 使用对应目录。用原生编译器从源码重建：`./linux-x64/cao examples/libraries/demo.cao checked-add`。也可先让库管理器从两段关闭所有循环的源码拼装：`./linux-x64/caolib build stdlib/vars . examples/libraries/demo.lock rebuilt.cao`。所有逻辑都在 `.cao` 里，没有运行时脚本。
+用 caolib deps-build . examples/libraries/demo.workspace examples/libraries/demo.resolved rebuilt.cao 重建。
 
 [变量库](../../stdlib/vars/README.md) · [函数库](../../stdlib/fn/README.md) · [类型库](../../stdlib/types/README.md) · [集成验收](../../verification/libraries-integration.txt)

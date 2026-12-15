@@ -28,7 +28,7 @@
 
 ```sh
 ./linux-x64/caolib verify stdlib/fn
-./linux-x64/caolib build stdlib/fn . stdlib/fn/examples/demo.lock fn-demo.cao
+用 caolib deps-build . stdlib/fn/examples/demo.workspace stdlib/fn/examples/demo.resolved rebuilt.cao 重建。
 ./linux-x64/cao fn-demo.cao fn-demo
 ./fn-demo
 ```

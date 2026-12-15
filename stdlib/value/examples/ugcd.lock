@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/ugcd-input.cao	e56d0398fd21655f3fc6666dca0aa944dc0324713273c0b0b331ee7d7aad3656
-local	stdlib/math/fragments/gcd16.cao	2de1e28cf433270d09c54d22912cfc469085efa436f37d3b9bfe8a95ade3546b
-local	stdlib/value/adapters/ugcd-output.cao	1c909e5c149f999e7ae7ba37dfdc56b130cc329b2882109cec38b6785add3265

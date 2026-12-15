@@ -136,9 +136,9 @@ fn fToInt(b: [2]u8) !i128 {
     const x: i128 = @intCast(if (e >= 0) m << sh else m >> sh);
     return if (b[1] & 128 != 0) -x else x;
 }
-fn backend(c: C, lib: B, tool: B, data: B) !B {
+fn backend(c: C, tool: B, data: B) !B {
     const leaf = try fmt(c.a, "{s}{s}", .{ tool, ext });
-    const full = try std.fs.path.join(c.a, &.{ c.root, "stdlib", lib, "bin", platform, leaf });
+    const full = try std.fs.path.join(c.a, &.{ c.root, "stdlib", "value", "bin", platform, leaf });
     const path = if (std.fs.path.isAbsolute(full)) full else try fmt(c.a, ".{c}{s}", .{ std.fs.path.sep, full });
     const argv = &[_]B{path};
     var child = std.process.spawn(c.io, .{ .argv = argv, .stdin = .pipe, .stdout = .pipe, .stderr = .ignore, .create_no_window = true }) catch return error.Backend;
@@ -152,6 +152,37 @@ fn backend(c: C, lib: B, tool: B, data: B) !B {
     const term = child.wait(c.io) catch return error.Backend;
     if (term != .exited or term.exited != 0) return error.Backend;
     return out;
+}
+const Packet = struct { tag: u8, payload: B };
+fn exchange(c: C, tool: B, request_bytes: B) !Packet {
+    const out = try backend(c, tool, request_bytes);
+    if (out.len < 3 or out[0] != 202 or out[1] != 1) return error.Backend;
+    if (out[2] == 0) {
+        if (out.len < 4) return error.Backend;
+        return .{ .tag = out[3], .payload = out[4..] };
+    }
+    if (out.len != 3) return error.Backend;
+    return switch (out[2]) {
+        1 => error.Format,
+        2 => error.Type,
+        3 => error.Format,
+        4 => error.Overflow,
+        5 => error.Underflow,
+        6 => error.DivisionByZero,
+        7 => error.Domain,
+        8 => error.Shape,
+        else => error.Backend,
+    };
+}
+fn exactPacket(p: Packet, tag: u8, n: usize) !B {
+    if (p.tag != tag or p.payload.len != n) return error.Backend;
+    return p.payload;
+}
+fn orderResult(c: C, p: Packet, invert: bool) !Result {
+    const v = try exactPacket(p, 7, 1);
+    const x: i8 = @bitCast(v[0]);
+    if (x < -1 or x > 1) return error.Backend;
+    return make("order", try scalar(c, if (invert) -x else x));
 }
 fn fixed(c: C, op: B, t: Family, a: J, b: ?J) !Result {
     const unary = eq(op, "neg") or eq(op, "abs") or eq(op, "isqrt");
@@ -169,64 +200,36 @@ fn fixed(c: C, op: B, t: Family, a: J, b: ?J) !Result {
         if (eq(op, "abs")) break :blk "sabs";
         return error.Operation;
     } else blk: {
-        if (eq(op, "add")) break :blk "add16";
-        if (eq(op, "sub")) break :blk "sub16";
-        if (eq(op, "mul")) break :blk "mul16";
-        if (eq(op, "cmp")) break :blk "cmp16";
-        if (eq(op, "divmod")) break :blk "divmod16";
-        if (eq(op, "gcd")) break :blk "gcd16";
-        if (eq(op, "isqrt")) break :blk "isqrt16";
+        if (eq(op, "add")) break :blk "uadd";
+        if (eq(op, "sub")) break :blk "usub";
+        if (eq(op, "mul")) break :blk "umul";
+        if (eq(op, "cmp")) break :blk "ucmp";
+        if (eq(op, "divmod")) break :blk "udivmod";
+        if (eq(op, "gcd")) break :blk "ugcd";
+        if (eq(op, "isqrt")) break :blk "uisqrt";
         return error.Operation;
     };
-    if (!signed and eq(op, "mul") and x * y > (if (t == .u8) @as(i128, 255) else 65535)) return error.Overflow;
-    var buf: [5]u8 = undefined;
-    framePut(buf[0..], @truncate(@as(u128, @bitCast(x))));
-    if (b != null) framePut(buf[2..], @truncate(@as(u128, @bitCast(y))));
-    var n: usize = if (b == null) 2 else 4;
-    if (signed) {
-        buf[n] = 165;
-        n += 1;
-    }
-    const out = try backend(c, if (signed) "signed" else "math", tool, buf[0..n]);
-    if (signed) {
-        const divmod = eq(op, "divmod");
-        try size(out, if (divmod) 5 else 3);
-        switch (out[out.len - 1]) {
-            0 => {},
-            1 => return error.Overflow,
-            2 => return error.DivisionByZero,
-            else => return error.Backend,
-        }
-        const lo: i16 = @bitCast(frameGet(out));
-        if (divmod) {
-            const hi: i16 = @bitCast(frameGet(out[2..]));
-            return pair(c, "i16.divmod", try scalar(c, lo), try scalar(c, hi));
-        }
-        if (eq(op, "cmp") and (lo < -1 or lo > 1)) return error.Backend;
-        return make(if (eq(op, "cmp")) "order" else "i16", try scalar(c, lo));
-    }
-    if (eq(op, "cmp")) {
-        try size(out, 1);
-        return make("order", val(switch (out[0]) {
-            0 => "0",
-            1 => "-1",
-            2 => "1",
-            else => return error.Backend,
-        }));
-    }
+    const tag: u8 = if (signed) 3 else 2;
+    var buf = [_]u8{ 202, 1, tag, 0, 0, tag, 0, 0, 165 };
+    framePut(buf[3..], @truncate(@as(u128, @bitCast(x))));
+    framePut(buf[6..], @truncate(@as(u128, @bitCast(y))));
+    if (b == null) buf[5] = 165;
+    const result = try exchange(c, tool, buf[0..if (b == null) 6 else 9]);
+    if (eq(op, "cmp")) return orderResult(c, result, false);
     if (eq(op, "divmod")) {
-        try size(out, 5);
-        if (out[4] == 1) return error.DivisionByZero;
-        if (out[4] != 0) return error.Backend;
-        return pair(c, if (t == .u8) "u8.divmod" else "u16.divmod", try scalar(c, frameGet(out)), try scalar(c, frameGet(out[2..])));
+        const p = try exactPacket(result, if (signed) 6 else 5, 4);
+        if (signed) {
+            const quo: i16 = @bitCast(frameGet(p));
+            const rem: i16 = @bitCast(frameGet(p[2..]));
+            return pair(c, "i16.divmod", try scalar(c, quo), try scalar(c, rem));
+        }
+        return pair(c, if (t == .u8) "u8.divmod" else "u16.divmod", try scalar(c, frameGet(p)), try scalar(c, frameGet(p[2..])));
     }
-    const has_flag = eq(op, "add") or eq(op, "sub");
-    try size(out, if (has_flag) 3 else 2);
-    if (has_flag and out[2] > 1) return error.Backend;
-    if (has_flag and out[2] == 1) return if (eq(op, "sub")) error.Underflow else error.Overflow;
-    const result = frameGet(out);
-    if (t == .u8 and result > 255) return error.Overflow;
-    return make(@tagName(t), try scalar(c, result));
+    const p = try exactPacket(result, tag, 2);
+    const bits = frameGet(p);
+    if (t == .u8 and bits > 255) return error.Overflow;
+    const value: i32 = if (signed) @as(i16, @bitCast(bits)) else bits;
+    return make(@tagName(t), try scalar(c, value));
 }
 fn big(c: C, op: B, a: J, b: J) !Result {
     const x = try Dec.parse(try str(a));
@@ -234,30 +237,24 @@ fn big(c: C, op: B, a: J, b: J) !Result {
     if (x.digits.len > 4096 or y.digits.len > 4096) return error.Range;
     if (eq(op, "sub")) y = y.invert() else if (!eq(op, "add") and !eq(op, "cmp")) return error.Operation;
     const compare = eq(op, "cmp");
+    if (compare and x.neg != y.neg) return make("order", val(if (x.neg) "-1" else "1"));
     const tool = if (compare) "bigcmp" else if (x.neg == y.neg) "bigadd" else "bigsub";
-    const input = try fmt(c.a, "{s}\n{s}\n", .{ x.digits, y.digits });
-    const out = try backend(c, "big", tool, input);
-    if (out.len < 2 or out[out.len - 1] != '\n') return error.Backend;
-    const signed_out = Dec.parse(out[0 .. out.len - 1]) catch return error.Backend;
-    if (compare) {
-        if (!eq(signed_out.digits, "0") and !eq(signed_out.digits, "1")) return error.Backend;
-        if (x.neg != y.neg) return make("order", val(if (x.neg) "-1" else "1"));
-        return make("order", val(try (if (x.neg) signed_out.invert() else signed_out).text(c)));
-    }
-    // bigsub returns the sign of |x|-|y|; reverse that direction for negative x.
-    const sign = (if (x.neg == y.neg) x.neg else x.neg != signed_out.neg) and !eq(signed_out.digits, "0");
-    return make("big", val(try (Dec{ .digits = signed_out.digits, .neg = sign }).text(c)));
+    const buf = try std.mem.concat(c.a, u8, &.{ &.{ 202, 1, 32 }, x.digits, &.{ 10, 32 }, y.digits, &.{ 10, 165 } });
+    const p = try exchange(c, tool, buf);
+    if (compare) return orderResult(c, p, x.neg);
+    if (p.tag != 33 or p.payload.len < 2 or p.payload[p.payload.len - 1] != 10) return error.Backend;
+    const out = Dec.parse(p.payload[0 .. p.payload.len - 1]) catch return error.Backend;
+    const sign = (if (x.neg == y.neg) x.neg else x.neg != out.neg) and !eq(out.digits, "0");
+    return make("big", val(try (Dec{ .digits = out.digits, .neg = sign }).text(c)));
 }
 fn real(c: C, op: B, a: J, b: ?J) !Result {
     const x = try float(a);
-    var buf: [4]u8 = undefined;
-    buf[0] = x[0];
-    buf[1] = x[1];
-    const lib = if (b == null) "real" else "float";
+    var buf = [_]u8{ 202, 1, 4, x[0], x[1], 165, 0, 0, 165 };
     const tool = if (b) |v| blk: {
         const y = try float(v);
-        buf[2] = y[0];
-        buf[3] = y[1];
+        buf[5] = 4;
+        buf[6] = y[0];
+        buf[7] = y[1];
         if (eq(op, "add")) break :blk "fadd";
         if (eq(op, "sub")) break :blk "fsub";
         if (eq(op, "mul")) break :blk "fmul";
@@ -275,26 +272,9 @@ fn real(c: C, op: B, a: J, b: ?J) !Result {
         if (eq(op, "round")) break :blk "rround";
         return error.Operation;
     };
-    const out = try backend(c, lib, tool, buf[0..if (b == null) 2 else 4]);
-    try size(out, 3);
-    switch (out[2]) {
-        0 => {},
-        2 => return error.Underflow,
-        3 => return error.Overflow,
-        4 => return error.DivisionByZero,
-        5 => return error.Domain,
-        else => return error.Backend,
-    }
-    if (eq(op, "cmp")) {
-        if (out[1] != 0) return error.Backend;
-        return make("order", val(switch (out[0]) {
-            0 => "0",
-            1 => "-1",
-            2 => "1",
-            else => return error.Backend,
-        }));
-    }
-    return floatResult(c, out[0..2].*);
+    const result = try exchange(c, tool, buf[0..if (b == null) 6 else 9]);
+    if (eq(op, "cmp")) return orderResult(c, result, false);
+    return floatResult(c, (try exactPacket(result, 4, 2))[0..2].*);
 }
 const Block = struct { rows: u8, cols: u8, b: [64]u8 = undefined, len: usize = 0 };
 fn shape(v: J) ![]J {
@@ -326,60 +306,51 @@ fn linear(c: C, op: B, t: Family, a: J, b: J) !Result {
     const matrix = t == .u8mat;
     const x = try block(c, a, matrix);
     const y = try block(c, b, matrix);
-    var input: [133]u8 = undefined;
-    var header: usize = 2;
-    if (matrix) {
+    const tool = if (matrix) blk: {
         if (!eq(op, "matmul")) return error.Operation;
         if (x.cols != y.rows) return error.Shape;
-        input[0..4].* = .{ x.rows, x.cols, y.rows, y.cols };
-        header = 4;
-    } else {
+        break :blk "matmul";
+    } else blk: {
         if (x.cols != y.cols or (eq(op, "cross") and x.cols != 3)) return error.Shape;
-        input[0] = x.cols;
-        input[1] = y.cols;
-    }
-    @memcpy(input[header..][0..x.len], x.b[0..x.len]);
-    @memcpy(input[header + x.len ..][0..y.len], y.b[0..y.len]);
-    const count = header + x.len + y.len;
-    input[count] = 165;
-    const tool = if (matrix) "matmul-u8" else if (eq(op, "add")) "vadd" else if (eq(op, "sub")) "vsub" else if (eq(op, "dot")) "vdot" else if (eq(op, "cross")) "cross3" else return error.Operation;
-    const out = try backend(c, if (matrix) "matrix" else "vector", tool, input[0 .. count + 1]);
-    if (out.len == 0) return error.Backend;
-    if (out[0] != 0) {
-        try size(out, 1);
-        if (out[0] == 4) return error.Overflow;
-        return error.Backend;
-    }
+        if (eq(op, "add")) break :blk "vadd";
+        if (eq(op, "sub")) break :blk "vsub";
+        if (eq(op, "dot")) break :blk "vdot";
+        if (eq(op, "cross")) break :blk "cross3";
+        return error.Operation;
+    };
+    const prefix = if (matrix) &[_]u8{ 202, 1, 21, x.rows, x.cols } else &[_]u8{ 202, 1, 17, x.cols };
+    const mid = if (matrix) &[_]u8{ 21, y.rows, y.cols } else &[_]u8{ 17, y.cols };
+    const frame = try std.mem.concat(c.a, u8, &.{ prefix, x.b[0..x.len], mid, y.b[0..y.len], &.{165} });
+    const result = try exchange(c, tool, frame);
     if (matrix) {
-        try size(out, 3 + @as(usize, x.rows) * @as(usize, y.cols) * 2);
-        if (out[1] != x.rows or out[2] != y.cols) return error.Backend;
-        var result = arr(c.a);
-        var at: usize = 3;
+        const out = try exactPacket(result, 22, 2 + @as(usize, x.rows) * @as(usize, y.cols) * 2);
+        if (out[0] != x.rows or out[1] != y.cols) return error.Backend;
+        var mat = arr(c.a);
+        var at: usize = 2;
         for (0..x.rows) |_| {
             var row = arr(c.a);
             for (0..y.cols) |_| {
                 try push(&row, try scalar(c, frameGet(out[at..])));
                 at += 2;
             }
-            try push(&result, row);
+            try push(&mat, row);
         }
-        return make("u16mat", result);
+        return make("u16mat", mat);
     }
-    const dot = eq(op, "dot");
+    if (eq(op, "dot")) return make("u16", try scalar(c, frameGet(try exactPacket(result, 2, 2))));
     const cross = eq(op, "cross");
     const sub = eq(op, "sub");
-    const cols: usize = if (dot) 1 else x.cols;
-    try size(out, 2 + cols * @as(usize, if (cross) 4 else 2));
-    if (out[1] != cols) return error.Backend;
-    if (dot) return make("u16", try scalar(c, frameGet(out[2..])));
-    var result = arr(c.a);
-    var at: usize = 2;
+    const cols: usize = x.cols;
+    const out = try exactPacket(result, if (cross) 20 else if (sub) 19 else 18, 1 + cols * @as(usize, if (cross) 4 else 2));
+    if (out[0] != cols) return error.Backend;
+    var vec = arr(c.a);
+    var at: usize = 1;
     for (0..cols) |_| {
         const n: i64 = if (cross) std.mem.readInt(i32, out[at..][0..4], .little) else if (sub) @as(i16, @bitCast(frameGet(out[at..]))) else frameGet(out[at..]);
-        try push(&result, try scalar(c, n));
+        try push(&vec, try scalar(c, n));
         at += if (cross) @as(usize, 4) else 2;
     }
-    return make(if (cross) "i32vec" else if (sub) "i16vec" else "u16vec", result);
+    return make(if (cross) "i32vec" else if (sub) "i16vec" else "u16vec", vec);
 }
 fn cast(c: C, source: Arg, target: B) !Result {
     const from = try fam(source.type);
@@ -421,11 +392,8 @@ fn run(c: C, q: Request) !Result {
     if (eq(q.op, "constant")) {
         if (q.args.len != 1 or t != .u8) return error.Type;
         const n: u8 = @intCast(try int(c, .u8, it.value));
-        const out = try backend(c, "real", "rconst", &.{n});
-        try size(out, 3);
-        if (out[2] == 6) return error.Domain;
-        if (out[2] != 0) return error.Backend;
-        return floatResult(c, out[0..2].*);
+        const out = try exchange(c, "rconst", &.{ 202, 1, 1, n, 165 });
+        return floatResult(c, (try exactPacket(out, 4, 2))[0..2].*);
     }
     return switch (t) {
         .u8, .u16, .i16 => fixed(c, q.op, t, it.value, b),
@@ -503,11 +471,11 @@ pub fn main(init: std.process.Init) u8 {
         start = 3;
     }
     if (args.len == start + 1 and eq(args[start], "--version")) {
-        std.Io.File.stdout().writeStreamingAll(c.io, "caonum 0.1.0\n") catch return 1;
+        std.Io.File.stdout().writeStreamingAll(c.io, "caonum 2.0.0\n") catch return 1;
         return 0;
     }
     if (args.len == start + 1 and eq(args[start], "--help")) {
-        std.Io.File.stdout().writeStreamingAll(c.io, "caonum 0.1.0 | [--root DIR] OP type:value [type:value] | cast TYPE type:value | json FILE|-\n") catch return 1;
+        std.Io.File.stdout().writeStreamingAll(c.io, "caonum 2.0.0 | [--root DIR] OP type:value [type:value] | cast TYPE type:value | json FILE|-\n") catch return 1;
         return 0;
     }
     const response = evaluate(c, args[start..]) catch |e| {

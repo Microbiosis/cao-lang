@@ -1,4 +1,0 @@
-CAO-RECIPE	1
-local	stdlib/value/adapters/ugcd-input.cao
-local	stdlib/math/fragments/gcd16.cao
-local	stdlib/value/adapters/ugcd-output.cao

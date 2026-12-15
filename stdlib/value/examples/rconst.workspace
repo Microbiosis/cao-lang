@@ -1,0 +1,5 @@
+CAO-WORKSPACE	1
+require	cao-core	2.0.0
+use	cao-core	fragment	value-rconst-input
+use	cao-core	fragment	real-rconst
+use	cao-core	fragment	value-rconst-output

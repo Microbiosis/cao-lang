@@ -1,5 +1,0 @@
-CAO-LOCK	1
-package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
-local	stdlib/value/adapters/matmul-input.cao	db0de4e38f39c8488815f1bb07892ffa8841e15f885635af4064f5480efcb2c9
-local	stdlib/matrix/fragments/matmul-u8.cao	7017c69548573dffae060cbba0d0a70777836843d13cc045d478cabecf509d15
-local	stdlib/value/adapters/matmul-output.cao	98e76e20baf283440c4149633ef3c7e2a5466a52388cbee25b7dafc17cb303aa
