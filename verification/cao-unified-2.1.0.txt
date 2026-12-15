@@ -1,0 +1,45 @@
+Cao unified compiler 2.1.0
+Base: 673510bc9b532eee7c2129228f2b87e8b4c3dfec
+Driver: linux-x64/cao, linux-arm64/cao, linux-riscv64/cao, win64/cao.exe.
+No separately shipped CaoLink executable. No fallback to bootstrap/ or CVM2.
+Plain sources and bound calls share the same Cao16 source validator and lowering.
+
+Linux x86-64, executed natively:
+- With PATH set to a nonexistent directory, build a plain source, the combined
+  standard/third-party example, Linux ELF and Windows PE, using the new driver.
+- 68 plain sources: each opcode represented, plus deterministic mixed programs;
+  136 output comparisons against the pure bootstrap compiler (two inputs).
+- Native bound example: 01 -> 86 06 FF FF, 00 and EOF -> 06 FF FF.
+- Eleven negative cases including missing bindings, mismatched lock, V1 seed,
+  malformed source, no overwrite and the retired direct-CLI command.
+- The generated core's file-output path refuses overwrite and removes a partial
+  result when the compiled program does not emit a complete compiler image.
+
+Linux ARM64/RV64, QEMU user mode:
+- Run the shipped ARM64 and RV64 drivers. Each emits the exact same Linux x64
+  ELF and Windows x64 PE as the official Linux x64 driver with empty PATH.
+- Explicitly build the bound app for each architecture, then run on QEMU:
+  three expected-output cases per target.
+- Explicit native linking for an unbound plain app also passes on Linux x86-64.
+
+Windows x64:
+- Cross-build native driver, version-2 image seed, direct example and explicit
+  link example. PE files were not executed on Windows for this release.
+
+The ordinary x86-64 image path needs no external build tools. Off-seed providers
+and ARM64/RV64 native link targets require Zig through explicit invocation.
+The unified driver itself is still built with C/Zig.
+
+Linux x86-64 bootstrap through the new compiler:
+- With PATH=/nonexistent, compile source/compiler.cao into a native ELF with
+  the new cao, then use that ELF's --bootstrap x64 file command to produce G1.
+  First-generation rebuild took 127 seconds on this runner.
+- G1 matches the previous pure bootstrap fixed point; G1 -> G2 -> G3 are
+  byte-for-byte equal (529920 bytes), SHA-256:
+  090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990
+- A program rebuilt by G3 runs and prints 20.
+- The compiled pure core also emitted ordinary ARM64, RV64 and Windows
+  binaries for the example without Zig, identical to the existing pure core.
+  The ARM64 and RV64 examples were run under QEMU and printed 20. The PE
+  was inspected, not run. This does not provide library-enabled direct codegen
+  for ARM64/RV64, and does not self-host the unified driver itself.

@@ -1,10 +1,28 @@
 // SPDX-License-Identifier: MIT
 // Native runtime seed for a read/execute image slot; no JIT and no opcode loop.
+#define _POSIX_C_SOURCE 200809L
 #include "cao-image.h"
 #include "cao-tape.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#ifdef _WIN32
+#include <io.h>
+#define OPEN _open
+#define CLOSE _close
+#define REPLACE_FD _dup2
+#define STDOUT_FD _fileno(stdout)
+#define BINARY _O_BINARY
+#else
+#include <unistd.h>
+#define OPEN open
+#define CLOSE close
+#define REPLACE_FD dup2
+#define STDOUT_FD fileno(stdout)
+#define BINARY 0
+#endif
 
 extern const uint8_t cao_image_slot[];
 typedef struct Seed Seed;
@@ -17,6 +35,7 @@ struct Seed {
     cao_tape tape;
     cao_tape_binding *bindings;
     uint32_t count;
+    int buffered;
 };
 _Static_assert(sizeof(Operation)==8,"x86-64 function pointer size");
 _Static_assert(offsetof(Seed,op)==0,"direct-call context table starts at byte zero");
@@ -26,7 +45,11 @@ static int delta(Seed*s,int n){return cao_tape_set(&s->tape,(cao_tape_get(&s->ta
 static int value(Seed*s,int unused){(void)unused;return (int)cao_tape_get(&s->tape);}
 static int zero(Seed*s,int unused){(void)unused;return cao_tape_set(&s->tape,0);}
 static int rd(Seed*s,int unused){(void)unused;return cao_tape_read(&s->tape);}
-static int out(Seed*s,int n){return cao_tape_emit(&s->tape,n);}
+static int out(Seed*s,int n){
+    if(!s->buffered)return cao_tape_emit(&s->tape,n);
+    unsigned b=cao_tape_get(&s->tape);
+    return n?fprintf(stdout,"%u\n",b)<0:fputc((int)b,stdout)==EOF;
+}
 static int call(Seed*s,int i){
     if(i<0||(uint32_t)i>=s->count)return 1;
     return cao_tape_call(&s->tape,s->runtime,&s->bindings[i]);
@@ -40,7 +63,13 @@ static int16_t tag(const uint8_t*p) {
 #ifdef CAO_IMAGE_LAB
 extern const cao_native_provider cao_lab_provider;
 #endif
-int main(void) {
+static const char *const bootstrap_targets[]={"win64","x64","arm64","rv64"};
+static int bootstrap_target(const char *name) {
+    for(unsigned i=0;i<4u;++i)if(!strcmp(name,bootstrap_targets[i]))return (int)i+1;
+    return 0;
+}
+
+int main(int argc,char **argv) {
     const uint8_t *p=cao_image_slot;
     const uint32_t used=cao_image_u32(p+16),code=cao_image_u32(p+20),
                    count=cao_image_u32(p+24),reqs=cao_image_u32(p+28);
@@ -74,7 +103,34 @@ int main(void) {
             if(b->arg_tag[j] < -1)goto done;
         }
     }
+    if(argc==1){
+        ret=cao_image_entry(&s);
+        goto done;
+    }
+    /* The pure compiler core consumes one target selector byte followed by
+     * source bytes. Expose that file interface directly, without a shell. */
+    const int target=argc==5&&!strcmp(argv[1],"--bootstrap")?bootstrap_target(argv[2]):0;
+    if(!target||count||reqs){
+        fputs("usage: compiled-cao-core --bootstrap TARGET INPUT.cao NEW_OUTPUT\n",stderr);goto done;
+    }
+    if(!freopen(argv[3],"rb",stdin)||ungetc(target,stdin)==EOF){
+        fputs("cao bootstrap: cannot open input\n",stderr);goto done;
+    }
+    int fd=OPEN(argv[4],O_CREAT|O_EXCL|O_WRONLY|BINARY,0644);
+    if(fd<0){fputs("cao bootstrap: output must not exist\n",stderr);goto done;}
+    if(REPLACE_FD(fd,STDOUT_FD)<0){
+        CLOSE(fd);remove(argv[4]);
+        fputs("cao bootstrap: could not set output\n",stderr);goto done;
+    }
+    CLOSE(fd);
+    s.buffered=1;
     ret=cao_image_entry(&s);
+    if(fflush(stdout)||ftell(stdout)!=529920L)ret=1;
+#ifndef _WIN32
+    if(!ret&&fchmod(STDOUT_FD,0755))ret=1;
+#endif
+    if(fclose(stdout))ret=1;
+    if(ret){remove(argv[4]);fputs("cao bootstrap: compiler did not produce a complete image\n",stderr);}
 done:
     cao_tape_close(&s.tape);
     cao_native_close(s.runtime);

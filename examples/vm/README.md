@@ -31,8 +31,8 @@ cmd /c ".\examples\vm\bin\win64\cao-vm.exe < countdown.cvm"
 也可用原生 `cao` 直接重编参考版，例如：
 
 ```sh
-./linux-x64/cao examples/cao-vm.cao ./cao-vm-reference
-./linux-x64/cao examples/cao-assemble.cao ./cao-assemble
+./bootstrap/linux-x64/cao examples/cao-vm.cao ./cao-vm-reference
+./bootstrap/linux-x64/cao examples/cao-assemble.cao ./cao-assemble
 ```
 
 ## 套跑完整的自己

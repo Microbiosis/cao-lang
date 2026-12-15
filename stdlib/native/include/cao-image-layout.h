@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: MIT
+#ifndef CAO_IMAGE_LAYOUT_H
+#define CAO_IMAGE_LAYOUT_H
+#define CAO_IMAGE_SIGNATURE "CAOIMGX64V2:::::"
+#define CAO_IMAGE_SLOT 1048576
+#define CAO_IMAGE_HEADER 32
+#endif

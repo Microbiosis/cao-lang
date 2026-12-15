@@ -13,7 +13,7 @@
 从项目根目录编译：
 
 ```sh
-./linux-x64/cao examples/multiline/count.cao count
+./linux-x64/cao build image stdlib/native/image/linux-x64/cao-seed stdlib/native/image/linux-x64/cao-seed.lock count examples/multiline/count.cao
 ./count
 ./linux-x64/caolib format examples/multiline/count.cao count-formatted.cao
 ```

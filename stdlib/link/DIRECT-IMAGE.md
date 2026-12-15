@@ -1,19 +1,21 @@
 # x86-64 直接机器码：构建应用不再需要 Zig
 
-CaoLink 0.4.0 可以把同一份 `.cao` 和绑定表直接编成机器码，填入经过 SHA-256 锁定的原生运行时种子，生成普通 Linux ELF 或 Windows PE。不生成 C，不启动 C 编译器或链接器。运行时不解释字节码、不开子进程、不生成可写可执行内存；控制流已经是机器指令，`曹操` 落到进程内原生 ABI。
+统一编译器 2.1 可以把普通或带库调用的 `.cao` 直接编成机器码，填入经过 SHA-256 锁定的原生运行时种子，生成普通 Linux ELF 或 Windows PE。不生成 C，不启动 C 编译器或链接器。运行时不解释字节码、不开子进程、不生成可写可执行内存；控制流已经是机器指令，`曹操` 落到进程内原生 ABI。
 
 Linux x64，从仓库根目录：
 
 ```sh
-./stdlib/link/bin/linux-x64/cao-link build-image \
+./linux-x64/cao build image \
   stdlib/native/image/linux-x64/cao-seed stdlib/native/image/linux-x64/cao-seed.lock \
-  ./cao-program stdlib/native/abi.tsv stdlib/native/abi.lock \
-  examples/native/provider/lab.tsv examples/native/provider/lab.lock \
-  examples/native/cross-library.caobind examples/native/cross-library.cao
+  ./cao-program examples/native/cross-library.cao examples/native/cross-library.caobind \
+  stdlib/native/abi.tsv stdlib/native/abi.lock \
+  examples/native/provider/lab.tsv examples/native/provider/lab.lock
 ./cao-program < examples/native/cross-library-on.bin | od -An -tx1
 ```
 
-期望 `86 06 FF FF`。输入 0 或 EOF 则为 `06 FF FF`。Windows x64 用 `cao-link.exe`、`stdlib/native/image/win64/cao-seed.exe` 和该目录的 `cao-seed.lock`，输出路径用 `cao-program.exe`。输出文件需不存在，工具不会覆盖。
+期望 `86 06 FF FF`。输入 0 或 EOF 则为 `06 FF FF`。Windows x64 用 `cao.exe`、`stdlib/native/image/win64/cao-seed.exe` 和该目录的 `cao-seed.lock`，输出路径用 `cao-program.exe`。输出文件需不存在，工具不会覆盖。
+
+不调用库的源码只需传到源码路径，省略绑定表和 ABI/锁。V2 运行时种子不接受之前的 V1 镜像。
 
 ## 能做什么、不能做什么
 
@@ -28,7 +30,7 @@ Linux x64，从仓库根目录：
 zig cc -target x86_64-linux-musl -static -pthread -O2 -s -DCAO_IMAGE_LAB \
   -Istdlib/native/include stdlib/native/image/slot.S stdlib/native/image/seed.c \
   stdlib/native/src/*.c stdlib/unified/src/*.c examples/native/provider/lab.c -o cao-seed
-cao-link image-lock cao-seed > cao-seed.lock
+cao image-lock cao-seed > cao-seed.lock
 ```
 
 Windows 种子使用 `x86_64-windows-gnu`、`cao-seed.exe`，去掉 `-static -pthread`。锁只能保证使用确切字节，不代表第三方种子受信任。请只使用可信来源的种子。

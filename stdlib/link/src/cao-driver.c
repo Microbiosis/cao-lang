@@ -43,7 +43,7 @@ typedef struct {
     int failed;
 } Link;
 static int err(Link *l, const char *why) {
-    if (!l->failed) fprintf(stderr,"cao-link: %s:%u: %s\n",l->file,l->line,why);
+    if (!l->failed) fprintf(stderr,"cao: %s:%u: %s\n",l->file?l->file:"<build>",l->line,why);
     l->failed=1; return 0;
 }
 static int num(const char *s, unsigned max, unsigned *out) {
@@ -288,7 +288,7 @@ static int bindings(Link *l,char *in,const char *source_hash) {
     return 1;
 }
 static int preamble(Link *l) {
-    if(!write_c(l,"/* Generated from Cao16 source by cao-link 0.3.0. */\n"
+    if(!write_c(l,"/* Generated from Cao16 source by Cao unified compiler 2.1.0. */\n"
                   "#include <cao-tape.h>\n"))return 0;
     if(l->nb){
         if(!write_c(l,"static const cao_tape_binding cao_bindings[] = {\n"))return 0;
@@ -338,7 +338,7 @@ static int source_action(int argc,char **argv) {
     int bind=argc>1&&!strcmp(argv[1],"bind-header");
     if(!check&&!bind&&(argc<2||strcmp(argv[1],"source-lock")))return -1;
     if(argc!=(check?5:3)){
-        fputs("usage: cao-link source-lock SOURCE | cao-link source-check SOURCE LOCK OUTPUT | cao-link bind-header SOURCE.cao\n",stderr);
+        fputs("usage: cao source-lock SOURCE | cao source-check SOURCE LOCK OUTPUT | cao bind-header SOURCE.cao\n",stderr);
         return 2;
     }
     Link *l=calloc(1,sizeof *l);
@@ -468,11 +468,12 @@ static int join_image(Link *l,const char *seed_path,const char *lock_path,const 
 done:
     free(lock);free(image);return result;
 }
-int main(int argc,char **argv) {
+int cao_driver(int argc,char **argv) {
 #ifdef _WIN32
     if(_setmode(_fileno(stdout),_O_BINARY)==-1)return 2;
 #endif
-    if(argc>1&&!strcmp(argv[1],"build"))return cao_link_build(argc,argv);
+    if(argc>=3&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"link"))
+        return cao_link_build(argc-1,argv+1);
     if(argc==3&&!strcmp(argv[1],"image-lock")){
         Link *l=calloc(1,sizeof *l);
         if(!l)return 2;
@@ -481,21 +482,28 @@ int main(int argc,char **argv) {
     int act=source_action(argc,argv);
     if(act>=0)return act;
     if(argc==2&&!strcmp(argv[1],"--version"))
-        return puts("cao-link 0.4.0 (Cao16 direct x86-64 image / native ABI 1)")<0||fflush(stdout)?2:0;
+        return puts("cao 2.1.0 (unified Cao16 compiler / native ABI 1)")<0||fflush(stdout)?2:0;
     int pin=argc==3&&!strcmp(argv[1],"lock");
-    int to=argc>2&&!strcmp(argv[1],"compile-to");
-    int img=argc>4&&!strcmp(argv[1],"build-image");
-    int first=img?5:to?3:2;
-    int pairs=argc-first-2;
-    if(!pin&&(pairs<2||pairs%2||pairs/2>PACKAGES||(!img&&!to&&strcmp(argv[1],"compile")))){
-        fputs("usage: cao-link lock ABI | cao-link compile ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao | cao-link compile-to OUTPUT ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao | cao-link build-image SEED SEED_LOCK OUTPUT ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao\n",stderr);
-        return 2;
+    int img=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"image");
+    int emit=argc>=4&&!strcmp(argv[1],"emit-c");
+    int src_index=img?6:3;
+    int extra=argc-src_index-1;
+    int first=pin?2:src_index+2;
+    if(!pin&&((!img&&!emit)||(extra&&(extra<3||!(extra&1)||extra/2>PACKAGES)))){
+        int help=argc==2&&!strcmp(argv[1],"--help");
+        fputs("usage:\n"
+              "  cao build image SEED SEED_LOCK OUTPUT SOURCE.cao [BINDINGS ABI LOCK ...]\n"
+              "  cao build link ZIG REPO TARGET NEW_DIR SOURCE.cao [BINDINGS PROVIDER_PREFIX ...]\n"
+              "  cao emit-c OUTPUT SOURCE.cao [BINDINGS ABI LOCK ...]\n"
+              "  cao lock ABI | cao image-lock SEED | cao bind-header SOURCE.cao\n"
+              "  cao source-lock SOURCE | cao --version\n",help?stdout:stderr);
+        return help?0:2;
     }
     Link *l=calloc(1,sizeof *l);
     if(!l)return 2;
     char *input=NULL,*bind=NULL;
     size_t n=0;
-    int rc=1,lim=pin?3:argc-2;
+    int rc=1,lim=pin?3:argc;
     for(int i=first;i<lim;i+=2){
         char hash[65];
         Package *p=&l->packages[l->np];
@@ -512,23 +520,26 @@ int main(int argc,char **argv) {
         free(lock);
         if(!valid)goto done;
     }
-    if(!(input=readfile_n(l,argv[argc-1],&n,4u*1024u*1024u)))goto done;
-    char source_hash[65];digest(input,n,source_hash);
-    size_t bind_size=0;
-    if(!(bind=readfile(l,argv[argc-2],&bind_size))||!bindings(l,bind,source_hash))goto done;
-    if(img){rc=join_image(l,argv[2],argv[3],argv[4],argv[argc-1],(const uint8_t*)input,n);goto done;}
+    if(!(input=readfile_n(l,argv[src_index],&n,4u*1024u*1024u)))goto done;
+    if(extra){
+        char source_hash[65];digest(input,n,source_hash);
+        size_t bind_size=0;
+        if(!(bind=readfile(l,argv[src_index+1],&bind_size))||!bindings(l,bind,source_hash))goto done;
+    }
+    if(img){rc=join_image(l,argv[3],argv[4],argv[5],argv[src_index],(const uint8_t*)input,n);goto done;}
     if(!preamble(l))goto done;
-    if(cao_source_codegen(argv[argc-1],(const unsigned char *)input,n,l->nb,write_slice,l))goto done;
+    if(cao_source_codegen(argv[src_index],(const unsigned char *)input,n,l->nb,write_slice,l))goto done;
     if(!write_c(l,"    result = 0;\n    goto done;\ndone:\n    cao_tape_close(&tape);\n    cao_native_close(runtime);\n    return result;\n}\n"))goto done;
-    FILE *dest=to?fopen(argv[2],"wb"):stdout;
-    if(!dest){fputs("cao-link: cannot open output\n",stderr);rc=2;goto done;}
+    FILE *dest=fopen(argv[2],"wbx");
+    if(!dest){fputs("cao: cannot create new C output\n",stderr);rc=2;goto done;}
     rc=fwrite(l->code,1,l->size,dest)!=l->size;
-    if(to){if(fclose(dest))rc=1;}
-    else if(fflush(dest))rc=1;
-    if(rc){fputs("cao-link: cannot write output\n",stderr);rc=2;}
+    if(fclose(dest))rc=1;
+    if(rc){fputs("cao: cannot write output\n",stderr);rc=2;}
 
 done:
     free(input);free(bind);
     for(unsigned i=0;i<PACKAGES;++i)free(l->packages[i].abi);
     free(l->code);free(l);return rc;
 }
+
+int main(int argc,char **argv){return cao_driver(argc,argv);}

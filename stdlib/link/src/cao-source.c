@@ -68,7 +68,7 @@ typedef struct {
 } Code;
 
 static int diagnostic(const char *filename, size_t pos, const char *why) {
-    fprintf(stderr, "cao-link: %s: byte %zu: %s\n", filename, pos + 1, why);
+    fprintf(stderr, "cao: %s: byte %zu: %s\n", filename, pos + 1, why);
     return 1;
 }
 

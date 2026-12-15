@@ -3,9 +3,7 @@
 #define CAO_IMAGE_H
 #include <stddef.h>
 #include <stdint.h>
-#define CAO_IMAGE_SIGNATURE "CAOIMGX64V1:::::"
-#define CAO_IMAGE_SLOT 1048576u
-#define CAO_IMAGE_HEADER 32u
+#include "cao-image-layout.h"
 #define CAO_IMAGE_LOOKUP 96u
 #define CAO_IMAGE_BIND 202u
 enum { CI_MOVE, CI_DELTA, CI_GET, CI_ZERO, CI_READ, CI_EMIT, CI_CALL, CI_OPS };

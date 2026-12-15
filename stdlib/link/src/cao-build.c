@@ -15,7 +15,7 @@
 #include <unistd.h>
 #endif
 
-static int error(const char *s) {fprintf(stderr,"cao-link build: %s\n",s);return 2;}
+static int error(const char *s) {fprintf(stderr,"cao build link: %s\n",s);return 2;}
 static int run(char *const a[]) {
 #ifdef _WIN32
     // Quote only for the Windows process API, not for cmd.exe or a shell.
@@ -69,8 +69,8 @@ static char *join(const char *a,const char *b) {
 }
 int cao_link_build(int argc,char **argv) {
     enum {MAX_PROVIDERS=31, PATHS=180};
-    if(argc<8||argc>8+MAX_PROVIDERS){
-        fputs("usage: cao-link build ZIG REPO TARGET NEW_DIR SOURCE.cao BINDINGS [PROVIDER_PREFIX ...]\n",stderr);
+    if(argc<7||argc>8+MAX_PROVIDERS){
+        fputs("usage: cao build link ZIG REPO TARGET NEW_DIR SOURCE.cao BINDINGS [PROVIDER_PREFIX ...]\n",stderr);
         return 2;
     }
     const char *root=argv[3],*target=argv[4],*dir=argv[5];
@@ -93,8 +93,9 @@ int cao_link_build(int argc,char **argv) {
     PATH(abi,root,"/stdlib/native/abi.tsv");
     PATH(lock,root,"/stdlib/native/abi.lock");
     PATH(include,root,"/stdlib/native/include");
-    char *gen[2*MAX_PROVIDERS+10]={argv[0],"compile-to",generated,abi,lock};
-    unsigned g=5;
+    char *gen[2*MAX_PROVIDERS+10]={argv[0],"emit-c",generated,argv[6]};
+    unsigned g=4;
+    if(argc>=8){gen[g++]=argv[7];gen[g++]=abi;gen[g++]=lock;}
     char *copies[MAX_PROVIDERS];
     unsigned providers=0;
     for(int i=8;i<argc;++i){
@@ -102,15 +103,15 @@ int cao_link_build(int argc,char **argv) {
         PATH(decl,argv[i],".tsv");PATH(binding,argv[i],".lock");
         gen[g++]=decl;gen[g++]=binding;
     }
-    gen[g++]=argv[7];gen[g++]=argv[6];gen[g]=NULL;
-    if(run(gen))goto done;
+    gen[g]=NULL;
+    if(cao_driver((int)g,gen))goto done;
     for(int i=8;i<argc;++i){
         char *src,*hash,*output,suffix[40];
         int n=snprintf(suffix,sizeof suffix,"/provider-%u.c",providers);
         if(n<0||(size_t)n>=sizeof suffix)goto done;
         PATH(src,argv[i],".c");PATH(hash,argv[i],".c.lock");PATH(output,dir,suffix);
         char *verify[]={argv[0],"source-check",src,hash,output,NULL};
-        if(run(verify))goto done;
+        if(cao_driver(5,verify))goto done;
         copies[providers++]=output;
     }
     char *cc[2*MAX_PROVIDERS+40]={argv[2],"cc","-target",argv[4],"-std=c11","-O2","-s","-I",include};
@@ -130,7 +131,7 @@ int cao_link_build(int argc,char **argv) {
     printf("%s\n",built);result=0;
 done:
     for(unsigned i=0;i<used;++i)free(alloc[i]);
-    if(result)fputs("cao-link build: build did not complete\n",stderr);
+    if(result)fputs("cao build link: build did not complete\n",stderr);
     return result;
 #undef PATH
 }

@@ -8,18 +8,18 @@ x86-64 上也可直接生成 [ELF／PE 机器码](DIRECT-IMAGE.md)，应用构�
 
 在仓库根目录，Linux x64（其他主机用对应的前端）：
 
-    ./stdlib/link/bin/linux-x64/cao-link build zig . x86_64-linux-musl ./out-cao examples/native/cross-library.cao examples/native/cross-library.caobind examples/native/provider/lab
+    ./linux-x64/cao build link zig . x86_64-linux-musl ./out-cao examples/native/cross-library.cao examples/native/cross-library.caobind examples/native/provider/lab
     ./out-cao/cao-program < examples/native/cross-library-on.bin | od -An -tx1
 
-`build` 接收 Zig 程序路径、库源码根目录、目标、**尚不存在**的输出目录、Cao 文件、绑定文件和零到 31 个提供者前缀。目标为 `x86_64-linux-musl`、`aarch64-linux-musl`、`riscv64-linux-musl` 或 `x86_64-windows-gnu`。Windows 上以 `cao-link.exe build` 调用，输出 `cao-program.exe`。宿主需要 Zig 才能构建目标；运行构建后的程序无需 Zig、脚本、虚拟机、旧执行器或网络。
+`build link` 接收 Zig 程序路径、库源码根目录、目标、**尚不存在**的输出目录、Cao 文件、绑定文件和零到 31 个提供者前缀。目标为 `x86_64-linux-musl`、`aarch64-linux-musl`、`riscv64-linux-musl` 或 `x86_64-windows-gnu`。Windows 上以 `cao.exe build link` 调用，输出 `cao-program.exe`。宿主需要 Zig 才能构建目标；运行构建后的程序无需 Zig、脚本、虚拟机、旧执行器或网络。
 
 - 前端核对源码哈希、锁定的 ABI 和版本，再生成 `program.c`。
 - 对每个第三方提供者，校验 `.c.lock`，只把校验通过的 C 源码快照交给 Zig 链接。内建库源码来自指定的仓库根目录；发行包另有 `SHA256SUMS`。这不是对第三方传递依赖或系统工具链的签名。
-- 需要分步验收时，可用 `cao-link compile ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao` 生成 C，用 `compile-to OUTPUT ...` 直接写文件。旧 `.caolink` 程序、本前端原来的文本调用语法和旧 hosted 路线均不接受。
+- 调试用 `cao emit-c OUTPUT SOURCE.cao [BINDINGS ABI LOCK ...]` 将同一前端的输出写入新 C 文件。普通源码不填绑定和提供者；旧 .caolink 语法不接受。
 
 ## `曹操` 如何用
 
-绑定文件第一行是 `CAO-SOURCE-BIND 1 源文件SHA256`；执行 `cao-link bind-header SOURCE.cao` 得到该行。随后写 `import 包名 版本`（与 ABI 锁一致），再按源码中 `曹操` **静态出现顺序**写 `bind 方法名 结果宽度或- [原始字节参数宽度...]`。静态绑定点可在循环中运行任意次，也可以因分支完全不执行。调用次数不是绑定点的编号。
+绑定文件第一行是 `CAO-SOURCE-BIND 1 源文件SHA256`；执行 `cao bind-header SOURCE.cao` 得到该行。随后写 `import 包名 版本`（与 ABI 锁一致），再按源码中 `曹操` **静态出现顺序**写 `bind 方法名 结果宽度或- [原始字节参数宽度...]`。静态绑定点可在循环中运行任意次，也可以因分支完全不执行。调用次数不是绑定点的编号。
 
 - 固定标量或 `same`、`void` 的结果用 `-`，固定标量的入参宽度也由声明推导。只有 `bytes` 记录需要显式长度。
 - 执行 `曹操` 时，当前纸带位置 p 和 p+1 是调用状态（小端）；p+2 起连续存放入参的原始值。编译器授权的绑定和运行时负责按类型装配参数、验收结果，不写协议帧。
@@ -44,7 +44,7 @@ x86-64 上也可直接生成 [ELF／PE 机器码](DIRECT-IMAGE.md)，应用构�
 
 ```sh
 zig build-obj stdlib/link/src/sha.zig -O ReleaseSmall -target x86_64-linux-musl -femit-bin=sha.o
-zig cc -target x86_64-linux-musl -std=c11 -O2 -static -Istdlib/native/include stdlib/link/src/cao-link.c stdlib/link/src/cao-source.c stdlib/link/src/cao-build.c stdlib/link/src/cao-machine.c sha.o -o cao-link
+zig cc -target x86_64-linux-musl -std=c11 -O2 -static -Istdlib/native/include stdlib/link/src/cao-driver.c stdlib/link/src/cao-source.c stdlib/link/src/cao-build.c stdlib/link/src/cao-machine.c sha.o -o cao
 ```
 
 Windows 重建前端目标用 `x86_64-windows-gnu`，去掉 `-static`。

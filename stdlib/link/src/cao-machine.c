@@ -144,6 +144,6 @@ int cao_machine_emit(const char *path,const uint8_t *src,size_t n,unsigned sites
     if(w.error)goto bad;
     *used=w.n;return 0;
 bad:
-    fputs("cao-link: direct x86-64 image generation failed or program exceeds seed slot\n",stderr);
+    fputs("cao: direct x86-64 image generation failed or program exceeds seed slot\n",stderr);
     return 1;
 }
