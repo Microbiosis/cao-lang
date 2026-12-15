@@ -1,0 +1,30 @@
+Cao multiline sources: native compiler verification
+ASCII SP (20h), TAB (09h), LF (0Ah), and CR (0Dh) are allowed only
+between complete two-glyph instructions, including at either end.
+Whitespace is not skipped between the two glyphs or within UTF-8.
+BOM and nonalphabet glyphs remain rejected. No comment syntax added.
+Whitespace-only input preserves the native compiler's empty-program behavior.
+
+Linux x86-64 (native): 61 formatted/legacy pairs produced byte-identical
+executables; 243 invalid cases rejected without output including all 220
+reserved pairs. Win64 PE on Linux WinAPI harness: 61 same valid pairs
+and 23 negative cases passed (not Windows OS).
+All four targets independently compiled and ran the mixed LF/CRLF/TAB
+fixture to the exact bytes 1 followed by LF. All rejected a split glyph
+pair, a UTF-8 BOM, and U+3000 whitespace, with no output file.
+ARM64 and RISC-V execution used QEMU user mode, not physical hardware.
+The compiled-program semantics and original output-size limit are unchanged.
+
+The released caolib 0.6.0 formatter emitted the 10,180-line compiler
+source (680,595 B, SHA-256 fb57570147ef19320dcdeab583a6355d1f886495d77d3f587a8df61e48825031).
+Expansion restored the complete four-character fallback byte for byte.
+The previous four-character-only seed compiled that fallback to the same
+x86-64 executable. The formatted main source then rebuilt the x86-64 compiler
+twice, with G0, G1, and G2 byte-identical on native Linux.
+
+SHA-256
+090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990  linux-x64/cao
+ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8  linux-arm64/cao
+544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9  linux-riscv64/cao
+95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07  win64/cao.exe
+34f60e47d24f049c4a40c3fc1a38818229597ac75561a4f1e2f3b4138a2dc22b  source/bootstrap-four.cao

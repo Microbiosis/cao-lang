@@ -1,0 +1,17 @@
+CAO-RECIPE	1
+use	fragment	var-reset
+use	example	x1000
+use	fragment	var-set
+use	example	y30
+use	fragment	var-set
+use	example	getx
+use	fragment	var-get
+use	example	save-x-get-y
+use	fragment	var-get
+use	example	math-args
+local	stdlib/math/fragments/add16.cao
+use	example	slot-z
+use	fragment	var-set
+use	example	clear-registers
+use	fragment	var-get
+use	example	print-u16

@@ -1,0 +1,52 @@
+Cao 16 layout support and package integration
+=============================================
+
+Compiler: ASCII space, tab, LF, and CR are skipped only at an instruction
+boundary before the first glyph. Split two-glyph instructions are errors.
+BOM, non-ASCII spaces, malformed UTF-8 and unused pairs remain illegal.
+The compiler preserves its historical valid empty-program behavior; the
+library manager still requires at least one instruction in a source entry.
+
+Actual formatted compiler source: 680,595 UTF-8 bytes across 10,180 lines.
+Native Linux x86-64 G0, G1, G2 built from this exact formatted source match
+byte for byte (compiler image SHA-256):
+  090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990
+The previous four-character seed also produces the same G0 from the
+single-line four-character fallback. caolib expand and compact normalize
+the formatted compiler to the exact four-character fallback and compact
+Cao 16 source, respectively. No toolchain or host scripts are needed
+to compile the shipped source using the shipped compiler.
+
+caolib 0.6.0 (x86-64 native, AArch64/RV64 under QEMU):
+  48 generated valid source-layout pairs and 51 invalid transform cases
+  passed on each runtime. Ran format idempotence, exact expand/compact
+  equivalence, no-overwrite and verified raw pack/lock hash behavior:
+  formatting changes a package file's hash even when source meaning
+  is unchanged, so inconsistent manifests are refused.
+  Win64 manager is cross-built PE; it was not run on Windows OS.
+
+For all four emitted targets, the CRLF/indentation program printed 2;
+the compiler refused an instruction split across lines, nonbreaking
+space, and UTF-8 BOM without leaving an output file. PE executables
+were checked in a Linux WinAPI harness rather than a real Windows OS.
+
+Deep compatibility matrix: 61 programs built with both old compact
+inputs and formatted inputs yielded byte-identical images on native x64
+and Windows PE harness. Native x64 rejected 243 invalid cases (including
+all 220 reserved pairs); Windows PE rejected 23 without creating output.
+The new AArch64/RV64 compilers also passed the whitespace acceptance and
+rejection smoke checks when run under QEMU.
+
+Every source in the four new libraries is multiline in this delivery.
+Thirty-six files were reformatted with loop indentation. Two large
+standalone tools and the second integration stage use narrow line wraps
+to keep each source below the package entry limit. Before and after
+canonical expansions were compared byte for byte; all affected manifests
+and sample locks were regenerated.
+
+Library rebuild check: 12 image outputs checked per target (48 builds in
+total), using the new compiler across all four targets; new library tools,
+individual and three-library examples matched the previously verified
+images byte for byte. The final narrow-wrapped variants also matched on
+native x64. The integrated example exercises runtime type checks, real
+function-ID dispatch, variable storage, and both range and carry errors.

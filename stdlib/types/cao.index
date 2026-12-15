@@ -1,0 +1,8 @@
+CAO-INDEX	1
+package	cao-types	0.1.0
+file	fragment	type-validate
+file	fragment	type-cast
+file	fragment	type-width
+file	tool	types16
+file	example	demo-in
+file	example	demo-out

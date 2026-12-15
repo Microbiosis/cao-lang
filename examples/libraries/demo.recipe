@@ -1,0 +1,3 @@
+CAO-RECIPE	1
+local	examples/libraries/parts/stage-1.cao
+local	examples/libraries/parts/stage-2.cao

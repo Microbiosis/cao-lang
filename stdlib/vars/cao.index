@@ -1,0 +1,17 @@
+CAO-INDEX	1
+package	cao-vars	0.1.0
+file	fragment	var-set
+file	fragment	var-get
+file	fragment	var-has
+file	fragment	var-unset
+file	fragment	var-copy
+file	fragment	var-reset
+file	tool	vars16
+file	example	x1000
+file	example	y30
+file	example	getx
+file	example	save-x-get-y
+file	example	math-args
+file	example	slot-z
+file	example	clear-registers
+file	example	print-u16

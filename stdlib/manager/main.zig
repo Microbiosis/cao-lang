@@ -24,6 +24,7 @@ const usage =
     \\  caolib build  <library-dir> <project-dir> <lock>   <new-output.cao>
     \\  caolib expand  <input.cao|input.caox> <new-output.cao>
     \\  caolib compact <input.cao|input.caox> <new-output.cao>
+    \\  caolib format <input.cao|input.caox> <new-output.cao>
     \\
 ;
 const Kind = enum { fragment, tool, example };
@@ -128,9 +129,22 @@ fn entryPath(c: Context, root: Bytes, e: Entry) !Bytes {
 }
 const tokens = [_]Bytes{ "草·", "草艹", "艹草", "艹艹", "？草", "？？", "·草", "·艹", "？艹", "··" };
 
+fn layout(ch: u8) bool {
+    return switch (ch) {
+        ' ', '\t', '\n', '\r' => true,
+        else => false,
+    };
+}
+fn skipLayout(src: Bytes, from: usize) usize {
+    var i = from;
+    while (i < src.len and layout(src[i])) i += 1;
+    return i;
+}
+
 fn validate(src: Bytes) !void {
     if (src.len == 0) return error.EmptySource;
-    var i: usize = 0;
+    var i = skipLayout(src, 0);
+    if (i == src.len) return error.EmptySource;
     var depth: usize = 0;
     while (i < src.len) {
         var found = false;
@@ -154,6 +168,7 @@ fn validate(src: Bytes) !void {
             }
         }
         if (!found) return error.BadCaoToken;
+        i = skipLayout(src, i);
     }
     if (depth != 0) return error.UnbalancedLoop;
 }
@@ -326,6 +341,8 @@ fn expandedSource(c: *Context, input: Bytes) !Bytes {
     var result: std.ArrayList(u8) = .empty;
     var i: usize = 0;
     while (i < src.len) {
+        i = skipLayout(src, i);
+        if (i == src.len) break;
         const rest = src[i..];
         for (extensions) |op| {
             if (!std.mem.startsWith(u8, rest, op.key)) continue;
@@ -420,9 +437,60 @@ fn convert(c: *Context, input: Bytes, dest: Bytes, compress: bool) !void {
     const converted = if (compress) try compactSource(c, core) else core;
     try c.save(dest, converted);
 }
+
+fn outFormat(c: *Context, out: *std.ArrayList(u8), chars: Bytes) !void {
+    if (out.items.len + chars.len > output_limit) return error.OutputTooLarge;
+    try out.appendSlice(c.a, chars);
+}
+
+fn formatSource(c: *Context, input: Bytes, dest: Bytes) !void {
+    c.where = input;
+    if (!std.mem.endsWith(u8, input, ".cao") and !std.mem.endsWith(u8, input, ".caox")) return error.ExpectedCaoSource;
+    const src = try c.read(input, output_limit);
+    try validate(src);
+    var out: std.ArrayList(u8) = .empty;
+    var depth: usize = 0;
+    var line_pairs: usize = 0;
+    var pos = skipLayout(src, 0);
+    while (pos < src.len) : (pos = skipLayout(src, pos)) {
+        const tail = src[pos..];
+        const token = for (tokens) |t| {
+            if (std.mem.startsWith(u8, tail, t)) break t;
+        } else for (extensions) |t| {
+            if (std.mem.startsWith(u8, tail, t.key)) break t.key;
+        } else unreachable;
+        const open = eq(token, "？草");
+        const close = eq(token, "？？");
+        if ((open or close or line_pairs == 16) and line_pairs != 0) {
+            try outFormat(c, &out, "\n");
+            line_pairs = 0;
+        }
+        if (close) depth -= 1;
+        if (line_pairs == 0) {
+            const spaces: [64]u8 = @splat(32);
+            try outFormat(c, &out, spaces[0 .. 2 * @min(depth, 32)]);
+        } else {
+            try outFormat(c, &out, " ");
+        }
+        try outFormat(c, &out, token);
+        pos += token.len;
+        if (open) depth += 1;
+        if (open or close) {
+            try outFormat(c, &out, "\n");
+            line_pairs = 0;
+        } else {
+            line_pairs += 1;
+        }
+    }
+    if (line_pairs != 0) try outFormat(c, &out, "\n");
+    c.where = dest;
+    if (!std.mem.endsWith(u8, dest, ".cao")) return error.OutputMustBeCao;
+    try c.save(dest, out.items);
+}
+
 fn run(c: *Context, args: []const [:0]const u8) !void {
     if (args.len == 2 and (eq(args[1], "--help") or eq(args[1], "-h"))) return c.print(usage);
-    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 0.5.0\n");
+    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 0.6.0\n");
     if (args.len == 3 and (eq(args[1], "list") or eq(args[1], "verify"))) {
         const pkg = try package(c, args[2]);
         if (eq(args[1], "list")) {
@@ -435,6 +503,7 @@ fn run(c: *Context, args: []const [:0]const u8) !void {
         }
         return;
     }
+    if (args.len == 4 and eq(args[1], "format")) return formatSource(c, args[2], args[3]);
     if (args.len == 4 and eq(args[1], "expand")) return convert(c, args[2], args[3], false);
     if (args.len == 4 and eq(args[1], "compact")) return convert(c, args[2], args[3], true);
     if (args.len == 5 and eq(args[1], "pack")) return pack(c, args[2], args[3], args[4]);

@@ -1,0 +1,11 @@
+CAO-RECIPE	1
+use	example	demo-prefix
+use	fragment	call-init
+use	fragment	on-add16
+use	fragment	on-sub16
+use	fragment	on-mul16
+use	fragment	on-cmp16
+use	fragment	on-identity
+use	fragment	on-swap
+use	fragment	call-end
+use	example	demo-suffix

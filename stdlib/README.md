@@ -1,4 +1,4 @@
-# 草语言特性库与库管理器 v0.5.0
+# 草语言特性库与库管理器 v0.6.0
 
 库由真正的四字符 `.cao` 源码组成；`caolib` 是独立的 Zig 原生程序，仓库同时提供原版草语言编译器 `cao`。运行不需要安装 Zig、C、Python、Node，不需要运行脚本或联网。
 
@@ -35,6 +35,16 @@ Windows x86-64（PowerShell）：
 
 这个例子用两个库片段，把 19 加 13 的结果转换为十六进制，输出 `20`。ARM64 或 RISC-V（RV64GC）Linux 使用同名平台目录。输出文件已存在时请换名。独立 ZIP 使用同样的命令，但把路径中的 `stdlib/`（或 `stdlib\\`）去掉。
 
+## 源码排版
+
+`caolib format input.cao output.cao` 保留指令顺序，输出带换行、循环缩进和行末换行的源码。输出是新文件，不覆盖输入。需要恢复紧凑形式时用 `caolib compact`；需要四字符规范形式时用 `caolib expand`。两者都会忽略合法排版，不改变程序行为。
+
+## 其他独立包
+
+[数学](math/README.md) · [变量](vars/README.md) · [函数](fn/README.md) · [运行时类型](types/README.md) · [任意精度](big/README.md)
+
+可参考[集成示例](../examples/libraries/README.md)组合多个库。每个目录有自己的清单、锁和调用约定。
+
 ## 特性库
 
 以下为原有的八码库 `cao-std`；16 位无符号运算见独立的 [数字数学库 cao-math](math/README.md)。
@@ -61,7 +71,7 @@ Windows x86-64（PowerShell）：
 - 格 2–9 是工作区，进入时要求为 0，离开时归零；返回时指针在格 0，不触碰范围以外的格子。
 - 结果放格 0。`divmod8`、`hex8` 在格 1 返回余数、第二个 ASCII 字符；其余片段把格 1 清零。
 - 管理器做有序源码拼装，不会推断纸带布局，也不会替程序检查片段接口。每个片段必须独立配平循环。
-- .cao 不得添加空格、换行或 BOM。
+- .cao 在完整指令之间允许 ASCII 空格、Tab 与换行；不得拆开一条双字符指令、加入 BOM 或全角空格。
 
 ## 库管理
 

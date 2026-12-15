@@ -1,0 +1,26 @@
+cao-vars 0.1.0: fixed-size runtime variable table in pure Cao 16
+Base toolchain and mathematical library: Microbiosis/cao-lang main
+@ 58309ef7810f3e784bb8073ab9fe410189f2f5ab (cao, caolib 0.5.0, cao-math 0.1.0).
+
+Stateful commands exercised against an independent dictionary oracle:
+  Linux x86-64 native: 4,824 state transitions.
+  Linux AArch64 under QEMU user mode: 676.
+  Linux RISC-V 64 under QEMU user mode: 676.
+  Windows x86-64 PE under a Linux WinAPI harness (not a Windows OS): 676.
+  Each stream was checked twice: EOF termination and explicit quit with trailing bytes.
+  Ten dedicated framing cases per execution path passed. The locked demo
+  assigns x=1000 and y=30, invokes the math library and stores/reloads z=1030.
+  Each platform printed the exact UTF-8 bytes 1030 followed by LF.
+
+Each path separately passed 18 fragment ABI probes (72 total). Compared all
+cells from -1 through 369: exact data, status, preserved indices, clean
+scratch cells, intact gutters and variable-table contents. The probes cover
+all six fragments, zero as an assigned value, not-assigned reads, invalid
+source and destination, and failed copies leaving every slot unchanged.
+The numeric-state suite also covers every invalid slot number on native x64.
+
+The native package manager validated 15 entries, installed and rebuilt a
+byte-identical demo, and refused to build a tampered installed fragment.
+AArch64 and RV64 managers independently verified the package and generated
+byte-identical demo source under QEMU. All emitted library code is .cao.
+No host generation or test scripts are shipped.
