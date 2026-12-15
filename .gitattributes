@@ -4,6 +4,10 @@
 *.index text eol=lf
 *.recipe text eol=lf
 *.lock text eol=lf
+*.registry text eol=lf
+*.workspace text eol=lf
+*.deps text eol=lf
+*.resolved text eol=lf
 
 *.bin binary
 *.cvm binary

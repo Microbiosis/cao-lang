@@ -1,5 +1,7 @@
 # 草语言（Cao 16）
 
+[caolib 0.7.0：本地多包管理](stdlib/manager/README.md)
+
 [数学与计算套件](stdlib/compute/README.md) · [依赖梳理](stdlib/compute/DEPENDENCIES.md)
 
 草语言是一个娱乐性编程语言项目，包含能自举、能直接生成机器码的编译器、虚拟机和离线标准库。**新版 `cao` 直接编译 16 字符 `.cao`：36 条指令，不再需要先转换方言。** 原四字符源码和旧 `.caox` 输入仍然有效。

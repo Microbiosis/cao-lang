@@ -1,5 +1,7 @@
 # 草语言特性库与库管理器 v0.6.0
 
+[caolib 0.7.0：本地多包管理](manager/README.md)
+
 [数学与计算套件](compute/README.md) · [依赖梳理](compute/DEPENDENCIES.md)
 
 库由真正的四字符 `.cao` 源码组成；`caolib` 是独立的 Zig 原生程序，仓库同时提供原版草语言编译器 `cao`。运行不需要安装 Zig、C、Python、Node，不需要运行脚本或联网。

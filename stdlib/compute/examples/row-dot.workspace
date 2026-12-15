@@ -1,0 +1,7 @@
+CAO-WORKSPACE	1
+require	cao-compute	^0.1.0
+use	cao-matrix	example	wire-input
+use	cao-matrix	fragment	matmul-u8
+use	cao-compute	fragment	row-adapt
+use	cao-vector	fragment	vdot
+use	cao-compute	fragment	row-out

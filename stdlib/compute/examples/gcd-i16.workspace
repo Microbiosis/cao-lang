@@ -1,0 +1,9 @@
+CAO-WORKSPACE	1
+require	cao-compute	^0.1.0
+use	cao-compute	fragment	gcd-input
+use	cao-signed	fragment	sabs
+use	cao-compute	fragment	gcd-swap
+use	cao-signed	fragment	sabs
+use	cao-compute	fragment	gcd-join
+use	cao-math	fragment	gcd16
+use	cao-compute	fragment	gcd-out

@@ -2,7 +2,7 @@ const std = @import("std");
 const IO = std.Io;
 const Dir = IO.Dir;
 const A = std.mem.Allocator;
-const Bytes = []const u8;
+pub const Bytes = []const u8;
 const Sha = std.crypto.hash.sha2.Sha256;
 const fmt = std.fmt.allocPrint;
 const eq = struct {
@@ -10,12 +10,12 @@ const eq = struct {
         return std.mem.eql(u8, a, b);
     }
 }.f;
-const manifest_limit = 64 * 1024;
+pub const manifest_limit = 64 * 1024;
 const source_limit = 256 * 1024;
-const output_limit = 4 * 1024 * 1024;
+pub const output_limit = 4 * 1024 * 1024;
 const row_limit = 128;
 const usage =
-    \\caolib 0.5.0 - offline Cao library manager
+    \\caolib 0.7.0 - offline Cao library manager
     \\  caolib list   <library-dir>
     \\  caolib verify <library-dir>
     \\  caolib pack   <library-dir> <index> <new-manifest>
@@ -25,23 +25,28 @@ const usage =
     \\  caolib expand  <input.cao|input.caox> <new-output.cao>
     \\  caolib compact <input.cao|input.caox> <new-output.cao>
     \\  caolib format <input.cao|input.caox> <new-output.cao>
+    \\  caolib deps-tree   <registry-dir> <workspace>
+    \\  caolib deps-lock   <registry-dir> <workspace> <new-lock>
+    \\  caolib deps-check  <registry-dir> <workspace> <lock>
+    \\  caolib deps-build  <registry-dir> <workspace> <lock> <new-output.cao>
+    \\  caolib deps-vendor <registry-dir> <workspace> <lock> <new-vendor-dir>
     \\
 ;
-const Kind = enum { fragment, tool, example };
-const Entry = struct { kind: Kind, name: Bytes, hash: Bytes };
-const Package = struct { name: Bytes, version: Bytes, raw: Bytes = "", license_hash: Bytes, rows: std.ArrayList(Entry) = .empty };
-const Context = struct {
+pub const Kind = enum { fragment, tool, example };
+pub const Entry = struct { kind: Kind, name: Bytes, hash: Bytes };
+pub const Package = struct { name: Bytes, version: Bytes, raw: Bytes = "", license_hash: Bytes, rows: std.ArrayList(Entry) = .empty };
+pub const Context = struct {
     io: IO,
     a: A,
     where: Bytes = "",
-    fn read(c: *Context, path: Bytes, limit: usize) !Bytes {
+    pub fn read(c: *Context, path: Bytes, limit: usize) !Bytes {
         c.where = path;
         return Dir.cwd().readFileAlloc(c.io, path, c.a, .limited(limit + 1));
     }
-    fn print(c: Context, out: Bytes) !void {
+    pub fn print(c: Context, out: Bytes) !void {
         try IO.File.stdout().writeStreamingAll(c.io, out);
     }
-    fn save(c: *Context, path: Bytes, data: Bytes) !void {
+    pub fn save(c: *Context, path: Bytes, data: Bytes) !void {
         c.where = path;
         var tmp = try Dir.cwd().createFileAtomic(c.io, path, .{});
         defer tmp.deinit(c.io);
@@ -50,7 +55,7 @@ const Context = struct {
     }
 };
 
-fn ident(s: Bytes) bool {
+pub fn ident(s: Bytes) bool {
     if (s.len == 0 or s.len > 64 or !std.ascii.isLower(s[0])) return false;
     for (s) |ch| {
         if (!std.ascii.isLower(ch) and !std.ascii.isDigit(ch) and ch != '-') return false;
@@ -68,36 +73,36 @@ fn localName(s: Bytes) bool {
     }
     return true;
 }
-fn isHash(s: Bytes) bool {
+pub fn isHash(s: Bytes) bool {
     if (s.len != 64) return false;
     for (s) |ch| {
         if (!std.ascii.isDigit(ch) and !(ch >= 'a' and ch <= 'f')) return false;
     }
     return true;
 }
-fn hash(src: Bytes) [64]u8 {
+pub fn hash(src: Bytes) [64]u8 {
     var bytes: [32]u8 = undefined;
     Sha.hash(src, &bytes, .{});
     return std.fmt.bytesToHex(bytes, .lower);
 }
-fn columns(comptime n: usize, line: Bytes) ![n]Bytes {
+pub fn columns(comptime n: usize, line: Bytes) ![n]Bytes {
     var it = std.mem.splitScalar(u8, line, '\t');
     var row: [n]Bytes = undefined;
     for (&row) |*value| value.* = it.next() orelse return error.BadRecord;
     if (it.next() != null) return error.BadRecord;
     return row;
 }
-fn records(data: Bytes, magic: Bytes) !std.mem.SplitIterator(u8, .scalar) {
+pub fn records(data: Bytes, magic: Bytes) !std.mem.SplitIterator(u8, .scalar) {
     if (data.len < 2 or data[data.len - 1] != '\n') return error.ExpectedLfTerminator;
     var lines = std.mem.splitScalar(u8, data[0 .. data.len - 1], '\n');
     if (!eq(lines.next() orelse "", magic)) return error.UnknownFormat;
     return lines;
 }
-fn find(pkg: Package, kind: Kind, name: Bytes) ?Entry {
+pub fn find(pkg: Package, kind: Kind, name: Bytes) ?Entry {
     for (pkg.rows.items) |row| if (row.kind == kind and eq(row.name, name)) return row;
     return null;
 }
-fn package(c: *Context, root: Bytes) !Package {
+pub fn package(c: *Context, root: Bytes) !Package {
     const path = try std.fs.path.join(c.a, &.{ root, "cao.package" });
     const raw = try c.read(path, manifest_limit);
     var lines = try records(raw, "CAO-PACKAGE\t1");
@@ -119,7 +124,7 @@ fn package(c: *Context, root: Bytes) !Package {
     if (pkg.rows.items.len == 0) return error.EmptyPackage;
     return pkg;
 }
-fn entryPath(c: Context, root: Bytes, e: Entry) !Bytes {
+pub fn entryPath(c: Context, root: Bytes, e: Entry) !Bytes {
     const dir = switch (e.kind) {
         .fragment => "fragments",
         .tool => "tools",
@@ -172,7 +177,7 @@ fn validate(src: Bytes) !void {
     }
     if (depth != 0) return error.UnbalancedLoop;
 }
-fn load(c: *Context, path: Bytes, expected: ?Bytes) !Bytes {
+pub fn load(c: *Context, path: Bytes, expected: ?Bytes) !Bytes {
     const src = try c.read(path, source_limit);
     if (expected) |want| {
         const actual = hash(src);
@@ -181,7 +186,7 @@ fn load(c: *Context, path: Bytes, expected: ?Bytes) !Bytes {
     try validate(src);
     return src;
 }
-fn licenseBytes(c: *Context, root: Bytes, expected: ?Bytes) !Bytes {
+pub fn licenseBytes(c: *Context, root: Bytes, expected: ?Bytes) !Bytes {
     const path = try std.fs.path.join(c.a, &.{ root, "LICENSE" });
     const data = try c.read(path, manifest_limit);
     if (data.len == 0) return error.EmptyLicense;
@@ -217,7 +222,7 @@ fn pack(c: *Context, root: Bytes, index: Bytes, dest: Bytes) !void {
     if (result.items.len > manifest_limit) return error.ManifestTooLarge;
     try c.save(dest, result.items);
 }
-fn install(c: *Context, root: Bytes, dest: Bytes) !void {
+pub fn install(c: *Context, root: Bytes, dest: Bytes) !void {
     const pkg = try package(c, root);
     const license = try licenseBytes(c, root, pkg.license_hash);
     var copies: std.ArrayList(Bytes) = .empty;
@@ -490,7 +495,7 @@ fn formatSource(c: *Context, input: Bytes, dest: Bytes) !void {
 
 fn run(c: *Context, args: []const [:0]const u8) !void {
     if (args.len == 2 and (eq(args[1], "--help") or eq(args[1], "-h"))) return c.print(usage);
-    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 0.6.0\n");
+    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 0.7.0\n");
     if (args.len == 3 and (eq(args[1], "list") or eq(args[1], "verify"))) {
         const pkg = try package(c, args[2]);
         if (eq(args[1], "list")) {
@@ -510,6 +515,7 @@ fn run(c: *Context, args: []const [:0]const u8) !void {
     if (args.len == 4 and eq(args[1], "install")) return install(c, args[2], args[3]);
     if (args.len == 6 and eq(args[1], "lock")) return compose(c, args[2], args[3], args[4], args[5], true);
     if (args.len == 6 and eq(args[1], "build")) return compose(c, args[2], args[3], args[4], args[5], false);
+    if (args.len >= 2 and std.mem.startsWith(u8, args[1], "deps-")) return @import("resolver.zig").run(c, args);
     return error.Usage;
 }
 pub fn main(init: std.process.Init) u8 {
