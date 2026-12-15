@@ -1,0 +1,8 @@
+CAO-SOURCE-BIND 1 53654a2753dad7d7118939ba0af57838b20644dfa64da4fec9ada475aae337f4
+import cao-unified 0.4.0
+import cao-ember 1.0.0
+import cao-spark 1.0.0
+bind ember.adjust -
+bind number.uadd -
+bind pipe.invert - 1
+bind spark.bias -

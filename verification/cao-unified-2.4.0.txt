@@ -1,0 +1,31 @@
+Cao 2.4.0: multi-section x86-64 static provider objects
+Base: Microbiosis/cao-lang main 6717524293ea4c7e095a8efdeefa31a9b4308368.
+All four V3/V4 executable seeds are byte-identical to Cao 2.3.
+
+- The shipped, separately compiled ember.o contains two nonempty RX code
+  sections, a read-only constant section, PC32 to the constant table, and
+  PLT32 to a function in the other code section. The compiler applies explicit
+  signed PC-relative relocations when laying out the ELF. The combined
+  .cao program calls this object, the original zero-relocation spark.o, and
+  the standard library in the same process.
+- With PATH=/nonexistent, the Linux x86-64, QEMU ARM64 and QEMU RV64
+  drivers generate byte-identical Linux x86-64 linked executables. Each
+  executable was tested natively with input 1, 0 and EOF: expected output
+  44 06 FF FF, 06 FF FF, and 06 FF FF respectively.
+- Object manifest order is independent of the --objects argument order.
+  Ten different payload placements each pass the three runtime outputs.
+- 25 targeted relocation/section failures rejected at both object-lock and
+  link time, with no output. The separate suite of 38 previously rejected
+  malformed objects and seven selection/no-clobber cases also still passes.
+- ASan/UBSan parsing: 20,000 deterministic cases against the real Ember
+  object with altered or truncated bytes; mutations were not executed.
+  LeakSanitizer was disabled in the executor.
+- Stock cross-library and tensor-geometry samples build byte-for-byte as
+  in 2.3 for all four targets. Linux x86-64 runs natively; ARM64 and RV64
+  outputs run in QEMU. The Windows driver was cross-compiled; PE output
+  was compared, not executed on Windows. The old standalone spark object
+  fixture also reproduces the exact 2.3 Linux x86-64 executable.
+
+Limits: Linux x86-64 object target only; no cross-object undefined references,
+writable storage, dynamic loading, archives, or absolute/GOT/TLS relocation.
+ELF structure and SHA-256 locks do not sandbox native code.

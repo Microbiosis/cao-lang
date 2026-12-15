@@ -430,7 +430,7 @@ static int verify_objects(Link *l,StaticObject *objs,int count,char **args){
         if(!o->data){free(lock);return 0;}
         char hash[65];digest((const char *)o->data,n,hash);
         if(strcmp(w[5],hash)||cao_object_parse(o->data,n,l->packages[index].provider,&o->object)){
-            free(lock);return err(l,"object hash mismatch or unsupported native object; expected one reloc-free x86-64 RX section and ABI entry");
+            free(lock);return err(l,"object hash mismatch or unsupported native object; expected x86-64 RX/RO sections, internal PC32/PLT32 relocations and ABI entry");
         }
         free(lock);
         for(unsigned j=0;j<l->nm;++j)if(l->methods[j].owner==(unsigned)index){
@@ -460,11 +460,12 @@ static int object_lock(Link *l,const char *abi,const char *obj){
     uint8_t *data=read_binary(l,obj,&n,CAO_IMAGE_SLOT);
     if(data){
         cao_object parsed;
-        if(cao_object_parse(data,n,p->provider,&parsed))err(l,"unsupported native object; expected one reloc-free x86-64 RX section and ABI entry");
+        if(cao_object_parse(data,n,p->provider,&parsed))err(l,"unsupported native object; expected x86-64 RX/RO sections, internal PC32/PLT32 relocations and ABI entry");
         else{
             char hash[65];digest((const char *)data,n,hash);
             rc=printf("CAO-STATIC-OBJECT\t1\t%s\t%s\t%s\t%s\n",p->name,p->version,p->abi_hash,hash)<0||fflush(stdout)?2:0;
         }
+        cao_object_free(&parsed);
         free(data);
     }
 done:
@@ -570,7 +571,7 @@ static int join_image(Link *l,const char *seed_path,const char *lock_path,const 
     if(fail){remove(out);err(l,"could not write or mark the native executable");result=2;goto done;}
     result=0;
 done:
-    for(unsigned i=0;i<PACKAGES;++i)free(objs[i].data);
+    for(unsigned i=0;i<PACKAGES;++i){cao_object_free(&objs[i].object);free(objs[i].data);}
     free(lock);free(image);return result;
 }
 int cao_driver(int argc,char **argv) {
@@ -592,7 +593,7 @@ int cao_driver(int argc,char **argv) {
     int act=source_action(argc,argv);
     if(act>=0)return act;
     if(argc==2&&!strcmp(argv[1],"--version"))
-        return puts("cao 2.3.0 (unified Cao16 compiler / native ABI 1)")<0||fflush(stdout)?2:0;
+        return puts("cao 2.4.0 (unified Cao16 compiler / native ABI 1)")<0||fflush(stdout)?2:0;
     int pin=argc==3&&!strcmp(argv[1],"lock");
     int img=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"image");
     int emit=argc>=4&&!strcmp(argv[1],"emit-c");
