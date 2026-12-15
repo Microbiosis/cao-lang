@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Locked native package calls lowered to ordinary C; no VM or transport path.
+#define _POSIX_C_SOURCE 200809L
+// Locked native package calls; no VM or transport path.
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -7,6 +8,15 @@
 #include <string.h>
 #include "cao-source.h"
 #include "cao-build.h"
+#include "cao-machine.h"
+#include "cao-image.h"
+#ifndef _WIN32
+#include <sys/stat.h>
+#include <unistd.h>
+#include <fcntl.h>
+#else
+#include <sys/stat.h>
+#endif
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -355,21 +365,130 @@ static int source_action(int argc,char **argv) {
 done:
     free(source);free(lock);free(l);return rc;
 }
+static uint8_t *read_image(Link *l,const char *path,size_t *out) {
+    l->file=path;l->line=0;
+    FILE *f=fopen(path,"rb");
+    if(!f){err(l,"cannot open native seed");return NULL;}
+    if(fseek(f,0,SEEK_END)){fclose(f);err(l,"cannot size native seed");return NULL;}
+    long len=ftell(f);
+    if(len<0||(unsigned long)len>32u*1024u*1024u||fseek(f,0,SEEK_SET)){
+        fclose(f);err(l,"native seed exceeds input limit");return NULL;
+    }
+    uint8_t *buf=malloc(len?(size_t)len:1u);
+    if(!buf){fclose(f);err(l,"no memory for native seed");return NULL;}
+    int ok=fread(buf,1,(size_t)len,f)==(size_t)len&&!ferror(f);
+    fclose(f);
+    if(!ok){free(buf);err(l,"cannot read native seed");return NULL;}
+    *out=(size_t)len;return buf;
+}
+static int image_lock(Link *l,const char *path) {
+    size_t len=0,slot=0;int win=0;
+    uint8_t *image=read_image(l,path,&len);
+    if(!image)return 1;
+    if(cao_machine_slot(image,len,&slot,&win)){
+        free(image);err(l,"expected a supported pristine x86-64 runtime seed");return 1;
+    }
+    char hash[65];digest((const char*)image,len,hash);free(image);
+    return printf("CAO-IMAGE-LOCK\t1\t%s\t%s\n",win?"win64":"linux-x64",hash)<0||fflush(stdout)?2:0;
+}
+static int join_image(Link *l,const char *seed_path,const char *lock_path,const char *out,
+                      const char *src_path,const uint8_t *src,size_t source_n) {
+    int result=1,win=0;
+    size_t len=0,slot=0,nlock=0,used=0;
+    uint8_t *image=read_image(l,seed_path,&len);
+    char *lock=NULL,*w[WORDS],hash[65];
+    if(!image)goto done;
+    if(cao_machine_slot(image,len,&slot,&win)){err(l,"invalid or unsupported native executable seed");goto done;}
+    digest((const char*)image,len,hash);
+    if(!(lock=readfile(l,lock_path,&nlock)))goto done;
+    char *cursor=lock,*line0=line(&cursor);
+    l->line=1;
+    if(!line0||split(line0,w)!=4||strcmp(w[0],"CAO-IMAGE-LOCK")||strcmp(w[1],"1")||
+       strcmp(w[2],win?"win64":"linux-x64")||strcmp(w[3],hash)||*cursor) {
+        err(l,"native seed does not match its target and SHA-256 lock");goto done;
+    }
+    unsigned reqs=0;
+    for(unsigned i=0;i<l->np;++i)if(l->packages[i].imported){
+        const Package *p=&l->packages[i];
+        if((strcmp(p->name,"cao-unified")||strcmp(p->version,"0.3.0")||strcmp(p->provider,"-"))&&
+           (strcmp(p->name,"cao-lab")||strcmp(p->version,"1.0.0")||strcmp(p->provider,"cao_lab_provider"))){
+            err(l,"package is not part of the supplied x86-64 runtime seed; use explicit native linking for other providers");
+            goto done;
+        }
+        ++reqs;
+    }
+    uint8_t *p=image+slot;
+    const size_t meta=(size_t)reqs*CAO_IMAGE_LOOKUP+(size_t)l->nb*CAO_IMAGE_BIND;
+    if(cao_machine_emit(src_path,src,source_n,l->nb,win,p+CAO_IMAGE_HEADER,
+                        CAO_IMAGE_SLOT-CAO_IMAGE_HEADER-meta,&used))goto done;
+    cao_image_p32(p+16,(uint32_t)(CAO_IMAGE_HEADER+used+meta));
+    cao_image_p32(p+20,(uint32_t)used);
+    cao_image_p32(p+24,l->nb);
+    cao_image_p32(p+28,reqs);
+    uint8_t *m=p+CAO_IMAGE_HEADER+used;
+    memset(m,0,meta);
+    for(unsigned i=0;i<l->np;++i)if(l->packages[i].imported){
+        Package *a=&l->packages[i];
+        memcpy(m,a->name,strlen(a->name));memcpy(m+64,a->version,strlen(a->version));
+        m+=CAO_IMAGE_LOOKUP;
+    }
+    for(unsigned i=0;i<l->nb;++i){
+        Binding *b=&l->bindings[i];Contract *c=b->method;Package *a=&l->packages[c->owner];
+        memcpy(m,a->name,strlen(a->name));
+        cao_image_p16(m+64,(uint16_t)c->service);cao_image_p16(m+66,(uint16_t)c->method);
+        cao_image_p16(m+68,(uint16_t)c->argc);cao_image_p16(m+70,(uint16_t)b->result_width);
+        cao_image_p16(m+72,(uint16_t)b->result_tag);
+        for(unsigned j=0;j<c->argc;++j){
+            cao_image_p16(m+74+j*4u,(uint16_t)b->widths[j]);cao_image_p16(m+76+j*4u,(uint16_t)b->tags[j]);
+        }
+        m+=CAO_IMAGE_BIND;
+    }
+#ifdef _WIN32
+    int fd=_open(out,_O_CREAT|_O_EXCL|_O_WRONLY|_O_BINARY,_S_IREAD|_S_IWRITE);
+    FILE *f=fd<0?NULL:_fdopen(fd,"wb");
+#else
+    int fd=open(out,O_CREAT|O_EXCL|O_WRONLY,0644);
+    FILE *f=fd<0?NULL:fdopen(fd,"wb");
+#endif
+    if(!f){
+#ifdef _WIN32
+        if(fd>=0)_close(fd);
+#else
+        if(fd>=0)close(fd);
+#endif
+        err(l,"cannot create executable output; existing files are not replaced");result=2;goto done;
+    }
+    int fail=fwrite(image,1,len,f)!=len||fflush(f);
+#ifndef _WIN32
+    if(!fail&&fchmod(fd,0755))fail=1;
+#endif
+    if(fclose(f))fail=1;
+    if(fail){err(l,"could not write or mark the native executable");result=2;goto done;}
+    result=0;
+done:
+    free(lock);free(image);return result;
+}
 int main(int argc,char **argv) {
 #ifdef _WIN32
     if(_setmode(_fileno(stdout),_O_BINARY)==-1)return 2;
 #endif
     if(argc>1&&!strcmp(argv[1],"build"))return cao_link_build(argc,argv);
+    if(argc==3&&!strcmp(argv[1],"image-lock")){
+        Link *l=calloc(1,sizeof *l);
+        if(!l)return 2;
+        int rc=image_lock(l,argv[2]);free(l);return rc;
+    }
     int act=source_action(argc,argv);
     if(act>=0)return act;
     if(argc==2&&!strcmp(argv[1],"--version"))
-        return puts("cao-link 0.3.0 (Cao16 native source, ABI 1)")<0||fflush(stdout)?2:0;
+        return puts("cao-link 0.4.0 (Cao16 direct x86-64 image / native ABI 1)")<0||fflush(stdout)?2:0;
     int pin=argc==3&&!strcmp(argv[1],"lock");
     int to=argc>2&&!strcmp(argv[1],"compile-to");
-    int first=to?3:2;
+    int img=argc>4&&!strcmp(argv[1],"build-image");
+    int first=img?5:to?3:2;
     int pairs=argc-first-2;
-    if(!pin&&(pairs<2||pairs%2||pairs/2>PACKAGES||(!to&&strcmp(argv[1],"compile")))){
-        fputs("usage: cao-link lock ABI | cao-link compile ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao | cao-link compile-to OUTPUT ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao\n",stderr);
+    if(!pin&&(pairs<2||pairs%2||pairs/2>PACKAGES||(!img&&!to&&strcmp(argv[1],"compile")))){
+        fputs("usage: cao-link lock ABI | cao-link compile ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao | cao-link compile-to OUTPUT ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao | cao-link build-image SEED SEED_LOCK OUTPUT ABI LOCK [ABI LOCK ...] BINDINGS SOURCE.cao\n",stderr);
         return 2;
     }
     Link *l=calloc(1,sizeof *l);
@@ -396,7 +515,9 @@ int main(int argc,char **argv) {
     if(!(input=readfile_n(l,argv[argc-1],&n,4u*1024u*1024u)))goto done;
     char source_hash[65];digest(input,n,source_hash);
     size_t bind_size=0;
-    if(!(bind=readfile(l,argv[argc-2],&bind_size))||!bindings(l,bind,source_hash)||!preamble(l))goto done;
+    if(!(bind=readfile(l,argv[argc-2],&bind_size))||!bindings(l,bind,source_hash))goto done;
+    if(img){rc=join_image(l,argv[2],argv[3],argv[4],argv[argc-1],(const uint8_t*)input,n);goto done;}
+    if(!preamble(l))goto done;
     if(cao_source_codegen(argv[argc-1],(const unsigned char *)input,n,l->nb,write_slice,l))goto done;
     if(!write_c(l,"    result = 0;\n    goto done;\ndone:\n    cao_tape_close(&tape);\n    cao_native_close(runtime);\n    return result;\n}\n"))goto done;
     FILE *dest=to?fopen(argv[2],"wb"):stdout;

@@ -167,11 +167,11 @@ static int call_site(Code *c) {
     return write_stmt(c, stmt);
 }
 
-int cao_source_codegen(const char *filename, const unsigned char *src, size_t len,
+int cao_source_walk(const char *filename, const unsigned char *src, size_t len,
                        unsigned expected_calls,
-                       int (*emit)(void *, const char *, size_t), void *ctx) {
+                       int (*walk)(void *, char, unsigned), void *ctx) {
     if (filename == NULL) filename = "<source>";
-    if ((!src && len) || !emit || len > MAX_INPUT)
+    if ((!src && len) || !walk || len > MAX_INPUT)
         return diagnostic(filename, 0, "invalid input or Cao16 source exceeds byte budget");
 
     /* No output until the entire source and static binding count are checked. */
@@ -224,19 +224,27 @@ int cao_source_codegen(const char *filename, const unsigned char *src, size_t le
         return diagnostic(filename, pos, problem);
     }
 
-    Code c = { .filename = filename, .emit = emit, .ctx = ctx };
-    for (size_t i = 0; i < pc; ++i) {
-        const char *lower = opcodes[program[i]].lower;
-        if (!lower) {
-            if (call_site(&c)) goto failed;
-        } else {
-            for (const char *p = lower; *p; ++p)
-                if (primitive(&c, *p)) goto failed;
-        }
+    calls = 0;
+    for (size_t i=0;i<pc;++i) {
+        const char *lower=opcodes[program[i]].lower;
+        if(!lower) {if(walk(ctx,'C',calls++))goto failed;}
+        else for(const char *p=lower;*p;++p)if(walk(ctx,*p,0))goto failed;
     }
     free(program);
-    return flush(&c);
+    return 0;
 failed:
     free(program);
     return 1;
+}
+static int text_walk(void *ctx,char op,unsigned index) {
+    Code *c=ctx;
+    (void)index;
+    return op=='C'?call_site(c):primitive(c,op);
+}
+int cao_source_codegen(const char *filename,const unsigned char *src,size_t len,
+                       unsigned expected_calls,int (*emit)(void *,const char *,size_t),void *ctx) {
+    if(!emit)return 1;
+    Code c={.filename=filename,.emit=emit,.ctx=ctx};
+    if(cao_source_walk(filename,src,len,expected_calls,text_walk,&c))return 1;
+    return flush(&c);
 }

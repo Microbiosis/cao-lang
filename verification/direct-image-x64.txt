@@ -1,0 +1,30 @@
+CaoLink 0.4.0: native x86-64 executable image generation
+=======================================================
+Baseline is the validated previous Cao16 native-source candidate.
+The glyph lexer, ABI/source locks and builtin/native provider API are
+shared. This step adds a machine-code writer for SysV x86-64 ELF and
+Win64 PE32+. It patches the locked prelinked seed's RX slot, not a bytecode
+VM. It does not allocate writable executable memory or launch a toolchain.
+
+Linux x64 native:
+  Generated a regular ELF without Zig, C compiler, linker, or usable PATH.
+  Both branches and EOF match 86 06 FF FF / 06 FF FF exactly.
+  64 programs (4 current examples + 60 seeded opcode/loop combinations)
+  matched the independent pure Cao compiler byte-for-byte.
+  Target/seed lock mismatch, overwritten output and unlinked seed are refused.
+  ELF program headers show an RX code segment and separate RW data, no RWX.
+
+Windows x64 build 26300 native, with PATH empty:
+  The exact Windows frontend generated a PE identical to the image generated
+  by the Linux frontend, and ran it with both input branches and EOF.
+  Runtime output matched all expected bytes. No software was installed and
+  the dedicated temporary test directory was removed.
+  Tested Windows bundle SHA-256:
+  efe86122a0faa73ac0ab2ab1020cc33edfba108d0170bcce0d9b0bea3d28e1f9
+
+The direct seed includes the known builtin and separately authored example
+provider. Building a seed still needs a native toolchain. The explicit
+link path remains for other architectures and providers, not an automatic
+fallback. ARM64/RISC-V64 retain their tested separate native link build.
+The pure Cao16 seed and standalone CVM2 are not changed or self-bootstrapped
+by this new backend.

@@ -1,6 +1,8 @@
-# 草语言原生源码前端 CaoLink 0.3.0
+# 草语言原生源码前端 CaoLink 0.4.0
 
 实际 `.cao` 源码通过这个原生目标编译为 C，再链接成 ELF/Windows PE。常规 Cao16 指令仍是原语义；原生目标额外定义一个通用库调用字对 `曹操`。使用外部绑定声明选择库方法，不在内核写入具体库规则。纯草语言自举编译器与独立 CVM2 不接受这个新字对，不是此处的兼容回退。
+
+x86-64 上也可直接生成 [ELF／PE 机器码](DIRECT-IMAGE.md)，应用构建不需要 Zig。本页命令是供任意显式链接的第三方提供者和多目标使用的 C/Zig 路径。
 
 ## 一次构建
 
@@ -42,7 +44,7 @@
 
 ```sh
 zig build-obj stdlib/link/src/sha.zig -O ReleaseSmall -target x86_64-linux-musl -femit-bin=sha.o
-zig cc -target x86_64-linux-musl -std=c11 -O2 -static stdlib/link/src/cao-link.c stdlib/link/src/cao-source.c stdlib/link/src/cao-build.c sha.o -o cao-link
+zig cc -target x86_64-linux-musl -std=c11 -O2 -static -Istdlib/native/include stdlib/link/src/cao-link.c stdlib/link/src/cao-source.c stdlib/link/src/cao-build.c stdlib/link/src/cao-machine.c sha.o -o cao-link
 ```
 
 Windows 重建前端目标用 `x86_64-windows-gnu`，去掉 `-static`。

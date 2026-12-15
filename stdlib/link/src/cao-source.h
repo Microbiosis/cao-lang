@@ -10,4 +10,8 @@ int cao_source_codegen(const char *filename, const unsigned char *src, size_t le
                        unsigned expected_calls,
                        int (*emit)(void *, const char *, size_t), void *ctx);
 
+/* Calls appear as C with their static index; other events are lowered Cao primitives. */
+int cao_source_walk(const char *,const unsigned char *,size_t,unsigned,
+                    int (*)(void *,char,unsigned),void *);
+
 #endif
