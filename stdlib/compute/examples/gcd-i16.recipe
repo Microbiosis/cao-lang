@@ -1,0 +1,8 @@
+CAO-RECIPE	1
+use	fragment	gcd-input
+local	stdlib/signed/fragments/sabs.cao
+use	fragment	gcd-swap
+local	stdlib/signed/fragments/sabs.cao
+use	fragment	gcd-join
+local	stdlib/math/fragments/gcd16.cao
+use	fragment	gcd-out

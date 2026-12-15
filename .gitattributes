@@ -1,5 +1,11 @@
-# Cao treats line endings and BOM as invalid source; preserve input bytes.
-*.cao -text
+# SHA256SUMS and package hashes cover exact checked-out bytes.
+* -text
+*.package text eol=lf
+*.index text eol=lf
+*.recipe text eol=lf
+*.lock text eol=lf
+
+*.bin binary
 *.cvm binary
 *.exe binary
 linux-*/cao binary

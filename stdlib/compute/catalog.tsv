@@ -1,0 +1,12 @@
+role	package	version	manifest	sha256
+integration	cao-compute	0.1.0	stdlib/compute/cao.package	811849ec14fde4688de0006f9dd685861d25edc386077173a7f02198f9f110b2
+unsigned-u16	cao-math	0.1.0	stdlib/math/cao.package	7cd593c6d2b78a15ceb31a145d158478108efc26fae30342ecaa58e5492c2624
+signed-i16	cao-signed	0.1.0	stdlib/signed/cao.package	b63a7304bdc881e2a9c9f4a9496d77faec6f7f7009c41bd46c2bc32826db8674
+arbitrary-integer	cao-big	0.1.0	stdlib/big/cao.package	a707595c4e3a330c1a5d127593a7dd36ef201488a53a6305c81b42619085a139
+cao-f16	cao-float	0.1.0	stdlib/float/cao.package	4281893ffca8d882b98167625bbee4a9f1f43d9f68e5492b7b83e65e83786144
+cao-f16-extension	cao-real	0.1.0	stdlib/real/cao.package	3c6f5b35e709c46b31ce4ab6cdbbd736e9b14d3795e39108fa54695f5f5c7ca6
+matrix-u8	cao-matrix	0.1.0	stdlib/matrix/cao.package	b9c265dda1ab2c449d85e1dd9e19b0b277e2ded6a78095f751350b6e60c5df0b
+vector-u8	cao-vector	0.1.0	stdlib/vector/cao.package	04cb42c1cd67634258b824b8cb33cf0c9d0ed38fbcc508d762f7380956ae478c
+runtime-slots	cao-vars	0.1.0	stdlib/vars/cao.package	d8d6c3775ba6f5b60f830c635e3c14f5644123711b066a56d6f13890007cd2c7
+runtime-tags	cao-types	0.1.0	stdlib/types/cao.package	09ecaa77468c25ca3bed5c8b76b85fe2e9df9ee8c85f1b17a529ecd7ed58f380
+runtime-dispatch	cao-fn	0.1.0	stdlib/fn/cao.package	54c378020a468291ecf71683320cfb1058528ffad8d757df25b5ed22b9f274b3

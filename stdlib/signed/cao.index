@@ -1,0 +1,18 @@
+CAO-INDEX	1
+package	cao-signed	0.1.0
+file	fragment	sadd
+file	fragment	ssub
+file	fragment	smul
+file	fragment	sneg
+file	fragment	sabs
+file	fragment	sdivmod
+file	fragment	scmp
+file	tool	sadd
+file	tool	ssub
+file	tool	smul
+file	tool	sneg
+file	tool	sabs
+file	tool	sdivmod
+file	tool	scmp
+file	example	demo-input
+file	example	demo-output

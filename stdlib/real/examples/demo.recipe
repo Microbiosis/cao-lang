@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+use	example	root-input
+use	fragment	rsqrt
+use	example	root-output

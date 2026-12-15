@@ -1,0 +1,11 @@
+CAO-INDEX	1
+package	cao-compute	0.1.0
+file	fragment	gcd-input
+file	fragment	gcd-join
+file	fragment	gcd-out
+file	fragment	gcd-swap
+file	fragment	root-input
+file	fragment	root-join
+file	fragment	root-out
+file	fragment	row-adapt
+file	fragment	row-out

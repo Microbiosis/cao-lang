@@ -1,0 +1,9 @@
+CAO-LOCK	1
+package	cao-compute	0.1.0	811849ec14fde4688de0006f9dd685861d25edc386077173a7f02198f9f110b2
+use	cao-compute	0.1.0	fragment	gcd-input	d11bb8d937d1e5e9a597bafcb7710891a59b9e6bf727a31887a9863eda469d33
+local	stdlib/signed/fragments/sabs.cao	6254200e8f5802fc3dc454a57b4dfeffe707d5d7cb533ccb216cd248ed26b9bc
+use	cao-compute	0.1.0	fragment	gcd-swap	bfa00cb074e14ec1808f479e2920a9de1514197d777b35956d378a5d17ac60a3
+local	stdlib/signed/fragments/sabs.cao	6254200e8f5802fc3dc454a57b4dfeffe707d5d7cb533ccb216cd248ed26b9bc
+use	cao-compute	0.1.0	fragment	gcd-join	c2b1f2883bceb155e595a534b5fad4861300bec51c7763f0692a9d4229d08d34
+local	stdlib/math/fragments/gcd16.cao	2de1e28cf433270d09c54d22912cfc469085efa436f37d3b9bfe8a95ade3546b
+use	cao-compute	0.1.0	fragment	gcd-out	9d9fee5a95ed50f10c876b92b66e212b2824e57578b45a23246926544c31cf5b

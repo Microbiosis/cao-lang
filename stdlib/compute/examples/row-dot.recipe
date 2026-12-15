@@ -1,0 +1,6 @@
+CAO-RECIPE	1
+local	stdlib/matrix/examples/wire-input.cao
+local	stdlib/matrix/fragments/matmul-u8.cao
+use	fragment	row-adapt
+local	stdlib/vector/fragments/vdot.cao
+use	fragment	row-out

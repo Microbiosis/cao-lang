@@ -1,5 +1,7 @@
 # 草语言（Cao 16）
 
+[数学与计算套件](stdlib/compute/README.md) · [依赖梳理](stdlib/compute/DEPENDENCIES.md)
+
 草语言是一个娱乐性编程语言项目，包含能自举、能直接生成机器码的编译器、虚拟机和离线标准库。**新版 `cao` 直接编译 16 字符 `.cao`：36 条指令，不再需要先转换方言。** 原四字符源码和旧 `.caox` 输入仍然有效。
 
 ## 快速运行
@@ -39,6 +41,8 @@ Windows x86-64（PowerShell）：
 - [类型库](stdlib/types/README.md)：检查与严格转换 bool、u8、u16、i16 的运行时标签。
 - [任意精度整数库](stdlib/big/README.md)：支持任意位数的精确十进制整数运算，不使用浮点。
 - [浮点库](stdlib/float/README.md)：Cao-F16 加减乘除、比较、舍入及范围状态，不是 IEEE 半精度。
+- [有符号整数扩展库](stdlib/signed/README.md)：i16 加减乘、商与余数、取负、绝对值和有符号比较。
+- [实数运算扩展库](stdlib/real/README.md)：Cao-F16 平方根、四种整数舍入、取符号和常量。
 - [矩阵乘法库](stdlib/matrix/README.md)：各维度 1～8 的长方形 u8 矩阵，u16 溢出报错。
 - [向量计算库](stdlib/vector/README.md)：向量加减、点积、三维叉积。
 - [三库一起工作的示例](examples/libraries/README.md)：从变量取值、做类型检查、按编号调用函数、保存并输出结果。

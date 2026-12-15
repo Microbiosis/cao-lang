@@ -1,0 +1,22 @@
+CAO-INDEX	1
+package	cao-real	0.1.0
+file	fragment	rabs
+file	fragment	rneg
+file	fragment	rsign
+file	fragment	rsqrt
+file	fragment	rfloor
+file	fragment	rceil
+file	fragment	rtrunc
+file	fragment	rround
+file	fragment	rconst
+file	tool	rabs
+file	tool	rneg
+file	tool	rsign
+file	tool	rsqrt
+file	tool	rfloor
+file	tool	rceil
+file	tool	rtrunc
+file	tool	rround
+file	tool	rconst
+file	example	root-input
+file	example	root-output
