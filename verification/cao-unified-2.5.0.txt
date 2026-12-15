@@ -1,0 +1,38 @@
+Cao 2.5.0: standalone integrity commands and faster native frontend
+Base: Microbiosis/cao-lang main 689dad40ac6d7a43c46680be19dd195b73576486.
+
+- Unified driver now owns SHA-256 in portable C. No Zig hash object,
+  external crypto library, or sha256sum executable in the driver path.
+  Four known-answer vectors were checked with multiple stream splits;
+  142 file lengths (including padding/block/read boundaries and 1 MB)
+  matched Python hashlib on Linux x86-64, Linux ARM64 and RV64 under
+  QEMU, and an independent GCC Linux x86-64 driver. Eleven malformed,
+  missing or modified manifest/file cases failed with nonzero exit.
+- Linux x86-64 GCC alone rebuilt the full driver and a new locked native
+  seed. With that pair and PATH=/nonexistent, tensor-geometry and the
+  relocated Ember/Spark provider programs were built and executed on
+  Linux x86-64; binary stdout matched their checked-in golden bytes.
+  GCC is still an external C toolchain (including assembler/linker).
+  Cross-release builds still use a cross C toolchain (Zig cc here).
+  The caolib manager and optional explicit C-provider build still use
+  Zig. This does not claim full compiler/toolchain self-hosting.
+- Direct opcode lookup checks the full decoded Unicode pair; no new
+  dialect or compatibility mode. All 256 Cao16 alphabet combinations
+  and twelve source edge cases were compared with the 2.4 driver for
+  diagnostic/output parity. Seed search skips non-candidate bytes.
+- All four stock seeds and eight example applications are byte-for-byte
+  identical to 2.4. Linux x64 ran natively; ARM64/RV64 apps and drivers
+  ran under QEMU. Three Linux host drivers produce the same relocated
+  x64 ELF. Thirty placement/run checks matched, and 25 rejected kinds
+  failed both lock and image build without writing an executable.
+  Windows PE was cross-built and compared; no Windows OS execution.
+- x86-64 frontend only, same GCC -O2: median 3.838 to 3.577 ms per
+  680,595-byte compiler.cao walk (~6.8% less time), pinned to one CPU,
+  seven batches of 120 runs, identical event checksums.
+- x86-64 full process wall time, interleaved old/new, 36 measured runs
+  each after six warm-up runs with identical output: compiler.cao
+  14.578 to 13.940 ms (-4.4%); tensor-geometry 7.490 to 7.019 ms
+  (-6.3%); compiler.cao with a binding header (source hash checked)
+  17.969 to 18.412 ms (+2.5%, not a speedup). Warm local-cache numbers
+  include loading and hashing seed, output writes and process startup.
+  These are compile-side measurements, not generated-program speedups.

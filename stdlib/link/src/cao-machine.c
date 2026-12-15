@@ -30,8 +30,13 @@ int cao_machine_slot(const uint8_t*p,size_t n,size_t *out,int *target) {
         *target=CAO_IMAGE_WIN64;signature=CAO_IMAGE_X64_SIGNATURE;
     }else return 1;
     size_t slot=0;unsigned found=0;
-    for(size_t i=0;i<=n-CAO_IMAGE_SLOT;++i) {
-        if(p[i]!='C'||memcmp(p+i,signature,16))continue;
+    const size_t end=n-CAO_IMAGE_SLOT+1;
+    for(size_t next=0;next<end;){
+        const uint8_t *candidate=memchr(p+next,'C',end-next);
+        if(!candidate)break;
+        const size_t i=(size_t)(candidate-p);
+        next=i+1;
+        if(memcmp(candidate,signature,16))continue;
         if(cao_image_u32(p+i+16)||cao_image_u32(p+i+20)||
            cao_image_u32(p+i+24)||cao_image_u32(p+i+28)||p[i+32]!=0xcc)continue;
         if(++found>1)return 1;

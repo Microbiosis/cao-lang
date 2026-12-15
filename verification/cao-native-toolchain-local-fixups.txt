@@ -1,0 +1,14 @@
+Native toolchain preview on Cao 2.5.1
+- Rebuilt provider-hex and elf-object-pack directly from Cao sources with the
+  prior fixed-point Cao compiler, without C, Zig or an external assembler.
+- Tested all 506 representable signed local branch offsets in the supported
+  one-section format and 9 invalid fixups, in addition to 255 payload sizes,
+  24 malformed textual inputs, and exhaustive binary-frame truncation checks.
+- Spark with seven calculated branch displacements reproduces the prior
+  object exactly (SHA-256 cac2cf08cda89ae843a60ba8d912d263f1215e97600409a23ea3a0ef99a8d100).
+  The linked program passed the three original golden inputs and 65,536 u16
+  provider cases through the existing ABI.
+- Linux x64 executed natively; Linux ARM64 and RV64 under QEMU produced the
+  same x64 ELF object. Windows PE tool binaries were generated, not executed.
+- Object locking and linking still use the existing driver. This is not
+  unrestricted assembly, ELF cross-section relocation or full self-hosting.

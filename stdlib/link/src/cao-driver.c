@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "cao-source.h"
+#include "cao-sha.h"
 #include "cao-build.h"
 #include "cao-object.h"
 #include "cao-machine.h"
@@ -24,7 +25,6 @@
 #include <io.h>
 #endif
 
-extern void cao_link_sha256(const unsigned char *, size_t, unsigned char (*)[32]);
 enum { INPUT=262144, WORDS=48, PACKAGES=32, METHODS=512, BINDINGS=512, CELLS=16384, OUTPUT=33554432 };
 enum { NOTHING, BYTES, SAME, U8, U16, I16, BOOL };
 typedef struct { char *name, *version, *provider, *abi; char abi_hash[65]; int imported; } Package;
@@ -202,10 +202,10 @@ static int manifest(Link*l,char *in,Package *pkg) {
     return l->nm>first?1:err(l,"no methods");
 }
 static void digest(const char *s,size_t n,char out[65]) {
-    static const char h[]="0123456789abcdef";unsigned char d[32];
-    cao_link_sha256((const unsigned char *)s,n,&d);
-    for(size_t i=0;i<sizeof d;++i){out[2*i]=h[d[i]>>4];out[2*i+1]=h[d[i]&15];}
-    out[64]=0;
+    CaoSha256 h;
+    cao_sha256_init(&h);
+    cao_sha256_update(&h,s,n);
+    cao_sha256_hex(&h,out);
 }
 static int verify(Link*l,char *lock,const char *pkg,const char *ver,const char *hash) {
     char *w[WORDS],*p=line(&lock);
@@ -590,10 +590,12 @@ int cao_driver(int argc,char **argv) {
         if(!l)return 2;
         int rc=image_lock(l,argv[2]);free(l);return rc;
     }
-    int act=source_action(argc,argv);
+    int act=cao_integrity_command(argc,argv);
+    if(act>=0)return act;
+    act=source_action(argc,argv);
     if(act>=0)return act;
     if(argc==2&&!strcmp(argv[1],"--version"))
-        return puts("cao 2.4.0 (unified Cao16 compiler / native ABI 1)")<0||fflush(stdout)?2:0;
+        return puts("cao 2.5.1 (unified Cao16 compiler / native ABI 1)")<0||fflush(stdout)?2:0;
     int pin=argc==3&&!strcmp(argv[1],"lock");
     int img=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"image");
     int emit=argc>=4&&!strcmp(argv[1],"emit-c");
@@ -611,7 +613,8 @@ int cao_driver(int argc,char **argv) {
               "  cao build link ZIG REPO TARGET NEW_DIR SOURCE.cao [BINDINGS PROVIDER_PREFIX ...]\n"
               "  cao emit-c OUTPUT SOURCE.cao [BINDINGS ABI LOCK ...]\n"
               "  cao lock ABI | cao image-lock SEED | cao bind-header SOURCE.cao\n"
-              "  cao source-lock SOURCE | cao object-lock ABI OBJECT | cao --version\n",help?stdout:stderr);
+              "  cao source-lock SOURCE | cao object-lock ABI OBJECT | cao --version\n"
+              "  cao sha256 FILE | cao verify-dist SHA256SUMS\n",help?stdout:stderr);
         return help?0:2;
     }
     Link *l=calloc(1,sizeof *l);

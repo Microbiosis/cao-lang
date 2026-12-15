@@ -13,48 +13,61 @@ enum {
     MAX_NESTING = 120
 };
 
-typedef struct { uint32_t pair; const char *lower; } Opcode;
+typedef struct {
+    uint32_t pair;
+    unsigned length, peak;
+    int delta;
+    const char *lower;
+} Opcode;
+/* Perfect hash for the defined pairs only; still compare full Unicode pair.
+ * Keep slot indices byte-sized and reject initializer collisions in builds. */
+#define SLOT(a,b) ((((a)^((a)>>1))*13u+((b)^((b)>>1)))&255u)
 #define PAIR(first, second) (((uint32_t)(first) << 16) | (uint32_t)(second))
+/* The lowered sequences are constant. Record their maximum extra nesting
+ * and net effect so reading a glyph never needs to walk the lowering just
+ * to validate it. Only the standalone close prefix can underflow. */
+#define LOWER(a,b,s,p,d) [SLOT(a,b)] = { PAIR(a,b), sizeof(s)-1, p, d, s }
 /* Canonical Cao16 lowering from examples/vm/opcodes.tsv. */
-static const Opcode opcodes[] = {
-    { PAIR(0x8349, 0x00b7), "+" }, /* 草· */
-    { PAIR(0x8349, 0x8279), "-" }, /* 草艹 */
-    { PAIR(0x8279, 0x8349), ">" }, /* 艹草 */
-    { PAIR(0x8279, 0x8279), "<" }, /* 艹艹 */
-    { PAIR(0x00b7, 0x8349), "," }, /* ·草 */
-    { PAIR(0x00b7, 0x8279), "." }, /* ·艹 */
-    { PAIR(0xff1f, 0x8349), "[" }, /* ？草 */
-    { PAIR(0xff1f, 0xff1f), "]" }, /* ？？ */
-    { PAIR(0xff1f, 0x8279), "N" }, /* ？艹 */
-    { PAIR(0x00b7, 0x00b7), "Z" }, /* ·· */
-    { PAIR(0x66f9, 0x00b7), "++++++++++" }, /* 曹· */
-    { PAIR(0x64cd, 0x00b7), "----------" }, /* 操· */
-    { PAIR(0x66f9, 0x8349), "++++++++++++++++" }, /* 曹草 */
-    { PAIR(0x64cd, 0x8349), "----------------" }, /* 操草 */
-    { PAIR(0x66f9, 0xff1f), "Z-" }, /* 曹？ */
-    { PAIR(0x64cd, 0xff1f), "Z+" }, /* 操？ */
-    { PAIR(0x66f9, 0x66f9), ">>>>>>>>" }, /* 曹曹 */
-    { PAIR(0x64cd, 0x64cd), "<<<<<<<<" }, /* 操操 */
-    { PAIR(0x8349, 0x66f9), ">Z>Z<<[->+>+<<]>>[-<<+>>]<<" }, /* 草曹 */
-    { PAIR(0x8349, 0x64cd), ">>Z<<[->>+<<]>[-<+>]>[-<+>]<<" }, /* 草操 */
-    { PAIR(0x8279, 0x66f9), "[->+<]" }, /* 艹曹 */
-    { PAIR(0x8279, 0x64cd), ">[-<+>]<" }, /* 艹操 */
-    { PAIR(0x00b7, 0x66f9), "Z," }, /* ·曹 */
-    { PAIR(0x00b7, 0x64cd), ".>" }, /* ·操 */
-    { PAIR(0xff1f, 0x66f9), "NZ" }, /* ？曹 */
-    { PAIR(0xff1f, 0x64cd), "N>" }, /* ？操 */
-    { PAIR(0x5c6e, 0x00b7), ">Z<[->++<]>[-<+>]<" }, /* 屮· */
-    { PAIR(0x69fd, 0x00b7), ">>Z<[-<+>>+<]>[-<+>]<<" }, /* 槽· */
-    { PAIR(0x4491, 0x00b7), ">>Z<[-<->>+<]>[-<+>]<<" }, /* 䒑· */
-    { PAIR(0x7cd9, 0x00b7), ">Z<[->-<]>[-<+>]<" }, /* 糙· */
-    { PAIR(0x5608, 0x00b7), ".Z" }, /* 嘈· */
-    { PAIR(0x8959, 0x00b7), "[-<+>]" }, /* 襙· */
-    { PAIR(0x66fa, 0x00b7), "<<<<<<<<<<<<<<<<" }, /* 曺· */
-    { PAIR(0x6f15, 0x00b7), ">>>>>>>>>>>>>>>>" }, /* 漕· */
-    { PAIR(0x825a, 0x00b7), "Z>>Z<[-<+>>+<]>[-<+>]<<" }, /* 艚· */
-    { PAIR(0x87ac, 0x00b7), "Z>Z>Z<<" }, /* 螬· */
-    { PAIR(0x66f9, 0x64cd), NULL }, /* 曹操: one native library call */
+static const Opcode opcodes[256] = {
+    LOWER(0x8349, 0x00b7, "+", 0, 0), /* 草· */
+    LOWER(0x8349, 0x8279, "-", 0, 0), /* 草艹 */
+    LOWER(0x8279, 0x8349, ">", 0, 0), /* 艹草 */
+    LOWER(0x8279, 0x8279, "<", 0, 0), /* 艹艹 */
+    LOWER(0x00b7, 0x8349, ",", 0, 0), /* ·草 */
+    LOWER(0x00b7, 0x8279, ".", 0, 0), /* ·艹 */
+    LOWER(0xff1f, 0x8349, "[", 1, 1), /* ？草 */
+    LOWER(0xff1f, 0xff1f, "]", 0, -1), /* ？？ */
+    LOWER(0xff1f, 0x8279, "N", 0, 0), /* ？艹 */
+    LOWER(0x00b7, 0x00b7, "Z", 0, 0), /* ·· */
+    LOWER(0x66f9, 0x00b7, "++++++++++", 0, 0), /* 曹· */
+    LOWER(0x64cd, 0x00b7, "----------", 0, 0), /* 操· */
+    LOWER(0x66f9, 0x8349, "++++++++++++++++", 0, 0), /* 曹草 */
+    LOWER(0x64cd, 0x8349, "----------------", 0, 0), /* 操草 */
+    LOWER(0x66f9, 0xff1f, "Z-", 0, 0), /* 曹？ */
+    LOWER(0x64cd, 0xff1f, "Z+", 0, 0), /* 操？ */
+    LOWER(0x66f9, 0x66f9, ">>>>>>>>", 0, 0), /* 曹曹 */
+    LOWER(0x64cd, 0x64cd, "<<<<<<<<", 0, 0), /* 操操 */
+    LOWER(0x8349, 0x66f9, ">Z>Z<<[->+>+<<]>>[-<<+>>]<<", 1, 0), /* 草曹 */
+    LOWER(0x8349, 0x64cd, ">>Z<<[->>+<<]>[-<+>]>[-<+>]<<", 1, 0), /* 草操 */
+    LOWER(0x8279, 0x66f9, "[->+<]", 1, 0), /* 艹曹 */
+    LOWER(0x8279, 0x64cd, ">[-<+>]<", 1, 0), /* 艹操 */
+    LOWER(0x00b7, 0x66f9, "Z,", 0, 0), /* ·曹 */
+    LOWER(0x00b7, 0x64cd, ".>", 0, 0), /* ·操 */
+    LOWER(0xff1f, 0x66f9, "NZ", 0, 0), /* ？曹 */
+    LOWER(0xff1f, 0x64cd, "N>", 0, 0), /* ？操 */
+    LOWER(0x5c6e, 0x00b7, ">Z<[->++<]>[-<+>]<", 1, 0), /* 屮· */
+    LOWER(0x69fd, 0x00b7, ">>Z<[-<+>>+<]>[-<+>]<<", 1, 0), /* 槽· */
+    LOWER(0x4491, 0x00b7, ">>Z<[-<->>+<]>[-<+>]<<", 1, 0), /* 䒑· */
+    LOWER(0x7cd9, 0x00b7, ">Z<[->-<]>[-<+>]<", 1, 0), /* 糙· */
+    LOWER(0x5608, 0x00b7, ".Z", 0, 0), /* 嘈· */
+    LOWER(0x8959, 0x00b7, "[-<+>]", 1, 0), /* 襙· */
+    LOWER(0x66fa, 0x00b7, "<<<<<<<<<<<<<<<<", 0, 0), /* 曺· */
+    LOWER(0x6f15, 0x00b7, ">>>>>>>>>>>>>>>>", 0, 0), /* 漕· */
+    LOWER(0x825a, 0x00b7, "Z>>Z<[-<+>>+<]>[-<+>]<<", 1, 0), /* 艚· */
+    LOWER(0x87ac, 0x00b7, "Z>Z>Z<<", 0, 0), /* 螬· */
+    [SLOT(0x66f9, 0x64cd)] = { PAIR(0x66f9, 0x64cd), 0, 0, 0, NULL }, /* 曹操: one native library call */
 };
+#undef LOWER
 #undef PAIR
 
 typedef struct {
@@ -99,8 +112,8 @@ static size_t rune(const unsigned char *s, size_t n, uint32_t *c) {
 
 static unsigned find_opcode(uint32_t a, uint32_t b) {
     const uint32_t pair = (a << 16) | b;
-    for (unsigned i = 0; i < sizeof opcodes / sizeof *opcodes; ++i)
-        if (opcodes[i].pair == pair) return i;
+    const unsigned i=SLOT(a,b);
+    if (pair && opcodes[i].pair == pair) return i;
     return (unsigned)(sizeof opcodes / sizeof *opcodes);
 }
 
@@ -194,25 +207,16 @@ int cao_source_walk(const char *filename, const unsigned char *src, size_t len,
         if (op == sizeof opcodes / sizeof *opcodes) {
             problem = "unrecognized Cao16 glyph pair"; break;
         }
-        const char *lower = opcodes[op].lower;
-        if (!lower) {
-            ++calls;
-            if (calls > expected_calls) { problem = "native callsite has no corresponding binding"; break; }
-            if (++primitives > MAX_PRIMITIVES) { problem = "Cao16 lowered instruction budget exceeded"; break; }
-        } else {
-            const size_t count = strlen(lower);
-            if (count > MAX_PRIMITIVES - primitives) { problem = "Cao16 lowered instruction budget exceeded"; break; }
-            primitives += count;
-            for (const char *p = lower; *p; ++p) {
-                if (*p == '[' && ++depth > MAX_NESTING) {
-                    problem = "native C loop nesting limit exceeded"; break;
-                }
-                if (*p == ']') {
-                    if (!depth) { problem = "closing Cao16 loop without opening loop"; break; }
-                    --depth;
-                }
-            }
-            if (problem) break;
+        const Opcode *ins=opcodes+op;
+        if(!ins->lower){
+            if(++calls>expected_calls){problem="native callsite has no corresponding binding";break;}
+            if(++primitives>MAX_PRIMITIVES){problem="Cao16 lowered instruction budget exceeded";break;}
+        }else{
+            if(ins->length>MAX_PRIMITIVES-primitives){problem="Cao16 lowered instruction budget exceeded";break;}
+            primitives+=ins->length;
+            if(depth+ins->peak>MAX_NESTING){problem="native C loop nesting limit exceeded";break;}
+            if(ins->delta<0&&!depth){problem="closing Cao16 loop without opening loop";break;}
+            depth=(unsigned)((int)depth+ins->delta);
         }
         program[pc++] = (unsigned char)op;
         pos += first + second;

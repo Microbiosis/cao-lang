@@ -1,0 +1,32 @@
+Cao 2.5.1: validate constant lowerings without a second primitive walk.
+Base: Cao 2.5.0 locally; published parent 689dad40ac6d7a43c46680be19dd195b73576486.
+
+The Cao16 frontend uses literal length and precomputed maximum and net
+loop depth for each glyph pair. The runtime primitive stream and backend
+remain unchanged. All 37 table entries are checked against literal
+sequences in toolchain-lowering.c. Exact-depth differential tests
+(256 glyph pairs at each of nesting depths 119 and 120, 512 total)
+match 2.4 diagnostics and executable bytes. An additional 256 pair
+cases, 12 input edge cases, and 2.5.0's SHA-256, release manifest, seed
+and object regressions were rerun. Linux x86-64 CPU execution and
+ARM64/RV64 QEMU execution validated; Windows PE cross-built and compared
+only. All eight stock native images match 2.4 byte-for-byte. GCC rebuilt
+the Linux x86-64 driver and rebuilt seed produced two native golden
+outputs, with no Zig on the application path or in the GCC rebuild.
+No new ABI, seed format, or compatibility path was added.
+
+Linux x86-64 end-to-end wall time in ms (lower is better):
+                               2.4       2.5.0      2.5.1
+compiler.cao, ordinary       12.813      12.197     11.230
+compiler.cao, binding hash   17.135      15.108     14.728
+tensor-geometry               6.867       6.280      6.258
+Measurements are warm-cache medians of 48 runs per version, after six
+excluded warm-up runs, balanced interleaving pinned to one CPU. Identical
+executable bytes checked for all versions and workloads. The bound-core
+input is the 680,595-byte compiler.cao with a binding header pinned to
+its SHA-256 (no calls); tensor-geometry is the real native-call workload.
+No claim about target program execution speed or Windows performance.
+
+See the 2.5.0 report for removed dependencies and remaining boundaries:
+C toolchain still needed for full native source rebuild; caolib and the
+optional explicit C-provider builder still have Zig dependencies.

@@ -42,11 +42,16 @@ x86-64 上也可直接生成 [ELF／PE 机器码](DIRECT-IMAGE.md)，应用构�
 
 已预链接的标准库及示例提供者，四个发行目标均可走 [无需 Zig 的直接构建](DIRECT-IMAGE.md)。
 
-## 重建前端
+## 重建统一驱动
+
+哈希与分发校验已内置。Linux x64 本机可直接用 GCC（或兼容的 C11 工具链），不需要 Zig、脚本或加密库：
 
 ```sh
-zig build-obj stdlib/link/src/sha.zig -O ReleaseSmall -target x86_64-linux-musl -femit-bin=sha.o
-zig cc -target x86_64-linux-musl -std=c11 -O2 -static -Istdlib/native/include stdlib/link/src/cao-driver.c stdlib/link/src/cao-source.c stdlib/link/src/cao-build.c stdlib/link/src/cao-machine.c stdlib/link/src/cao-machine-risc.c sha.o -o cao
+cc -std=c11 -O2 -static -Istdlib/native/include stdlib/link/src/*.c -o cao-local
+./cao-local --version
+./cao-local verify-dist SHA256SUMS
 ```
 
-Windows 重建前端目标用 `x86_64-windows-gnu`，去掉 `-static`。
+用新名字输出，避免覆盖发行二进制。若本机无静态 C 运行库，可去掉 `-static` 得到本机动态链接驱动；正式发行的 Linux 驱动仍为静态。要复现其他发行目标需系统/交叉 C 工具链；目前三种 Linux 与 Windows 的发行二进制以 Zig 的 C 前端交叉构建，不再运行 `zig build-obj`。明确要求 C 源码提供者参与构建的 `build link` 仍需调用用户指定的 Zig；普通 `build image` 路径从不调用它。
+
+`verify-dist` 以当前目录为根，读取发行版的 `SHA256SUMS`（UTF-8/ASCII、LF，格式为小写哈希、两空格、`./相对路径`，路径采用发行文件的 ASCII 安全集）。它检查清单列出的文件，不扫描额外文件，也不认证清单来源。不应以本地生成的清单来证明来源可信。
