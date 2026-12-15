@@ -1,5 +1,7 @@
 # 草语言（Cao 16）
 
+[纯草语言数值并集与全集](stdlib/value/README.md)：直接编译运行的统一二进制数值库。
+
 [统一数值接口 caonum](stdlib/number/README.md)：类型标记、JSON 结果和统一错误码。
 
 [caolib 0.9.0：多包管理、集合运算与整库去重](stdlib/manager/README.md)

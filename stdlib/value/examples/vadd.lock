@@ -1,0 +1,5 @@
+CAO-LOCK	1
+package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
+local	stdlib/value/adapters/vadd-input.cao	cf2c2da5d0345c26a06813f8e1d6b5848ba76857f88334c7750c795235057244
+local	stdlib/vector/fragments/vadd.cao	148d9e5a5b9e10bc67d025a8bf3b3febd7943dc419398bead8b8a34de507aff2
+local	stdlib/value/adapters/vadd-output.cao	588a41c4df356f73c0025534349dcfd57251d1dbb9a72bb784239a9171be0f7b

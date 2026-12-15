@@ -1,0 +1,5 @@
+CAO-LOCK	1
+package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
+local	stdlib/value/adapters/rconst-input.cao	1dcde8262f2ca31de12c870f81c3787ba74f3c366a4356ec1a1cbfda883476ca
+local	stdlib/real/fragments/rconst.cao	40e648b3b701653c1021c9cdaeb2898faf840571fa0859bc5300aecde4fd6d05
+local	stdlib/value/adapters/rconst-output.cao	7d06a08a6b523954287638ee53effdd1cc26fdb288feceac91acefa94c082231

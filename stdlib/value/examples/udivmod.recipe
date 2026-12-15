@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/udivmod-input.cao
+local	stdlib/math/fragments/divmod16.cao
+local	stdlib/value/adapters/udivmod-output.cao

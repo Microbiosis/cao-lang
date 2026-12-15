@@ -1,0 +1,5 @@
+CAO-LOCK	1
+package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
+local	stdlib/value/adapters/sdivmod-input.cao	0ad71d442f07c1d5b9c6337182f56a53989bb4cfe786075bc4f972a2901c8eb2
+local	stdlib/signed/fragments/sdivmod.cao	aef71c0b856528751cf6cb6efa616ddbb84e13791af88d5317e9db9a262ffd92
+local	stdlib/value/adapters/sdivmod-output.cao	84e18203a4e255698c93ab1fe6debe97de8cf2954ca14da523296b147b15b2de

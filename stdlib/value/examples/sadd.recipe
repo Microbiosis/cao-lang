@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/sadd-input.cao
+local	stdlib/signed/fragments/sadd.cao
+local	stdlib/value/adapters/sadd-output.cao

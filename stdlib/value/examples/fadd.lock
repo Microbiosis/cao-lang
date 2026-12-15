@@ -1,0 +1,5 @@
+CAO-LOCK	1
+package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
+local	stdlib/value/adapters/fadd-input.cao	beb493bab282743bea570f3d70fb5d8e7ffe49c77211873481b640ee1de0f095
+local	stdlib/float/fragments/fadd.cao	1b2b5fd196e6db94eb3e6578e4a1cebaaa4e468e0f077363a023a533106fde41
+local	stdlib/value/adapters/fadd-output.cao	7d06a08a6b523954287638ee53effdd1cc26fdb288feceac91acefa94c082231

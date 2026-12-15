@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/ucmp-input.cao
+local	stdlib/math/fragments/cmp16.cao
+local	stdlib/value/adapters/ucmp-output.cao

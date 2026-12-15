@@ -1,0 +1,5 @@
+CAO-LOCK	1
+package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
+local	stdlib/value/adapters/vdot-input.cao	cf2c2da5d0345c26a06813f8e1d6b5848ba76857f88334c7750c795235057244
+local	stdlib/vector/fragments/vdot.cao	37594c9bc32c7937b926efe7234ab7be0159ea748b4a5d5ccac9c63855dff9fa
+local	stdlib/value/adapters/vdot-output.cao	f2f3126a5600b246029df9d4c32a3f11ca1535983f1c1246ed620eee2973a8c8

@@ -1,0 +1,16 @@
+hex	type	payload
+01	u8	1 byte
+02	u16	2 bytes LE
+03	i16	2 bytes LE signed
+04	f16	Cao-F16 M then SE
+05	u16.divmod	first u16 quotient and second u16 remainder
+06	i16.divmod	first i16 quotient and second i16 remainder
+07	order	1 byte signed: FF or 00 or 01
+11	u8vec	u8 length then u8 elements
+12	u16vec	u8 length then u16 elements
+13	i16vec	u8 length then i16 elements
+14	i32vec	u8 length then i32 elements
+15	u8mat	u8 rows and u8 columns then row-major u8 elements
+16	u16mat	u8 rows and u8 columns then row-major u16 elements
+20	natural	ASCII unsigned decimal digits and LF
+21	big	ASCII signed decimal digits and LF

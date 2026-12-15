@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/vdot-input.cao
+local	stdlib/vector/fragments/vdot.cao
+local	stdlib/value/adapters/vdot-output.cao

@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/rconst-input.cao
+local	stdlib/real/fragments/rconst.cao
+local	stdlib/value/adapters/rconst-output.cao

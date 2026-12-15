@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/uadd-input.cao
+local	stdlib/math/fragments/add16.cao
+local	stdlib/value/adapters/uadd-output.cao

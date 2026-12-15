@@ -11,3 +11,4 @@ package	cao-std	0.1.0	stdlib/library
 package	cao-types	0.1.0	stdlib/types
 package	cao-vars	0.1.0	stdlib/vars
 package	cao-vector	0.1.0	stdlib/vector
+package	cao-value	0.1.0	stdlib/value

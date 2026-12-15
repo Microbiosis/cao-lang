@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/sdivmod-input.cao
+local	stdlib/signed/fragments/sdivmod.cao
+local	stdlib/value/adapters/sdivmod-output.cao

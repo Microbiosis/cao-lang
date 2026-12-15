@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/ssub-input.cao
+local	stdlib/signed/fragments/ssub.cao
+local	stdlib/value/adapters/ssub-output.cao

@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/rabs-input.cao
+local	stdlib/real/fragments/rabs.cao
+local	stdlib/value/adapters/rabs-output.cao

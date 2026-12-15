@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/fdiv-input.cao
+local	stdlib/float/fragments/fdiv.cao
+local	stdlib/value/adapters/fdiv-output.cao

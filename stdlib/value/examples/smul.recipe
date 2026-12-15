@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/smul-input.cao
+local	stdlib/signed/fragments/smul.cao
+local	stdlib/value/adapters/smul-output.cao

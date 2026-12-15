@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/rtrunc-input.cao
+local	stdlib/real/fragments/rtrunc.cao
+local	stdlib/value/adapters/rtrunc-output.cao

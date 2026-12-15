@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/rceil-input.cao
+local	stdlib/real/fragments/rceil.cao
+local	stdlib/value/adapters/rceil-output.cao

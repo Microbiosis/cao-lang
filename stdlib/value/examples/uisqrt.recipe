@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/uisqrt-input.cao
+local	stdlib/math/fragments/isqrt16.cao
+local	stdlib/value/adapters/uisqrt-output.cao

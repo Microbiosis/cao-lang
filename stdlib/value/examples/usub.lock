@@ -1,0 +1,5 @@
+CAO-LOCK	1
+package	cao-value	0.1.0	479ce6c59a2d304df32740a6c9e74ada07a801c155233ee9d0701ef25ba9204c
+local	stdlib/value/adapters/usub-input.cao	e56d0398fd21655f3fc6666dca0aa944dc0324713273c0b0b331ee7d7aad3656
+local	stdlib/math/fragments/sub16.cao	5478d39949989814ec18c466fe64a24c9281be57dd772624d4e26ae5d7e32780
+local	stdlib/value/adapters/usub-output.cao	9f130081943e46694dc3521f468c0267493a0e019fb6c832b38cdc48f5292e6d

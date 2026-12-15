@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/scmp-input.cao
+local	stdlib/signed/fragments/scmp.cao
+local	stdlib/value/adapters/scmp-output.cao

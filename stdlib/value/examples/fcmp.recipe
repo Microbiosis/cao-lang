@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/fcmp-input.cao
+local	stdlib/float/fragments/fcmp.cao
+local	stdlib/value/adapters/fcmp-output.cao

@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+local	stdlib/value/adapters/cross3-input.cao
+local	stdlib/vector/fragments/cross3.cao
+local	stdlib/value/adapters/cross3-output.cao
