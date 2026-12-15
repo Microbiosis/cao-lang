@@ -1,0 +1,13 @@
+# Standard parallel library -> separately compiled plugin -> standard byte library.
+import cao-unified 0.3.0
+import cao-lab 1.0.0
+call parallel.batch hex:0001010001000000010000000300000001000000 -> mapped:9
+call lab.xor hex:50+$mapped:5:1 -> mixed:1
+call pipe.invert $mixed -> final
+emit $final
+# Independently check the scalar type boundary between the same two libraries.
+call number.uadd 150 5 -> base
+call lab.bias $base -> advanced
+call vars.set 0 $advanced -> stored
+call vars.get 0 -> read_back
+emit $read_back

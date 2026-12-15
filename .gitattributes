@@ -13,6 +13,8 @@
 linux-*/cao binary
 
 # ABI locks hash raw contract bytes; preserve LF on every checkout.
-stdlib/unified/abi.tsv text eol=lf
-stdlib/unified/abi.lock text eol=lf
 *.caolink text eol=lf
+stdlib/native/abi.tsv text eol=lf
+stdlib/native/abi.lock text eol=lf
+examples/native/provider/lab.tsv text eol=lf
+examples/native/provider/lab.lock text eol=lf

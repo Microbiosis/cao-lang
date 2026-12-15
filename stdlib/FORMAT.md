@@ -33,4 +33,4 @@ file⇥<类型>⇥<名称>⇥<原始字节 SHA-256>
 
 ## 工作区与版本锁
 
-发布使用 cao.registry 注册包，.workspace 指定精确的包、版本和要拼装的片段。caolib deps-lock 写出 .resolved（包含源文件与清单哈希），deps-check 和 deps-build 只接受匹配项。完整命令与一个可编译的工作区见 [管理器](manager/README.md)；标准库运行的字节接口见 [UA1](unified/SPEC.md)。包元数据不承担运行时协议翻译。
+发布使用 cao.registry 注册包，.workspace 指定精确的包、版本和要拼装的片段。caolib deps-lock 写出 .resolved（包含源文件与清单哈希），deps-check 和 deps-build 只接受匹配项。完整命令与一个可编译的工作区见 [管理器](manager/README.md)；标准库运行的字节接口见 [原生标准库数据契约](native/SPEC.md)。包元数据不承担运行时协议翻译。

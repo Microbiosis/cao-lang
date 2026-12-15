@@ -8,11 +8,11 @@ caolib 2.0 把一个库的**清单条目**看成集合。条目的身份由三�
 
 ## 比较清单条目
 
-当前仓库只登记 `cao-unified`。下面用同一份现行库演示：并集和交集各保留一条，差集为空。比较自己的两个库时，把最后两个路径换成各自带 `cao.package` 的库目录。
+当前仓库只登记 `cao-source`。下面用同一份现行库演示：并集和交集各保留一条，差集为空。比较自己的两个库时，把最后两个路径换成各自带 `cao.package` 的库目录。
 
-    ./linux-x64/caolib set-union stdlib/unified stdlib/unified
-    ./linux-x64/caolib set-intersect stdlib/unified stdlib/unified
-    ./linux-x64/caolib set-diff stdlib/unified stdlib/unified
+    ./linux-x64/caolib set-union stdlib/source stdlib/source
+    ./linux-x64/caolib set-intersect stdlib/source stdlib/source
+    ./linux-x64/caolib set-diff stdlib/source stdlib/source
 
 分别返回 A∪B、A∩B 和 A∖B。结果是 Tab 分列的清单，entry 行是成员，conflict 行只报告同名同类别的不同内容。查询不改原库，不安装或执行其中的源码。输入包的许可证和每个文件哈希都先校验。
 
@@ -24,11 +24,11 @@ caolib 2.0 把一个库的**清单条目**看成集合。条目的身份由三�
 
 ## 把集合结果另建为一个包
 
-以下用未存在的目录 `./ua-entry-demo` 输出一条清单条目。它只用于演示打包；并没有复制标准库宿主。原库和演示包的条目相同，所以补集为空。
+以下用未存在的目录 `./source-entry-demo` 输出一条清单条目。它只用于演示打包；不涉及原生库。原库和演示包的条目相同，所以补集为空。
 
-    ./linux-x64/caolib set-pack union stdlib/unified stdlib/unified ua-entry-demo 0.1.0 ./ua-entry-demo
-    ./linux-x64/caolib verify ./ua-entry-demo
-    ./linux-x64/caolib set-complement ./ua-entry-demo stdlib/unified
+    ./linux-x64/caolib set-pack union stdlib/source stdlib/source source-entry-demo 0.1.0 ./source-entry-demo
+    ./linux-x64/caolib verify ./source-entry-demo
+    ./linux-x64/caolib set-complement ./source-entry-demo stdlib/source
 
 set-pack 支持 union、intersect、diff、complement。它只复制选中的源码，重新生成 cao.index 和 cao.package；只写入新目录，不覆盖或改动原库。若输出里同名同类别的两个版本不能共存、许可证字节不同、集合为空，或原包声明了依赖，就拒绝直接重打包。需要整合有依赖的库时，仍用 [多包工作区与统一锁](README.md)。按集合打包不会自动拼装出可运行程序；选定条目之后仍按 ABI 和配方构建。
 

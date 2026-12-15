@@ -1,4 +1,0 @@
-CAO-DEPS-LOCK	1
-workspace	d9005e4baeb4f337b600c7ac4c3c1e61587500a6d23cc16ac7d698381568edce
-package	cao-unified	0.2.0	8a7feea0ca66ee84277aa83957341e32b1b5f7082120872faa359dcf8672f709	-
-use	cao-unified	0.2.0	fragment	parallel-invert	a5ad7d6a92ab9b3e4ec8603d8b38033940485275c1b05d794810628a6271c19b

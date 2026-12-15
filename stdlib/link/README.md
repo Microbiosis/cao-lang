@@ -1,52 +1,51 @@
-# Cao 库调用前端：CaoLink 0.1.0
+# 草语言原生库调用前端 CaoLink 0.2.0
 
-`cao-link` 是编译器外层的库调用前端，把带符号的调用编译成**现有的 hosted CVM2**。它不是运行时代理：生成的字节码直接用当前 `cao-unified` 运行，不需要链接器、ABI 清单、脚本或旧库在场。纯草语言编译器、多行 Cao16 源码、CVM2 格式、普通 ELF/PE 和现行 UA1 宿主均不变。
+这个前端保留草语言内核不变。它把带符号的库调用编成原生 C 调用序列，再由 Zig 的 C 工具链静态链接（Windows 系统基础运行库仍由操作系统提供）。生成的 ELF/PE 不含字节码解释器，不需要启动器、Python、shell、Zig 或旧标准库工具。Cao16 基础字符层和本前端是不同入口；这里没有宣称原生库调用已写进纯草语言的自举编译器。
 
 ```text
-.caolink + 版本化方法声明 + ABI 哈希锁
-  → 符号解析、类型/宽度检查、UA1 调用序列生成
-  → 普通 CVM2 字节码
-  → cao-unified（现行 UA1 标准库）
+.caolink + 各库 ABI 声明和哈希锁
+  → 解析多库 import、检查参数类型和静态宽度
+  → 普通 C 调用序列 → 静态链接标准库 + 显式提供者
+  → 运行 ELF/EXE，直接调用进程内函数
 ```
 
-## 跑通两个库
+## 不用脚本，运行现成原生程序
 
-Linux x64，从仓库根目录：
+Linux x64（ARM64、RISC-V64 用对应目录）：
+
+    ./examples/native/bin/linux-x64/cross-library | od -An -tx1
+
+Windows 运行 `examples\native\bin\win64\cross-library.exe`。若要保存二进制结果，在 PowerShell 使用：
+
+    cmd /c ".\examples\native\bin\win64\cross-library.exe > result.bin"
+    Format-Hex .\result.bin
+
+期望 `AB A2 00`。首字节来自「标准库的并行计算 → 独立库的异或 → 标准库的取反」；后两字节来自「标准库加法 → 独立库加偏置 → 标准库变量」。两组链都在同一原生程序内。
+
+## 从源码转成并链接原生程序
+
+Linux x64，从仓库根目录执行：
 
 ```sh
-./stdlib/link/bin/linux-x64/cao-link compile stdlib/unified/abi.tsv stdlib/unified/abi.lock stdlib/link/examples/parallel-invert.caolink > example.cvm
-./stdlib/unified/bin/linux-x64/cao-unified run example.cvm > result.bin
-cmp result.bin stdlib/unified/testdata/parallel-invert.out
+./stdlib/link/bin/linux-x64/cao-link compile stdlib/native/abi.tsv stdlib/native/abi.lock examples/native/provider/lab.tsv examples/native/provider/lab.lock examples/native/cross-library.caolink > cross-library.c
+zig cc -target x86_64-linux-musl -std=c11 -O2 -static -pthread -Istdlib/native/include cross-library.c examples/native/provider/lab.c stdlib/native/src/cao-native.c stdlib/unified/src/*.c -o cross-library
+./cross-library | cmp - examples/native/cross-library.out
 ```
 
-源码只写 `parallel.batch`、`pipe.invert` 和结果引用；输出一个字节 `FB`。程序仍须遵守复杂参数的**方法负载格式**，但不用手写服务号、UA1 头、长度字段或响应读取。另一个 [类型示例](examples/typed-add.caolink) 算出 155，再经过变量库的 set/get，输出小端字节 `9B 00`。ARM64/RISC-V 64 用相应目录。Windows PowerShell 用 `cmd /c` 做二进制重定向：
+ARM64/RISC-V64 使用 `aarch64-linux-musl` 或 `riscv64-linux-musl`。Windows 使用 `x86_64-windows-gnu`，不传 `-static -pthread`，输出 `cross-library.exe`。PowerShell 5 的重定向可能重新编码生成文件，用 `cmd /c` 或在 POSIX 工具链中交叉构建。编译原生程序有工具链依赖，运行上述预编译程序没有这些依赖。
 
-```powershell
-cmd /c ".\stdlib\link\bin\win64\cao-link.exe compile stdlib\unified\abi.tsv stdlib\unified\abi.lock stdlib\link\examples\parallel-invert.caolink > example.cvm"
-.\stdlib\unified\bin\win64\cao-unified.exe run example.cvm
-```
+## 程序语句
 
-最后一条输出二进制；需要落盘比较时同样用 `cmd /c` 重定向。不要在 PowerShell 5 用 `>` 接原生二进制 stdout。
+- `import 包名 版本`：可有多个，放在所有调用前。一个 ABI 路由只认一份锁，一条路由只能绑定到声明的提供者。
+- `call 方法 参数... -> 结果`：支持 `u8/u16/i16/bool` 精确标量或 `bytes` 记录。可引用前面的结果，`$name:偏移:长度` 可取字节切片，`+` 可拼接原始字段。
+- `read 名字 长度` 读取精确长度的标准输入，`emit $名字` 写原始字节到标准输出。短输入为错误。
+- `bytes` 返回显式写 `-> 名字:字节数`；`same` 从唯一字节入参推导宽度；无结果用 `-> -`。当前是静态宽度的直线调用，不承诺动态长度推断或任意控制流。
 
-## 声明和程序
-
-ABI 文件首行是 `CAO-LIB-ABI 1 包名 版本`，后续行是 `方法名 服务号 方法号 参数类型 结果类型`；实际以 Tab 分列，可使用 ASCII 空格。参数以逗号连接，`-` 表示无参数。ABI 锁由 `cao-link lock abi.tsv` 生成，记录包名、版本和清单原始字节的 SHA-256。编译必查锁，也要求源文件的 `import` 与之匹配。新增方法只改提供者的实现和 ABI 声明，再更新锁；前端没有方法名或服务 ID 白名单。锁固定的是**编译期调用契约**，不认证运行时身份，不替代 caolib 的工作区依赖锁；必须搭配实现同一 UA1 声明的宿主。
-
-- `import 包名 版本`：恰有一个，放在第一条语句。
-- `call 方法 参数... -> 结果`：支持 `u8`、`u16`、`i16` 和 `bool` 的数值字面量及同类型结果引用；标签与小端编码由前端生成。复杂记录用 `bytes`，可用 `hex:0001`、`$name`、`$name:偏移:长度`，或用 `+` 拼接多个字节片段。
-- `bytes` 返回须写 `-> 名字:实际字节数`（不含 UA1 头与状态）；`same` 返回由唯一字节参数的宽度推导；`void` 返回用 `-> -`。
-- `read 名字 字节数` 从实际 stdin 读指定长度；`emit $引用` 向 stdout 写原始字节。标量输出不带库类型标签。支持空行和以 `#` 开始的注释。
-- 结果只在声明后可用；切片越界、错误版本/锁、未知方法、实参类型或数量错误均在编译期拒绝。生成代码核对每个响应的路由、长度和状态，标量另查标签；非零状态或不符契约立即终止，返回非零。之前已经成功的调用或输出不会回滚。
-
-当前覆盖现行目录的 65 个方法的**路由声明**，其中基本数值与变量等方法有标量声明；其他方法使用其现有 UA1 字节结构。这是静态长度的直线调用前端，不是通用的曹语言语法扩展：首版不做运行期动态长度、任意控制流、多库版本解析、原生 ELF/PE 调用或高层矩阵类型推断。
+新声明使用 `CAO-NATIVE-ABI`，新锁使用 `CAO-NATIVE-LOCK`。旧声明、旧锁和旧输出入口均拒绝。更多参见 [提供者 ABI](../native/PROVIDER.md)。
 
 ## 重建前端
 
-复用 Zig 标准库里的 SHA-256，C 实现解析及 CVM2 生成：
-
 ```sh
 zig build-obj stdlib/link/src/sha.zig -O ReleaseSmall -target x86_64-linux-musl -femit-bin=sha.o
-zig cc -target x86_64-linux-musl -std=c11 -Wall -Wextra -O2 -static stdlib/link/src/cao-link.c sha.o -o cao-link
+zig cc -target x86_64-linux-musl -std=c11 -O2 -static stdlib/link/src/cao-link.c sha.o -o cao-link
 ```
-
-其他目标换 `aarch64-linux-musl`、`riscv64-linux-musl` 或 `x86_64-windows-gnu`；Windows 生成 `cao-link.exe` 并去掉 `-static`。运行预编译前端不需要 Zig、C 或 Python。

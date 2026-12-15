@@ -7,8 +7,8 @@
 
 第一个命令只检查和报告。第二个命令在尚不存在的目标目录写入去重后的注册表，不改动原目录。当前注册表只有一个包；干净副本仍能用现行锁构建示例（输出文件也须不存在）：
 
-    ./linux-x64/caolib deps-check ./clean-local-registry stdlib/unified/examples/parallel-invert.workspace stdlib/unified/examples/parallel-invert.resolved
-    ./linux-x64/caolib deps-build ./clean-local-registry stdlib/unified/examples/parallel-invert.workspace stdlib/unified/examples/parallel-invert.resolved ua-client.cao
+    ./linux-x64/caolib deps-check ./clean-local-registry stdlib/source/examples/emit-cell.workspace stdlib/source/examples/emit-cell.resolved
+    ./linux-x64/caolib deps-build ./clean-local-registry stdlib/source/examples/emit-cell.workspace stdlib/source/examples/emit-cell.resolved snippet.cao
 
 ARM64、RISC-V 64 与 Windows x64 换用对应版本的 caolib。生成的目录只含注册表、已登记的包源码、许可证、清单、依赖声明和检查报告。不会复制预编译程序、未登记的附件或开发文件。
 
@@ -21,4 +21,4 @@ ARM64、RISC-V 64 与 Windows x64 换用对应版本的 caolib。生成的目录
 
 现有包的文件未改动时，去重目录生成的注册表可以直接使用原工作区与锁；锁不绑定文件夹路径。发现篡改的源码或许可证时校验会失败，不能用去重掩盖校验错误。目标目录必须是新目录。
 
-[当前验收记录](../../verification/cao-ua-direct.txt) · [库条目集合运算](SET-OPERATIONS.md)
+[当前验收记录](../../verification/cao-native-0.3.0.txt) · [库条目集合运算](SET-OPERATIONS.md)

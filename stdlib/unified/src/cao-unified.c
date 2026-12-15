@@ -1,40 +1,16 @@
-/* UA1 public broker. Package paths are selected from compiled-in catalogs. */
+/* Direct standard-library services for the native provider. */
 #define _POSIX_C_SOURCE 200809L
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef _WIN32
-#include <windows.h>
-#include <io.h>
-#include <fcntl.h>
-#endif
-#include "cao-host.h"
 #include "ua-direct.h"
 
 enum { LIMIT=8388608, OK=0, NOT_FOUND=1, INVALID=2, RANGE=3, STATE=4,
        TYPE=5, ARITHMETIC=6, BACKEND=7, TOO_LARGE=8 };
-static const uint8_t ua[4]={'C','U',1,0};
 typedef struct { uint16_t values[16]; uint8_t valid[16]; } U;
-typedef struct { const char *name; unsigned argc; } Math;
-static const Math math[]={
- {"bigadd",2},{"bigcmp",2},{"bigsub",2},{"cross3",2},{"fadd",2},{"fcmp",2},
- {"fdiv",2},{"fmul",2},{"fsub",2},{"matmul",2},{"rabs",1},{"rceil",1},
- {"rconst",1},{"rfloor",1},{"rneg",1},{"rround",1},{"rsign",1},{"rsqrt",1},
- {"rtrunc",1},{"sabs",1},{"sadd",2},{"scmp",2},{"sdivmod",2},{"smul",2},
- {"sneg",1},{"ssub",2},{"uadd",2},{"ucmp",2},{"udivmod",2},{"ugcd",2},
- {"uisqrt",1},{"umul",2},{"usub",2},{"vadd",2},{"vdot",2},{"vsub",2}
-};
-typedef struct { unsigned id; const char *name; unsigned argc; } Interop;
-static const Interop inop[]={
- {0x40,"vars.set",2},{0x41,"vars.get",1},{0x42,"vars.clear",1},
- {0x43,"vars.has",1},{0x44,"vars.copy",2},{0x45,"vars.reset",0},
- {0x48,"types.validate",1},{0x49,"types.cast",2},{0x4a,"types.width",1},{0x50,"fn.call",3},{0x58,"interop.checked_add",2}
-};
 static uint16_t u16(const uint8_t *p){return (uint16_t)((unsigned)p[0]|(unsigned)p[1]<<8);}
-static uint32_t u32(const uint8_t *p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static void put16(uint8_t*p,uint16_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
-static void put32(uint8_t*p,uint32_t v){for(unsigned i=0;i<4;++i)p[i]=(uint8_t)(v>>(8*i));}
 static unsigned copy(const uint8_t*p,size_t n,uint8_t **out,size_t*z){
     if(n>LIMIT-2u)return TOO_LARGE;
     if(n){
@@ -176,102 +152,9 @@ static unsigned dispatch(U*u,uint16_t s,uint16_t m,const uint8_t*p,size_t n,uint
     if(s==8||s==9)return ua_int(s,m,p,n,out,z);
     return NOT_FOUND;
 }
-static int callback(void*ctx,uint16_t s,uint16_t m,const uint8_t*p,size_t n,uint16_t*status,uint8_t**out,size_t*z){
-    *out=NULL;*z=0;
+void *cao_builtin_open(void) { return calloc(1, sizeof(U)); }
+int cao_builtin_invoke(void *ctx, uint16_t s, uint16_t m, const uint8_t *p,
+                       size_t n, uint8_t **out, size_t *z, uint16_t *status) {
     *status=(uint16_t)dispatch(ctx,s,m,p,n,out,z);
-    if(!*status && (*z>LIMIT-2u || (*z && !*out))) *status=TOO_LARGE;
-    if(*status){free(*out);*out=NULL;*z=0;}
     return 0;
-}
-static int writeall(const void*p,size_t n){return !n || fwrite(p,1,n,stdout)==n;}
-static int response(uint16_t s,uint16_t m,uint16_t status,const uint8_t*p,size_t n){
-    uint8_t h[14];memcpy(h,ua,4);put16(h+4,s);put16(h+6,m);put32(h+8,(uint32_t)n+2);
-    put16(h+12,status);
-    return writeall(h,sizeof h) && writeall(p,n) && !fflush(stdout);
-}
-static int serve(U *u){
-    uint8_t h[12];
-    for(;;){
-        size_t got=fread(h,1,sizeof h,stdin);
-        if(!got)return ferror(stdin)?2:0;
-        if(got!=sizeof h || memcmp(h,ua,4))return 1;
-        uint16_t s=u16(h+4),m=u16(h+6);
-        size_t n=u32(h+8),z=0;
-        if(n>LIMIT){(void)response(s,m,TOO_LARGE,NULL,0);return 1;}
-        uint8_t *p=n?malloc(n):NULL,*r=NULL;uint16_t st=OK;
-        if(n && !p){(void)response(s,m,BACKEND,NULL,0);return 2;}
-        if(n && fread(p,1,n,stdin)!=n){free(p);(void)response(s,m,INVALID,NULL,0);return 1;}
-        if(callback(u,s,m,p,n,&st,&r,&z)){free(p);free(r);return 2;}
-        int ok=response(s,m,st,r,z);free(p);free(r);if(!ok)return 2;
-    }
-}
-static int run(U*u,const char *file){
-    size_t name_len=strlen(file);
-    if(name_len<4 || strcmp(file+name_len-4,".cao"))return cao_host_run(file,callback,u);
-    FILE*f=fopen(file,"rb");
-    if(!f){fputs("cannot open Cao source\n",stderr);return 2;}
-    const size_t cap=4u*1024u*1024u;
-    uint8_t *p=malloc(cap+1),*r=NULL;
-    if(!p){fclose(f);return 2;}
-    size_t n=fread(p,1,cap+1,f);
-    int failed=ferror(f);fclose(f);
-    if(failed || n>cap){free(p);fputs("cannot read Cao source or source too large\n",stderr);return 2;}
-    size_t z=0;
-    int e=ua_assemble(p,n,&r,&z);
-    free(p);
-    if(e){fputs("cannot assemble Cao source to CVM2\n",stderr);return e;}
-    int code=cao_host_run_bytes(r,z,callback,u);
-    free(r);return code;
-}
-typedef struct { uint16_t service,method;const char*name; } Named;
-static const Named named[]={
- {3,1,"pipe.copy"},{3,2,"pipe.drop_zero"},{3,3,"pipe.invert"},{3,4,"pipe.from_hex"},
- {4,1,"typecheck.check"},{5,1,"coroutine.run"},{6,1,"async.batch"},{7,1,"parallel.batch"},
- {8,1,"compute.gcd_i16"},{8,2,"compute.root_square"},{8,3,"compute.row_dot"},
- {9,1,"byte.add"},{9,2,"byte.sub"},{9,3,"byte.mul"},{9,4,"byte.divmod"},
- {9,5,"byte.cmp"},{9,6,"byte.sum"},{9,7,"byte.hex"}
-};
-static int find_name(const char *name,uint16_t *s,uint16_t *m){
-    if(!strncmp(name,"number.",7))
-        for(unsigned i=0;i<sizeof math/sizeof *math;++i)if(!strcmp(name+7,math[i].name)){
-            *s=1;*m=(uint16_t)(i+1);return 1;
-        }
-    for(unsigned i=0;i<sizeof inop/sizeof *inop;++i)if(!strcmp(name,inop[i].name)){
-        *s=2;*m=(uint16_t)inop[i].id;return 1;
-    }
-    for(unsigned i=0;i<sizeof named/sizeof *named;++i)if(!strcmp(name,named[i].name)){
-        *s=named[i].service;*m=named[i].method;return 1;
-    }
-    return 0;
-}
-static int one_call(U*u,const char*name){
-    uint16_t s=0,m=0,st=OK;
-    if(!find_name(name,&s,&m)){fputs("unknown UA1 method name\n",stderr);return 1;}
-    uint8_t *p=malloc(LIMIT+1u),*r=NULL;
-    if(!p)return 2;
-    size_t n=fread(p,1,LIMIT+1u,stdin),z=0;
-    if(ferror(stdin))st=BACKEND;
-    else if(n>LIMIT)st=TOO_LARGE;
-    else if(callback(u,s,m,p,n,&st,&r,&z))st=BACKEND;
-    int ok=response(s,m,st,r,z);
-    free(p);free(r);
-    return !ok || st==BACKEND?2:st?1:0;
-}
-static void list(void){
-    puts("service\tmethod\tname");
-    for(unsigned i=0;i<sizeof math/sizeof *math;++i)printf("1\t%u\tnumber.%s\n",i+1,math[i].name);
-    for(unsigned i=0;i<sizeof inop/sizeof *inop;++i)printf("2\t%u\t%s\n",inop[i].id,inop[i].name);
-    for(unsigned i=0;i<sizeof named/sizeof *named;++i)printf("%u\t%u\t%s\n",named[i].service,named[i].method,named[i].name);
-}
-int main(int argc,char **argv){
-#ifdef _WIN32
-    if(_setmode(_fileno(stdin),_O_BINARY)==-1 || _setmode(_fileno(stdout),_O_BINARY)==-1)return 2;
-#endif
-    if(argc==2 && !strcmp(argv[1],"--version")){puts("cao-unified 0.2.0 (UA1 direct)");return ferror(stdout)?2:0;}
-    if(argc==2 && !strcmp(argv[1],"list")){list();return ferror(stdout)?2:0;}
-    U u={{0},{0}};
-    if(argc==2 && !strcmp(argv[1],"serve"))return serve(&u);
-    if(argc==3 && !strcmp(argv[1],"call"))return one_call(&u,argv[2]);
-    if(argc==3 && !strcmp(argv[1],"run"))return run(&u,argv[2]);
-    fputs("usage: cao-unified list | call service.method | serve | run file.cao|file.cvm\n",stderr);return 2;
 }

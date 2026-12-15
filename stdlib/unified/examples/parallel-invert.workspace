@@ -1,3 +1,0 @@
-CAO-WORKSPACE	1
-require	cao-unified	0.2.0
-use	cao-unified	fragment	parallel-invert

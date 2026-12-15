@@ -1,0 +1,42 @@
+Cao native standard library 0.3.0 / CaoLink 0.2.0 — acceptance
+================================================================
+Baseline: 5abc9fdbc39c4a8e519ea720b8d2f62a2fed96e0.
+
+Three changes, checked separately: (1) native in-process library ABI,
+(2) multi-package compiler and explicit third-party static registration,
+(3) removal of the former hosted linker, host binaries, and frame adapters.
+
+Clean release checks:
+- All three Linux targets: 90 direct calls each, 75 byte-exact successes
+  and 15 expected errors, covering all 65 built-in methods. Linux x64
+  was executed natively, ARM64 and RISC-V64 under QEMU user mode.
+- The explicit provider registry and ownership/error handling pass on
+  those three targets. x64 ASan/UBSan checks of the runtime and its
+  conformance suite also passed (LeakSanitizer disabled by environment).
+- The shipped frontend builds the exact same C on all three Linux
+  targets for the mixed-library example; each packaged ELF yields
+  AB A2 00 with normal libc, no interpreter or companion process.
+- 19 invalid compiler cases fail before producing code, including an
+  old ABI manifest/lock, tampering, package/route collisions, invalid
+  provider names, wrong types and incorrect access to other packages.
+- Windows x64: frontend, example and runtime tests build to PE32+;
+  this candidate has not been executed on Windows OS. This is not
+  covered by the native Windows result for the previous hosted edition.
+- The pure Cao compiler/boot seeds and standalone CVM2 tools are unchanged.
+  Linux x64 still runs the independent nested CVM2 example to 321.
+- Removed: frame-based library dispatch CLI, old hosted runner and
+  lowering, old manifests/locks and guest bytecode examples. Native
+  build links no old dispatcher, VM executor, or process-launch dependency.
+
+Reproduce the direct runtime suites (Linux x64; others select their targets):
+  cc -std=c11 -Wall -Wextra -Werror -pthread -Istdlib/native/include \
+     stdlib/native/tests/runtime/conformance.c stdlib/native/src/cao-native.c \
+     stdlib/unified/src/*.c -o conformance
+  ./conformance
+  cc -std=c11 -Wall -Wextra -Werror -pthread -Istdlib/native/include \
+     stdlib/native/tests/runtime/registry.c stdlib/native/src/cao-native.c \
+     stdlib/unified/src/*.c -o registry-tests
+  ./registry-tests
+
+The generated call sequence is C linked with a separate native build
+toolchain; it is not a feature claim about the unchanged pure Cao16 seed.
