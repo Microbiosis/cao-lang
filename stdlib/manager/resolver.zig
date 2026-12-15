@@ -95,9 +95,11 @@ fn before(_: void, a: Candidate, b: Candidate) bool {
     if (name_order != .eq) return name_order == .lt;
     const ver_order = V.order(a.ver, b.ver);
     if (ver_order != .eq) return ver_order == .gt;
-    return std.mem.order(u8, a.ver_raw, b.ver_raw) == .lt;
+    const raw_order = std.mem.order(u8, a.ver_raw, b.ver_raw);
+    if (raw_order != .eq) return raw_order == .lt;
+    return std.mem.order(u8, a.rel, b.rel) == .lt;
 }
-fn readRegistry(c: *Ctx, root: B) ![]Candidate {
+fn readRegistry(c: *Ctx, root: B, inspect_duplicates: bool) ![]Candidate {
     const path = try std.fs.path.join(c.a, &.{ root, "cao.registry" });
     var lines = try M.records(try c.read(path, M.manifest_limit), "CAO-REGISTRY\t1");
     var reg: std.ArrayList(Candidate) = .empty;
@@ -107,7 +109,9 @@ fn readRegistry(c: *Ctx, root: B) ![]Candidate {
         if (!eq(r[0], "package") or !component(r[1]) or !safeRel(r[3]) or r[2].len > 64) return error.BadRegistryEntry;
         const v = V.parse(r[2]) catch return error.BadRegistryVersion;
         for (reg.items) |e| {
-            if ((eq(e.name, r[1]) and eq(e.ver_raw, r[2])) or eq(e.rel, r[3])) return error.DuplicateRegistryEntry;
+            const same = eq(e.name, r[1]) and eq(e.ver_raw, r[2]);
+            if (!inspect_duplicates and (same or eq(e.rel, r[3]))) return error.DuplicateRegistryEntry;
+            if (inspect_duplicates and !same and eq(e.rel, r[3])) return error.RegistryPathConflict;
         }
         try reg.append(c.a, .{ .name = r[1], .ver_raw = r[2], .ver = v, .rel = r[3], .root = try std.fs.path.join(c.a, &.{ root, r[3] }) });
     }
@@ -406,7 +410,7 @@ pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
     const copy = eq(cmd, "deps-vendor");
     if ((!tree and !create and !check and !compile and !copy) or args.len != @as(usize, if (tree) 4 else if (compile or copy) 6 else 5)) return error.Usage;
     const ws = try readWorkspace(c, args[3]);
-    const candidates = try readRegistry(c, args[2]);
+    const candidates = try readRegistry(c, args[2], false);
     var s: Solver = .{ .c = c, .reg = candidates, .uses = ws.uses };
     const pinned: ?B = if (check or compile or copy) try c.read(args[4], M.manifest_limit) else null;
     if (pinned) |text| {
@@ -425,4 +429,119 @@ pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
     if (check) return c.print(try fmt(c.a, "OK: {d} locked packages, {d} build entries\n", .{ s.selected.items.len, ws.uses.len }));
     if (compile) return build(&s, ws, args[5]);
     return vendor(&s, ws, result, args[5]);
+}
+
+const Audit = struct {
+    chosen: []*Candidate,
+    conflicts: usize,
+    duplicates: usize,
+    aliases: usize,
+    report: B,
+};
+fn sameIdentity(a: *const Candidate, b: *const Candidate) bool {
+    return eq(a.name, b.name) and eq(a.ver_raw, b.ver_raw);
+}
+fn sameDeps(a: *const Candidate, b: *const Candidate) bool {
+    const x = a.deps_raw orelse return b.deps_raw == null;
+    return eq(x, b.deps_raw orelse return false);
+}
+fn exactCopy(a: *const Candidate, b: *const Candidate) bool {
+    return eq(a.pkg.?.raw, b.pkg.?.raw) and sameDeps(a, b);
+}
+fn samePayload(a: *const Candidate, b: *const Candidate) bool {
+    const x = a.pkg.?;
+    const y = b.pkg.?;
+    if (!eq(x.license_hash, y.license_hash) or x.rows.items.len != y.rows.items.len or !sameDeps(a, b)) return false;
+    for (x.rows.items) |entry| {
+        const other = M.find(y, entry.kind, entry.name) orelse return false;
+        if (!eq(entry.hash, other.hash)) return false;
+    }
+    return true;
+}
+fn auditRegistry(c: *Ctx, root: B) !Audit {
+    const candidates = try readRegistry(c, root, true);
+    var chosen: std.ArrayList(*Candidate) = .empty;
+    var out: std.ArrayList(u8) = .empty;
+    var conflicts: usize = 0;
+    var duplicates: usize = 0;
+    var aliases: usize = 0;
+    var previous: ?*Candidate = null;
+    try out.appendSlice(c.a, "CAO-REGISTRY-AUDIT\t1\n");
+    for (candidates) |*p| {
+        try materialize(c, p);
+        var a = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+        defer a.deinit();
+        var tmp: Ctx = .{ .a = a.allocator(), .io = c.io };
+        verifyPkg(&tmp, p) catch |err| {
+            c.where = try c.a.dupe(u8, tmp.where);
+            return err;
+        };
+        if (previous) |canonical| {
+            if (sameIdentity(canonical, p)) {
+                const same = exactCopy(canonical, p);
+                if (same) duplicates += 1 else conflicts += 1;
+                try out.appendSlice(c.a, try fmt(c.a, "{s}\t{s}\t{s}\t{s}\t{s}\n", .{ if (same) "duplicate" else "conflict", p.name, p.ver_raw, canonical.rel, p.rel }));
+                continue;
+            }
+        }
+        try chosen.append(c.a, p);
+        previous = p;
+    }
+    for (chosen.items, 0..) |a, i| {
+        for (chosen.items[0..i]) |b| {
+            if (eq(a.name, b.name)) continue;
+            if (!samePayload(a, b)) continue;
+            aliases += 1;
+            try out.appendSlice(c.a, try fmt(c.a, "alias\t{s}\t{s}\t{s}\t{s}\n", .{ b.name, b.ver_raw, a.name, a.ver_raw }));
+        }
+    }
+    try out.appendSlice(c.a, try fmt(c.a, "summary\tregistrations={d}\tunique={d}\tduplicates={d}\tconflicts={d}\talias-pairs={d}\n", .{ candidates.len, chosen.items.len, duplicates, conflicts, aliases }));
+    return .{ .chosen = chosen.items, .conflicts = conflicts, .duplicates = duplicates, .aliases = aliases, .report = out.items };
+}
+fn saveCleanRegistry(c: *Ctx, audit: Audit, dest: B) !void {
+    c.where = dest;
+    if (audit.chosen.len == 0) return error.EmptyRegistry;
+    const dir = std.fs.path.dirname(dest) orelse ".";
+    const base = std.fs.path.basename(dest);
+    if (base.len == 0 or eq(base, ".") or eq(base, "..")) return error.BadDestination;
+    var entropy: [16]u8 = undefined;
+    try c.io.randomSecure(&entropy);
+    const hex = std.fmt.bytesToHex(entropy, .lower);
+    const stage = try std.fs.path.join(c.a, &.{ dir, try fmt(c.a, ".caolib-registry-{s}", .{&hex}) });
+    const cwd = Dir.cwd();
+    try cwd.createDir(c.io, stage, .default_dir);
+    errdefer cwd.deleteTree(c.io, stage) catch {};
+    var idx: std.ArrayList(u8) = .empty;
+    try idx.appendSlice(c.a, "CAO-REGISTRY\t1\n");
+    for (audit.chosen, 1..) |p, i| {
+        const rel = try fmt(c.a, "pkg-{d}", .{i});
+        const target = try std.fs.path.join(c.a, &.{ stage, rel });
+        var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+        defer arena.deinit();
+        var tmp: Ctx = .{ .a = arena.allocator(), .io = c.io };
+        M.install(&tmp, p.root, target) catch |err| {
+            c.where = try c.a.dupe(u8, tmp.where);
+            return err;
+        };
+        const man = try std.fs.path.join(c.a, &.{ target, "cao.package" });
+        if (!eq(try c.read(man, M.manifest_limit), p.pkg.?.raw)) return error.LockedManifestMismatch;
+        if (p.deps_raw) |raw| try c.save(try std.fs.path.join(c.a, &.{ target, "cao.deps" }), raw);
+        try idx.appendSlice(c.a, try fmt(c.a, "package\t{s}\t{s}\t{s}\n", .{ p.name, p.ver_raw, rel }));
+    }
+    try c.save(try std.fs.path.join(c.a, &.{ stage, "cao.registry" }), idx.items);
+    try c.save(try std.fs.path.join(c.a, &.{ stage, "cao.registry-audit" }), audit.report);
+    c.where = dest;
+    try cwd.renamePreserve(stage, cwd, dest, c.io);
+}
+pub fn dedupRun(c: *Ctx, args: []const [:0]const u8) !void {
+    const save = eq(args[1], "registry-dedup");
+    if ((!save and !eq(args[1], "registry-audit")) or args.len != @as(usize, if (save) 4 else 3)) return error.Usage;
+    const audit = try auditRegistry(c, args[2]);
+    if (audit.conflicts != 0) {
+        try c.print(audit.report);
+        c.where = args[2];
+        return error.ConflictingPackageCopies;
+    }
+    if (save) try saveCleanRegistry(c, audit, args[3]);
+    try c.print(audit.report);
 }

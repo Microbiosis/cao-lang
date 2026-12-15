@@ -1,6 +1,8 @@
 # 草语言（Cao 16）
 
-[caolib 0.8.0：多包管理与库集合运算](stdlib/manager/README.md)
+[统一数值接口 caonum](stdlib/number/README.md)：类型标记、JSON 结果和统一错误码。
+
+[caolib 0.9.0：多包管理、集合运算与整库去重](stdlib/manager/README.md)
 
 [数学与计算套件](stdlib/compute/README.md) · [依赖梳理](stdlib/compute/DEPENDENCIES.md)
 
