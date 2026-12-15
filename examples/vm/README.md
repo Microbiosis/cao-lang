@@ -16,17 +16,16 @@ Cao 16 源码 ── cao-assemble ──> CVM2 字节码 ── cao-vm ──> �
 Linux x64，从仓库根目录：
 
 ```sh
-./examples/vm/bin/linux-x64/cao-vm < examples/countdown.cvm
 ./examples/vm/bin/linux-x64/cao-assemble < examples/vm/countdown.cao > countdown.cvm
 ./examples/vm/bin/linux-x64/cao-vm < countdown.cvm
 ```
 
-两次都输出 `321`（无换行）。ARM64/RISC-V 64 换对应子目录。
+运行输出 `321`（无换行）。ARM64/RISC-V 64 换对应子目录。
 Windows 在 PowerShell 中调用 `cmd.exe` 做二进制重定向：
 
 ```powershell
-cmd /c ".\examples\vm\bin\win64\cao-vm.exe < .\examples\countdown.cvm"
 cmd /c ".\examples\vm\bin\win64\cao-assemble.exe < .\examples\vm\countdown.cao > countdown.cvm"
+cmd /c ".\examples\vm\bin\win64\cao-vm.exe < countdown.cvm"
 ```
 
 也可用原生 `cao` 直接重编参考版，例如：
@@ -52,7 +51,8 @@ cmd /c ".\examples\vm\bin\win64\cao-assemble.exe < .\examples\vm\countdown.cao >
 
 ```sh
 ./examples/vm/bin/linux-x64/cao-assemble < examples/cao-vm.cao > self.cvm
-cat self.cvm examples/countdown.cvm > nested.cvm
+./examples/vm/bin/linux-x64/cao-assemble < examples/vm/countdown.cao > countdown.cvm
+cat self.cvm countdown.cvm > nested.cvm
 ./examples/vm/bin/linux-x64/cao-vm < nested.cvm
 ```
 
@@ -84,5 +84,3 @@ VM 在执行前验证版本、指令范围、结束标记和循环平衡；非�
 不是固定 8 位地址。源程序、指针和循环深度都不人为限制到
 255；现实仍受内存和执行时间限制。这是解释器，不是安全沙箱，
 不适合没有额外超时和资源隔离的不可信代码。
-
-[实跑记录](../../verification/cao-vm-2.0.txt)

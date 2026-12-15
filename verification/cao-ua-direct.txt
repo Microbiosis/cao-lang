@@ -4,7 +4,16 @@ Linux x86-64 native, Linux ARM64 QEMU, Linux RISC-V64 QEMU:
   identical public catalog, 90 byte-exact requests per target, all 65 methods,
   source and CVM2 live parallel-map -> invert -> stdout. These are the
   exact distributed binaries with ordinary QEMU user mode, no nested-exec
-  emulator wrappers. Windows x64 PE was built; execution unverified.
+  emulator wrappers.
+
+Windows x64 native follow-up (OS build 26300, 2026-12-15):
+  Tested the exact published host from a0ea7a3ec8e620851eaeb4a1e4e36f6056871539
+  in a separate temporary directory, with no old library tools.
+  90 byte-exact requests passed, covering all 65 catalogued methods.
+  Both hosted .cao and .cvm guests produced the exact FB byte.
+  Six historical frame families and three malformed UA1 inputs were rejected.
+  The standalone CVM2 VM also ran the full VM-in-VM countdown and produced
+  321 in 3.22 seconds. These are native Windows results, not PE emulation.
 
 Isolation:
   all requests and the two guest entry points passed with only the shipped

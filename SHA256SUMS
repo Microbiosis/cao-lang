@@ -12,7 +12,7 @@ be1a2d932da6c388fbb85e2960aca934e760047eb916094e0dcb306d63e69eee  ./examples/mul
 907ccf223a11093fae6921d27be71844857555e5806d7a080b1118befa9a2f1a  ./examples/multiline/count.cao
 86e950472a5480a701ec3c5eb786c29ff0fa58bf2979c469fe05e59c175c07f7  ./examples/one.cao
 cc2933a72301f6efcb51bc8a0daf67fbce426f94dc4e9072b07401f062a49c99  ./examples/sixteen.cao
-669774c1bf133a8ebbd1ac16a2ea2bedadfa09af500f666aeb1eb9e9030f997c  ./examples/vm/README.md
+bed5e163c1d26eabaae93fde8113465a8ea2d2e307b491068718f113377610e4  ./examples/vm/README.md
 66769a4337f45d165badca8869f8cf225cf18656e8ee598d58fb7dad4361822d  ./examples/vm/aot/README.md
 c556245fe6fe0cf7bcefbf658725a52924ab310b8d76854dedd4612d7f787658  ./examples/vm/aot/cao-aot.c
 8ad508ef3976f05e198d32260340e62f52d91a25be885ffe61070f543780bc50  ./examples/vm/aot/native.c
@@ -55,8 +55,8 @@ fb57570147ef19320dcdeab583a6355d1f886495d77d3f587a8df61e48825031  ./source/compi
 63ffe65b1b942619f30f9bf5506fe933f3e7be7d944fde082b5fd511b7fa5cb0  ./stdlib/FORMAT.md
 a32d409ac8e05916020354a473b8f7fc0a15181faea92e825f4195cab7b0b175  ./stdlib/README.md
 b3ac8b3a318f9c7c98e2b25100067b9977d9561087b9d25c84323f319ffcec91  ./stdlib/manager/README.md
-366fe9e8ac091eb9aa8c06ec49772801aa68c8ea85532b9cc29c1e95edb9b8fb  ./stdlib/manager/REGISTRY-DEDUP.md
-0a388f9aeaf1f1cc3b0ce79411230a85150c63239e518b49f6e434707d7454c7  ./stdlib/manager/SET-OPERATIONS.md
+e1d789bb669000d13441e268f8810280dc02212698f41a6b9c8966b3c7affac9  ./stdlib/manager/REGISTRY-DEDUP.md
+350d8434f4118ac7ba4f5263a34ae19fbcf723d7fed69a58366bac1e05811856  ./stdlib/manager/SET-OPERATIONS.md
 d6503844ea7d1a2177848dbe19ced4ba135f79c4b692f82b0426ec432f0b9b01  ./stdlib/manager/main.zig
 d1f76b3e22b1d5ad2839bed736f952b3f3cb61ab329ace23e3cb1a24e87c9f74  ./stdlib/manager/resolver.zig
 70de014a1ae5da3a853e91de3659203c806d75255088d64f2982e0f7600504d8  ./stdlib/manager/sets.zig
@@ -90,7 +90,7 @@ ea4c9330f24357fa3472884e01c976e0795191ae566c79064b0f9a4d491793dc  ./stdlib/unifi
 04b8d34e20e604cadb04b9db8f6778c35f45a2d2a3335ea517dafe8c9cd9b06e  ./stdlib/unified/testdata/parallel-invert.out
 ccc2f0ed241093a5846406db4c1cac725e5f4a6d4c68c4a51b0a993f139e2b71  ./stdlib/unified/testdata/session.in.bin
 0fc66861aa8384da86d98af606d1609f037f8f816ebbc5165a5d06f873e4c1bc  ./stdlib/unified/testdata/session.out.bin
-6f008e1f865092a1bf6696ebd8f50bb34a0758cf070f4f8ff99f2337ba41ad9d  ./verification/cao-ua-direct.txt
+2a5652eded1a97adc59b1608d2f7c6e37eb397ee529809e7f38805b64df91de4  ./verification/cao-ua-direct.txt
 c3dc0bb8bbc716ce4323c256d4750766e62386bd574966ccfdbfcab257af81f7  ./verification/cao-vm-2.0.1.txt
 95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07  ./win64/cao.exe
 5822b4de3e2b181b319ac0f6fbc6cbd8efd02cc618518fb23c272b4d1215ccd5  ./win64/caolib.exe

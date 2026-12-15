@@ -1,18 +1,18 @@
 # 库条目的交集、并集、差集和补集
 
-caolib 0.8.0 把一个库的**清单条目**看成集合。条目的身份由三个字段决定：
+caolib 2.0 把一个库的**清单条目**看成集合。条目的身份由三个字段决定：
 
     类别（fragment / tool / example） + 条目名 + 源码的 SHA-256
 
 三项都一致才算同一个条目；同名同类别但源码字节不同，算作两个不同的条目并标出冲突。两个源码功能看似相同，但哈希不同，也不会被自动去重。集合跟踪的是文件和身份，不判断语义等价、ABI 兼容或依赖版本是否匹配。
 
-## 比较已有的两个库
+## 比较清单条目
 
-在仓库根目录执行，其他平台使用相应目录的 caolib：
+当前仓库只登记 `cao-unified`。下面用同一份现行库演示：并集和交集各保留一条，差集为空。比较自己的两个库时，把最后两个路径换成各自带 `cao.package` 的库目录。
 
-    ./linux-x64/caolib set-union stdlib/fn stdlib/types
-    ./linux-x64/caolib set-intersect stdlib/fn stdlib/types
-    ./linux-x64/caolib set-diff stdlib/fn stdlib/types
+    ./linux-x64/caolib set-union stdlib/unified stdlib/unified
+    ./linux-x64/caolib set-intersect stdlib/unified stdlib/unified
+    ./linux-x64/caolib set-diff stdlib/unified stdlib/unified
 
 分别返回 A∪B、A∩B 和 A∖B。结果是 Tab 分列的清单，entry 行是成员，conflict 行只报告同名同类别的不同内容。查询不改原库，不安装或执行其中的源码。输入包的许可证和每个文件哈希都先校验。
 
@@ -24,12 +24,12 @@ caolib 0.8.0 把一个库的**清单条目**看成集合。条目的身份由三
 
 ## 把集合结果另建为一个包
 
-本例把 11 个函数条目和 6 个类型条目合成一个有 17 条条目的新包，再查询相对于此全集的补集，得到原来的 6 个类型条目：
+以下用未存在的目录 `./ua-entry-demo` 输出一条清单条目。它只用于演示打包；并没有复制标准库宿主。原库和演示包的条目相同，所以补集为空。
 
-    ./linux-x64/caolib set-pack union stdlib/fn stdlib/types runtime-toolkit 0.1.0 ./runtime-toolkit
-    ./linux-x64/caolib verify ./runtime-toolkit
-    ./linux-x64/caolib set-complement ./runtime-toolkit stdlib/fn
+    ./linux-x64/caolib set-pack union stdlib/unified stdlib/unified ua-entry-demo 0.1.0 ./ua-entry-demo
+    ./linux-x64/caolib verify ./ua-entry-demo
+    ./linux-x64/caolib set-complement ./ua-entry-demo stdlib/unified
 
 set-pack 支持 union、intersect、diff、complement。它只复制选中的源码，重新生成 cao.index 和 cao.package；只写入新目录，不覆盖或改动原库。若输出里同名同类别的两个版本不能共存、许可证字节不同、集合为空，或原包声明了依赖，就拒绝直接重打包。需要整合有依赖的库时，仍用 [多包工作区与统一锁](README.md)。按集合打包不会自动拼装出可运行程序；选定条目之后仍按 ABI 和配方构建。
 
-[运行验证](../../verification/caolib-0.8.0.txt)
+[离线工作区与统一锁](README.md)
