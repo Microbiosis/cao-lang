@@ -1,0 +1,36 @@
+CVM2 2.0.1 -- optimized native AOT acceptance
+============================================
+Baseline: GitHub main 1e971b48675a408c07313489accd1c03d0942eb0.
+Cao VM and assembler source, 36 opcodes, CVM2 protocol, guest fixtures
+from 2.0 and the main Cao compiler were not changed. The four shipped
+cao-vm executables were rebuilt from the exact pure Cao VM source via the
+new AOT route. This is not a verification interpreter: the executables
+contain the statically compiled outer VM.
+
+Direct runs of final executables, in this environment:
+Target             | Ordinary bytewise parity | Full VM-in-VM countdown
+Linux x64 native   | 156/156                  | 321 in 6.566 s
+Linux ARM64 QEMU   | 156/156                  | 321 in 37.496 s
+Linux RV64 QEMU    | 156/156                  | 321 in 50.128 s
+Windows x64 PE     | 156/156                  | 321 in 8.064 s (WinAPI harness)
+
+The 156 ordinary cases on each target were compared byte-for-byte with
+the original Linux x64 native VM, cover all 36 opcodes, and include 96
+seeded random programs. A further three nested cases per target passed:
+countdown, raw 00 FF 80 preservation, and a bad inner image version
+rejected with "!invalid CVM2" plus LF. The valid inner VM image is the
+entire canonical VM, assembled by the unchanged pure Cao assembler.
+The original Linux x64 release had produced no nested countdown output
+in 300 seconds. Wall times above are observations, not guarantees.
+
+The Windows binary imports only six Windows system calls from KERNEL32.
+The Windows results above are PE/WinAPI compatibility validation, not
+a run on Windows OS. ARM/RISC-V results use QEMU user mode.
+
+Generic host regression under compiler undefined-behavior sanitizer:
+dynamic growth preserves left, origin and right cells; both scan and
+transfer directions; 10,000 bit-index checks against scalar behavior.
+The checked-in machine-independent control-flow intermediate reproduced
+byte-for-byte using the included native C generator. Rebuilding the
+optimized executable uses a C toolchain; running it uses no external
+interpreter, compiler, script, package manager or runtime download.

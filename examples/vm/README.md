@@ -1,9 +1,9 @@
-# 草语言虚拟机 2.0（CVM2）
+# 草语言虚拟机 2.0.1（CVM2）
 
 新版 `examples/cao-vm.cao` 和 `examples/cao-assemble.cao` 都是纯草语言。
 虚拟机运行 Cao 16 的全部 36 条指令，包括复合运算、原始字节 I/O、
 十进制输出和嵌套循环。预编译工具只需对应平台的可执行文件，
-不需要 Python、Node、Zig 或脚本；重编可用仓库现有的原生 `cao`。
+不需要 Python、Node、Zig 或脚本。发行版的虚拟机由优化后端从同一份纯草语言源码预先编译，汇编器仍由仓库的原生 `cao` 构建。
 
 ```text
 Cao 16 源码 ── cao-assemble ──> CVM2 字节码 ── cao-vm ──> 客程序输出
@@ -29,12 +29,34 @@ cmd /c ".\examples\vm\bin\win64\cao-vm.exe < .\examples\countdown.cvm"
 cmd /c ".\examples\vm\bin\win64\cao-assemble.exe < .\examples\vm\countdown.cao > countdown.cvm"
 ```
 
-也可直接重编，例如：
+也可用原生 `cao` 直接重编参考版，例如：
 
 ```sh
-./linux-x64/cao examples/cao-vm.cao ./cao-vm
+./linux-x64/cao examples/cao-vm.cao ./cao-vm-reference
 ./linux-x64/cao examples/cao-assemble.cao ./cao-assemble
 ```
+
+## 套跑完整的自己
+
+发行版二进制可以直接运行附带的完整嵌套样例：
+
+```sh
+./examples/vm/bin/linux-x64/cao-vm < examples/vm/testdata/nested-countdown.cvm
+```
+
+外层虚拟机装载由完整 `examples/cao-vm.cao` 汇编的内层 VM，
+内层再装载倒计时字节码，最终输出 `321`。另有原始字节回显
+和错误版本号的嵌套样例，可与对应 `.out` 比对。
+
+要重建嵌套输入，无需生成脚本：
+
+```sh
+./examples/vm/bin/linux-x64/cao-assemble < examples/cao-vm.cao > self.cvm
+cat self.cvm examples/countdown.cvm > nested.cvm
+./examples/vm/bin/linux-x64/cao-vm < nested.cvm
+```
+
+[优化原生版的重建说明](aot/README.md) · [原生套跑验收记录](../../verification/cao-vm-2.0.1.txt)
 
 ## CVM2 协议
 
