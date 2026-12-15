@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+use	example	demo-prefix
+use	fragment	fdiv
+use	example	demo-suffix

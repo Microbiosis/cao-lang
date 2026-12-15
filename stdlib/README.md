@@ -41,7 +41,7 @@ Windows x86-64（PowerShell）：
 
 ## 其他独立包
 
-[数学](math/README.md) · [变量](vars/README.md) · [函数](fn/README.md) · [运行时类型](types/README.md) · [任意精度](big/README.md)
+[数学](math/README.md) · [变量](vars/README.md) · [函数](fn/README.md) · [运行时类型](types/README.md) · [任意精度](big/README.md) · [浮点](float/README.md)
 
 可参考[集成示例](../examples/libraries/README.md)组合多个库。每个目录有自己的清单、锁和调用约定。
 
