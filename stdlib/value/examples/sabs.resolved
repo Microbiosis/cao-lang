@@ -1,6 +1,0 @@
-CAO-DEPS-LOCK	1
-workspace	447d0fd03fc3646cfa9e51cca4f34664f8a674b80565dabae381c3dd40a369d7
-package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
-use	cao-core	2.0.0	fragment	value-sabs-input	ca5af1db73f6a1c3ce8bb470833e975c3e1f081aa6067deee750c577eca60eac
-use	cao-core	2.0.0	fragment	signed-sabs	6254200e8f5802fc3dc454a57b4dfeffe707d5d7cb533ccb216cd248ed26b9bc
-use	cao-core	2.0.0	fragment	value-sabs-output	f83efd6f4e3d3f91b7115f8d719733af4b03781d077acb0c7fdd7d27f1eb9156

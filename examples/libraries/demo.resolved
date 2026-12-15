@@ -1,5 +1,0 @@
-CAO-DEPS-LOCK	1
-workspace	7f15ab87e5e3cc32c33b46feb2b644e1ce3e1674136957b6419632b839796e10
-package	cao-examples	2.0.0	94fed315a71cb57035bf458622f7b7a921d331c23a6d3d34b1caa31b8f755c01	-
-use	cao-examples	2.0.0	fragment	stage-1	3d5476588932d034cbb3ac60eaac1e3a8f02ac532918928c638e1221da3bec9d
-use	cao-examples	2.0.0	fragment	stage-2	7d92fd8f4c72b937429b7f7cc50fe44a9d8644d98d2ee9b04cec33e98c92a725

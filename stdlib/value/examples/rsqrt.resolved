@@ -1,6 +1,0 @@
-CAO-DEPS-LOCK	1
-workspace	04f8149b9d6972872b3232c84b894be9cde93ea6f65ffa700998b0c7273ee4b2
-package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
-use	cao-core	2.0.0	fragment	value-rsqrt-input	cb8b30598e14a9f682a9dc273dc56acc413431554e6b1c56e3f24d9669c560db
-use	cao-core	2.0.0	fragment	real-rsqrt	96b7baab54a7a78b6b7b2b9f9a9c5dac00fb88086cc9125ee6f762413cf6f7db
-use	cao-core	2.0.0	fragment	value-rsqrt-output	7d06a08a6b523954287638ee53effdd1cc26fdb288feceac91acefa94c082231

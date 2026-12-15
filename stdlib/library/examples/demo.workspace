@@ -1,6 +1,0 @@
-CAO-WORKSPACE	1
-require	cao-std	0.1.0
-use	cao-std	example	demo-prefix
-use	cao-std	fragment	add8
-use	cao-std	fragment	hex8
-use	cao-std	example	demo-suffix

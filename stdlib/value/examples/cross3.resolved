@@ -1,6 +1,0 @@
-CAO-DEPS-LOCK	1
-workspace	420cfe606d4c2fa251486c1a39935a1976e1ed2a688d28303d40e9ae7a140b23
-package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
-use	cao-core	2.0.0	fragment	value-cross3-input	cf2c2da5d0345c26a06813f8e1d6b5848ba76857f88334c7750c795235057244
-use	cao-core	2.0.0	fragment	vector-cross3	1c2a96d4013180b6d2ffeb8a1cbc3af42214eb5dfc5bb2fdcc7fbd8fce411ac7
-use	cao-core	2.0.0	fragment	value-cross3-output	67e9b47d94134fa069dbccc9439a98502ae21151327b006950fdbef04e95d20f

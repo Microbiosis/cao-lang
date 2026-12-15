@@ -1,9 +1,0 @@
-CAO-DEPS-LOCK	1
-workspace	4cc724047033f0ffdec3bfd84952c05a930edaed061f5ea52e60105ed1b9ca3b
-package	cao-compute	0.1.0	811849ec14fde4688de0006f9dd685861d25edc386077173a7f02198f9f110b2	7be0931bf3ee86c0f6665c0a21c84721f9d0439d1ccbf2fa93c213ead7881c77
-package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
-use	cao-core	2.0.0	fragment	matrix-example-wire-input	b385b338c7ae5ef2ade58be50aebd1953c121d8b55ea8381a57b6ebcbe05168a
-use	cao-core	2.0.0	fragment	matrix-matmul-u8	7017c69548573dffae060cbba0d0a70777836843d13cc045d478cabecf509d15
-use	cao-compute	0.1.0	fragment	row-adapt	fb02b97f4b211d7fc17f5ab73d44e4b67763dbfb1be62c7fffa3e13cc82cc44f
-use	cao-core	2.0.0	fragment	vector-vdot	37594c9bc32c7937b926efe7234ab7be0159ea748b4a5d5ccac9c63855dff9fa
-use	cao-compute	0.1.0	fragment	row-out	648e4ad8acdaa3c76fb830717f715b70d6abfbb7a24770b4d5c496a51a83a1f1

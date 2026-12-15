@@ -1,6 +1,0 @@
-CAO-DEPS-LOCK	1
-workspace	4c7a69a731e601001d7bafa0d52d562f85cd29526b1197e7ddab8bfd03a69e26
-package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
-use	cao-core	2.0.0	fragment	value-uisqrt-input	c6c5fe90bda605ac8d7636497a6b451af30db69491321aa174874a733bce8881
-use	cao-core	2.0.0	fragment	math-isqrt16	3c2804ae6526b71309c2cca1be707f563a16e3dec1e0e024392acdd958944d27
-use	cao-core	2.0.0	fragment	value-uisqrt-output	1c909e5c149f999e7ae7ba37dfdc56b130cc329b2882109cec38b6785add3265

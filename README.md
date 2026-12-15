@@ -1,19 +1,19 @@
-# 草语言 Cao 2.0 · 清理候选
+# 草语言 Cao 2.0 · 标准库直接版
 
-草语言是一个娱乐性编程语言项目，探索自举、虚拟机和原生机器码。此候选只保留当前 Cao 16 源码、原生编译器和统一离线依赖工作流。
+草语言是一个娱乐性编程语言项目，探索自举、虚拟机和原生机器码。当前标准库只发布统一的 UA1 接口。数值、类型、协程、管道、异步与数据并行服务直接链接进同一宿主，不生成其他库协议帧、不启动旧程序、不依赖旧工具目录。
+
+    ./stdlib/unified/bin/linux-x64/cao-unified list
+    ./stdlib/unified/bin/linux-x64/cao-unified run stdlib/unified/fragments/parallel-invert.cao > result.bin
+    cmp result.bin stdlib/unified/testdata/parallel-invert.out
+
+基础编译与自举不依赖标准库：
 
     ./linux-x64/cao examples/sixteen.cao ./sixteen
     ./sixteen
-    ./linux-x64/caonum add u16:1000 u16:30
-    ./linux-x64/caolib deps-check . stdlib/compute/examples/row-dot.workspace stdlib/compute/examples/row-dot.resolved
 
-Linux ARM64、RISC-V 64 用对应目录；Windows x64 用 win64 目录下的 .exe。caonum 只调当前统一数值库，不需要安装旧工具。
+- [标准库用法](stdlib/unified/README.md) · [唯一公共格式 UA1](stdlib/unified/SPEC.md) · [方法目录](stdlib/unified/catalog.tsv)
+- [内核与直接自举](source/README.md) · [原生虚拟机 CVM2](examples/vm/README.md)
+- [离线工作区与锁](stdlib/manager/README.md) · [当前验收](verification/cao-ua-direct.txt)
+- [旧格式移除范围](docs/NO-COMPAT.md) · [MIT 许可证](LICENSE)
 
-- [编译器与直接自举](source/README.md)
-- [数值库](stdlib/value/README.md) · [JSON 数值命令](stdlib/number/README.md)
-- [统一库调用与变量槽引用](stdlib/interop/README.md)
-- [草语言虚拟机 2.0.1](examples/vm/README.md) · [字节码样例](examples/countdown.cvm)
-- [库管理器](stdlib/manager/README.md) · [计算示例](stdlib/compute/README.md)
-- [迁移边界](docs/CLEAN-2.md) · [本版验收](verification/clean-2.0.txt) · [MIT 许可证](LICENSE)
-
-运行预编译工具不依赖 Python、Zig、C 工具链或脚本；重编 Zig 实现的库管理器及 JSON 入口本身才需要 Zig。旧接口和文件可在 [上一篇完整快照](https://github.com/Microbiosis/cao-lang/tree/1f42dccf68d9eb8385724f804d998383bc563261) 找到，不是本候选依赖。
+不改变独立 ELF/PE 的指令语义，也不向它们追加 FFI。需要库调用的草语言源码用统一宿主的 hosted 配置，使用现行 CVM2 执行字节码。运行预编译工具不需要 C、Zig、Python 或脚本。

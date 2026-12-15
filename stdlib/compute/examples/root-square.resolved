@@ -1,9 +1,0 @@
-CAO-DEPS-LOCK	1
-workspace	8ac7a5cdc8a5b982e77829f84f8c237d48a4ad971ad56890af22a0d749bd4742
-package	cao-compute	0.1.0	811849ec14fde4688de0006f9dd685861d25edc386077173a7f02198f9f110b2	7be0931bf3ee86c0f6665c0a21c84721f9d0439d1ccbf2fa93c213ead7881c77
-package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
-use	cao-compute	0.1.0	fragment	root-input	41c3d59f99fbc5aae1ded6203904153f45cde9eed29b4a20115805623906ba26
-use	cao-core	2.0.0	fragment	real-rsqrt	96b7baab54a7a78b6b7b2b9f9a9c5dac00fb88086cc9125ee6f762413cf6f7db
-use	cao-compute	0.1.0	fragment	root-join	7a7543c777b8ceaa87bb357fd1f494cf9584f3380ce624de5ed4bec1667ff87d
-use	cao-core	2.0.0	fragment	float-fmul	c7f17345d57636a57abe6e82e9480857702d76502742bbab975d28c3cdf8ff06
-use	cao-compute	0.1.0	fragment	root-out	06b8e0380976f719c20e27c3bd54e71de8aee0ad1e9c9d0ebf745205f2e157da

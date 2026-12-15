@@ -1,8 +1,0 @@
-CAO-WORKSPACE	1
-require	cao-compute	0.1.0
-require	cao-core	2.0.0
-use	cao-core	fragment	matrix-example-wire-input
-use	cao-core	fragment	matrix-matmul-u8
-use	cao-compute	fragment	row-adapt
-use	cao-core	fragment	vector-vdot
-use	cao-compute	fragment	row-out

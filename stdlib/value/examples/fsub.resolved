@@ -1,6 +1,0 @@
-CAO-DEPS-LOCK	1
-workspace	b9562940b5aa2c47dd24d50e772f78b511c2490dfdc53713c383758c913f7bb5
-package	cao-core	2.0.0	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3	-
-use	cao-core	2.0.0	fragment	value-fsub-input	beb493bab282743bea570f3d70fb5d8e7ffe49c77211873481b640ee1de0f095
-use	cao-core	2.0.0	fragment	float-fsub	2bfa15a47101eab5ac98615ec06b36d89bff4f6cfdcdaa46c1215e2ff339be5c
-use	cao-core	2.0.0	fragment	value-fsub-output	7d06a08a6b523954287638ee53effdd1cc26fdb288feceac91acefa94c082231

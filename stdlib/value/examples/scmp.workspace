@@ -1,5 +1,0 @@
-CAO-WORKSPACE	1
-require	cao-core	2.0.0
-use	cao-core	fragment	value-scmp-input
-use	cao-core	fragment	signed-scmp
-use	cao-core	fragment	value-scmp-output

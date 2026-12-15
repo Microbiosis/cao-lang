@@ -1,5 +1,0 @@
-CAO-WORKSPACE	1
-require	cao-core	2.0.0
-use	cao-core	fragment	value-ssub-input
-use	cao-core	fragment	signed-ssub
-use	cao-core	fragment	value-ssub-output

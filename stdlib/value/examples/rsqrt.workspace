@@ -1,5 +1,0 @@
-CAO-WORKSPACE	1
-require	cao-core	2.0.0
-use	cao-core	fragment	value-rsqrt-input
-use	cao-core	fragment	real-rsqrt
-use	cao-core	fragment	value-rsqrt-output

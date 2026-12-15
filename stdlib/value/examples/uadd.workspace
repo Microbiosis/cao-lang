@@ -1,5 +1,0 @@
-CAO-WORKSPACE	1
-require	cao-core	2.0.0
-use	cao-core	fragment	value-uadd-input
-use	cao-core	fragment	math-add16
-use	cao-core	fragment	value-uadd-output

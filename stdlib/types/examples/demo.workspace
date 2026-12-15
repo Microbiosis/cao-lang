@@ -1,5 +1,0 @@
-CAO-WORKSPACE	1
-require	cao-types	0.1.0
-use	cao-types	example	demo-in
-use	cao-types	fragment	type-cast
-use	cao-types	example	demo-out

@@ -1,10 +1,2 @@
 CAO-REGISTRY	1
-package	cao-compute	0.1.0	stdlib/compute
-package	cao-core	2.0.0	stdlib/value/core
-package	cao-examples	2.0.0	examples/libraries
-package	cao-fn	0.1.0	stdlib/fn
-package	cao-interop	0.1.0	stdlib/interop
-package	cao-std	0.1.0	stdlib/library
-package	cao-types	0.1.0	stdlib/types
-package	cao-value	2.0.0	stdlib/value
-package	cao-vars	0.1.0	stdlib/vars
+package	cao-unified	0.2.0	stdlib/unified

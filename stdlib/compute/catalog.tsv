@@ -1,9 +1,0 @@
-role	package	version	manifest	sha256
-composition	cao-compute	0.1.0	stdlib/compute/cao.package	811849ec14fde4688de0006f9dd685861d25edc386077173a7f02198f9f110b2
-internal	cao-core	2.0.0	stdlib/value/core/cao.package	165d21584e73ebe0ceefbb099b26f06496b53c3d006b2dc3ff0efad1abc42da3
-example	cao-examples	2.0.0	examples/libraries/cao.package	94fed315a71cb57035bf458622f7b7a921d331c23a6d3d34b1caa31b8f755c01
-dispatch	cao-fn	0.1.0	stdlib/fn/cao.package	54c378020a468291ecf71683320cfb1058528ffad8d757df25b5ed22b9f274b3
-byte-utilities	cao-std	0.1.0	stdlib/library/cao.package	255aea8d60125cf9680ffb915b5f36fd156948018648cebec652f35867a5d003
-runtime-tags	cao-types	0.1.0	stdlib/types/cao.package	09ecaa77468c25ca3bed5c8b76b85fe2e9df9ee8c85f1b17a529ecd7ed58f380
-numeric	cao-value	2.0.0	stdlib/value/cao.package	cb9e2c57d2fc51681b78d37a1144943f88b72ddedf24748dba8fa673972d57bb
-slots	cao-vars	0.1.0	stdlib/vars/cao.package	d8d6c3775ba6f5b60f830c635e3c14f5644123711b066a56d6f13890007cd2c7
