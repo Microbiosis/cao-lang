@@ -1,0 +1,5 @@
+CAO-LOCK	1
+package	cao-matrix	0.1.0	b9c265dda1ab2c449d85e1dd9e19b0b277e2ded6a78095f751350b6e60c5df0b
+use	cao-matrix	0.1.0	example	demo-input	e10a0f57ae53b5e55daae9b8c628dea96315d9684ec905db94c588129c7f9659
+use	cao-matrix	0.1.0	fragment	matmul-u8	7017c69548573dffae060cbba0d0a70777836843d13cc045d478cabecf509d15
+use	cao-matrix	0.1.0	example	demo-output	510cc39cff3e4572502196de0d49b588404e7c39403c0f264e697cacc7562239

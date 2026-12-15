@@ -98,3 +98,8 @@ v1 管理本地离线单包，不提供网上仓库、依赖求解或签名；�
 编译器与管理器均直接识别 16 字符、36 条指令：见 [原六字符指令](dialect/CAOX.md) 和 [本次新增指令](dialect/CAOX16.md)。库包仍为 cao-std 0.1.0。
 
 [可逆源码缩减](COMPACT.md)：`caolib compact` 和 `caolib expand` 可组合使用。
+
+## 线性代数
+
+- [矩阵乘法库](matrix/README.md)：各维度 1～8 的长方形 u8 矩阵，u16 溢出报错。
+- [向量计算库](vector/README.md)：向量加减、点积、三维叉积。

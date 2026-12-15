@@ -39,6 +39,8 @@ Windows x86-64（PowerShell）：
 - [类型库](stdlib/types/README.md)：检查与严格转换 bool、u8、u16、i16 的运行时标签。
 - [任意精度整数库](stdlib/big/README.md)：支持任意位数的精确十进制整数运算，不使用浮点。
 - [浮点库](stdlib/float/README.md)：Cao-F16 加减乘除、比较、舍入及范围状态，不是 IEEE 半精度。
+- [矩阵乘法库](stdlib/matrix/README.md)：各维度 1～8 的长方形 u8 矩阵，u16 溢出报错。
+- [向量计算库](stdlib/vector/README.md)：向量加减、点积、三维叉积。
 - [三库一起工作的示例](examples/libraries/README.md)：从变量取值、做类型检查、按编号调用函数、保存并输出结果。
 
 这些库使用现有 Cao 16 指令实现；没有增加编译器内建的名字、函数或类型系统。

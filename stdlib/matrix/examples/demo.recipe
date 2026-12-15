@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+use	example	demo-input
+use	fragment	matmul-u8
+use	example	demo-output

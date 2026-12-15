@@ -1,0 +1,4 @@
+CAO-RECIPE	1
+use	example	wire-input
+use	fragment	matmul-u8
+use	example	wire-output
