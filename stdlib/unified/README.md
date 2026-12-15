@@ -14,6 +14,8 @@
 
 用 call service.method 读取一个正文并输出 UA1 响应；用 serve 接收连续请求并保留该会话的变量。Windows 使用二进制重定向。运行该功能只需本宿主和自己的请求/源文件。
 
+要使用方法名和类型直接生成 hosted CVM2，而不手写 UA1 帧，见 [CaoLink 编译期库调用](../link/README.md)。
+
 ## 重建
 
     zig cc -target x86_64-linux-musl -static -pthread -O2 -s stdlib/unified/src/*.c -o cao-unified

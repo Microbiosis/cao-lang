@@ -1,6 +1,6 @@
-1313184c8beb08fae6b4754e9bc58b17da5040c2ae87ddcc42f521511b5b7c9d  ./.gitattributes
+f7004b2571a9f401d35a6222315efb9729fc69f548a111997b0096a4544aab66  ./.gitattributes
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./LICENSE
-5172293bcac43f31bc8522dde191527b0fec16e6bb2733a50912019018c22026  ./README.md
+9e952616ecb20a608d0443e066c20a0814dc730408c9ecc70fb748f21a673235  ./README.md
 c2a8ae6926d45ce7c217f068ce715821a786cf5c5aec57b8cbca9ff6178cf792  ./cao.registry
 88d6239afac6bdd99b2f784c35c4addc212920a95f3902cd2e31293d5b26ce4c  ./docs/CAO16.md
 e5bb4555eefa7163e76efe049f595f0cb02ac35fe017eb113a64172c11cdd2c5  ./docs/HISTORY.md
@@ -54,6 +54,15 @@ ac7b9edeb88a6034a9585598be42506e7ea9e320d005cbd32f1c2c2991a9d1b4  ./seed/runtime
 fb57570147ef19320dcdeab583a6355d1f886495d77d3f587a8df61e48825031  ./source/compiler.cao
 63ffe65b1b942619f30f9bf5506fe933f3e7be7d944fde082b5fd511b7fa5cb0  ./stdlib/FORMAT.md
 a32d409ac8e05916020354a473b8f7fc0a15181faea92e825f4195cab7b0b175  ./stdlib/README.md
+500ddf9f1cc6f0d17816e68c016c09c78f841a6a63c6c5565142a4db8862f14c  ./stdlib/link/README.md
+a43a5294efe533abf23805d07e9a4a39b2704dab6679b3afc347d2a201860bbe  ./stdlib/link/bin/linux-arm64/cao-link
+7ec72dcfca13b55ac06fde3ea1d6f5aeb586d3dae1c2ba592da5ef1d2361f68a  ./stdlib/link/bin/linux-riscv64/cao-link
+9de5382168ead2f0d6a480124ec0380c01ec66f6d5654dd48a356886f2fea1e8  ./stdlib/link/bin/linux-x64/cao-link
+39f65f98825df8d1768f099db9016c550571aaa6e021db315d006af9532a3e9c  ./stdlib/link/bin/win64/cao-link.exe
+6c11c1cf8199c5d7064e4f1c095f5189d4ffe674094d99a1350e67e58b2f22bb  ./stdlib/link/examples/parallel-invert.caolink
+a2a8723b2d71f45f33e6c9ac81046492018282806a063fab45b056bea13bf4af  ./stdlib/link/examples/typed-add.caolink
+cc099cf5b216550ab94cbd8afd27ce80764b08bd51fcf07faf9eae1cdbea1318  ./stdlib/link/src/cao-link.c
+e4c6a2e5feea4fa9cfdb14e91b0341171958708dfbaf56fd7e4c5e3340c84732  ./stdlib/link/src/sha.zig
 b3ac8b3a318f9c7c98e2b25100067b9977d9561087b9d25c84323f319ffcec91  ./stdlib/manager/README.md
 e1d789bb669000d13441e268f8810280dc02212698f41a6b9c8966b3c7affac9  ./stdlib/manager/REGISTRY-DEDUP.md
 350d8434f4118ac7ba4f5263a34ae19fbcf723d7fed69a58366bac1e05811856  ./stdlib/manager/SET-OPERATIONS.md
@@ -62,8 +71,10 @@ d1f76b3e22b1d5ad2839bed736f952b3f3cb61ab329ace23e3cb1a24e87c9f74  ./stdlib/manag
 70de014a1ae5da3a853e91de3659203c806d75255088d64f2982e0f7600504d8  ./stdlib/manager/sets.zig
 db4db614ebdfa64e16dfb3da7e8f5a0c2beeaa06f7eccf351889b7169f092988  ./stdlib/unified/HOSTED.md
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./stdlib/unified/LICENSE
-6ecd23ee69225b54c3e6d4ab7dac1da9cd555c67ee971f544aeae7e22fe191f2  ./stdlib/unified/README.md
+0e33c19cad0e2a3231cef8d3a7d519678b1e6ab9628712012b428f37c669f324  ./stdlib/unified/README.md
 7c614289d631c2d99f09a08131226cf753c9b509a4714250fee91eed51cd426d  ./stdlib/unified/SPEC.md
+f7b608d8e364a3d4f695cbfebb5679ef39453fe808c5ab240159681f3c574d2e  ./stdlib/unified/abi.lock
+39c79214dceb6b650fa0f4e9ea2d125fcc0d7f73e214756448a7d10c1f8614a6  ./stdlib/unified/abi.tsv
 bf66960f86882e2a0caca3da7cf6e18ab8a20b9b81e1ea341fbca00fc1954bb9  ./stdlib/unified/bin/linux-arm64/cao-unified
 04500a2426f2b50a26d3373762b88539ca21c2c7feaea13c7821258060bd80cf  ./stdlib/unified/bin/linux-riscv64/cao-unified
 4654904ba0eb25a15c8c122d071bb11835335842436c7096bb374bbec70c5e29  ./stdlib/unified/bin/linux-x64/cao-unified
@@ -90,6 +101,7 @@ ea4c9330f24357fa3472884e01c976e0795191ae566c79064b0f9a4d491793dc  ./stdlib/unifi
 04b8d34e20e604cadb04b9db8f6778c35f45a2d2a3335ea517dafe8c9cd9b06e  ./stdlib/unified/testdata/parallel-invert.out
 ccc2f0ed241093a5846406db4c1cac725e5f4a6d4c68c4a51b0a993f139e2b71  ./stdlib/unified/testdata/session.in.bin
 0fc66861aa8384da86d98af606d1609f037f8f816ebbc5165a5d06f873e4c1bc  ./stdlib/unified/testdata/session.out.bin
+77bf6a144c505670c1dd96c6663ba330caf8c7aa48d54c96069ccbcef02798d7  ./verification/cao-link-0.1.0.txt
 2a5652eded1a97adc59b1608d2f7c6e37eb397ee529809e7f38805b64df91de4  ./verification/cao-ua-direct.txt
 c3dc0bb8bbc716ce4323c256d4750766e62386bd574966ccfdbfcab257af81f7  ./verification/cao-vm-2.0.1.txt
 95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07  ./win64/cao.exe

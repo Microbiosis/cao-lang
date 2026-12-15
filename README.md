@@ -11,6 +11,7 @@
     ./linux-x64/cao examples/sixteen.cao ./sixteen
     ./sixteen
 
+- [编译期通用库调用（CaoLink）](stdlib/link/README.md)
 - [标准库用法](stdlib/unified/README.md) · [唯一公共格式 UA1](stdlib/unified/SPEC.md) · [方法目录](stdlib/unified/catalog.tsv)
 - [内核与直接自举](source/README.md) · [原生虚拟机 CVM2](examples/vm/README.md)
 - [离线工作区与锁](stdlib/manager/README.md) · [当前验收](verification/cao-ua-direct.txt)

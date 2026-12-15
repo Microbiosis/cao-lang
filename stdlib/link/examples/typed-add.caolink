@@ -1,0 +1,5 @@
+import cao-unified 0.2.0
+call number.uadd 150 5 -> sum
+call vars.set 0 $sum -> saved
+call vars.get 0 -> read_back
+emit $read_back
