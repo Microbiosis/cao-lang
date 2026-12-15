@@ -1,6 +1,8 @@
-# caolib 0.7.0：离线多包管理
+# caolib 0.8.0：离线库管理
 
-旧版 list、verify、pack、install、lock、build、format、compact、expand 以及旧锁 CAO-LOCK 1 仍可用。多包工作区新增五条命令：
+0.8.0 新增 [库条目的集合运算与重打包](SET-OPERATIONS.md)：交、并、差、相对补集；原有多包与单包命令仍可用。
+
+旧版 list、verify、pack、install、lock、build、format、compact、expand 以及旧锁 CAO-LOCK 1 仍可用。从 0.7.0 起，多包工作区支持五条命令：
 
 | 命令 | 作用 |
 |---|---|

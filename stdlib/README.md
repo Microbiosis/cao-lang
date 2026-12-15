@@ -1,6 +1,6 @@
-# 草语言特性库与库管理器 v0.6.0
+# 草语言特性库与库管理器
 
-[caolib 0.7.0：本地多包管理](manager/README.md)
+[caolib 0.8.0：多包管理与库集合运算](manager/README.md)
 
 [数学与计算套件](compute/README.md) · [依赖梳理](compute/DEPENDENCIES.md)
 

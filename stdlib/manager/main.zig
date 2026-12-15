@@ -15,7 +15,7 @@ const source_limit = 256 * 1024;
 pub const output_limit = 4 * 1024 * 1024;
 const row_limit = 128;
 const usage =
-    \\caolib 0.7.0 - offline Cao library manager
+    \\caolib 0.8.0 - offline Cao library manager
     \\  caolib list   <library-dir>
     \\  caolib verify <library-dir>
     \\  caolib pack   <library-dir> <index> <new-manifest>
@@ -30,6 +30,11 @@ const usage =
     \\  caolib deps-check  <registry-dir> <workspace> <lock>
     \\  caolib deps-build  <registry-dir> <workspace> <lock> <new-output.cao>
     \\  caolib deps-vendor <registry-dir> <workspace> <lock> <new-vendor-dir>
+    \\  caolib set-union      <left-dir> <right-dir>
+    \\  caolib set-intersect  <left-dir> <right-dir>
+    \\  caolib set-diff       <left-dir> <right-dir>
+    \\  caolib set-complement <universe-dir> <subset-dir>
+    \\  caolib set-pack       <union|intersect|diff|complement> <left-dir> <right-dir> <new-name> <version> <new-library-dir>
     \\
 ;
 pub const Kind = enum { fragment, tool, example };
@@ -196,7 +201,7 @@ pub fn licenseBytes(c: *Context, root: Bytes, expected: ?Bytes) !Bytes {
     }
     return data;
 }
-fn pack(c: *Context, root: Bytes, index: Bytes, dest: Bytes) !void {
+pub fn pack(c: *Context, root: Bytes, index: Bytes, dest: Bytes) !void {
     var lines = try records(try c.read(index, manifest_limit), "CAO-INDEX\t1");
     const head = try columns(3, lines.next() orelse return error.BadPackage);
     if (!eq(head[0], "package") or !ident(head[1])) return error.BadPackage;
@@ -495,7 +500,7 @@ fn formatSource(c: *Context, input: Bytes, dest: Bytes) !void {
 
 fn run(c: *Context, args: []const [:0]const u8) !void {
     if (args.len == 2 and (eq(args[1], "--help") or eq(args[1], "-h"))) return c.print(usage);
-    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 0.7.0\n");
+    if (args.len == 2 and eq(args[1], "--version")) return c.print("caolib 0.8.0\n");
     if (args.len == 3 and (eq(args[1], "list") or eq(args[1], "verify"))) {
         const pkg = try package(c, args[2]);
         if (eq(args[1], "list")) {
@@ -516,6 +521,7 @@ fn run(c: *Context, args: []const [:0]const u8) !void {
     if (args.len == 6 and eq(args[1], "lock")) return compose(c, args[2], args[3], args[4], args[5], true);
     if (args.len == 6 and eq(args[1], "build")) return compose(c, args[2], args[3], args[4], args[5], false);
     if (args.len >= 2 and std.mem.startsWith(u8, args[1], "deps-")) return @import("resolver.zig").run(c, args);
+    if (args.len >= 2 and std.mem.startsWith(u8, args[1], "set-")) return @import("sets.zig").run(c, args);
     return error.Usage;
 }
 pub fn main(init: std.process.Init) u8 {

@@ -1,6 +1,6 @@
 # 草语言（Cao 16）
 
-[caolib 0.7.0：本地多包管理](stdlib/manager/README.md)
+[caolib 0.8.0：多包管理与库集合运算](stdlib/manager/README.md)
 
 [数学与计算套件](stdlib/compute/README.md) · [依赖梳理](stdlib/compute/DEPENDENCIES.md)
 
