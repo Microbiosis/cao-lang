@@ -51,7 +51,7 @@ int main(void) {
     bad.first_service = 0;
     assert(cao_native_register(s, &bad));
     assert(!cao_native_require(s, "test-lib", "1.2.0"));
-    assert(!cao_native_require(s, "cao-unified", "0.3.0"));
+    assert(!cao_native_require(s, "cao-unified", "0.4.0"));
     assert(cao_native_require(s, "cao-unified", "0.2.0"));
     assert(cao_native_require(s, "test-lib", "1.2.1"));
     assert(cao_native_require(other, "test-lib", "1.2.0"));

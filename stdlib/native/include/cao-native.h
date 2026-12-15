@@ -9,6 +9,8 @@ extern "C" {
 #endif
 
 #define CAO_NATIVE_ABI_VERSION UINT32_C(1)
+#define CAO_NATIVE_BUILTIN_VERSION "0.4.0"
+#define CAO_NATIVE_BUILTIN_LAST_SERVICE 11u
 #define CAO_NATIVE_MAX_PAYLOAD ((size_t)8388608u)
 
 typedef struct cao_native cao_native;

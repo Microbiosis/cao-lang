@@ -123,7 +123,8 @@ int cao_link_build(int argc,char **argv) {
         "/stdlib/native/src/cao-native.c", "/stdlib/native/src/cao-tape.c",
         "/stdlib/unified/src/cao-unified.c", "/stdlib/unified/src/cao-concurrency.c",
         "/stdlib/unified/src/direct-int.c", "/stdlib/unified/src/direct-float.c",
-        "/stdlib/unified/src/direct-ct.c", "/stdlib/unified/src/direct-cr.c"
+        "/stdlib/unified/src/direct-ct.c", "/stdlib/unified/src/direct-cr.c",
+        "/stdlib/unified/src/direct-spatial.c"
     };
     for(unsigned i=0;i<sizeof runtime/sizeof *runtime;++i){PATH(cc[c],root,runtime[i]);++c;}
     cc[c++]="-o";cc[c++]=built;cc[c]=NULL;

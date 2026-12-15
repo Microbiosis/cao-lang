@@ -6,6 +6,8 @@
 #include "cao-image-layout.h"
 #define CAO_IMAGE_LOOKUP 96u
 #define CAO_IMAGE_BIND 202u
+#define CAO_IMAGE_PROVIDER 12u
+#define CAO_OBJECT_OUTPUT_MAX 65536u
 enum { CI_MOVE, CI_DELTA, CI_GET, CI_ZERO, CI_READ, CI_EMIT, CI_CALL, CI_OPS };
 static inline uint16_t cao_image_u16(const uint8_t *p) {
     return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1]<<8));

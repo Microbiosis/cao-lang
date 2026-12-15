@@ -1,0 +1,4 @@
+CAO-SOURCE-BIND	1	cc598d6ecc43c218701fd662f096236c315f4609640fb8175f5ed940c4f93a10
+import	cao-unified	0.4.0
+bind	geometry.affine2	9	19	9
+bind	tensor.sum	3	9

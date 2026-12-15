@@ -1,3 +1,4 @@
+#include "ua-direct.h"
 /* UA1 native integer, decimal, array and byte services. */
 #include <stdint.h>
 #include <stddef.h>
@@ -205,16 +206,18 @@ static unsigned numbers(uint16_t m,const uint8_t*p,size_t n,uint8_t**out,size_t*
         int32_t a=signed16(f[0].p+1),b=arity==1?0:signed16(f[1].p+1),v=0;
         switch(m){
         case 20:v=a<0?-a:a;break;
-        case 21:v=a+b;break;
+        case 21:case 24:case 26:{
+            uint8_t r[3]={3};
+            unsigned rc=ua_i16_binary(m==21?1:m==24?2:3,f[0].p+1,f[1].p+1,r+1);
+            return rc?rc:copy(r,sizeof r,out,z);
+        }
         case 22:return order(a-b,out,z);
         case 23:{
             if(!b || (a==-32768&&b==-1))return ARITH;
             uint8_t r[]={6,0,0,0,0};put16(r+1,(uint16_t)(a/b));put16(r+3,(uint16_t)(a%b));
             return copy(r,5,out,z);
         }
-        case 24:v=a*b;break;
         case 25:v=-a;break;
-        case 26:v=a-b;break;
         default:return NOT_FOUND;
         }
         return v<-32768||v>32767?ARITH:value16(3,(uint16_t)v,out,z);
@@ -236,6 +239,13 @@ static unsigned numbers(uint16_t m,const uint8_t*p,size_t n,uint8_t**out,size_t*
     }
     return v>65535?ARITH:value16(2,(uint16_t)v,out,z);
 }
+unsigned ua_i16_binary(unsigned op,const uint8_t*a,const uint8_t*b,uint8_t*d){
+    int32_t x=ua_get_i16(a),y=ua_get_i16(b),v=0;
+    if(op==1)v=x+y;else if(op==2)v=x*y;else if(op==3)v=x-y;else return NOT_FOUND;
+    if(v<-32768||v>32767)return ARITH;
+    ua_put16(d,(uint16_t)v);return OK;
+}
+
 unsigned ua_int(uint16_t service,uint16_t method,const uint8_t*p,size_t n,uint8_t**out,size_t*z){
     *out=NULL;*z=0;
     if(service==9)return bytes(method,p,n,out,z);

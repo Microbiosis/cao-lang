@@ -110,7 +110,7 @@ cao_native *cao_native_open(void) {
         return NULL;
     }
     const cao_native_provider builtin = {
-        CAO_NATIVE_ABI_VERSION, "cao-unified", "0.3.0", 1, 9, s->builtin,
+        CAO_NATIVE_ABI_VERSION, "cao-unified", CAO_NATIVE_BUILTIN_VERSION, 1, CAO_NATIVE_BUILTIN_LAST_SERVICE, s->builtin,
         cao_builtin_invoke, builtin_release
     };
     if (cao_native_register(s, &builtin)) {

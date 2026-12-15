@@ -1,0 +1,28 @@
+Cao 2.3.0: restricted native static provider linking
+Base: Cao 2.2.0 integrated tree e7c7073c3535f62a57339e1b1a19ce5e74995a3b.
+Scope: Linux x86-64/SysV ELF output with V4 seed; host driver builds for four targets.
+Entrypoint: cao build image ... --objects OBJECT LOCK ... ; see stdlib/link/STATIC-PROVIDER.md.
+Source: real Cao16 source executing both unbundled cao-spark and stock cao-unified.
+Compiler and generated executable use PATH=/nonexistent throughout.
+Input 01 gives 8e 06 ff ff; input 00 or EOF gives 06 ff ff; exit status 0.
+Linux x86-64 native, ARM64 and RV64 QEMU compiler hosts emit bit-identical x86-64 ELF.
+Two-provider positive (cao-spark + separate cao-glow + cao-unified), reversed object argument order:
+both external static call sites execute, same successful bytes.
+ELF PT_LOAD mappings contain distinct R+X and R+W, no W+X; no INTERP/DYNAMIC.
+Exact output SHA256: ab81f273e2fd31f4eecf3a0bbe74d409badc4e909fea2c3ff04bdfd7d52c8375.
+Fixture object SHA256: 051ecfee004f81c9c51ebf08eece252a21629151e04e88e6eff17b1ce454b712.
+Linux x86-64 V4 seed SHA256: a84f09979a3ab503f253fe68dc8022e78f136090ee4f7304818e543400c8fb51.
+24 negative checks: absent/duplicate object, no-clobber, three unsupported output targets,
+four truncations, bad machine, invalid section table/address/offset, executable+writable
+flag, alignment, relocation section, stale object hash, wrong object lock,
+multi-service interval, ABI/object mismatch, V3 x86 seed, real assembler undefined reference
+and real assembler writable data. Neither malformed nor unsupported builds create outputs.
+Stock cross-library and tensor-geometry binaries for Linux ARM64, Linux RV64, and
+Windows x86-64 are byte-identical to the 2.2.0 release. ARM64/RV64 both stock
+examples also rerun with QEMU. Windows native execution, physical ARM/RISC-V,
+general relocations, archive linking, and full unified-driver self-hosting not verified.
+Independent Linux x86-64 regression: 38 individually SHA-pinned malformed objects
+rejected by both object-lock and build image, 7 more selection/no-clobber outcomes,
+and all 3 positive runtime inputs passed.
+Version reporting: native x86-64, QEMU ARM64 and QEMU RV64 all report 2.3.0.
+The same version literal is present in the rebuilt Windows PE (not executed).

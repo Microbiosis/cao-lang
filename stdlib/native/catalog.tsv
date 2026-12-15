@@ -64,3 +64,15 @@ service	method	name
 9	5	byte.cmp
 9	6	byte.sum
 9	7	byte.hex
+10	1	tensor.add
+10	2	tensor.mul
+10	3	tensor.sub
+10	4	tensor.reshape
+10	5	tensor.permute
+10	6	tensor.sum
+10	7	tensor.contract
+11	1	geometry.orient2
+11	2	geometry.orient3
+11	3	geometry.segment_intersects2
+11	4	geometry.triangle_contains2
+11	5	geometry.affine2

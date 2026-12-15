@@ -14,19 +14,31 @@ static uint64_t u64(const uint8_t*p) {
 static int range(uint64_t off,uint64_t n,uint64_t slot) {
     return off<=slot && slot-off<=n && CAO_IMAGE_SLOT<=n-(slot-off);
 }
-int cao_machine_slot(const uint8_t*p,size_t n,size_t *out,int *win) {
-    if(!p||!out||!win||n<CAO_IMAGE_SLOT||n>32u*1024u*1024u)return 1;
+int cao_machine_slot(const uint8_t*p,size_t n,size_t *out,int *target) {
+    if(!p||!out||!target||n<CAO_IMAGE_SLOT||n>32u*1024u*1024u)return 1;
+    int rx=0,elf=0;
+    const char *signature;
+    if(!memcmp(p,"\177ELF\2\1\1",7)&&cao_image_u16(p+16)==2){
+        switch(cao_image_u16(p+18)) {
+        case 62: *target=CAO_IMAGE_LINUX_X64;signature=CAO_IMAGE_LX64_SIGNATURE;break;
+        case 183: *target=CAO_IMAGE_LINUX_A64;signature=CAO_IMAGE_A64_SIGNATURE;break;
+        case 243: *target=CAO_IMAGE_LINUX_RV64;signature=CAO_IMAGE_RV64_SIGNATURE;break;
+        default: return 1;
+        }
+        elf=1;
+    }else if(p[0]=='M'&&p[1]=='Z'){
+        *target=CAO_IMAGE_WIN64;signature=CAO_IMAGE_X64_SIGNATURE;
+    }else return 1;
     size_t slot=0;unsigned found=0;
     for(size_t i=0;i<=n-CAO_IMAGE_SLOT;++i) {
-        if(p[i]!='C'||memcmp(p+i,CAO_IMAGE_SIGNATURE,16))continue;
+        if(p[i]!='C'||memcmp(p+i,signature,16))continue;
         if(cao_image_u32(p+i+16)||cao_image_u32(p+i+20)||
            cao_image_u32(p+i+24)||cao_image_u32(p+i+28)||p[i+32]!=0xcc)continue;
         if(++found>1)return 1;
         slot=i;
     }
     if(found!=1)return 1;
-    int rx=0;
-    if(!memcmp(p,"\177ELF\2\1\1",7)&&cao_image_u16(p+16)==2&&cao_image_u16(p+18)==62){
+    if(elf){
         unsigned entry=cao_image_u16(p+54),count=cao_image_u16(p+56);
         uint64_t at=u64(p+32);
         if(entry!=56||!count||!span(n,at,(uint64_t)entry*count))return 1;
@@ -37,10 +49,12 @@ int cao_machine_slot(const uint8_t*p,size_t n,size_t *out,int *win) {
             if((flags&3u)==3u)return 1;
             uint64_t off=u64(q+8),sz=u64(q+32);
             if(!span(n,off,sz))return 1;
-            if((flags&7u)==5u&&range(off,sz,slot))++rx;
+            if((flags&7u)==5u&&range(off,sz,slot)){
+                if(*target!=CAO_IMAGE_LINUX_X64 && ((u64(q+16)+slot-off)&3u))return 1;
+                ++rx;
+            }
         }
-        *win=0;
-    }else if(p[0]=='M'&&p[1]=='Z'){
+    }else{
         size_t at=cao_image_u32(p+60);
         if(!span(n,at,26)||memcmp(p+at,"PE\0\0",4)||
            cao_image_u16(p+at+4)!=0x8664u||cao_image_u16(p+at+24)!=0x20bu)return 1;
@@ -52,8 +66,7 @@ int cao_machine_slot(const uint8_t*p,size_t n,size_t *out,int *win) {
             if((flags&0xa0000000u)==0xa0000000u||!span(n,off,sz))return 1;
             if((flags&0xe0000000u)==0x60000000u&&range(off,sz,slot))++rx;
         }
-        *win=1;
-    } else return 1;
+    }
     if(rx!=1)return 1;
     *out=slot;return 0;
 }
@@ -134,7 +147,11 @@ static int event(void*ctx,char op,unsigned index) {
     return w->error;
 }
 int cao_machine_emit(const char *path,const uint8_t *src,size_t n,unsigned sites,
-                     int win,uint8_t*out,size_t cap,size_t*used) {
+                     int target,uint8_t*out,size_t cap,size_t*used) {
+    if(target==CAO_IMAGE_LINUX_A64||target==CAO_IMAGE_LINUX_RV64)
+        return cao_machine_emit_risc(path,src,n,sites,target,out,cap,used);
+    if(target!=CAO_IMAGE_LINUX_X64&&target!=CAO_IMAGE_WIN64)return 1;
+    int win=target==CAO_IMAGE_WIN64;
     Writer w={.code=out,.cap=cap,.win=win};
     bytes(&w,(uint8_t[]){0x41,0x54,0x49,0x89,win?0xcc:0xfc},5); /* push r12; mov r12,arg0 */
     if(win)bytes(&w,(uint8_t[]){0x48,0x83,0xec,32},4);

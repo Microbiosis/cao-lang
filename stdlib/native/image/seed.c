@@ -3,6 +3,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "cao-image.h"
 #include "cao-tape.h"
+#ifdef CAO_IMAGE_OBJECTS
+#include "cao-static-provider.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,7 +40,7 @@ struct Seed {
     uint32_t count;
     int buffered;
 };
-_Static_assert(sizeof(Operation)==8,"x86-64 function pointer size");
+_Static_assert(sizeof(Operation)==8,"64-bit native function pointer size");
 _Static_assert(offsetof(Seed,op)==0,"direct-call context table starts at byte zero");
 
 static int move(Seed*s,int n){return cao_tape_move(&s->tape,n);}
@@ -69,13 +72,35 @@ static int bootstrap_target(const char *name) {
     return 0;
 }
 
+#ifdef CAO_IMAGE_OBJECTS
+typedef struct { cao_static_provider_entry *entry; } StaticProvider;
+_Static_assert(sizeof(cao_static_provider_entry *)==sizeof(uintptr_t),"SysV native entry pointer width");
+static int static_invoke(void *ctx,uint16_t svc,uint16_t method,const uint8_t *req,size_t n,
+                         uint8_t **out,size_t *out_n,uint16_t *status){
+    StaticProvider *sp=ctx;
+    uint8_t *buf=malloc(CAO_OBJECT_OUTPUT_MAX);
+    if(!buf)return 1;
+    int rc=sp->entry(svc,method,req,n,buf,out_n,status);
+    if(rc||*out_n>CAO_OBJECT_OUTPUT_MAX){free(buf);return 1;}
+    *out=buf;
+    return 0;
+}
+static void static_release(void *ctx,uint8_t *out){(void)ctx;free(out);}
+#endif
+
 int main(int argc,char **argv) {
     const uint8_t *p=cao_image_slot;
+    #ifdef CAO_IMAGE_OBJECTS
+    StaticProvider providers[32];
+    const uint32_t pkg_meta=CAO_IMAGE_LOOKUP+CAO_IMAGE_PROVIDER;
+#else
+    const uint32_t pkg_meta=CAO_IMAGE_LOOKUP;
+#endif
     const uint32_t used=cao_image_u32(p+16),code=cao_image_u32(p+20),
                    count=cao_image_u32(p+24),reqs=cao_image_u32(p+28);
     if(memcmp(p,CAO_IMAGE_SIGNATURE,16)||!code||count>512||reqs>32||
        used>CAO_IMAGE_SLOT||used<CAO_IMAGE_HEADER+1u||code>used-CAO_IMAGE_HEADER||
-       used-CAO_IMAGE_HEADER-code!=reqs*CAO_IMAGE_LOOKUP+count*CAO_IMAGE_BIND){
+       used-CAO_IMAGE_HEADER-code!=reqs*pkg_meta+count*CAO_IMAGE_BIND){
         fputs("cao image: unlinked or invalid native seed\n",stderr);return 1;
     }
     Seed s={.op={move,delta,value,zero,rd,out,call},.count=count};
@@ -85,10 +110,24 @@ int main(int argc,char **argv) {
     if(!(s.runtime=cao_native_open()))goto done;
     if(cao_tape_open(&s.tape))goto done;
     const uint8_t *m=p+CAO_IMAGE_HEADER+code;
-    for(uint32_t i=0;i<reqs;++i,m+=CAO_IMAGE_LOOKUP){
+    for(uint32_t i=0;i<reqs;++i,m+=pkg_meta){
         if(!checked_name(m,64)||!checked_name(m+64,32))goto done;
 #ifdef CAO_IMAGE_LAB
         if(!strcmp((const char *)m,"cao-lab")&&cao_native_register(s.runtime,&cao_lab_provider))goto done;
+#endif
+#ifdef CAO_IMAGE_OBJECTS
+        const uint8_t *x=m+CAO_IMAGE_LOOKUP;
+        const uint32_t begin=cao_image_u32(x),entry=cao_image_u32(x+4);
+        const uint16_t first=cao_image_u16(x+8),last=cao_image_u16(x+10);
+        if(entry){
+            if(begin<CAO_IMAGE_HEADER||entry<begin||entry>=CAO_IMAGE_HEADER+code||
+               !first||first>last)goto done;
+            const uintptr_t address=(uintptr_t)(const void *)(p+entry);
+            memcpy(&providers[i].entry,&address,sizeof address);
+            const cao_native_provider provider={CAO_NATIVE_ABI_VERSION,(const char*)m,
+                (const char*)m+64,first,last,&providers[i],static_invoke,static_release};
+            if(cao_native_register(s.runtime,&provider))goto done;
+        }else if(begin||first||last)goto done;
 #endif
         if(cao_native_require(s.runtime,(const char *)m,(const char *)m+64))goto done;
     }

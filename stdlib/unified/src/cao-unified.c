@@ -150,6 +150,7 @@ static unsigned dispatch(U*u,uint16_t s,uint16_t m,const uint8_t*p,size_t n,uint
     if(s==6||s==7)return ua_concurrency(s,m,p,n,out,z);
     if(s==8&&m==2)return ua_float(s,m,p,n,out,z);
     if(s==8||s==9)return ua_int(s,m,p,n,out,z);
+    if(s==10||s==11)return ua_spatial(s,m,p,n,out,z);
     return NOT_FOUND;
 }
 void *cao_builtin_open(void) { return calloc(1, sizeof(U)); }

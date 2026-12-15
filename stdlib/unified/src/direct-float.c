@@ -1,3 +1,4 @@
+#include "ua-direct.h"
 /* Direct UA1 Cao-F16 and real operations. SPDX-License-Identifier: MIT */
 #include <stddef.h>
 #include <stdint.h>
@@ -59,6 +60,18 @@ static unsigned add(Float a,Float b,Float *r) {
 static unsigned multiply(Float a,Float b,Float *r) {
     return norm((uint64_t)a.m*b.m,1,a.e+b.e-14,a.neg^b.neg,r);
 }
+int ua_f16_valid(const uint8_t *p) {
+    Float f;return decode(p,&f);
+}
+unsigned ua_f16_binary(unsigned op,const uint8_t *x,const uint8_t *y,uint8_t *d) {
+    Float a,b,r;
+    if(!decode(x,&a)||!decode(y,&b))return F_INVALID;
+    if(op==3&&b.m)b.neg^=1;
+    unsigned err=op==2?multiply(a,b,&r):(op==1||op==3)?add(a,b,&r):F_UNKNOWN;
+    if(!err){uint8_t enc[3];encode(enc,r);memcpy(d,enc+1,2);}
+    return err;
+}
+
 static unsigned square_root(Float a,Float *r) {
     if(a.neg) return F_RANGE;
     if(!a.m) { *r=zero_value;return F_OK; }
@@ -156,12 +169,13 @@ unsigned ua_float(uint16_t service,uint16_t method,const uint8_t *p,size_t n,
     if(p[0]!=4 || (second && p[first]!=4))return F_TYPE;
     if(!decode(p+1,&a) || (second && !decode(p+first+1,&b)))return F_INVALID;
     switch(method) {
-      case 5:err=add(a,b,&r);break;
+      case 5:case 8:case 9:
+        err=ua_f16_binary(method==5?1:method==8?2:3,p+1,p+first+1,answer+1);
+        answer[0]=4;
+        return err?err:output(answer,3,out,z);
       case 6:answer[0]=7;answer[1]=(uint8_t)cmp(a,b);return output(answer,2,out,z);
       case 7:if(!b.m)return F_ARITH;
              err=norm(a.m,b.m,a.e-b.e,a.neg^b.neg,&r);break;
-      case 8:err=multiply(a,b,&r);break;
-      case 9:if(b.m)b.neg^=1;err=add(a,b,&r);break;
       case 11:r=a;r.neg=0;break;
       case 12:case 14:case 16:case 19:err=integer_round(a,method,&r);break;
       case 15:r=a;if(r.m)r.neg^=1;break;

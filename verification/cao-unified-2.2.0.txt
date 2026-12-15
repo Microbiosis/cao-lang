@@ -1,0 +1,30 @@
+Cao 2.2.0 / native standard library cao-unified 0.4.0
+Source base: verified 2.1.0 candidate tree 1fc6e81bfc3f633d527208651a59fed1a999f225.
+This records the integrated candidate, not the compiler-only trial.
+
+- With no toolchain on PATH, each of the Linux x86-64, ARM64 and RISC-V64
+  driver builds both the standard+third-party and tensor+geometry examples
+  for all four targets. Same input and target produce byte-identical images
+  across the three hosts (eight verified target/example pairs). Linux x86-64
+  executes natively. ARM64 and RISC-V64 host/application runs use QEMU.
+- ARM64 and RISC-V64: 74 independent pure-compiler comparisons per architecture
+  (148 exact output checks per target), including all 36 existing opcodes and
+  >4 KiB control flow. 12 negative image cases per target; no clobber.
+- The new ARM64/RV64 backends compile source/compiler.cao to native machine
+  code. Running each resulting compiler under QEMU builds a second-stage
+  ordinary application from source; each application runs and prints 20.
+  This is not a G0..G3 fixed-point claim for the full integrated driver.
+- V3 seed and lock are required. Previous V2 seed is rejected before output.
+- Native standard library: 545 tensor/geometry ABI checks per Linux target,
+  plus the existing 90 conformance calls and registry tests per target.
+  The x86-64 spatial suite also passed ASan and UBSan; leak tracking was not
+  available under the executor. Bound Cao affine2 -> tensor.sum produced
+  (8,8) -> 16 on all three Linux targets, via the direct machine-code route.
+- Explicit Zig links for the linked examples still run on ARM64/RV64 under
+  QEMU; this route is selected explicitly and is not a fallback.
+- Windows x64 driver, seed, apps and spatial test compile to PE32+. The two
+  app images match byte-for-byte across Linux driver hosts. This exact
+  candidate was not executed on Windows.
+
+A prelinked provider needs no toolchain during app build. Other provider
+objects and reconstruction of the whole distribution are not yet toolchain-free.
