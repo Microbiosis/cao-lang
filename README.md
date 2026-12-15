@@ -11,6 +11,8 @@ Linux ARM64、RISC-V 64 用对应目录；Windows x64 用 win64 目录下的 .ex
 
 - [编译器与直接自举](source/README.md)
 - [数值库](stdlib/value/README.md) · [JSON 数值命令](stdlib/number/README.md)
+- [统一库调用与变量槽引用](stdlib/interop/README.md)
+- [草语言虚拟机 2.0](examples/vm/README.md) · [字节码样例](examples/countdown.cvm)
 - [库管理器](stdlib/manager/README.md) · [计算示例](stdlib/compute/README.md)
 - [迁移边界](docs/CLEAN-2.md) · [本版验收](verification/clean-2.0.txt) · [MIT 许可证](LICENSE)
 

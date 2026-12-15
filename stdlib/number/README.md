@@ -2,7 +2,7 @@
 
 [纯草语言数值并集与全集](../value/README.md)：直接编译运行的统一二进制数值库。
 
-整数、大整数、Cao-F16、向量和矩阵共用一个支持类型标记、JSON 和统一错误码的入口。原库源码、二进制协议和纸带 ABI 没有改变，计算仍由已有的草语言原生工具完成。
+整数、大整数、Cao-F16、向量和矩阵共用一个支持类型标记、JSON 和统一错误码的入口。统一数值工具的 `CA 01` 二进制帧未变；该接口调用当前的纯草语言原生工具。旧独立数值库已移出分发。
 
 从仓库根目录运行：
 
@@ -22,13 +22,13 @@ Linux ARM64、RISC-V 64 换对应目录；Windows x64 用 win64 下的 caonum.ex
 
     {"ok":true,"type":"i16.divmod","value":{"quotient":"-2","remainder":"-1"}}
 
-失败（进程退出码 2）：{"ok":false,"code":"E_DIVZERO"}。所有数值结果都是字符串，数组成员也一样，避免 JSON 客户端把大整数转成双精度。输入整数接受十进制字符串或 JSON 整数，不接受小数或指数。统一入口的大整数操作数上限为 4096 个有效十进制数字，JSON 请求上限 16 KiB；并未修改原任意精度库。
+失败（进程退出码 2）：{"ok":false,"code":"E_DIVZERO"}。所有数值结果都是字符串，数组成员也一样，避免 JSON 客户端把大整数转成双精度。输入整数接受十进制字符串或 JSON 整数，不接受小数或指数。统一入口的大整数操作数上限为 4096 个有效十进制数字，JSON 请求上限 16 KiB；这两个上限属于此 CLI/JSON 接口。
 
 | 类型 | 支持的操作 |
 |---|---|
 | u8、u16 | add、sub、mul、divmod、cmp、gcd、isqrt |
 | i16 | add、sub、mul、divmod、cmp、neg、abs；商向零截断 |
-| big | 有符号十进制 add、sub、cmp；幅值运算交给原大整数库 |
+| big | 有符号十进制 add、sub、cmp；幅值运算交给 `cao-value` 的十进制工具 |
 | f16 | Cao-F16 的 M、SE 两字节，用四个十六进制字符表示；add、sub、mul、div、cmp、neg、abs、sign、sqrt、floor、ceil、trunc、round |
 | u8vec | 长度 1～8；add 返回 u16vec，sub 返回 i16vec，dot 返回 u16，三维 cross 返回 i32vec |
 | u8mat | 各维度 1～8；matmul 返回 u16mat |

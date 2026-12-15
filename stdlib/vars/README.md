@@ -33,7 +33,7 @@ Windows（PowerShell）：` .\stdlib\vars\bin\win64\demo.exe `。ARM64 或 RISC-
 
 ```sh
 ./linux-x64/caolib verify stdlib/vars
-用 caolib deps-build . stdlib/vars/examples/demo.workspace stdlib/vars/examples/demo.resolved rebuilt.cao 重建。
+./linux-x64/caolib deps-build . stdlib/vars/examples/demo.workspace stdlib/vars/examples/demo.resolved var-demo.cao
 ./linux-x64/cao var-demo.cao var-demo
 ./var-demo
 ```

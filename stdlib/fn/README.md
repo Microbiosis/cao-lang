@@ -22,13 +22,13 @@
 3. 返回时指针在第 0 格，第 0～1 格是主要返回值，第 2～3 格是次要返回值，第 4 格是算术标志。第 304 格保留编号，第 305 格写调用状态：0 为成功，1 为未注册；状态 1 时两返回值及算术标志归零。算术溢出不是分派错误。
 4. 第 5～301、306～309 格是工作区，调用前清零；调用完成后均清零。第 302～303 格及第 310 格以上不改动，变量库的第 320～367 格可以在调用之间保持状态。连续调用时重复步骤 1～3 即可。
 
-加、减、乘的 `on-*` 内部复用同版数学片段；比较独立按高、低字节顺序做无符号比较。每个 `on-*` 从第 0 格进入并返回第 0 格，自己配平条件分支，所以可以用库管理器锁定和拼装。作为库只注册所需函数，避免把不使用的分支编进程序。新增分支需加入配方并重新编译。
+加、减、乘的 `on-*` 内部复用当前 `cao-core` 数学片段；比较独立按高、低字节顺序做无符号比较。每个 `on-*` 从第 0 格进入并返回第 0 格，自己配平条件分支，所以可以用库管理器锁定和拼装。作为库只注册所需函数，避免把不使用的分支编进程序。新增分支需加入配方并重新编译。
 
 在仓库根目录运行（原生 Linux x64）：
 
 ```sh
 ./linux-x64/caolib verify stdlib/fn
-用 caolib deps-build . stdlib/fn/examples/demo.workspace stdlib/fn/examples/demo.resolved rebuilt.cao 重建。
+./linux-x64/caolib deps-build . stdlib/fn/examples/demo.workspace stdlib/fn/examples/demo.resolved fn-demo.cao
 ./linux-x64/cao fn-demo.cao fn-demo
 ./fn-demo
 ```

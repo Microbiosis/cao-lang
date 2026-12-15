@@ -31,7 +31,7 @@ Windows 使用 `.` 路径前缀，运行 `stdlib\types\bin\win64\demo.exe`。该
 
 ```sh
 ./linux-x64/caolib verify stdlib/types
-用 caolib deps-build . stdlib/types/examples/demo.workspace stdlib/types/examples/demo.resolved rebuilt.cao 重建。
+./linux-x64/caolib deps-build . stdlib/types/examples/demo.workspace stdlib/types/examples/demo.resolved demo-types.cao
 ./linux-x64/cao demo-types.cao demo-types
 ./demo-types
 ```
