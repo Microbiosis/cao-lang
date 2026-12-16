@@ -1,0 +1,9 @@
+16 invalid fields and 1653 truncations refused with no receipt
+Public CLI (empty PATH): independently SHA-pinned section overlap rejected without output; Ember exact ELF and stdout; no clobber.
+Independent integrated replay: public Ember with old C launcher removed,
+env -i PATH=/nonexistent, input 01 returned 44 06 ff ff. Executable SHA:
+3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175.
+Tensor builtin path with both C entry executables absent stayed identical.
+Native helper originally rejected 16 malformed fields, all 1653
+truncations, and a re-locked overlapped object through the public CLI.
+The C bridge still transports and coordinates external-provider frames.

@@ -1,0 +1,15 @@
+Linux x86-64, real CBP5 external provider path: CSE4 entry selection and
+CRP3 relocation planning now both consume the original raw ELF and
+the same compact CSM1 offsets as CPO3. They reconstruct local section
+lookup rows themselves. The C bridge no longer parses/copies section
+records into any of these three native maps; it still sends frames and
+coordinates calls. CSE3 and CRP2 are separate direct test interfaces.
+Source-built both tools with pinned Cao and empty PATH, verified against
+relocation-free references. Public Ember and text Spark worked with
+legacy C outer removed. Ember ELF remains byte-identical
+(3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175).
+Native execution output 44 06 ff ff and 8e 06 ff ff, respectively.
+Captured frames yielded identical entry and patch receipts against their
+direct predecessors, reducing map bytes 156 to 52 in each frame.
+Eight malformed cases per tool and all 1976/1966 truncations were
+rejected without output. External C bridge still required.

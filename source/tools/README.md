@@ -100,7 +100,7 @@ Windows 有原生 PE 工件，但本阶段未在 Windows OS 实跑；工具输�
 编译器构建。两份独立 ELF 对象互相引用不同名字的符号，解析器验证名称
 并求出实际的跨对象目标位置；重复、未定义等错误不产生成功收据。
 这是解析工件，而不是完整 ELF 符号读取或跨对象链接器。
-它暂未接到同一检查点的 `cao-native-build` 单提供者入口里。
+当前的带库入口请见[原生调度说明](../../native-toolchain/driver/README.md)。
 
 - [Static object lock verifier](STATIC-OBJECT-LOCK.md): checks the canonical record against independently supplied identity and digests.
 - [SHA-256 frame padding](SHA256-FRAMEPAD.md): pads raw input for the separate SHA-256 compression stage.

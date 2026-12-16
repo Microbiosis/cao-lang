@@ -40,7 +40,7 @@
 
 ## 原生示例
 
-    ./linux-x64/cao build image stdlib/native/image/linux-x64/cao-seed stdlib/native/image/linux-x64/cao-seed.lock ./tensor-geometry examples/native/tensor-geometry.cao examples/native/tensor-geometry.caobind stdlib/native/abi.tsv stdlib/native/abi.lock
+    ./native-toolchain/experimental/linux-x64/cao-bound-schedule --native-bound . ./tensor-geometry examples/native/tensor-geometry.cao examples/native/tensor-geometry.caobind
     ./tensor-geometry < examples/native/tensor-geometry.bin | od -An -tx1
 
 输入仿射矩阵 [[2,0,4],[0,3,-1]] 和点 [2,3]。应用先算点 [8,8]，再把同一份张量直接传给 tensor.sum，得到带 i16 标签的 16。出错时状态仍写在原生调用约定的前两个纸带格。

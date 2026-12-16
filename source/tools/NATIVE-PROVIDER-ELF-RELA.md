@@ -8,15 +8,15 @@ Linux x86-64 带库构建从已锁定提供者对象中选取 SHT_RELA 表。
 i32 表示，并且 PLT32 的加数必须为 −4。
 
 每条结果为 10 字节、小端：位置 u24、类型 u8、符号索引 u16、加数
-i32。全部通过后输出 A8。记录数必须与实际读出的表相符。C 装入器
+i32。全部通过后输出 A8。记录数必须与实际读出的表相符。草语言调度器
 根据节表恢复所属节，核对补丁范围、重叠、符号和目标，然后复制由
 [草语言计算的位移字节](NATIVE-PROVIDER-REL32.md)。原始 RELA 行的
-读取不回退到 C；节布局、ABI 匹配和整套自举仍在迁移中。
+读取不回退到 C；ABI 匹配和最终镜像交接仍在迁移中。
 
 可用已锁定的第三方 ELF 目标文件测试真实跨节重定位：
 
 ```sh
-PATH=/nonexistent ./native-toolchain/linux-x64/cao-native-build --provider-object . ./ember-app \
+PATH=/nonexistent ./native-toolchain/experimental/linux-x64/cao-bound-schedule --native-bound --provider-object . ./ember-app \
   examples/native/static-provider.cao examples/native/ember-provider.caobind \
   examples/native/provider/ember.tsv examples/native/provider/ember.lock \
   examples/native/provider/ember.o examples/native/provider/ember-object.lock

@@ -1,0 +1,13 @@
+Removed old C outer launcher, standalone C ELF linker and normalizer
+(entry artifacts plus source), C generation/build-link frontend sources
+and old C direct machine emitter. No forwarding aliases. Four shipped
+cao utility binaries rebuilt as lock/integrity tools; internal Linux
+x86-64 cao-bound-frame retains only image-plan and non-build lock tools.
+Old emit-c, build link, build image, image-frame, and binding-count
+commands rejected with exit 2 and no output on Linux x86-64 and on
+ARM64/RISC-V64 with QEMU. Windows utility cross-built and audited for
+removed command strings; not run on Windows. Native compiler plain
+example printed 20. Native scheduler Ember and Spark ran under empty
+PATH, and Ember remains byte-identical. Standard-library tensor build
+and run still pass with C bridge physically absent. External link
+image-plan still uses the private bridge; no full-self-host claim.

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #include "cao-machine.h"
-#include "cao-source.h"
 #include "cao-image.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -75,98 +74,4 @@ int cao_machine_slot(const uint8_t*p,size_t n,size_t *out,int *target) {
     }
     if(rx!=1)return 1;
     *out=slot;return 0;
-}
-
-typedef struct {
-    uint8_t *code;size_t n,cap;
-    size_t backs[120],jumps[120];
-    unsigned depth;
-    int win,error,pending;
-    char kind;
-} Writer;
-static void bytes(Writer*w,const uint8_t*p,size_t n) {
-    if(w->error)return;
-    if(n>w->cap-w->n){w->error=1;return;}
-    memcpy(w->code+w->n,p,n);w->n+=n;
-}
-static void op8(Writer*w,unsigned b){uint8_t v=(uint8_t)b;bytes(w,&v,1);}
-static void imm(Writer*w,uint32_t a){uint8_t v[4];cao_image_p32(v,a);bytes(w,v,4);}
-static void patch(Writer*w,size_t offset,size_t dest) {
-    if(w->error||offset+4>w->n||dest>w->n){w->error=1;return;}
-    int32_t diff=(int32_t)dest-(int32_t)(offset+4);
-    cao_image_p32(w->code+offset,(uint32_t)diff);
-}
-static void ret(Writer*w,unsigned value) {
-    op8(w,0xb8);imm(w,value);                                  /* mov eax, code */
-    if(w->win)bytes(w,(uint8_t[]){0x48,0x83,0xc4,32},4);        /* Win64 shadow space */
-    bytes(w,(uint8_t[]){0x41,0x5c,0xc3},3);                     /* pop r12; ret */
-}
-static void callop(Writer*w,unsigned index,int arg,int check) {
-    bytes(w,(uint8_t[]){0x4c,0x89,w->win?0xe1:0xe7},3);        /* arg0 = r12 */
-    op8(w,w->win?0xba:0xbe);imm(w,(uint32_t)arg);                /* arg1 = imm32 */
-    bytes(w,(uint8_t[]){0x41,0xff,0x54,0x24,(uint8_t)(index*8)},5); /* call [r12+fn] */
-    if(check){
-        bytes(w,(uint8_t[]){0x85,0xc0,0x74,w->win?12:8},4);   /* test eax; jz over early exit */
-        ret(w,1);
-    }
-}
-static void flush(Writer*w) {
-    if(w->pending)callop(w,w->kind=='m'?CI_MOVE:CI_DELTA,w->pending,1);
-    w->pending=0;
-}
-static int event(void*ctx,char op,unsigned index) {
-    Writer *w=ctx;
-    if(op=='+'||op=='-'){
-        if(w->kind!='a')flush(w);
-        w->kind='a';w->pending=(w->pending+(op=='+'?1:255))&255;
-        return w->error;
-    }
-    if(op=='>'||op=='<'){
-        int v=op=='>'?1:-1;
-        if(w->kind!='m'||w->pending*v<0||w->pending==16*v)flush(w);
-        w->kind='m';w->pending+=v;
-        return w->error;
-    }
-    flush(w);
-    switch(op){
-    case 'Z':callop(w,CI_ZERO,0,1);break;
-    case ',':callop(w,CI_READ,0,1);break;
-    case '.':callop(w,CI_EMIT,0,1);break;
-    case 'N':callop(w,CI_EMIT,1,1);break;
-    case 'C':callop(w,CI_CALL,(int)index,1);break;
-    case '[':{
-        if(w->depth>=120)return 1;
-        w->backs[w->depth]=w->n;
-        callop(w,CI_GET,0,0);
-        bytes(w,(uint8_t[]){0x85,0xc0,0x0f,0x84},4);             /* jz exit */
-        w->jumps[w->depth++]=w->n;imm(w,0);break;
-    }
-    case ']':{
-        if(!w->depth)return 1;
-        --w->depth;
-        op8(w,0xe9);size_t back=w->n;imm(w,0);                  /* jmp to test */
-        patch(w,back,w->backs[w->depth]);
-        patch(w,w->jumps[w->depth],w->n);break;
-    }
-    default:return 1;
-    }
-    return w->error;
-}
-int cao_machine_emit(const char *path,const uint8_t *src,size_t n,unsigned sites,
-                     int target,uint8_t*out,size_t cap,size_t*used) {
-    if(target==CAO_IMAGE_LINUX_A64||target==CAO_IMAGE_LINUX_RV64)
-        return cao_machine_emit_risc(path,src,n,sites,target,out,cap,used);
-    if(target!=CAO_IMAGE_LINUX_X64&&target!=CAO_IMAGE_WIN64)return 1;
-    int win=target==CAO_IMAGE_WIN64;
-    Writer w={.code=out,.cap=cap,.win=win};
-    bytes(&w,(uint8_t[]){0x41,0x54,0x49,0x89,win?0xcc:0xfc},5); /* push r12; mov r12,arg0 */
-    if(win)bytes(&w,(uint8_t[]){0x48,0x83,0xec,32},4);
-    if(cao_source_walk(path,src,n,sites,event,&w)||w.depth||w.error)
-        goto bad;
-    flush(&w);ret(&w,0);
-    if(w.error)goto bad;
-    *used=w.n;return 0;
-bad:
-    fputs("cao: direct x86-64 image generation failed or program exceeds seed slot\n",stderr);
-    return 1;
 }

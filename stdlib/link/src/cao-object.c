@@ -31,6 +31,23 @@ static int overlap(uint64_t l,uint64_t ln,uint64_t r,uint64_t rn) {
     return ln&&rn&&l<r+rn&&r<l+ln;
 }
 
+static int native_section_map(const uint8_t *p,size_t n,unsigned count,
+                              size_t *used,uint8_t *out,
+                              cao_object_frame_runner run,const void *tool) {
+    uint8_t *wire=calloc(n+21u,1);
+    if(!wire)return 1;
+    memcpy(wire,"CSM1",4);
+    cao_image_p32(wire+4,(uint32_t)n);
+    cao_image_p32(wire+8,count);
+    memcpy(wire+20,p,n);
+    wire[n+20u]=0xa7;
+    int bad=run(tool,wire,n+21u,out,5u+4u*count);
+    free(wire);
+    if(bad||out[4u+4u*count]!=0xa8)return 1;
+    *used=cao_image_u32(out);
+    return !*used||*used>CAO_IMAGE_SLOT-CAO_IMAGE_HEADER;
+}
+
 static int sections(const uint8_t *p,size_t n,Section *s,unsigned count,uint64_t shoff,
                     const uint8_t *records,unsigned *sym,size_t *used,
                     cao_object_frame_runner run,const void *layout_tool) {
@@ -111,15 +128,15 @@ static Symbol symbol_at(const uint8_t *p,const uint8_t *records,size_t i) {
 }
 
 static int symbols(const uint8_t *p,size_t n,const Section *se,unsigned count,unsigned *index,
-                   const uint8_t *records,size_t record_size,const char *entry,size_t *entry_at,
+                   const uint8_t *records,size_t record_size,const uint8_t *native_map,const char *entry,size_t *entry_at,
                    cao_object_frame_runner run,const void *entry_tool,size_t image_size) {
     if(entry_tool){
         const size_t name_len=strlen(entry);
         if(!records||!record_size||!name_len||name_len>1024u)return 1;
-        const size_t wire_len=20u+n+name_len+count*12u+record_size;
+        const size_t wire_len=20u+n+name_len+count*(native_map?4u:12u)+record_size;
         uint8_t *wire=malloc(wire_len);
         if(!wire)return 1;
-        memcpy(wire,"CSE3",4);
+        memcpy(wire,native_map?"CSE4":"CSE3",4);
         cao_image_p32(wire+4,(uint32_t)n);
         cao_image_p32(wire+8,0);
         cao_image_p32(wire+12,count);
@@ -127,7 +144,10 @@ static int symbols(const uint8_t *p,size_t n,const Section *se,unsigned count,un
         memcpy(wire+20,p,n);
         memcpy(wire+20+n,entry,name_len);
         uint8_t *row=wire+20+n+name_len;
-        for(unsigned i=0;i<count;++i,row+=12){
+        if(native_map){
+            memcpy(row,native_map+4u,4u*count);
+            row+=4u*count;
+        }else for(unsigned i=0;i<count;++i,row+=12){
             cao_image_p32(row,se[i].mapped?(uint32_t)se[i].len:0);
             cao_image_p32(row+4,se[i].mapped?(uint32_t)se[i].dst:0);
             cao_image_p32(row+8,se[i].mapped?((se[i].flags&SHF_EXEC)?2u:1u):0);
@@ -183,15 +203,15 @@ typedef struct {
 
 /* Transport the normalized ELF metadata without selecting symbols or
  * calculating relocation words in the C bridge. */
-static int native_reloc_plan(const uint8_t *p,size_t n,const Section *se,unsigned count,unsigned sym,size_t used,
+static int native_reloc_plan(const uint8_t *p,size_t n,const uint8_t *native_map,unsigned count,unsigned sym,size_t used,
         const uint8_t *symbols,size_t symbol_size,const uint8_t *relocs,size_t reloc_size,
         cao_object_frame_runner run,const void *tool,uint8_t *output,size_t nr){
     const size_t ns=(symbol_size-1u)/CAO_PROVIDER_SYMBOL_RECORD;
     if(relocs[reloc_size-1u]!=0xa8)return 1;
-    const size_t len=29u+n+count*12u+ns*CAO_PROVIDER_SYMBOL_RECORD;
+    const size_t len=29u+n+count*4u+ns*CAO_PROVIDER_SYMBOL_RECORD;
     uint8_t *frame=malloc(len);
     if(!frame)return 1;
-    memcpy(frame,"CRP2",4);
+    memcpy(frame,"CRP3",4);
     cao_image_p32(frame+4,count);
     cao_image_p32(frame+8,(uint32_t)ns);
     cao_image_p32(frame+12,(uint32_t)nr);
@@ -199,12 +219,8 @@ static int native_reloc_plan(const uint8_t *p,size_t n,const Section *se,unsigne
     cao_image_p32(frame+20,(uint32_t)n);
     cao_image_p32(frame+24,sym);
     memcpy(frame+28,p,n);
-    uint8_t *row=frame+28+n;
-    for(unsigned i=0;i<count;++i,row+=12){
-        cao_image_p32(row,se[i].mapped?(uint32_t)se[i].len:0);
-        cao_image_p32(row+4,se[i].mapped?(uint32_t)se[i].dst:0);
-        cao_image_p32(row+8,se[i].mapped?((se[i].flags&SHF_EXEC)?2u:1u):0);
-    }
+    memcpy(frame+28+n,native_map+4u,4u*count);
+    uint8_t *row=frame+28+n+4u*count;
     memcpy(row,symbols,symbol_size-1u);
     row+=symbol_size-1u;
     *row=0xa7;
@@ -330,13 +346,18 @@ int cao_object_parse_sections(const uint8_t *p,size_t n,const char *entry,uint64
        shoff<64||!range(shoff,count*SECTION_BYTES,n))return 1;
     if((records==NULL)!=(symbol_records==NULL)||(records==NULL)!=(reloc_records==NULL)||
        (records==NULL)!=(calc==NULL)||(records==NULL)!=(layout_tool==NULL)||((compose_tool||entry_tool||reloc_tool)&&!records)||
-       ((compose_tool==NULL)!=(reloc_tool==NULL)))return 1;
+       ((compose_tool==NULL)!=(reloc_tool==NULL))||(compose_tool&&!entry_tool))return 1;
     if(records){
         if(record_size!=count*CAO_PROVIDER_SECTION_RECORD+1u||records[record_size-1u]!=0xa8)return 1;
     }else if(record_size)return 1;
     Section s[MAX_SECTIONS];unsigned sym=0;size_t used=0,entry_at=0;
-    if(sections(p,n,s,count,shoff,records,entry_tool?NULL:&sym,&used,calc,layout_tool)||s[shstr].type!=SHT_STRTAB||
-       symbols(p,n,s,count,&sym,symbol_records,symbol_size,entry,&entry_at,calc,entry_tool,used))return 1;
+    uint8_t native_map[5u+4u*MAX_SECTIONS];
+    if(compose_tool){
+        if(native_section_map(p,n,count,&used,native_map,calc,entry_tool))return 1;
+    }else if(sections(p,n,s,count,shoff,records,entry_tool?NULL:&sym,&used,calc,layout_tool)||
+             s[shstr].type!=SHT_STRTAB)return 1;
+    if(symbols(p,n,s,count,&sym,symbol_records,symbol_size,compose_tool?native_map:NULL,
+               entry,&entry_at,calc,entry_tool,used))return 1;
     uint8_t *data=calloc(used+(compose_tool!=NULL),1),*marks=compose_tool?NULL:calloc(used,1),*wire=NULL;
     int bad=1;
     if(!data||(!compose_tool&&!marks))goto finish;
@@ -344,22 +365,17 @@ int cao_object_parse_sections(const uint8_t *p,size_t n,const char *entry,uint64
         if(!reloc_size||(reloc_size-1u)%CAO_PROVIDER_RELA_RECORD)goto finish;
         const size_t nr=(reloc_size-1u)/CAO_PROVIDER_RELA_RECORD;
         if(nr>CAO_PROVIDER_RELA_LIMIT)goto finish;
-        wire=calloc(21u+n+16u*count+8u*nr,1);
+        wire=calloc(21u+n+4u*count+8u*nr,1);
         if(!wire)goto finish;
-        memcpy(wire,"CPO2",4);
+        memcpy(wire,"CPO3",4);
         cao_image_p32(wire+4,(uint32_t)n);
-        cao_image_p32(wire+8,(uint32_t)used);
+        memcpy(wire+8,native_map,4u);
         memcpy(wire+20,p,n);
-        uint8_t *at=wire+20+n;
-        for(unsigned i=0;i<count;++i,at+=16){
-            cao_image_p32(at,(uint32_t)s[i].off);
-            cao_image_p32(at+4,(uint32_t)s[i].dst);
-            cao_image_p32(at+8,(uint32_t)s[i].len);
-            cao_image_p32(at+12,(uint32_t)s[i].flags);
-        }
+        memcpy(wire+20+n,native_map+4u,4u*count);
+        uint8_t *at=wire+20+n+4u*count;
         cao_image_p16(wire+12,(uint16_t)count);
         cao_image_p32(wire+16,(uint32_t)nr);
-        if(native_reloc_plan(p,n,s,count,sym,used,symbol_records,symbol_size,reloc_records,
+        if(native_reloc_plan(p,n,native_map,count,sym,used,symbol_records,symbol_size,reloc_records,
                              reloc_size,calc,reloc_tool,at,nr))goto finish;
         uint8_t *end=at+8u*nr;
         *end=0xa7;

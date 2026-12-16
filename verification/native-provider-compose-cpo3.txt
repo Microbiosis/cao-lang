@@ -1,0 +1,16 @@
+Linux x86-64 CPO3, active CBP5 provider route:
+- Native provider-compose consumes the offset receipt from CSM1 and the
+  raw object it was calculated from. It reads offset, flags and lengths
+  from the actual ELF headers instead of accepting C-generated map
+  tuples. The C image bridge copies one u32 offset per section.
+- Prior Cao rebuilt the changed emitter under PATH=/nonexistent; the
+  emitted tool matched the independent relocation-free reference.
+- Real Ember and text Spark built with the old C launcher absent and ran
+  under empty PATH: 44 06 ff ff and 8e 06 ff ff, respectively. Ember ELF
+  unchanged (3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175).
+- On captured Ember inputs, the native CPO3 and explicit older CPO2
+  composer formats produce identical patched payload bytes. Map rows
+  shrink from 208 to 52 bytes. Eleven invalid cases and all 1721
+  truncations failed without output.
+- C still dispatches the external route and constructs the entry and
+  relocation request frames. This is not yet a full SDK self-host.

@@ -32,8 +32,12 @@ _start:
     jb fail
     cmp rax,CAP
     ja fail
-    cmp dword ptr [r15+INPUT],0x324f5043 # CPO2
+    cmp dword ptr [r15+INPUT],0x324f5043 # CPO2: explicit direct format
+    je .version
+    cmp dword ptr [r15+INPUT],0x334f5043 # CPO3: raw ELF + CSM1 offsets
     jne fail
+    mov byte ptr [r15+1],1
+.version:
     cmp byte ptr [r15+INPUT+rax-1],0xa7
     jne fail
     mov r12d,[r15+INPUT+4]
@@ -57,6 +61,33 @@ _start:
     cmp ebp,MAX_PATCHES
     ja fail
     imul ecx,r14d,16
+    cmp byte ptr [r15+1],0
+    je .frame_length
+    lea rbx,[r15+INPUT+20]
+    cmp dword ptr [rbx],0x464c457f
+    jne fail
+    cmp word ptr [rbx+4],0x0102
+    jne fail
+    cmp dword ptr [rbx+16],0x003e0001
+    jne fail
+    cmp word ptr [rbx+58],64
+    jne fail
+    cmp word ptr [rbx+60],r14w
+    jne fail
+    mov rdx,[rbx+40]
+    cmp rdx,64
+    jb fail
+    cmp rdx,r12
+    ja fail
+    mov ecx,r14d
+    shl ecx,6
+    add rcx,rdx
+    cmp rcx,r12
+    ja fail
+    add rbx,rdx
+    mov [r15+8],rbx
+    lea ecx,[r14*4]
+.frame_length:
     lea rdx,[r12+rcx+21]
     lea rdx,[rdx+rbp*8]
     cmp rax,rdx
@@ -65,10 +96,40 @@ _start:
 .map:
     test r14d,r14d
     jz .patch
+    cmp byte ptr [r15+1],0
+    jne .raw_map
     mov r8d,[rbx]
     mov r9d,[rbx+4]
     mov r10d,[rbx+8]
     mov eax,[rbx+12]
+    jmp .classify
+.raw_map:
+    mov rsi,[r15+8]
+    add qword ptr [r15+8],64
+    mov r9d,[rbx]
+    mov rax,[rsi+8]
+    mov r10,[rsi+32]
+    test al,2
+    jz .unmapped_raw
+    test r10,r10
+    jz .unmapped_raw
+    cmp r9d,-1
+    je fail
+    cmp dword ptr [rsi+4],1
+    jne fail
+    cmp rax,50
+    ja fail
+    cmp r10,r12
+    ja fail
+    mov r8,[rsi+24]
+    cmp r8,r12
+    ja fail
+    jmp .classify
+.unmapped_raw:
+    cmp r9d,-1
+    jne fail
+    jmp .next_map
+.classify:
     test eax,2
     jz .next_map
     test r10d,r10d
@@ -106,7 +167,11 @@ _start:
     mov ecx,r10d
     rep movsb
  .next_map:
-    add rbx,16
+    cmp byte ptr [r15+1],0
+    jne .move_raw
+    add rbx,12
+.move_raw:
+    add rbx,4
     dec r14d
     jmp .map
 .patch:

@@ -5,7 +5,7 @@
 正式源码扩展名仍是 `.cao`。新版 `cao` 直接解析 `草·？艹曹操屮槽䒑糙嘈襙曺漕艚螬`，含 36 条已定义指令；不要求改用 `.caox`，也无需先调用 `caolib expand`。`cao` 按文件内容解析，不按扩展名选择语法：改名不会改变指令含义。`caolib 2.0` 只接受当前的 `.cao` 工作流，不接收 `.caox` 文件。原来的四字符程序和 10 条指令仍然兼容。
 
 ```sh
-./linux-x64/cao build image stdlib/native/image/linux-x64/cao-seed stdlib/native/image/linux-x64/cao-seed.lock ./sixteen examples/sixteen.cao
+./bootstrap/linux-x64/cao linux-x64 examples/sixteen.cao ./sixteen
 ./sixteen
 ```
 

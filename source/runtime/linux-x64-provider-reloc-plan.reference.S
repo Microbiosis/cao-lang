@@ -39,7 +39,11 @@ _start:
     ja fail
     lea rbx,[r15+INPUT]
     cmp dword ptr [rbx],0x32505243 # CRP2
+    je .frame_version
+    cmp dword ptr [rbx],0x33505243 # CRP3: compact CSM offsets
     jne fail
+    mov byte ptr [r15+56],1
+.frame_version:
     cmp byte ptr [rbx+rax-1],0xa7
     jne fail
     mov r8d,[rbx+4]
@@ -65,6 +69,10 @@ _start:
     mov [r15+REST],r10d
     mov [r15+USED],r11d
     imul r12d,r8d,12
+    cmp byte ptr [r15+56],0
+    je .packet_size
+    lea r12d,[r8*4]
+.packet_size:
     imul r13d,r9d,23
     mov r14d,[rbx+20]
     cmp r14d,64
@@ -107,6 +115,19 @@ _start:
     add rax,rdx
     mov [r15+48],rax
     lea r14,[rdx+r14]
+    cmp byte ptr [r15+56],0
+    je .direct_map
+    mov rsi,r14
+    mov rdi,[r15+48]
+    lea rdx,[r15+0x448000]
+    mov ecx,[r15+NSECS]
+    mov r8d,[r15+USED]
+    call materialize_map
+    lea rax,[r15+0x448000]
+    mov [r15+SECS],rax
+    mov r14,rsi
+    jmp .symbol_head
+.direct_map:
     mov [r15+SECS],r14
     xor ecx,ecx
 .check_section:
@@ -134,6 +155,7 @@ _start:
     inc ecx
     cmp ecx,[r15+NSECS]
     jb .check_section
+.symbol_head:
     mov [r15+SYMS],r14
     lea rbp,[r15+ROWS]
     xor r11d,r11d
@@ -344,4 +366,56 @@ write_all:
     sub rdx,rax
     jmp write_all
 .wdone:
+    ret
+
+# Compact CSM1 offsets plus raw ELF headers -> local lookup rows.
+# rsi=offsets, rdi=headers, rdx=output, ecx=count, r8d=output limit.
+# Returns rsi immediately after the offset array.
+materialize_map:
+.map_row:
+    mov r9d,[rsi]
+    mov rax,[rdi+8]
+    mov r10,[rdi+32]
+    test al,2
+    jz .map_empty
+    test r10,r10
+    jz .map_empty
+    cmp r9d,-1
+    je fail
+    cmp dword ptr [rdi+4],1
+    jne fail
+    cmp rax,6
+    je .map_rx
+    cmp rax,2
+    je .map_ro
+    cmp rax,18
+    je .map_ro
+    cmp rax,50
+    jne fail
+.map_ro:
+    mov r11d,1
+    jmp .map_present
+.map_rx:
+    mov r11d,2
+.map_present:
+    cmp r10,r8
+    ja fail
+    lea rax,[r9+r10]
+    cmp rax,r8
+    ja fail
+    mov [rdx],r10d
+    mov [rdx+4],r9d
+    mov [rdx+8],r11d
+    jmp .map_next
+.map_empty:
+    cmp r9d,-1
+    jne fail
+    mov qword ptr [rdx],0
+    mov dword ptr [rdx+8],0
+.map_next:
+    add rsi,4
+    add rdi,64
+    add rdx,12
+    dec ecx
+    jnz .map_row
     ret

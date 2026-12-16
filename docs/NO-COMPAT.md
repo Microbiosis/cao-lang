@@ -1,7 +1,5 @@
-# 统一编译入口的边界
+# 构建入口的边界
 
-发行入口是各平台目录中的 cao（Windows 为 cao.exe）。原单独发布的 cao-link 已撤下，不保留命令转发器；旧 .caolink、UA1 帧、hosted 执行器以及 V1／V2 运行时种子都不会被自动接受或转换。
+旧 C 启动器、C 源码生成、旧式 C 直接镜像与 Zig 显式链接入口已移除，无兼容层或自动回退。普通源码使用纯草语言编译器。带库源码及锁定第三方库使用 [Linux x86-64 原生带库入口](../native-toolchain/driver/README.md)。
 
-cao build image 使用显式选择和哈希锁定的种子（Linux x86-64 为 V4，其它目标为 V3）。普通源码不需要空绑定表；带库调用的源码必须声明对应的绑定。未预链接的第三方库须明确指定 Linux x86-64 对象，或使用 cao build link，无自动回退。
-
-bootstrap/ 只用于固定点复核，examples/vm/ 是独立 VM；它们不参与统一原生构建。
+发行版的 `cao` 仍保留锁与完整性校验；第三方路径内部暂用 `cao-bound-frame`，不要把它当作旧 C 生成或链接入口。独立 VM 不参与原生构建。

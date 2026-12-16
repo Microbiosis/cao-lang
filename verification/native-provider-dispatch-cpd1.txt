@@ -1,0 +1,19 @@
+Linux x86-64 real public CBP5 provider build. The C bridge makes one
+bounded CPD1 call; the Cao-built dispatcher sequences CSM1, CSE4,
+CRP3 and CPO3 via anonymous regular descriptors under empty PATH.
+All four children must exit successfully and return exact-size sealed
+receipts; only a complete CPR1 payload leaves the dispatcher.
+The prior Cao emitter produced the new dispatcher byte-for-byte against
+a relocation-free reference. With old C launcher physically absent,
+Ember (ELF) and Spark (fresh text-to-ELF provider) both ran successfully:
+44 06 ff ff and 8e 06 ff ff, respectively. Ember executable SHA-256
+3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175.
+Malformed/truncated requests and missing stages yield no dispatcher
+output. Deliberately malformed successful child receipts (surplus byte
+at relocation or composition) prevented a public executable from being
+created. Temporary fault injection tools were removed.
+Standard-library tensor remains byte-identical with both C executables
+absent. In that same configuration Ember fails before publication.
+Remaining C responsibilities are provider ownership/ABI binding,
+verifying external snapshots and preparing the final application image
+handoff. This is not full self-host closure.

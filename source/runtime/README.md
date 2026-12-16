@@ -103,8 +103,8 @@ x86-64，最多一份静态提供者和草语言实验标准库，无外部库�
 
 过渡统一驱动中的 --native-bound 已经把上游接到该入口。例如：
 
-    ./native-toolchain/linux-x64/cao-native-build --native-bound . ./app source.cao source.bind
-    ./native-toolchain/linux-x64/cao-native-build --native-bound --provider-object . ./app source.cao source.bind provider.tsv provider.lock provider.o provider-object.lock
+    ./native-toolchain/experimental/linux-x64/cao-bound-schedule --native-bound . ./app source.cao source.bind
+    ./native-toolchain/experimental/linux-x64/cao-bound-schedule --native-bound --provider-object . ./app source.cao source.bind provider.tsv provider.lock provider.o provider-object.lock
 
 第一条只链接实验标准库。第二条接收带原生对象锁的单个第三方
 提供者；如果手中是 provider.caohex 及其锁，去掉 --provider-object。

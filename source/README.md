@@ -8,7 +8,7 @@ compiler.cao 是用 Cao16 编写的纯草语言编译内核。发布的 cao 是�
 
 Linux x86-64：
 
-    ./linux-x64/cao build image stdlib/native/image/linux-x64/cao-seed stdlib/native/image/linux-x64/cao-seed.lock ./cao-core source/compiler.cao
+    ./bootstrap/linux-x64/cao linux-x64 source/compiler.cao ./cao-core
     ./cao-core --bootstrap x64 source/compiler.cao ./cao-g1
     ./cao-g1 source/compiler.cao ./cao-g2
     ./cao-g2 source/compiler.cao ./cao-g3

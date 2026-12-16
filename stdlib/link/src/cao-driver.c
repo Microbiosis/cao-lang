@@ -2,16 +2,12 @@
 #define _POSIX_C_SOURCE 200809L
 // Locked native package calls; no VM or transport path.
 #include <errno.h>
-#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "cao-source.h"
 #include "cao-sha.h"
-#include "cao-build.h"
 #include "cao-object.h"
-#include "cao-provider-layout.h"
 #include "cao-machine.h"
 #include "cao-image.h"
 #include "cao-lex-wire.h"
@@ -42,12 +38,9 @@ typedef struct {
     Package packages[PACKAGES];
     Contract methods[METHODS];
     Binding bindings[BINDINGS];
-    unsigned np, nm, nb, line, query_count;
-    uint8_t query_keys[BINDINGS][100];
+    unsigned np, nm, nb, line;
     uint8_t *type_requests;
     size_t type_request_size, type_wire_size;
-    char *code;
-    size_t size, cap;
     const char *file;
     int failed;
 } Link;
@@ -81,11 +74,6 @@ static unsigned kind(const char *s) {
     for(unsigned i=0;i<sizeof names/sizeof *names;++i)if(!strcmp(s,names[i]))return i;
     return 99;
 }
-static unsigned tag(unsigned t) {
-    static const unsigned types[]={0,0,0,1,2,3,8};
-    return types[t];
-}
-static unsigned width(unsigned t){return t==U16||t==I16?2u:1u;}
 static int version(const char *s) {
     unsigned dots=0,digits=0,n=0;
     for(;*s;++s) {
@@ -267,27 +255,6 @@ static int verify(Link*l,char *lock,const char *pkg,const char *ver,const char *
        return err(l,"lock does not match package, version and ABI SHA-256");
     return 1;
 }
-static int write_c(Link *l,const char *fmt,...) {
-    if(l->failed)return 0;
-    va_list args,dupe;
-    va_start(args,fmt);va_copy(dupe,args);
-    int n=vsnprintf(NULL,0,fmt,dupe);
-    va_end(dupe);
-    if(n<0||(size_t)n>OUTPUT-l->size){va_end(args);return err(l,"generated C exceeds output budget");}
-    size_t need=l->size+(size_t)n+1;
-    if(need>l->cap){
-        size_t next=l->cap?l->cap:1024;
-        while(next<need)next*=2;
-        char *v=realloc(l->code,next);
-        if(!v){va_end(args);return err(l,"out of memory");}
-        l->code=v;l->cap=next;
-    }
-    if(vsnprintf(l->code+l->size,l->cap-l->size,fmt,args)!=n){
-        va_end(args);return err(l,"could not format generated C");
-    }
-    va_end(args);l->size+=(size_t)n;
-    return 1;
-}
 /* Raw width tokens are transported to Cao. Native image builds validate
  * the final type receipt against the exact raw declarations a second time. */
 static int typed_bind_line(Link *l,Binding *b,const Contract *c,int n,char **w,
@@ -346,73 +313,10 @@ static int typed_bind_line(Link *l,Binding *b,const Contract *c,int n,char **w,
     *receipt+=size;*left-=size;
     return 1;
 }
-static int bind_line(Link *l,int n,char **w,const uint8_t *choices,size_t choice_count,
-                     int type_query,const uint8_t **types,size_t *type_n) {
-    if(n<3||l->nb>=BINDINGS)return err(l,"expected bind METHOD RESULT_BYTES_OR_DASH [RAW_ARG_BYTES]");
-    Contract *c;
-    if(choices){
-        if(l->nb>=choice_count)return err(l,"missing Cao binding choice");
-        const unsigned i=cao_image_u16(choices+2u*l->nb);
-        if(i>=l->nm||strcmp(l->methods[i].name,w[1]))
-            return err(l,"Cao binding choice does not match the call-site name");
-        c=l->methods+i; /* any lookup in the locked namespace was done in Cao */
-    }else c=find(l,w[1]);
-    if(!c||!l->packages[c->owner].imported)return err(l,"method has not been imported");
-    Binding *b=&l->bindings[l->nb];b->method=c;
-    if(type_query||types){
-        if(!typed_bind_line(l,b,c,n,w,type_query,types,type_n))return 0;
-        ++l->nb;return 1;
-    }
-    unsigned input=0;int next=3;
-    for(unsigned i=0;i<c->argc;++i) {
-        unsigned t=c->args[i],w_arg;
-        if(t==BYTES){
-            if(next>=n||!num(w[next++],CELLS,&w_arg))return err(l,"each raw bytes argument needs one width");
-        }else w_arg=width(t);
-        if(w_arg>CELLS-input)return err(l,"request exceeds the binding size budget");
-        input+=w_arg;
-        b->widths[i]=w_arg;b->tags[i]=t==BYTES?-1:(int)tag(t);
-    }
-    if(next!=n)return err(l,"extra raw argument widths");
-    b->result_tag=-1;
-    if(c->result==BYTES){
-        if(!num(w[2],CELLS,&b->result_width))return err(l,"raw bytes result needs its expected width");
-    }else{
-        if(strcmp(w[2],"-"))return err(l,"fixed-width, same, and void results require -");
-        if(c->result==SAME)b->result_width=input;
-        else if(c->result!=NOTHING){
-            b->result_width=width(c->result);b->result_tag=(int)tag(c->result);
-        }
-    }
-    ++l->nb;
-    return 1;
-}
-static int query_key(uint8_t row[100],const char *name_text,const char *version_text,int eligible){
-    const size_t a=strlen(name_text),b=version_text?strlen(version_text):0;
-    if(!a||a>63||b>31)return 0;
-    row[0]=(uint8_t)(a+b+(version_text!=NULL)); row[1]=version_text?(uint8_t)a:0;
-    row[2]=(uint8_t)eligible;
-    memcpy(row+3,name_text,a);
-    if(version_text){
-        row[3+a]=1;
-        memcpy(row+4+a,version_text,b);
-    }
-    return 1;
-}
-static int binding_query_line(Link *l,int n,char **w) {
-    if(n<3||l->nb>=BINDINGS||!name(w[1],1))return err(l,"invalid binding query name");
-    if(!query_key(l->query_keys[l->query_count++],w[1],NULL,1))return 0;
-    ++l->nb;
-    return 1;
-}
-static int import_query_line(Link *l,int n,char **w) {
-    if(n!=3||!name(w[1],1)||!version(w[2]))return err(l,"invalid package import syntax");
-    return query_key(l->query_keys[l->query_count++],w[1],w[2],1);
-}
 static int bindings(Link *l,char *in,size_t lex_n,const char *source_hash,
-                    int query,const uint8_t *choices,size_t choice_count,
-                    int type_query,const uint8_t *types,size_t type_n,
-                    int import_query,const uint8_t *imports,size_t import_count) {
+                    const uint8_t *choices,size_t choice_count,
+                    const uint8_t *types,size_t type_n,
+                    const uint8_t *imports,size_t import_count) {
     char *w[WORDS];int header=0,started=0;unsigned imported=0;
     uint8_t *cur=(uint8_t *)in;
     const uint8_t *end=cur+lex_n;
@@ -440,82 +344,33 @@ static int bindings(Link *l,char *in,size_t lex_n,const char *source_hash,
         }
         if(!strcmp(w[0],"import")){
             if(started)return err(l,"imports must precede call-site bindings");
-            if(import_query){
-                if(imported>=PACKAGES||!import_query_line(l,n,w))return 0;
-                ++imported;continue;
-            }
-            Package *p=NULL;
-            if(imports){
-                if(n!=3||imported>=import_count)return err(l,"missing Cao import choice");
-                const unsigned i=cao_image_u16(imports+2u*imported);
-                if(i>=l->np||strcmp(l->packages[i].name,w[1])||strcmp(l->packages[i].version,w[2]))
-                    return err(l,"Cao import choice does not match the package and version");
-                p=l->packages+i;
-            }else p=n==3?package(l,w[1]):NULL;
+            if(n!=3||imported>=import_count)return err(l,"missing Cao import choice");
+            unsigned i=cao_image_u16(imports+2u*imported);
+            if(i>=l->np||strcmp(l->packages[i].name,w[1])||strcmp(l->packages[i].version,w[2]))
+                return err(l,"Cao import choice does not match the package and version");
+            Package *p=l->packages+i;
             if(!p||strcmp(p->version,w[2]))return err(l,"import must match the locked package and version");
             if(p->imported)return err(l,"duplicate import");
             p->imported=1;++imported;continue;
         }
         started=1;
-        if(import_query){
-            if(!imported||n<3||strcmp(w[0],"bind"))return err(l,"invalid call-site binding");
-            continue;
-        }
-        if(!imported||strcmp(w[0],"bind")||
-           !(query?binding_query_line(l,n,w):bind_line(l,n,w,choices,choice_count,type_query,types?&types:NULL,&type_n)))
+        if(!imported||n<3||strcmp(w[0],"bind")||l->nb>=choice_count)
             return err(l,"invalid call-site binding");
+        unsigned i=cao_image_u16(choices+2u*l->nb);
+        if(i>=l->nm||strcmp(l->methods[i].name,w[1]))
+            return err(l,"Cao binding choice does not match the call-site name");
+        Contract *c=l->methods+i;
+        if(!l->packages[c->owner].imported)return err(l,"method has not been imported");
+        Binding *binding=&l->bindings[l->nb];
+        binding->method=c;
+        if(!typed_bind_line(l,binding,c,n,w,0,&types,&type_n))return 0;
+        ++l->nb;
     }
     if(!header)return err(l,"missing binding header");
     if(choices&&l->nb!=choice_count)return err(l,"extra Cao binding choices");
     if(types&&type_n)return err(l,"extra Cao call type receipts");
     if(imports&&imported!=import_count)return err(l,"extra Cao import choices");
     return 1;
-}
-static int preamble(Link *l) {
-    if(!write_c(l,"/* Generated from Cao16 source by Cao unified compiler 2.2.0. */\n"
-                  "#include <cao-tape.h>\n"))return 0;
-    if(l->nb){
-        if(!write_c(l,"static const cao_tape_binding cao_bindings[] = {\n"))return 0;
-        for(unsigned k=0;k<l->nb;++k){
-            Binding *b=&l->bindings[k];Contract *c=b->method;Package *p=&l->packages[c->owner];
-            if(!write_c(l,"    {\"%s\", %uu, %uu, %uu, {",p->name,c->service,c->method,c->argc))return 0;
-            if(!c->argc&&!write_c(l,"0"))return 0;
-            for(unsigned i=0;i<c->argc;++i)if(!write_c(l,"%uu,",b->widths[i]))return 0;
-            if(!write_c(l,"}, {"))return 0;
-            if(!c->argc&&!write_c(l,"0"))return 0;
-            for(unsigned i=0;i<c->argc;++i)if(!write_c(l,"%d,",b->tags[i]))return 0;
-            if(!write_c(l,"}, %uu, %d},\n",b->result_width,b->result_tag))return 0;
-        }
-        if(!write_c(l,"};\n"))return 0;
-    }
-    if(!write_c(l,"int main(void) {\n"
-                  "    cao_native *runtime = cao_native_open();\n"
-                  "    if (!runtime) return 1;\n"
-                  "    cao_tape tape;\n"
-                  "    int result = 1;\n"
-                  "    if (cao_tape_open(&tape)) { cao_native_close(runtime); return 1; }\n"))return 0;
-    for(unsigned i=0;i<l->np;++i){
-        Package *p=&l->packages[i];
-        if(!p->imported)continue;
-        if(strcmp(p->provider,"-")&&!write_c(l,"    extern const cao_native_provider %s;\n"
-                "    if (cao_native_register(runtime, &%s)) goto done;\n",p->provider,p->provider))return 0;
-        if(!write_c(l,"    if (cao_native_require(runtime, \"%s\", \"%s\")) goto done;\n",p->name,p->version))return 0;
-    }
-    return 1;
-}
-static int write_slice(void *ctx,const char *s,size_t n) {
-    Link *l=ctx;
-    if(n>OUTPUT-l->size)return !err(l,"generated C exceeds output budget");
-    const size_t need=l->size+n+1;
-    if(need>l->cap){
-        size_t next=l->cap?l->cap:1024;
-        while(next<need)next*=2;
-        char *v=realloc(l->code,next);
-        if(!v)return !err(l,"out of memory");
-        l->code=v;l->cap=next;
-    }
-    memcpy(l->code+l->size,s,n);l->size+=n;l->code[l->size]=0;
-    return 0;
 }
 static int source_action(int argc,char **argv) {
     int check=argc>1&&!strcmp(argv[1],"source-check");
@@ -595,10 +450,10 @@ static int builtin_package(const Package *p){
 }
 enum { FRAMED_OBJECT_ARGS=12, PATCH_TOOL_ARG=6, LAYOUT_TOOL_ARG=7, COMPOSE_TOOL_ARG=8, ENTRY_TOOL_ARG=9, RELOC_TOOL_ARG=10, OWNER_TOOL_ARG=11 };
 /* Launch an SDK Cao tool with a bounded, exact result frame. */
-static int provider_frame_receipt(char *const args[],const uint8_t *input,size_t length,
-                                  uint8_t *result,size_t expected,uint8_t seal) {
+static int provider_capture(char *const args[],const uint8_t *input,size_t length,
+                            uint8_t *result,size_t expected,uint8_t seal,size_t *actual) {
 #ifdef _WIN32
-    (void)args;(void)input;(void)length;(void)result;(void)expected;(void)seal;
+    (void)args;(void)input;(void)length;(void)result;(void)expected;(void)seal;(void)actual;
     return 1; /* Bound provider frames are Linux x86-64 only. */
 #else
     const char *program=args[0];
@@ -622,8 +477,10 @@ static int provider_frame_receipt(char *const args[],const uint8_t *input,size_t
     do got=waitpid(child,&status,0);while(got<0&&errno==EINTR);
     if(got!=child||!WIFEXITED(status)||WEXITSTATUS(status)||fseek(out,0,SEEK_SET))goto done;
     if(expected){
-        bad=fread(result,1,expected,out)!=expected||result[expected-1u]!=seal||
+        const size_t got_n=fread(result,1,expected,out);
+        bad=(!actual&&got_n!=expected)||!got_n||result[got_n-1u]!=seal||
             fgetc(out)!=EOF||ferror(out);
+        if(actual&&!bad)*actual=got_n;
     }else{
         if(fseek(out,0,SEEK_END))goto done;
         const long size=ftell(out);
@@ -644,6 +501,10 @@ done:
     if(bad)fputs("cao: provider frame tool failed or gave an invalid receipt\n",stderr);
     return bad;
 #endif
+}
+static int provider_frame_receipt(char *const args[],const uint8_t *input,size_t length,
+                                  uint8_t *result,size_t expected,uint8_t seal) {
+    return provider_capture(args,input,length,result,expected,seal,NULL);
 }
 static int provider_frame_args(char *const args[],const uint8_t *input,size_t length,
                                uint8_t *result,size_t expected) {
@@ -692,29 +553,6 @@ static int native_verify_bound_types(Link *l,const char *query,const char *valid
                  !provider_frame(validator,wire,wire_n,receipt,expected_n)&&
                  !memcmp(receipt,expected,expected_n);
     free(receipt);free(wire);
-    return ok;
-}
-static int native_query_rows(Link *l,const char *tool,int imports){
-    const unsigned nq=l->query_count,nc=imports?l->np:l->nm;
-    if(!nq||nq>BINDINGS||!nc||nc>METHODS)return 0;
-    const size_t len=9u+100u*(nq+nc);
-    uint8_t *wire=calloc(len,1);
-    if(!wire)return 0;
-    memcpy(wire,"CQQ1",4);
-    cao_image_p16(wire+4,(uint16_t)nq);
-    cao_image_p16(wire+6,(uint16_t)nc);
-    memcpy(wire+8,l->query_keys,100u*nq);
-    uint8_t *row=wire+8+100u*nq;
-    int ok=1;
-    for(unsigned i=0;ok&&i<nc;++i,row+=100){
-        if(imports)ok=query_key(row,l->packages[i].name,l->packages[i].version,1);
-        else{
-            const Contract *c=&l->methods[i];
-            ok=query_key(row,c->name,NULL,l->packages[c->owner].imported);
-        }
-    }
-    if(ok){*row=0xa7;ok=!provider_frame(tool,wire,len,NULL,0);}
-    free(wire);
     return ok;
 }
 enum { OWNER_KEY=160, OWNER_ROW=161, OWNER_PREFIX=168 };
@@ -766,75 +604,66 @@ static int native_object_service(const Link *l,const StaticObject *objs,unsigned
     *service=cao_image_u16(reply);
     return *service>CAO_NATIVE_BUILTIN_LAST_SERVICE;
 }
-static int verify_objects(Link *l,StaticObject *objs,int count,char **args,int framed,
+/* Single call to the source-built provider transaction, which owns all
+ * section, entry, relocation and composition tool execution. */
+static int materialize_provider(StaticObject *o,size_t raw,const char *entry,char **args,
+                                const uint8_t *symbol,size_t sym_n,const uint8_t *reloc,size_t rel_n){
+    size_t nm=strlen(entry),received=0;
+    if(!nm||nm>1024u||sym_n<1||rel_n<1||
+       symbol[sym_n-1u]!=0xa8||reloc[rel_n-1u]!=0xa8||
+       (sym_n-1u)%CAO_PROVIDER_SYMBOL_RECORD||(rel_n-1u)%CAO_PROVIDER_RELA_RECORD||raw<64u)return 1;
+    size_t request_n=24u+raw+nm+sym_n;
+    uint8_t *wire=malloc(request_n),*reply=malloc(CAO_IMAGE_SLOT+13u);
+    if(!wire||!reply){free(wire);free(reply);return 1;}
+    memcpy(wire,"CPD1",4);
+    cao_image_p32(wire+4,(uint32_t)raw);
+    cao_image_p32(wire+8,(uint32_t)nm);
+    cao_image_p32(wire+12,(uint32_t)(sym_n-1u));
+    cao_image_p32(wire+16,(uint32_t)((rel_n-1u)/CAO_PROVIDER_RELA_RECORD));
+    cao_image_p32(wire+20,cao_image_u16(o->data+60u));
+    memcpy(wire+24u,o->data,raw);
+    memcpy(wire+24u+raw,entry,nm);
+    memcpy(wire+24u+raw+nm,symbol,sym_n-1u);
+    wire[request_n-1u]=0xa7;
+    char *const argv[]={args[ENTRY_TOOL_ARG],"d",args[RELOC_TOOL_ARG],args[COMPOSE_TOOL_ARG],NULL};
+    int bad=provider_capture(argv,wire,request_n,reply,CAO_IMAGE_SLOT+13u,0xa8,&received);
+    free(wire);
+    if(bad||received<14u||memcmp(reply,"CPR1",4)){free(reply);return 1;}
+    size_t used=cao_image_u32(reply+4u),at=cao_image_u32(reply+8u);
+    if(!used||used>CAO_IMAGE_SLOT-CAO_IMAGE_HEADER||received!=13u+used||at>=used){
+        free(reply);return 1;
+    }
+    memmove(reply,reply+12u,used);
+    o->object=(cao_object){.text=reply,.size=used,.entry=at};
+    return 0;
+}
+
+static int verify_objects(Link *l,StaticObject *objs,int count,char **args,
                           const char *sha_tool,const char *sha_dir){
-    const int stride=framed?FRAMED_OBJECT_ARGS:2;
-    for(int i=0;i<count;i+=stride){
-        size_t n=0;char *lock=readfile(l,args[i+1],&n);
+    for(int i=0;i<count;i+=FRAMED_OBJECT_ARGS){
+        size_t n=0;
+        char *lock=readfile(l,args[i+1],&n);
         if(!lock)return 0;
-        char *cursor=lock,*p=line(&cursor),*w[WORDS];
+        char *cursor=lock,*line0=line(&cursor),*w[WORDS];
         int index=-1;
-        if(p&&split(p,w)==6&&!strcmp(w[0],"CAO-STATIC-OBJECT")&&!strcmp(w[1],"1")&&!*cursor){
-            if(framed==2)index=native_object_owner(l,objs,w,args[i+OWNER_TOOL_ARG]);
-            else for(unsigned j=0;j<l->np;++j){
-                const Package *a=&l->packages[j];
-                if(a->imported&&!reserved_package(a)&&strcmp(a->provider,"-")&&!strcmp(w[2],a->name)&&
-                   !strcmp(w[3],a->version)&&!strcmp(w[4],a->abi_hash)){index=(int)j;break;}
-            }
-        }
+        if(line0&&split(line0,w)==6&&!strcmp(w[0],"CAO-STATIC-OBJECT")&&!strcmp(w[1],"1")&&!*cursor)
+            index=native_object_owner(l,objs,w,args[i+OWNER_TOOL_ARG]);
         if(index<0||objs[index].data){free(lock);return err(l,"invalid, unexpected, or duplicate native object lock");}
         StaticObject *o=objs+index;
         o->data=read_binary(l,args[i],&n,CAO_IMAGE_SLOT);
-        if(!o->data){free(lock);return 0;}
-        int bad;
-        if(framed==2)bad=!provider_snapshot_matches(o->data,n,w[5],sha_tool,sha_dir);
-        else{
-            char hash[65];digest((const char *)o->data,n,hash);
-            bad=strcmp(w[5],hash)!=0;
-        }
-        const char *entry=l->packages[index].provider;
-        if(!bad&&framed){
-            size_t h=0,rows_n=0,syms_n=0,relocs_n=0;
-            uint8_t *r=read_binary(l,args[i+2],&h,7);
-            uint8_t *rows=read_binary(l,args[i+3],&rows_n,
-                CAO_PROVIDER_SECTION_LIMIT*CAO_PROVIDER_SECTION_RECORD+1u);
-            uint8_t *syms=read_binary(l,args[i+4],&syms_n,
-                CAO_PROVIDER_SYMBOL_LIMIT*CAO_PROVIDER_SYMBOL_RECORD+1u);
-            uint8_t *relocs=read_binary(l,args[i+5],&relocs_n,
-                CAO_PROVIDER_RELA_LIMIT*CAO_PROVIDER_RELA_RECORD+1u);
-            bad=!r||!rows||!syms||!relocs||h!=7||r[6]!=0xa8||
-                cao_object_parse_sections(o->data,n,entry,
-                    (uint32_t)r[0]|((uint32_t)r[1]<<8)|((uint32_t)r[2]<<16),
-                    cao_image_u16(r+3),r[5],rows,rows_n,syms,syms_n,relocs,relocs_n,
-                    provider_frame,args[i+PATCH_TOOL_ARG],args[i+LAYOUT_TOOL_ARG],
-                    strcmp(args[i+COMPOSE_TOOL_ARG],"-")?args[i+COMPOSE_TOOL_ARG]:NULL,
-                    strcmp(args[i+ENTRY_TOOL_ARG],"-")?args[i+ENTRY_TOOL_ARG]:NULL,
-                    strcmp(args[i+RELOC_TOOL_ARG],"-")?args[i+RELOC_TOOL_ARG]:NULL,&o->object);
-            free(relocs);free(syms);free(rows);free(r);
-        }else if(!bad)bad=cao_object_parse(o->data,n,entry,&o->object);
-        if(bad){
-            free(lock);return err(l,"object hash mismatch or unsupported native object; expected x86-64 RX/RO sections, internal PC32/PLT32 relocations and ABI entry");
-        }
+        int bad=!o->data||!provider_snapshot_matches(o->data,n,w[5],sha_tool,sha_dir);
         free(lock);
-        if(framed==2){
-            if(!native_object_service(l,objs,(unsigned)index,args[i+OWNER_TOOL_ARG],&o->first))
-                return err(l,"invalid or overlapping native provider service");
-            o->last=o->first;
-            continue;
+        if(!bad){
+            size_t syms_n=0,relocs_n=0;
+            uint8_t *syms=read_binary(l,args[i+4],&syms_n,CAO_PROVIDER_SYMBOL_LIMIT*CAO_PROVIDER_SYMBOL_RECORD+1u);
+            uint8_t *relocs=read_binary(l,args[i+5],&relocs_n,CAO_PROVIDER_RELA_LIMIT*CAO_PROVIDER_RELA_RECORD+1u);
+            bad=!syms||!relocs||materialize_provider(o,n,l->packages[index].provider,args+i,syms,syms_n,relocs,relocs_n);
+            free(syms);free(relocs);
         }
-        for(unsigned j=0;j<l->nm;++j)if(l->methods[j].owner==(unsigned)index){
-            uint16_t svc=(uint16_t)l->methods[j].service;
-            if(!o->first||o->first>svc)o->first=svc;
-            if(o->last<svc)o->last=svc;
-        }
-        if(!o->first||o->first!=o->last||o->first<=CAO_NATIVE_BUILTIN_LAST_SERVICE)
-            return err(l,"static native object requires one service outside the built-in range");
-        for(unsigned j=0;j<l->np;++j){
-            if(j!=(unsigned)index&&objs[j].first==o->first)
-                return err(l,"static provider service overlaps another object");
-            if(o->first==42u&&l->packages[j].imported&&!strcmp(l->packages[j].name,"cao-lab"))
-                return err(l,"static provider service overlaps the seed's lab provider");
-        }
+        if(bad)return err(l,"object hash mismatch or unsupported native object");
+        if(!native_object_service(l,objs,(unsigned)index,args[i+OWNER_TOOL_ARG],&o->first))
+            return err(l,"invalid or overlapping native provider service");
+        o->last=o->first;
     }
     return 1;
 }
@@ -859,50 +688,6 @@ static int object_lock(Link *l,const char *abi,const char *obj){
     }
 done:
     free(p->abi);return rc;
-}
-/* Normalized provider and binding records. The native path never writes
- * the actual lookup, provider or binding table bytes into the image slot. */
-static int abi_records(Link *l,const StaticObject *objs,int deferred_layout) {
-    for(unsigned i=0;i<l->np;++i)if(l->packages[i].imported){
-        const Package *a=&l->packages[i];
-        const StaticObject *o=&objs[i];
-        size_t n=strlen(a->name),v=strlen(a->version);
-        uint8_t fields[12]={0};
-        if(!n||n>63||!v||v>31)return 0;
-        if(o->data){
-            if(!deferred_layout){
-                cao_image_p32(fields,o->offset);
-                cao_image_p32(fields+4,(uint32_t)o->object.entry);
-            }
-            cao_image_p16(fields+8,o->first);
-            cao_image_p16(fields+10,o->last);
-        }
-        if(fputc(0xa5,stdout)==EOF||fputc((int)n,stdout)==EOF||
-           fwrite(a->name,1,n,stdout)!=n||fputc((int)v,stdout)==EOF||
-           fwrite(a->version,1,v,stdout)!=v||fwrite(fields,1,sizeof fields,stdout)!=sizeof fields)return 0;
-    }
-    for(unsigned i=0;i<l->nb;++i){
-        const Binding *b=&l->bindings[i];
-        const Contract *c=b->method;
-        const char *name=l->packages[c->owner].name;
-        size_t n=strlen(name);
-        uint8_t fields[10];
-        if(!n||n>63||c->argc>32)return 0;
-        cao_image_p16(fields,(uint16_t)c->service);
-        cao_image_p16(fields+2,(uint16_t)c->method);
-        cao_image_p16(fields+4,(uint16_t)c->argc);
-        cao_image_p16(fields+6,(uint16_t)b->result_width);
-        cao_image_p16(fields+8,(uint16_t)b->result_tag);
-        if(fputc(0xa6,stdout)==EOF||fputc((int)n,stdout)==EOF||
-           fwrite(name,1,n,stdout)!=n||fwrite(fields,1,sizeof fields,stdout)!=sizeof fields)return 0;
-        for(unsigned j=0;j<c->argc;++j){
-            uint8_t arg[4];
-            cao_image_p16(arg,(uint16_t)b->widths[j]);
-            cao_image_p16(arg+2,(uint16_t)b->tags[j]);
-            if(fwrite(arg,1,sizeof arg,stdout)!=sizeof arg)return 0;
-        }
-    }
-    return fputc(0xa7,stdout)!=EOF&&!fflush(stdout);
 }
 typedef struct {
     const char *tool,*bind,*builtin,*provider,*decisions,*typed;
@@ -956,31 +741,13 @@ static int native_image_plan(const char *tool,const char *out,const uint8_t *mac
     free(reply);free(wire);
     return ok;
 }
-static int join_image(Link *l,const char *seed_path,const char *lock_path,const char *out,
-                      const char *src_path,const uint8_t *src,size_t source_n,int object_argc,char **objects,int frame_only,const char *abi_tool,const char *query_plan_tool,const NativeBindingInput *native_bind,
-                      const char *sha_tool,const char *sha_dir) {
-    const int deferred=frame_only==2;
-    int result=1,target=CAO_IMAGE_LINUX_X64;
-    size_t len=0,slot=0,nlock=0,used=0;
-    uint8_t *image=deferred?NULL:read_image(l,seed_path,&len);
-    char *lock=NULL,*w[WORDS],hash[65];
-    uint8_t *fragment=NULL;
+static int join_image(Link *l,const char *out,int object_argc,char **objects,
+                      const char *abi_tool,const char *query_plan_tool,const NativeBindingInput *native_bind,
+                      const char *sha_tool,const char *sha_dir){
+    int result=1;
+    uint8_t *machine=NULL;
     StaticObject objs[PACKAGES]={{0}};
-    if(!deferred){
-        if(!image)goto done;
-        if(cao_machine_slot(image,len,&slot,&target)){err(l,"invalid or unsupported native executable seed");goto done;}
-        digest((const char*)image,len,hash);
-        if(!(lock=readfile(l,lock_path,&nlock)))goto done;
-        char *cursor=lock,*line0=line(&cursor);
-        l->line=1;
-        if(!line0||split(line0,w)!=4||strcmp(w[0],"CAO-IMAGE-LOCK")||strcmp(w[1],"1")||
-           strcmp(w[2],machine_target_name(target))||strcmp(w[3],hash)||*cursor) {
-            err(l,"native seed does not match its target and SHA-256 lock");goto done;
-        }
-    }
-    const int static_x64=target==CAO_IMAGE_LINUX_X64;
-    if(object_argc&&!static_x64){err(l,"static provider objects require a Linux x86-64 seed");goto done;}
-    if(!verify_objects(l,objs,object_argc,objects,frame_only,sha_tool,sha_dir))goto done;
+    if(!verify_objects(l,objs,object_argc,objects,sha_tool,sha_dir))goto done;
     unsigned reqs=0;
     const StaticObject *one=NULL;
     size_t reserve=0;
@@ -988,42 +755,29 @@ static int join_image(Link *l,const char *seed_path,const char *lock_path,const 
         const Package *a=&l->packages[i];
         if(!builtin_package(a)&&!objs[i].data){err(l,"external package requires a locked native provider object");goto done;}
         if(objs[i].data){
-            if(deferred){
-                if(one){err(l,"native image plan accepts at most one provider");goto done;}
-                one=objs+i;
-            }
+            if(one){err(l,"native image plan accepts at most one provider");goto done;}
+            one=objs+i;
             const size_t add=objs[i].object.size+15u;
             if(add>CAO_IMAGE_SLOT-reserve){err(l,"native provider objects exceed executable image slot");goto done;}
             reserve+=add;
         }
         ++reqs;
     }
-    uint8_t *p=deferred?NULL:image+slot;
-    if(frame_only){
-        fragment=malloc(CAO_IMAGE_SLOT);
-        if(!fragment){err(l,"could not allocate image fragment");goto done;}
-        if(!deferred)memcpy(fragment,p,CAO_IMAGE_SLOT);
-        p=fragment;
-    }
-    const unsigned pkg_meta=CAO_IMAGE_LOOKUP+(static_x64?CAO_IMAGE_PROVIDER:0u);
+    const unsigned pkg_meta=CAO_IMAGE_LOOKUP+CAO_IMAGE_PROVIDER;
     const size_t meta=(size_t)reqs*pkg_meta+(size_t)l->nb*CAO_IMAGE_BIND;
     if(meta+reserve>=CAO_IMAGE_SLOT-CAO_IMAGE_HEADER){err(l,"native providers and bindings exceed executable image slot");goto done;}
     const size_t budget=CAO_IMAGE_SLOT-CAO_IMAGE_HEADER-meta-reserve;
-    if(frame_only){
-        if(!static_x64){err(l,"Cao application frame requires a Linux x86-64 seed");goto done;}
-        uint8_t *machine=malloc(budget+2u);
-        if(!machine){err(l,"could not allocate application code buffer");goto done;}
-        size_t got=fread(machine,1,budget+2u,stdin);
-        int valid=!ferror(stdin)&&feof(stdin)&&got>13u&&got<=budget+1u&&machine[got-1]==0xa8;
-        if(valid){used=got-1u;memcpy(p+CAO_IMAGE_HEADER,machine,used);}
-        free(machine);
-        if(!valid){err(l,"invalid or oversized Cao application machine code");goto done;}
-    }else if(cao_machine_emit(src_path,src,source_n,l->nb,target,p+CAO_IMAGE_HEADER,budget,&used))goto done;
-    if(deferred){
+    machine=malloc(budget+2u);
+    if(!machine){err(l,"could not allocate application code buffer");goto done;}
+    size_t got=fread(machine,1,budget+2u,stdin);
+    if(ferror(stdin)||!feof(stdin)||got<=13u||got>budget+1u||machine[got-1]!=0xa8){
+        err(l,"invalid or oversized Cao application machine code");goto done;
+    }
+    {
         size_t rows_len=0;
         uint8_t *rows=native_binding_metadata(l,one,reqs,native_bind,&rows_len);
         if(!rows){err(l,"could not build ABI rows");goto done;}
-        if(!native_image_plan(query_plan_tool,out,p+CAO_IMAGE_HEADER,used,one,rows,rows_len)){
+        if(!native_image_plan(query_plan_tool,out,machine,got-1u,one,rows,rows_len)){
             free(rows);err(l,"could not create native image plan");goto done;
         }
         const int ok=!provider_frame(abi_tool,rows,rows_len-1u,NULL,0);
@@ -1031,114 +785,14 @@ static int join_image(Link *l,const char *seed_path,const char *lock_path,const 
         if(!ok){remove(out);err(l,"could not write ABI rows");goto done;}
         result=0;goto done;
     }
-    if(frame_only&&object_argc){
-        cao_layout_part parts[PACKAGES+1];
-        unsigned count=1;
-        size_t end=0;
-        parts[0]=(cao_layout_part){.size=(uint32_t)(CAO_IMAGE_HEADER+used),.align=1};
-        for(unsigned i=0;i<l->np;++i)if(objs[i].data)
-            parts[count++]=(cao_layout_part){.size=(uint32_t)objs[i].object.size,.align=16};
-        if(cao_provider_layout(parts,count,(uint32_t)(CAO_IMAGE_SLOT-meta),
-                               provider_frame,objects[LAYOUT_TOOL_ARG],&end)){
-            err(l,"invalid native provider image layout");goto done;
-        }
-        for(unsigned i=0,j=1;i<l->np;++i)if(objs[i].data){
-            StaticObject *o=objs+i;
-            o->offset=parts[j++].at;
-            memcpy(p+o->offset,o->object.text,o->object.size);
-        }
-        used=end-CAO_IMAGE_HEADER;
-    }else for(unsigned i=0;i<l->np;++i)if(objs[i].data){
-        StaticObject *o=objs+i;
-        const size_t offset=(CAO_IMAGE_HEADER+used+15u)&~(size_t)15;
-        o->offset=(uint32_t)offset;
-        memcpy(p+offset,o->object.text,o->object.size);
-        used=offset+o->object.size-CAO_IMAGE_HEADER;
-    }
-    cao_image_p32(p+16,(uint32_t)(CAO_IMAGE_HEADER+used+meta));
-    cao_image_p32(p+20,(uint32_t)used);
-    cao_image_p32(p+24,l->nb);
-    cao_image_p32(p+28,reqs);
-    uint8_t *m=p+CAO_IMAGE_HEADER+used;
-    memset(m,0,meta);
-    if(!frame_only)for(unsigned i=0;i<l->np;++i)if(l->packages[i].imported){
-        Package *a=&l->packages[i];
-        memcpy(m,a->name,strlen(a->name));memcpy(m+64,a->version,strlen(a->version));
-        if(objs[i].data){
-            const StaticObject *o=objs+i;
-            uint8_t *x=m+CAO_IMAGE_LOOKUP;
-            cao_image_p32(x,o->offset);
-            cao_image_p32(x+4,o->offset+(uint32_t)o->object.entry);
-            cao_image_p16(x+8,o->first);
-            cao_image_p16(x+10,o->last);
-        }
-        m+=pkg_meta;
-    }
-    if(!frame_only)for(unsigned i=0;i<l->nb;++i){
-        Binding *b=&l->bindings[i];Contract *c=b->method;Package *a=&l->packages[c->owner];
-        memcpy(m,a->name,strlen(a->name));
-        cao_image_p16(m+64,(uint16_t)c->service);cao_image_p16(m+66,(uint16_t)c->method);
-        cao_image_p16(m+68,(uint16_t)c->argc);cao_image_p16(m+70,(uint16_t)b->result_width);
-        cao_image_p16(m+72,(uint16_t)b->result_tag);
-        for(unsigned j=0;j<c->argc;++j){
-            cao_image_p16(m+74+j*4u,(uint16_t)b->widths[j]);cao_image_p16(m+76+j*4u,(uint16_t)b->tags[j]);
-        }
-        m+=CAO_IMAGE_BIND;
-    }
-    if(frame_only){
-        const size_t prefix=slot+16,replace=CAO_IMAGE_HEADER+used+meta-16;
-        if(prefix>len||replace>len-prefix||len>0xffffffu){
-            err(l,"seed or image fragment exceeds frame bounds");goto done;
-        }
-        const size_t suffix=len-prefix-replace;
-        const size_t fields[]={prefix,replace,suffix};
-        unsigned char h[10];
-        for(unsigned i=0;i<3;i++)for(unsigned j=0;j<3;j++)h[i*3+j]=(uint8_t)(fields[i]>>(8*j));
-        h[9]=0xa6;
-        FILE *f=fopen(out,"wbx");
-        if(!f){err(l,"cannot create new image frame");result=2;goto done;}
-        int ok=fwrite(h,1,sizeof h,f)==sizeof h&&
-            fwrite(image,1,prefix+replace,f)==prefix+replace&&
-            fwrite(p+16,1,replace,f)==replace&&
-            fwrite(image+prefix+replace,1,suffix,f)==suffix&&fputc(0xa7,f)!=EOF;
-        if(fclose(f))ok=0;
-        if(!ok||!abi_records(l,objs,0)){remove(out);err(l,"cannot write image or ABI tables frame");result=2;goto done;}
-        result=0;goto done;
-    }
-#ifdef _WIN32
-    int fd=_open(out,_O_CREAT|_O_EXCL|_O_WRONLY|_O_BINARY,_S_IREAD|_S_IWRITE);
-    FILE *f=fd<0?NULL:_fdopen(fd,"wb");
-#else
-    int fd=open(out,O_CREAT|O_EXCL|O_WRONLY,0644);
-    FILE *f=fd<0?NULL:fdopen(fd,"wb");
-#endif
-    l->file=out;l->line=0;
-    if(!f){
-#ifdef _WIN32
-        if(fd>=0)_close(fd);
-#else
-        if(fd>=0)close(fd);
-#endif
-        if(fd>=0)remove(out);
-        err(l,"cannot create executable output; existing files are not replaced");result=2;goto done;
-    }
-    int fail=fwrite(image,1,len,f)!=len||fflush(f);
-#ifndef _WIN32
-    if(!fail&&fchmod(fd,0755))fail=1;
-#endif
-    if(fclose(f))fail=1;
-    if(fail){remove(out);err(l,"could not write or mark the native executable");result=2;goto done;}
-    result=0;
 done:
     for(unsigned i=0;i<PACKAGES;++i){cao_object_free(&objs[i].object);free(objs[i].data);}
-    free(fragment);free(lock);free(image);return result;
+    free(machine);return result;
 }
 int cao_driver(int argc,char **argv) {
 #ifdef _WIN32
     if(_setmode(_fileno(stdout),_O_BINARY)==-1)return 2;
 #endif
-    if(argc>=3&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"link"))
-        return cao_link_build(argc-1,argv+1);
     if(argc==4&&!strcmp(argv[1],"object-lock")){
         Link *l=calloc(1,sizeof *l);
         if(!l)return 2;
@@ -1156,11 +810,19 @@ int cao_driver(int argc,char **argv) {
     if(argc==2&&!strcmp(argv[1],"--version"))
         return puts("cao 2.5.1 (unified Cao16 compiler / native ABI 1)")<0||fflush(stdout)?2:0;
     int pin=argc==3&&!strcmp(argv[1],"lock");
-    int img_plan=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"image-plan");
-    const int wants_query_plan=img_plan||(argc>=7&&!strcmp(argv[1],"build")&&
-        (!strcmp(argv[2],"binding-query")||!strcmp(argv[2],"import-query")||!strcmp(argv[2],"binding-type-query")));
+#ifdef CAO_LOCK_TOOLS_ONLY
+    const int img_plan=0;
+#else
+    const int img_plan=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"image-plan");
+#endif
+    if(!pin&&!img_plan){
+        int help=argc==2&&!strcmp(argv[1],"--help");
+        fputs("usage: cao sha256 FILE | cao verify-dist SHA256SUMS | cao lock ABI | cao bind-header SOURCE\n"
+              "Use the native scheduler for bound builds.\n",help?stdout:stderr);
+        return help?0:2;
+    }
     const char *query_plan_tool=NULL,*abi_tool=NULL,*metadata_tool=NULL,*sha_tool=NULL,*sha_dir=NULL,*type_validator=NULL;
-    if(wants_query_plan){
+    if(img_plan){
         if(argc<9||strcmp(argv[argc-2],"--native-query-plan")||argv[argc-1][0]!='/')
             return 2;
         query_plan_tool=argv[argc-1];argc-=2;
@@ -1188,41 +850,19 @@ int cao_driver(int argc,char **argv) {
         }
         sha_tool=argv[argc-2];sha_dir=argv[argc-1];argc-=3;
     }
-    int img_frame=img_plan||(argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"image-frame"));
-    int sites_plan=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"binding-count-plan");
-    int sites=sites_plan||(argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"binding-count"));
-    int query=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"binding-query");
-    int type_query=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"binding-type-query");
-    int import_query=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"import-query");
-    int img=import_query||type_query||query||sites||img_frame||(argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"image"));
-    int emit=argc>=4&&!strcmp(argv[1],"emit-c");
-    int src_index=img?6:3;
+    const int src_index=6;
     int obj_at=argc;
-    if(img)for(int i=src_index+1;i<argc;++i)
-        if(!strcmp(argv[i],"--objects")||!strcmp(argv[i],"--framed-objects")){obj_at=i;break;}
-    const int obj_n=obj_at==argc?0:argc-obj_at-1;
-    const int stride=img_frame?FRAMED_OBJECT_ARGS:2;
-    const int obj_flag_ok=obj_at==argc||(!sites&&!query&&!type_query&&!import_query&&
-        !strcmp(argv[obj_at],img_frame?"--framed-objects":"--objects"));
+    if(img_plan)for(int i=src_index+1;i<argc;++i)
+        if(!strcmp(argv[i],"--framed-objects")){obj_at=i;break;}
+    int obj_n=obj_at==argc?0:argc-obj_at-1;
     int extra=obj_at-src_index-1;
+    if(img_plan&&(extra<3||!(extra&1)||extra/2>PACKAGES||
+       (obj_at!=argc&&(!obj_n||obj_n%FRAMED_OBJECT_ARGS||obj_n>FRAMED_OBJECT_ARGS*PACKAGES))))return 2;
+    if(img_plan)for(int i=obj_at+1;i<argc;i+=FRAMED_OBJECT_ARGS){
+        if(argv[i+COMPOSE_TOOL_ARG][0]!='/'||argv[i+ENTRY_TOOL_ARG][0]!='/'||
+           argv[i+RELOC_TOOL_ARG][0]!='/'||argv[i+OWNER_TOOL_ARG][0]!='/')return 2;
+    }
     int first=pin?2:src_index+2;
-    if(!pin&&((!img&&!emit)||(obj_at!=argc&&(!obj_flag_ok||!obj_n||obj_n%stride||obj_n>PACKAGES*stride||!extra))||(extra&&(extra<3||!(extra&1)||extra/2>PACKAGES)))){
-        int help=argc==2&&!strcmp(argv[1],"--help");
-        fputs("usage:\n"
-              "  cao build image SEED SEED_LOCK OUTPUT SOURCE.cao [BINDINGS ABI LOCK ...] [--objects OBJECT LOCK ...]\n"
-              "  cao build link ZIG REPO TARGET NEW_DIR SOURCE.cao [BINDINGS PROVIDER_PREFIX ...]\n"
-              "  cao emit-c OUTPUT SOURCE.cao [BINDINGS ABI LOCK ...]\n"
-              "  cao lock ABI | cao image-lock SEED | cao bind-header SOURCE.cao\n"
-              "  cao source-lock SOURCE | cao object-lock ABI OBJECT | cao --version\n"
-              "  cao sha256 FILE | cao verify-dist SHA256SUMS\n",help?stdout:stderr);
-        return help?0:2;
-    }
-    if(img_plan)for(int i=obj_at+1;i<argc;i+=stride){
-        if(argv[i+COMPOSE_TOOL_ARG][0]!='/'||argv[i+ENTRY_TOOL_ARG][0]!='/'||argv[i+RELOC_TOOL_ARG][0]!='/'||argv[i+OWNER_TOOL_ARG][0]!='/'){
-            fputs("cao: native provider composition, relocation, entry and owner selection require absolute tool paths\n",stderr);
-            return 2;
-        }
-    }
     Link *l=calloc(1,sizeof *l);
     if(!l)return 2;
     char *input=NULL,*bind=NULL;
@@ -1234,7 +874,7 @@ int cao_driver(int argc,char **argv) {
     for(int i=first;i<lim;i+=2){
         char hash[65];
         Package *p=&l->packages[l->np];
-        if(img_plan||sites_plan||query||type_query||import_query){
+        if(img_plan){
             uint8_t *wire=read_binary(l,argv[i],&n,CAO_ABI_WIRE_HEADER+CAO_ABI_RAW_MAX+CAO_LEX_WIRE_MAX+CAO_ABI_SIG_MAX);
             p->abi=(char *)wire;
             if(!wire||n<CAO_ABI_WIRE_HEADER||memcmp(wire,CAO_ABI_WIRE_MAGIC,4)){
@@ -1275,91 +915,42 @@ int cao_driver(int argc,char **argv) {
         if(!valid)goto done;
     }
     if(!(input=readfile_n(l,argv[src_index],&n,4u*1024u*1024u)))goto done;
-    if(type_query||img_plan){
-        l->type_requests=malloc(CAO_LEX_WIRE_MAX);
-        if(!l->type_requests)goto done;
-        memcpy(l->type_requests,"CTQ1",4);
-        l->type_request_size=6;
-    }
-    if(extra){
-        char source_hash[65];
-        if(img_plan){
-            if(!native_snapshot_digest((const uint8_t *)input,n,source_hash,sha_tool,sha_dir)){
-                err(l,"native source snapshot digest failed");goto done;
-            }
-        }else digest(input,n,source_hash);
-        size_t bind_size=0;
-        if(img_plan||sites_plan||type_query||query){
-            size_t decision_n=0;
-            decisions=read_binary(l,argv[3],&decision_n,2u*(PACKAGES+BINDINGS)+9u);
-            if(!decisions||decision_n<11||memcmp(decisions,"CBR1",4)||decisions[decision_n-1]!=0xa8){
-                err(l,"invalid Cao namespace decisions");goto done;
-            }
-            import_count=cao_image_u16(decisions+4);
-            choice_count=cao_image_u16(decisions+6);
-            if(!import_count||import_count>PACKAGES||choice_count>BINDINGS||
-               decision_n!=9u+2u*(import_count+choice_count)||(query?choice_count!=0:choice_count==0)){
-                err(l,"invalid Cao namespace decision counts");goto done;
-            }
-            imports=decisions+8;
-            choices=choice_count?imports+2u*import_count:NULL;
-        }
-        if(img_plan||sites_plan){
-            types=read_binary(l,argv[4],&type_n,(8u+5u*32u)*BINDINGS+1u);
-            if(!types||type_n<9||types[type_n-1u]!=0xa8){
-                err(l,"invalid Cao call type receipts");goto done;
-            }
-            --type_n;
-        }
-        const int lexed=img_plan||sites_plan||type_query||query||import_query;
-        if(lexed){
-            bind=(char *)read_binary(l,argv[src_index+1],&bind_size,3u*INPUT+3u);
-            if(!bind||bind_size<2u){err(l,"missing Cao binding lexer output");goto done;}
-        }else if(!(bind=readfile(l,argv[src_index+1],&bind_size)))goto done;
-        if(!bindings(l,bind,lexed?bind_size:0,source_hash,query,choices,choice_count,
-                     type_query,types,type_n,import_query,imports,import_count))goto done;
-    }else if(query||img_plan||sites_plan||type_query||import_query){err(l,"binding records required");goto done;}
-    if(img_plan&&!native_verify_bound_types(l,query_plan_tool,type_validator,types,type_n+1u)){
+    l->type_requests=malloc(CAO_LEX_WIRE_MAX);
+    if(!l->type_requests)goto done;
+    memcpy(l->type_requests,"CTQ1",4);
+    l->type_request_size=6;
+    char source_hash[65];
+    if(!native_snapshot_digest((const uint8_t *)input,n,source_hash,sha_tool,sha_dir))goto done;
+    size_t decision_n=0;
+    decisions=read_binary(l,argv[3],&decision_n,2u*(PACKAGES+BINDINGS)+9u);
+    if(!decisions||decision_n<11||memcmp(decisions,"CBR1",4)||decisions[decision_n-1]!=0xa8)
+        goto done;
+    import_count=cao_image_u16(decisions+4);
+    choice_count=cao_image_u16(decisions+6);
+    if(!import_count||import_count>PACKAGES||!choice_count||choice_count>BINDINGS||
+       decision_n!=9u+2u*(import_count+choice_count))goto done;
+    imports=decisions+8;
+    choices=imports+2u*import_count;
+    types=read_binary(l,argv[4],&type_n,(8u+5u*32u)*BINDINGS+1u);
+    if(!types||type_n<9||types[type_n-1u]!=0xa8)goto done;
+    --type_n;
+    size_t bind_size=0;
+    bind=(char *)read_binary(l,argv[src_index+1],&bind_size,3u*INPUT+3u);
+    if(!bind||bind_size<2u)goto done;
+    if(!bindings(l,bind,bind_size,source_hash,choices,choice_count,types,type_n,imports,import_count))
+        goto done;
+    if(!native_verify_bound_types(l,query_plan_tool,type_validator,types,type_n+1u)){
         err(l,"native final binding type receipt does not match locked declarations");goto done;
     }
-    if(query||import_query){
-        rc=native_query_rows(l,query_plan_tool,import_query)?0:1;
-        goto done;
-    }
-    if(type_query){
-        if(!l->nb)goto done;
-        cao_image_p16(l->type_requests+4,(uint16_t)l->nb);
-        l->type_requests[l->type_request_size]=0xa7;
-        rc=provider_frame(query_plan_tool,l->type_requests,l->type_request_size+1u,NULL,0)?1:0;
-        goto done;
-    }
-    if(sites){
-        uint8_t count[3]={(uint8_t)l->nb,(uint8_t)(l->nb>>8),0xa3};
-        rc=fwrite(count,1,sizeof count,stdout)!=sizeof count||fflush(stdout);
-        goto done;
-    }
-    if(img){
-        const NativeBindingInput metadata={metadata_tool,
-            img_plan?argv[src_index+1]:NULL,img_plan?argv[src_index+2]:NULL,
-            img_plan&&extra>=5?argv[src_index+4]:NULL,argv[3],argv[4]};
-        rc=join_image(l,argv[3],argv[4],argv[5],argv[src_index],(const uint8_t*)input,n,
-                      obj_n,obj_n?argv+obj_at+1:NULL,img_plan?2:img_frame,
-                      abi_tool,query_plan_tool,&metadata,sha_tool,sha_dir);
-        goto done;
-    }
-    if(!preamble(l))goto done;
-    if(cao_source_codegen(argv[src_index],(const unsigned char *)input,n,l->nb,write_slice,l))goto done;
-    if(!write_c(l,"    result = 0;\n    goto done;\ndone:\n    cao_tape_close(&tape);\n    cao_native_close(runtime);\n    return result;\n}\n"))goto done;
-    FILE *dest=fopen(argv[2],"wbx");
-    if(!dest){fputs("cao: cannot create new C output\n",stderr);rc=2;goto done;}
-    rc=fwrite(l->code,1,l->size,dest)!=l->size;
-    if(fclose(dest))rc=1;
-    if(rc){fputs("cao: cannot write output\n",stderr);rc=2;}
+    const NativeBindingInput metadata={metadata_tool,argv[src_index+1],argv[src_index+2],
+        extra>=5?argv[src_index+4]:NULL,argv[3],argv[4]};
+    rc=join_image(l,argv[5],obj_n,obj_n?argv+obj_at+1:NULL,
+                  abi_tool,query_plan_tool,&metadata,sha_tool,sha_dir);
 
 done:
     free(input);free(bind);free(decisions);free(types);
     for(unsigned i=0;i<PACKAGES;++i)free(l->packages[i].abi);
-    free(l->type_requests);free(l->code);free(l);return rc;
+    free(l->type_requests);free(l);return rc;
 }
 
 int main(int argc,char **argv){return cao_driver(argc,argv);}
