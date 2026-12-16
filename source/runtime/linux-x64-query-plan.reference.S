@@ -8,21 +8,45 @@
 .equ NC,0x100104
 .equ CP,0x100108
 .equ INPUT_ONLY,0x102100
+.equ EXTERNAL_IN,0x2100000
 .equ PACK_IN,0x2300000
 .equ PACK_MAX,0x120000
 .equ PACK_FLAGS,0x102120
+.equ EXTERNAL_PATH,0x102128
 .equ PACK_SLOT,0x102140
 .equ PACK_SERVICE,0x102144
 _start:
     cld
     xor ebp,ebp
     mov r12,rsp
+    cmp qword ptr [rsp],7
+    jne .not_z
+    mov rax,[rsp+16]
+    cmp word ptr [rax],0x7a
+    jne fail
+    mov ebp,8
+    jmp .startup
+.not_z:
     cmp qword ptr [rsp],5
-    jne .normal
+    jne .other
     mov rax,[rsp+16]
     cmp word ptr [rax],0x62
-    jne fail
+    jne .file_external
     mov ebp,5
+    jmp .startup
+.other:
+    cmp qword ptr [rsp],3
+    jne .normal
+    mov rax,[rsp+16]
+.file_external:
+    cmp qword ptr [rsp],3
+    jne fail
+    cmp word ptr [rax],0x79
+    jne fail
+    mov rax,[rsp+24]
+    cmp byte ptr [rax],47
+    jne fail
+    mov ebp,7
     jmp .startup
 .normal:
     cmp qword ptr [rsp],1
@@ -32,8 +56,8 @@ _start:
     mov rax,[rsp+16]
     cmp word ptr [rax],0x71
     je .qq
-    cmp word ptr [rax],0x70
-    je .pack_arg
+    cmp word ptr [rax],0x78
+    je .external_arg
     cmp word ptr [rax],0x77
     je .wire_arg
     cmp word ptr [rax],0x74
@@ -42,8 +66,8 @@ _start:
 .qq:
     inc ebp
     jmp .startup
-.pack_arg:
-    mov ebp,3
+.external_arg:
+    mov ebp,6
     jmp .startup
 .wire_arg:
     mov ebp,4
@@ -60,8 +84,17 @@ _start:
     jae fail
     mov r15,rax
     mov [r15+INPUT_ONLY],ebp
+    cmp ebp,7
+    jne .select
+    mov rax,[r12+24]
+    mov [r15+EXTERNAL_PATH],rax
+.select:
+    cmp ebp,8
+    je external_files
     cmp ebp,5
     je builtin_files
+    cmp ebp,6
+    jae external_frames
     xor edi,edi
     mov rsi,r15
     mov edx,CAP+1
@@ -390,6 +423,146 @@ read_named:
     jne fail
     pop rax
     ret
+# z CPC1_ROWS CBR1_ROWS MACHINE TYPED RECOMPUTED_TYPED
+# independently named snapshots, exact compiler type receipt equality.
+external_files:
+    mov rdi,[r12+48]
+    lea rsi,[r15+0x200000]
+    mov edx,86018
+    call read_named
+    cmp eax,9
+    jb fail
+    cmp byte ptr [r15+0x200000+rax-1],0xa8
+    jne fail
+    mov r13,rax
+    mov rdi,[r12+56]
+    lea rsi,[r15+0x220000]
+    mov edx,86018
+    call read_named
+    cmp rax,r13
+    jne fail
+    mov ecx,eax
+    lea rsi,[r15+0x200000]
+    lea rdi,[r15+0x220000]
+    repe cmpsb
+    jne fail
+    mov rdi,[r12+16+8]   # CPR1
+    lea rsi,[r15+EXTERNAL_IN]
+    mov edx,1048558
+    call read_named
+    cmp eax,14
+    jb fail
+    cmp dword ptr [r15+EXTERNAL_IN],0x31525043
+    jne fail
+    mov edx,[r15+EXTERNAL_IN+4]
+    add rdx,13
+    cmp rax,rdx
+    jne fail
+    mov r13,rax
+    mov rdi,[r12+32]     # CBR1
+    lea rsi,[r15+EXTERNAL_IN+r13]
+    mov edx,80002
+    call read_named
+    cmp eax,10
+    jb fail
+    lea rsi,[r15+EXTERNAL_IN+r13]
+    movzx ecx,word ptr [rsi+4]
+    imul ecx,102
+    movzx edx,word ptr [rsi+6]
+    imul edx,140
+    lea rdx,[rcx+rdx+10]
+    cmp rax,rdx
+    jne fail
+    add r13,rax
+    mov rdi,[r12+40]
+    lea rsi,[r15+EXTERNAL_IN+r13]
+    mov edx,PACK_MAX+1
+    sub edx,r13d
+    jbe fail
+    call read_named
+    add rax,r13
+    jmp external_loaded
+# Take intact CPR1, CBR1 and app code, in that order. All sizes are
+# derived here, and common image planning checks the aggregate budget.
+external_frames:
+    xor edi,edi
+    lea rsi,[r15+EXTERNAL_IN]
+    mov edx,PACK_MAX+1
+    call read_bounded
+external_loaded:
+    cmp rax,37
+    jb fail
+    cmp rax,PACK_MAX
+    ja fail
+    lea rbx,[r15+EXTERNAL_IN]
+    lea r14,[rbx+rax]
+    cmp dword ptr [rbx],0x31525043     # CPR1
+    jne fail
+    mov r9d,[rbx+4]
+    test r9d,r9d
+    jz fail
+    cmp r9d,1048544
+    ja fail
+    mov r10d,[rbx+8]
+    cmp r10d,r9d
+    jae fail
+    lea rsi,[rbx+r9+13]
+    lea rcx,[rsi+10]
+    cmp rcx,r14
+    ja fail
+    cmp byte ptr [rsi-1],0xa8
+    jne fail
+    cmp dword ptr [rsi],0x31524243     # CBR1
+    jne fail
+    movzx eax,word ptr [rsi+4]
+    dec eax
+    cmp eax,31
+    ja fail
+    movzx ecx,word ptr [rsi+6]
+    dec ecx
+    cmp ecx,511
+    ja fail
+    inc eax
+    inc ecx
+    imul eax,eax,102
+    imul ecx,ecx,140
+    lea r11d,[rax+rcx+10]
+    lea rdx,[rsi+r11]
+    cmp rdx,r14
+    jae fail
+    cmp word ptr [rdx-2],0xa8a7
+    jne fail
+    mov r8,r14
+    sub r8,rdx
+    dec r8
+    cmp r8,13
+    jb fail
+    cmp byte ptr [r14-1],0xa8
+    jne fail
+    lea rdi,[r15+PACK_IN]
+    mov eax,0x31464943             # construct internal CIF1 only in Cao
+    stosd
+    mov eax,r11d
+    stosd
+    mov eax,r8d
+    stosd
+    mov eax,r9d
+    stosd
+    mov eax,r10d
+    stosd
+    mov ecx,r11d
+    rep movsb
+    mov ecx,r8d
+    rep movsb
+    lea rsi,[rbx+12]
+    mov ecx,r9d
+    rep movsb
+    mov al,0xa7
+    stosb
+    lea rax,[r15+PACK_IN]
+    sub rdi,rax
+    mov rax,rdi
+    jmp pack_image
 pack_image:
     cmp rax,21
     jb fail
@@ -643,8 +816,13 @@ image:
     lea rsi,[r15+OUT]
     mov rdx,rdi
     sub rdx,rsi
+    cmp dword ptr [r15+INPUT_ONLY],7
+    je external_write
+    cmp dword ptr [r15+INPUT_ONLY],8
+    je .unsealed_emit
     cmp dword ptr [r15+INPUT_ONLY],5
     jne emit
+.unsealed_emit:
     dec rdx                        # finalizer reads the unsealed image plan
     jmp emit
 .packed_wire:
@@ -656,6 +834,33 @@ emit:
     call write_all
     xor edi,edi
     jmp exit_now
+# The destination is a private scratch plan, never a final executable.
+# Do not replace a colliding plan or acknowledge a partial write.
+external_write:
+    dec rdx
+    push rsi
+    push rdx
+    mov rdi,[r15+EXTERNAL_PATH]
+    mov esi,0xa00c1               # O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC
+    mov edx,384                   # 0600
+    mov eax,2
+    syscall
+    test rax,rax
+    js fail
+    mov edi,eax
+    pop rdx
+    pop rsi
+    push rdi
+    call write_all
+    pop rdi
+    mov eax,3
+    syscall
+    test rax,rax
+    jne fail
+    lea rsi,[rip+plan_ack]
+    mov edx,1
+    jmp emit
+plan_ack: .byte 0xa8
 highest: .byte 0,36,0,4,1,1,1,1,3,7,7,5
 fail:
     mov edi,1

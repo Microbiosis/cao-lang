@@ -1,0 +1,28 @@
+CPF2 consumes the exact raw ABI bytes that passed the C bridge's
+native SHA and ABI/object lock checks; the bridge no longer serializes
+an inferred provider entry name. The Cao-built dispatcher reads the
+header's fifth field, validates identifier form and resolves it against
+the original ELF and sealed symbols. Old CPF1 is refused. The C bridge
+still handles the owner selection, snapshot handoff and final image
+coordination; complete self-hosting is not established.
+
+Fixed bootstrap SHA-256 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990
+rebuilt the modified emitter with empty PATH. Its output matches
+the relocation-free review reference:
+cao-provider-entry 3950b957559180bff88256ee32272a409a62202822e8e42e18ddac70dec90d42
+Development C bridge (not a Cao-built artifact):
+cao-bound-frame 49085f30b082b87b636ca5ec6092829c6adf8d29e127e30c79a055e6fdc72bb6
+
+Private dispatcher tests accepted both short and 260,000-byte prefix
+comments without changing the receipt, and rejected 10 invalid/obsolete
+frames with no partial receipt. This is a dispatcher property, not a
+claim that upstream public ABI ingestion admits such comments.
+
+Empty-PATH SDK rebuild produced 77 outputs. Matched and installed 53
+byte-identical rebuilt tools, then repeated public tests on that copy.
+Baseline Ember executable retained SHA-256
+3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175,
+output 44 06 ff ff; text-to-fresh ELF Spark output 8e 06 ff ff.
+Renaming the ABI and ELF entry together with fresh locks gave the same
+Ember output binary. Pointing the refreshed ABI and both locks at an
+absent ELF entry failed without producing an executable.

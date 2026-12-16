@@ -1,18 +1,20 @@
 # 草语言编译器源码和自举
 
-compiler.cao 是用 Cao16 编写的纯草语言编译内核。发布的 cao 是包含原生库绑定和直接机器码后端的统一驱动。两者要分开验证：
+`compiler.cao` 是草语言编译器的主源码，包含前端、中端和原生机器码后端。只重编这一个文件不能证明带库工具链已自举。Linux x86-64 的 SDK 重建器还会从源码生成原生种子、锁和 ABI 工具、提供者封装器、统一调度和镜像工具。
 
-1. 统一驱动在空 PATH 下将 compiler.cao 编成可运行的 x86-64 原生编译器，不调用 Zig 或链接器。
-2. 用该产物重编 compiler.cao，得到 G1；G1 再编 G2，G2 再编 G3。
-3. G1–G3 是纯草语言内核，不包含宿主侧锁解析、原生库绑定和静态链接驱动。发行的完整驱动和运行时种子重建仍需 C/Zig。
+仓库根目录下，使用空 PATH 和固定的首代编译器：
 
-Linux x86-64：
+```sh
+ROOT="$PWD"
+PATH=/nonexistent "$ROOT/bootstrap/linux-x64/cao" \
+  "$ROOT/source/runtime/linux-x64-sdk-rebuild.cao" "$ROOT/make-sdk-rebuild"
+PATH=/nonexistent "$ROOT/make-sdk-rebuild" > "$ROOT/sdk-rebuild-g0"
+chmod +x "$ROOT/sdk-rebuild-g0"
+PATH=/nonexistent "$ROOT/sdk-rebuild-g0" \
+  "$ROOT/bootstrap/linux-x64/cao" "$ROOT" "$ROOT/g1"
+PATH=/nonexistent "$ROOT/g1/cao-sdk-rebuild" "$ROOT/g1/cao" "$ROOT" "$ROOT/g2"
+```
 
-    ./bootstrap/linux-x64/cao linux-x64 source/compiler.cao ./cao-core
-    ./cao-core --bootstrap x64 source/compiler.cao ./cao-g1
-    ./cao-g1 source/compiler.cao ./cao-g2
-    ./cao-g2 source/compiler.cao ./cao-g3
-    cmp ./cao-g1 ./cao-g2
-    cmp ./cao-g2 ./cao-g3
+输出目录必须不存在。第二轮验收时，要在独立安装目录换入第一轮生成的原生工具，移除固定首代、历史 C 完整性工具以及旧 C 构建入口。对照两代同名文件，再安装第二代产物，并用它从源码和新第三方提供者重建、实跑应用。锁准备见[原生驱动说明](../native-toolchain/driver/README.md)。
 
-bootstrap/ 下的四平台纯草语言二进制只供维护者明确调用和复核。统一驱动不会调用它们，也不包含旧四字符引导源码。
+这条复现路径以 Linux x86-64 为目标。能交叉生成其他目标机器码，并不等于那些宿主已完成同样的 SDK 自举。

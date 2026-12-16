@@ -37,7 +37,7 @@ _start:
     mov ebp,[rsp]
     cmp ebp,6
     jb fail
-    cmp ebp,8
+    cmp ebp,7
     ja fail
 .argc:
     lea rbx,[rsp+8]
@@ -56,7 +56,7 @@ _start:
     mov [r15+NARGS],ebp
     mov rax,[rbx+8]
     cmp word ptr [rax],0x6e
-    je .meta_mode
+    je .builtin_meta
     cmp word ptr [rax],0x6d
     je .meta_mode
     cmp ebp,7
@@ -69,39 +69,21 @@ _start:
     jne fail
     mov byte ptr [r15+MODE],2
     jmp .import_mode
+.builtin_meta:
+    cmp ebp,7
+    jne fail
+    mov rsi,[rbx+48]
+    cmp dword ptr [rsi],0x30303030
+    jne fail
+    cmp byte ptr [rsi+4],0
+    jne fail
+    dec dword ptr [r15+NARGS]
+    jmp .raw_meta
 .meta_mode:
     cmp ebp,7
-    jb fail
-    dec dword ptr [r15+NARGS]
-    mov byte ptr [r15+MODE],3
-    mov rsi,[rbx+48]
-    xor edx,edx
-    mov ecx,4
-.service_digit:
-    movzx eax,byte ptr [rsi]
-    inc rsi
-    sub eax,'0'
-    cmp eax,9
-    jbe .service_add
-    sub eax,'a'-'0'-10
-    cmp eax,15
-    ja fail
-.service_add:
-    shl edx,4
-    or edx,eax
-    loop .service_digit
-    cmp byte ptr [rsi],0
     jne fail
-    cmp ebp,8
-    je .external_service
-    test edx,edx
-    jnz fail
-    jmp .service_set
-.external_service:
-    cmp edx,11
-    jbe fail
-.service_set:
-    mov [r15+PROVIDER],dx
+.raw_meta:
+    mov byte ptr [r15+MODE],3
     lea rax,[rip+raw_arg]
     jmp .plan_init
 .method_mode:
@@ -266,10 +248,6 @@ _start:
     je .check_names
     mov rbx,[r15+ARGV]
     mov rdi,[rbx+48]
-    cmp byte ptr [r15+MODE],3
-    jne .provider_abi
-    mov rdi,[rbx+56]
-.provider_abi:
     call abi_rows
 .check_names:
     cmp byte ptr [r15+MODE],0
@@ -371,6 +349,56 @@ _start:
 // Map ABI package order to compact slots; emit package and call records
 // only after reading both sealed decisions and checked type receipts.
 .metadata:
+    cmp dword ptr [r15+NP],1
+    je .metadata_records
+    cmp dword ptr [r15+NP],2
+    jne fail
+    test dword ptr [r15+MASK],2
+    jz fail
+    lea rdi,[r15+PKG+100]
+    cmp byte ptr [rdi+1],7
+    jne .provider_unified
+    lea rsi,[rip+lab_name]
+    add rdi,3
+    mov ecx,7
+    repe cmpsb
+    je fail
+    jmp .provider_contracts
+.provider_unified:
+    cmp byte ptr [rdi+1],11
+    jne .provider_contracts
+    lea rsi,[rip+unified_name]
+    add rdi,3
+    mov ecx,11
+    repe cmpsb
+    je fail
+.provider_contracts:
+    # Scan all provider declarations, including methods never called.
+    mov ecx,[r15+NC]
+    lea rsi,[r15+CONTRACTS]
+    xor edx,edx
+    xor r8d,r8d
+.next_contract:
+    cmp byte ptr [r15+OWNERS+rdx],1
+    jne .advance_contract
+    movzx eax,word ptr [rsi]
+    cmp eax,11
+    jbe fail
+    test r8d,r8d
+    jz .save_service
+    cmp eax,r8d
+    jne fail
+.save_service:
+    mov r8d,eax
+.advance_contract:
+    add rsi,38
+    inc edx
+    dec ecx
+    jnz .next_contract
+    test r8d,r8d
+    jz fail
+    mov [r15+PROVIDER],r8w
+.metadata_records:
     mov rbx,[r15+ARGV]
     mov rdi,[rbx+40]
     lea rsi,[r15+TYPED]
@@ -857,3 +885,6 @@ raw_arg: .asciz "-"
 memname: .asciz "cao-query-source"
 message: .ascii "cao-query-source: invalid namespace input\n"
 message_end:
+
+lab_name: .ascii "cao-lab"
+unified_name: .ascii "cao-unified"

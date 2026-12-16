@@ -13,6 +13,8 @@
 .equ LOCKPATH,104
 .equ IDPATH,112
 .equ IDMODE,120
+.equ WRITELOCK,124
+.equ DIGESTPATH,128
 .equ STAT,256
 .equ HEAD,512
 .equ TAIL,520
@@ -30,6 +32,8 @@ _start:
     cmp qword ptr [r12],3
     je .args
     cmp qword ptr [r12],5
+    je .args
+    cmp qword ptr [r12],6
     jne usage
 .args:
     xor edi,edi
@@ -47,10 +51,30 @@ _start:
     cmp byte ptr [rax],0
     je usage
     mov [r15+ROOT],rax
-    cmp qword ptr [r12],5
-    jne .normal
+    cmp qword ptr [r12],3
+    je .normal
     mov rax,[r12+40]
     mov [r15+IDPATH],rax
+    mov rax,[r12+32]
+    lea rsi,[rip+emit_option]
+    mov rdi,rax
+    cmp qword ptr [r12],6
+    jne .emit_scan
+    lea rsi,[rip+emit_object_option]
+    mov rdx,[r12+48]
+    mov [r15+DIGESTPATH],rdx
+.emit_scan:
+    lodsb
+    cmp al,[rdi]
+    jne .verify_arg
+    inc rdi
+    test al,al
+    jnz .emit_scan
+    mov byte ptr [r15+WRITELOCK],1
+    jmp .normal
+.verify_arg:
+    cmp qword ptr [r12],5
+    jne usage
     mov rax,[r12+32]
     mov [r15+LOCKPATH],rax
 .normal:
@@ -164,6 +188,8 @@ _start:
     lea rdi,[r15+HASH_RESULT]
     mov ecx,33
     rep movsb
+    cmp byte ptr [r15+WRITELOCK],1
+    je write_lock
     cmp qword ptr [r15+LOCKPATH],0
     je .verified
     call check_lock
@@ -177,10 +203,10 @@ _start:
 
 // The textual lock is an exact record, not a C string or a shell
 // fragment. IDs are the binary lexical package/version receipt.
-check_lock:
+read_identity:
     mov rdi,[r15+IDPATH]
     cmp word ptr [rdi],0x002d
-    je .read_lock
+    je .identity_done
     call open_regular
     lea rsi,[r15+IDENTITY]
     mov edx,129
@@ -190,10 +216,13 @@ check_lock:
     cmp rax,128
     jne fail
     mov byte ptr [r15+IDMODE],2
-    jmp .read_lock
+    ret
 .id_abi:
     mov byte ptr [r15+IDMODE],1
-.read_lock:
+.identity_done:
+    ret
+check_lock:
+    call read_identity
     mov rdi,[r15+LOCKPATH]
     call open_regular
     mov r12,[r15+STAT+48]
@@ -341,6 +370,95 @@ check_lock:
     cmp byte ptr [r15+TAIL],0xa8
     jne fail
     ret
+// Serialize canonical metadata from the exact input digest and a fixed
+// identity receipt. The ABI envelope emits the 96-byte package/version
+// receipt. Appending its binary ABI digest selects static-object locking.
+write_lock:
+    call read_identity
+    cmp qword ptr [r15+DIGESTPATH],0
+    je .write_identity_ready
+    cmp byte ptr [r15+IDMODE],1
+    jne fail
+    mov rdi,[r15+DIGESTPATH]
+    call open_regular
+    lea rsi,[r15+IDENTITY+96]
+    mov edx,34
+    call read_bounded
+    cmp rax,33
+    jne fail
+    cmp byte ptr [r15+IDENTITY+128],0xa6
+    jne fail
+    mov byte ptr [r15+IDMODE],2
+.write_identity_ready:
+    lea rdi,[r15+EXPECTED]
+    cmp byte ptr [r15+IDMODE],0
+    jne .write_package
+    lea rsi,[rip+source_emit_prefix]
+    mov ecx,18
+    rep movsb
+    jmp .write_digest
+.write_package:
+    lea rsi,[rip+abi_prefix]
+    mov ecx,18
+    cmp byte ptr [r15+IDMODE],1
+    je .write_prefix
+    lea rsi,[rip+object_prefix]
+    mov ecx,20
+.write_prefix:
+    rep movsb
+    lea rsi,[r15+IDENTITY]
+    mov ecx,64
+    call write_id_field
+    lea rsi,[r15+IDENTITY+64]
+    mov ecx,32
+    call write_id_field
+    cmp byte ptr [r15+IDMODE],2
+    jne .write_digest
+    lea rsi,[r15+IDENTITY+96]
+    call encode_digest
+    mov al,9
+    stosb
+.write_digest:
+    lea rsi,[r15+HASH_RESULT]
+    call encode_digest
+    mov al,10
+    stosb
+    lea rsi,[r15+EXPECTED]
+    mov rdx,rdi
+    sub rdx,rsi
+    mov edi,1
+    call write_all
+    xor edi,edi
+    jmp exit_now
+write_id_field:
+    mov r9d,ecx
+    call identity_field
+    test ecx,ecx
+    jz .id_padding_done
+    dec ecx
+    jz .id_padding_done
+.id_padding:
+    lodsb
+    test al,al
+    jnz fail
+    loop .id_padding
+.id_padding_done:
+    ret
+encode_digest:
+    lea rdx,[rip+hex_chars]
+    mov ecx,32
+.hex_digit:
+    movzx eax,byte ptr [rsi]
+    inc rsi
+    mov r8d,eax
+    shr eax,4
+    and r8d,15
+    mov al,[rdx+rax]
+    stosb
+    mov al,[rdx+r8]
+    stosb
+    loop .hex_digit
+    ret
 sep:
     cmp al,9
     je .sep_pass
@@ -361,7 +479,9 @@ identity_field:
     ja fail
     stosb
     loop .id_next
-    jmp fail
+    mov al,9
+    stosb
+    ret
 .field_done:
     cmp ecx,r9d
     je fail
@@ -597,10 +717,14 @@ compress: .asciz "/sha256-block-driver-matrix"
 digest: .asciz "/sha256-digestbytes"
 lock_compare: .asciz "/native-lock-compare"
 object_verify: .asciz "/static-object-lock-verify"
+emit_option: .asciz "--emit-lock"
+emit_object_option: .asciz "--emit-object-lock"
+source_emit_prefix: .ascii "CAO-SOURCE-BIND 1 "
+object_prefix: .ascii "CAO-STATIC-OBJECT\t1\t"
 source_prefix: .ascii "CAO-SOURCE-BIND"
 abi_prefix: .ascii "CAO-NATIVE-LOCK\t1\t"
 hex_chars: .ascii "0123456789abcdef"
 fail_msg: .ascii "cao-sha256: invalid file or incomplete digest stage\n"
 fail_end:
-usage_msg: .ascii "usage: cao-sha256 TOOLS_DIR INPUT [LOCK IDENTITY_OR_DASH] | TOOLS_DIR - > DIGEST_AND_A6\n"
+usage_msg: .ascii "usage: cao-sha256 TOOLS_DIR INPUT [LOCK IDENTITY_OR_DASH] | TOOLS_DIR INPUT --emit-lock IDENTITY_OR_DASH | TOOLS_DIR OBJECT --emit-object-lock IDENTITY ABI_DIGEST | TOOLS_DIR - > DIGEST_AND_A6\n"
 usage_end:

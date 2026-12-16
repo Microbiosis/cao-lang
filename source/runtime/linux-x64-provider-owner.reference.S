@@ -3,25 +3,89 @@
 .intel_syntax noprefix
 .text
 .global _start
+# COW2 supplies only eligible imported-package rows. The static-object
+# key and object digest come from the same bounded, original lock bytes.
 _start:
     cld
-    cmp qword ptr [rsp],1
+    cmp qword ptr [rsp],2
+    jne fail
+    mov rdi,[rsp+16]
+    cmp byte ptr [rdi],47
     jne fail
     sub rsp,8192
     mov r15,rsp
+    mov esi,0xa0800
+    xor edx,edx
+    mov eax,2
+    syscall
+    test eax,eax
+    js fail
+    mov edi,eax
+    mov r14d,eax
+    lea rsi,[r15+5900]
+    mov eax,5
+    syscall
+    test eax,eax
+    jne fail
+    mov eax,[r15+5924]
+    and eax,0xf000
+    cmp eax,0x8000
+    jne fail
+    lea rsi,[r15+5500]
+    mov edx,249
+    call read_bounded
+    mov r13d,eax
+    mov edi,r14d
+    mov eax,3
+    syscall
+    test eax,eax
+    jne fail
+    cmp r13d,154
+    jb fail
+    lea rdi,[r15+5500]
+    lea rsi,[rip+prefix]
+    mov ecx,20
+    repe cmpsb
+    jne fail
+    lea r12,[r15+5500+r13]
+    mov rsi,rdi
+    lea rdi,[r15+6200]
+    mov ecx,63
+    call field
+    lea rdi,[r15+6264]
+    mov ecx,31
+    call field
+    lea rax,[rsi+130]
+    cmp rax,r12
+    jne fail
+    lea rdi,[r15+6296]
+    call hex64
+    cmp byte ptr [rsi],9
+    jne fail
+    inc rsi
+    lea rdi,[r15+6360]
+    call hex64
+    cmp byte ptr [rsi],10
+    jne fail
+
+    lea rsi,[r15+6200]
+    lea rdi,[rip+reserved_unified]
+    mov ecx,12
+    repe cmpsb
+    je fail
+    lea rsi,[r15+6200]
+    lea rdi,[rip+reserved_lab]
+    mov ecx,8
+    repe cmpsb
+    je fail
+
     xor edi,edi
     mov rsi,r15
-    mov edx,5322
+    mov edx,5162
     call read_bounded
-    cmp rax,13
+    cmp eax,170
     jb fail
-    cmp rax,5321
-    ja fail
-    cmp dword ptr [r15],0x314f5343 # CSO1
-    je service
-    cmp rax,330
-    jb fail
-    cmp dword ptr [r15],0x31574f43 # COW1
+    cmp dword ptr [r15],0x32574f43 # COW2
     jne fail
     mov r12d,[r15+4]
     test r12d,r12d
@@ -29,12 +93,12 @@ _start:
     cmp r12d,32
     ja fail
     imul edx,r12d,161
-    add edx,169
+    add edx,9
     cmp eax,edx
     jne fail
     cmp byte ptr [r15+rax-1],0xa7
     jne fail
-    lea rbx,[r15+168]
+    lea rbx,[r15+8]
     xor r13d,r13d
     mov ebp,-1
 .row:
@@ -43,7 +107,7 @@ _start:
     jnz fail
     cmp eax,1                  # only imported, unreserved, native, unused
     jne .next
-    lea rsi,[r15+8]
+    lea rsi,[r15+6200]
     lea rdi,[rbx+1]
     mov ecx,20
     repe cmpsq
@@ -60,85 +124,63 @@ _start:
     je fail
     mov eax,ebp
     mov byte ptr [r15],al
-    mov byte ptr [r15+1],0xa8
+    lea rsi,[r15+6360]
+    lea rdi,[r15+1]
+    mov ecx,64
+    rep movsb
+    mov byte ptr [r15+65],0xa8
     mov edi,1
     mov rsi,r15
-    mov edx,2
+    mov edx,66
     call write_all
     xor edi,edi
     jmp exit_now
-service:
-    cmp byte ptr [r15+rax-1],0xa7
-    jne fail
-    movzx r8d,word ptr [r15+4]    # package slot count
+# One nonempty printable TAB-terminated identity field, safely padded.
+field:
+    xor r8d,r8d
+.field_byte:
+    cmp rsi,r12
+    jae fail
+    lodsb
+    cmp al,9
+    je .field_end
+    cmp al,33
+    jb fail
+    cmp al,126
+    ja fail
+    cmp r8d,ecx
+    jae fail
+    stosb
+    inc r8d
+    jmp .field_byte
+.field_end:
     test r8d,r8d
     jz fail
-    cmp r8d,32
-    ja fail
-    movzx r9d,word ptr [r15+6]    # route count
-    cmp r9d,512
-    ja fail
-    movzx r10d,word ptr [r15+8]   # chosen owner
-    cmp r10d,r8d
-    jae fail
-    movzx r11d,word ptr [r15+10]  # lab imported
-    cmp r11d,1
-    ja fail
-    lea rdx,[r9*4+13]
-    lea rdx,[rdx+r8*2]
-    cmp rax,rdx
-    jne fail
-    lea rbx,[r15+12+r8*2]
-    xor ebp,ebp
-.service_row:
-    test r9d,r9d
-    jz .service_check
-    movzx eax,word ptr [rbx]
-    cmp eax,r8d
-    jae fail
-    cmp eax,r10d
-    jne .service_next
-    movzx eax,word ptr [rbx+2]
-    cmp eax,11
-    jbe fail
-    test ebp,ebp
-    jz .service_selected
-    cmp eax,ebp
-    jne fail
-.service_selected:
-    mov ebp,eax
-.service_next:
-    add rbx,4
-    dec r9d
-    jmp .service_row
-.service_check:
-    test ebp,ebp
-    jz fail
-    cmp ebp,42
-    jne .service_slots
-    test r11d,r11d
-    jnz fail
-.service_slots:
-    xor ecx,ecx
-.service_slot:
-    cmp ecx,r10d
-    je .service_skip
-    movzx eax,word ptr [r15+12+rcx*2]
-    cmp eax,ebp
-    je fail
-.service_skip:
+    sub ecx,r8d
     inc ecx
-    cmp ecx,r8d
-    jb .service_slot
-    mov eax,ebp
-    mov [r15],ax
-    mov byte ptr [r15+2],0xa8
-    mov edi,1
-    mov rsi,r15
-    mov edx,3
-    call write_all
-    xor edi,edi
-    jmp exit_now
+    xor eax,eax
+    rep stosb
+    ret
+
+hex64:
+    mov ecx,64
+.hex_byte:
+    lodsb
+    cmp al,48
+    jb fail
+    cmp al,57
+    jbe .hex_ok
+    cmp al,97
+    jb fail
+    cmp al,102
+    ja fail
+.hex_ok:
+    stosb
+    loop .hex_byte
+    ret
+prefix: .ascii "CAO-STATIC-OBJECT\t1\t"
+reserved_unified: .asciz "cao-unified"
+reserved_lab: .asciz "cao-lab"
 fail:
     lea rsi,[rip+fail_msg]
     mov edx,fail_end-fail_msg

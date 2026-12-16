@@ -1,0 +1,34 @@
+Source-built provider-owner COW2, Linux x86-64
+
+Cao opens one bounded regular original static-object lock with
+no-follow/nonblocking restrictions, parses exact canonical fields,
+rejects reserved identities and matches a unique eligible package.
+It returns [ordinal, 64 lowercase object SHA-256 bytes, A8]. The
+bridge supplies the imported-package rows but no longer reads the lock,
+normalizes its fields or chooses the expected object digest. The
+actual ELF and ABI bytes are still independently hashed by the source-
+built materializer. COW1 framing and the old no-argument mode reject.
+
+Direct checks accepted genuine locks with a unique owner among several
+rows and returned the exact digest from the same snapshot. Rejected
+331 truncated frames and 166 truncated locks, as well as duplicate,
+unimported, reserved, nonnative, and previously used rows, invalid
+flag bits, wrong ABI/name/version, bad lock framing or hexadecimal
+digits, a missing lock, symlink, FIFO and retired COW1. No receipt
+was returned on these paths.
+
+Empty PATH public Ember ELF was byte-identical to baseline
+3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175 and
+output 44 06 ff ff for input 01. The fresh text-provider Spark output
+8e 06 ff ff. Stale and different-owner locks produced no executable.
+Builtin Tensor worked with both C executables absent.
+
+Immutable Cao bootstrap emitted the changed owner byte-identically
+to the relocation-free reference, under empty PATH:
+c0de0cad50fc8fce050c2d23a567b2a41442a43fc6bd50bd3ea6adc28d160662.
+Development-only C bridge, not self-built:
+38094387bfad82e59a5c05a58c51bfd64a9847a948bfceeec4831f48d227b5b1.
+
+Empty-PATH source SDK replay emitted 77 files; all 53 replacement
+executables were byte-identical and both public provider executables
+were reproduced bit-for-bit on the fresh copy.

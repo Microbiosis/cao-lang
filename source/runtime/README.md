@@ -1,5 +1,8 @@
 # 由草语言源码生成的实验性 Linux x86-64 运行时
 
+当前 Linux x86-64 构建使用 CBP8，锁准备和带库镜像均有草语言原生路径。以下分阶段记录保留当时的实现边界；旧章节里提及的 C 桥是历史记录，不是现行构建步骤。
+
+
 linux-x64-tape-seed.cao 是此阶段的构建输入。它按原生指令编码
 写出自行实现的运行时、ELF64 头和程序头，并用循环构造空白应用槽。
 不读取或复制既有运行时 ELF、C 库或预编译 C 驱动。构建和生成阶段
@@ -23,10 +26,7 @@ ELF 入口为 0x401000，文件偏移 4608 处是 1 MiB 应用槽。执行映射
 实验种子不替换它。源码生成的本机纸带运行时不等于已经迁完
 标准库分派、第三方 ABI、完整命令入口或一键自举。
 
-验收还把 compiler.cao 的应用机器码装进了这个新种子。实验目录的
-cao-tape-compiler-filter 是这个可执行样件，接受「目标选择字节
-+ 源码 + NUL」，从标准输出写原生程序。例如 Linux x86-64 目标
-选择字节为 02。它不是完整 CLI，也没有库分派能力。
+早期验收曾把 compiler.cao 的应用机器码装进纸带种子。该实验样件不再随发行包提供；当前可重建工具使用 SDK 清单中的文件编译器和镜像编译器。
 
 ## 实验带库种子
 
@@ -148,8 +148,7 @@ C 过渡工具参与，不能把此模式视作完整工具链的无 C 自举。
 和生成通过才在同目录一次性发布新目录，拒绝覆盖；构建目录不能预先
 存在。用 `new-sdk/cao-sdk-rebuild` 和 `new-sdk/cao` 可重建同一组产物。
 装入器只接收可信的空 CLI 种子和带 A8 的机器码帧，检查 ELF 头、应用槽
-签名、陷阱填充及机器码入口，不读取旧编译器成品。输出是草语言组件的
-SDK，不含仍由 C 提供的带库准备桥，也不是完整工具链发行包。目标平台和发布流程均限 Linux x86-64。
+签名、陷阱填充及机器码入口，不读取旧编译器成品。输出为草语言工具及其生成器，不复制发行目录中的独立完整性工具、文档或示例。Linux x86-64 的 CBP8 带库构建与原生锁准备均使用该 SDK 产物。其他目标的完整 SDK 自举未在此验证。
 
 ## 原生验锁与镜像收尾
 
@@ -202,13 +201,16 @@ groups, validates locks and manifests, and invokes the tools.
 
 ### Provider ownership and service allocation (Linux x86-64 native-bound)
 
-`cao-provider-owner` consumes COW1 package keys (name, version and pinned ABI
-digest) and chooses one eligible, imported and unused provider. It also
-consumes CSO1 route information to allocate the unique external service,
-rejecting built-in services, conflicting providers and service 42 when
-the lab provider is imported. This compiled Cao tool is required on the
-experimental path. The C bridge still parses the lock and ABI text,
-verifies file digests, carries normalized fields and invokes the tool.
+The original COW1 stage matched a lock key pre-parsed by the C bridge.
+The active COW2 stage instead opens the staged canonical object lock,
+reads the key and object digest from one bounded file snapshot, and
+matches the key against exactly one eligible imported and unused native
+provider. It returns the package ordinal and the object digest; the
+materializer still hashes and compares the actual object bytes itself.
+The bridge supplies package eligibility rows and retains ABI/binding
+validation; it no longer opens or splits the static object lock.
+The external service is resolved separately by `cao-query-source m`.
+COW1 is no longer accepted.
 
 ### Native-bound ABI records and execution schedule
 
@@ -298,23 +300,22 @@ In the native bound build, `cao-query-source m` reads the checked binding
 rows, locked CAB4 ABI carriers, final decisions and sealed type receipts.
 It checks the selected call names, method owners and signature shapes,
 then packs the package slots, service/method routes and argument/result
-width/tag records in ABI package order. The verified external provider
-service number is supplied by the existing object stage. The resulting
-sealed metadata is required by the CBP3 workflow; there is no C record
+width/tag records in ABI package order. It derives the external service
+from the checked provider ABI, including declarations not called by the
+application. The sealed metadata is required by the CBP7 workflow; there is no C record
 constructor fallback. The existing Cao serializer consumes the same
 unsealed rows as before. The surrounding C bridge still performs its
 checks, stages provider code and coordinates the executable image plan.
 
 ### Native image-plan packaging
 
-The bridge hands raw application and provider code, verified provider
-entry and sealed binding records to `cao-query-plan p` in a bounded
-CIF1 transport. Cao derives the provider slot and call routes and
-packs CIP1, then validates and emits CBLD1. Mode `w` emits the
-validated CIP1 for differential testing. Existing direct CIP1
-decoding is unchanged. The bound workflow does not fall back to C
-packing. Object verification, raw transfers and overall driver
-coordination are still handled by the bridge.
+The bridge forwards the original sealed CPR1 provider receipt, CBR1
+binding metadata and app code in sequence to `cao-query-plan x`. Cao
+reads their seals, lengths and entry, constructs its internal image
+plan and enforces the combined image budget. The retired external
+`p` mode is rejected. Standalone mode `w` emits validated CIP1 for
+inspection; the live build does not fall back to it or to C packing.
+Object lock verification and overall coordination still use the bridge.
 
 ## 提供者对象的最终摘要检查
 
@@ -375,8 +376,8 @@ Linux x86-64 的草语言版本可以直接使用，不需要 C 外层构建器�
 命令自行检查参数模式、解析 SDK 和输入路径，在 0700 的临时目录中
 建立 CBV1 及阶段计划，运行草语言总调度，并清理已知的暂存产物；
 不会调用旧 C 外层命令。若输出已存在则拒绝覆盖。本入口仅覆盖上列
-带库构建模式，不替换旧命令的其他工具功能。目前每个实际带库构建
-仍会使用 `cao-bound-frame` 处理部分绑定与 ELF 链接记录，尚未完全去 C。
+带库构建模式，不替换独立的锁准备或完整性校验工具。内置库使用 CBP6，
+第三方库使用 CBP8。两条路径都不调用 C 构建桥，每次发布前重新生成并检查类型回执。
 
 CSE3 不再接受 C 预先选择的符号表编号。草语言从当前原始 ELF 节表
 选出唯一普通符号表，在入口求解后同时返回入口偏移和选定节编号；
@@ -414,5 +415,56 @@ carriers and compares it byte-for-byte with preflight. Native namespace
 metadata, ELF image planning and ABI record emission replace the C
 bridge in this route. The source and ABI locks are checked by native
 ingress against the private snapshots that subsequent jobs consume.
-The external-provider route still requires the CBP5 C bridge; it is not
+The external-provider route still requires the internal C bridge; it is not
 a fallback for a rejected CBP6 input.
+
+### CBP7 / CPF1: third-party section and relocation counts
+
+The active third-party dispatcher derives ELF section and relocation
+counts from the exact locked object bytes, not from C-provided counts.
+The native ingress checks still run, but the C bridge receives neither
+the section/header/RELA receipts nor the old patch/layout tool paths.
+The older internal CBP5 and CPD1 packets are rejected, not translated.
+Ownership/ABI handoff and final image coordination still use the
+internal C bridge. This does not meet the self-hosting acceptance gate.
+
+### Provider service from checked ABI contracts
+
+External metadata derives its service from every checked method in the
+imported provider ABI, not only called methods. It rejects a missing or
+mixed service, a reserved service number, or a reserved provider name.
+The object-owner tool now only checks the lock owner; the old CSO1
+request and external service argument no longer exist. Ownership,
+snapshot handoff and external image orchestration still require the
+internal C bridge.
+
+### CPF2: native provider entry from locked ABI bytes
+
+The provider dispatcher receives the exact verified raw ABI declaration,
+rather than a symbol selected and serialized by the C bridge. The
+dispatcher derives the entry token from the declaration before ELF
+symbol resolution. CPF1 packets are no longer accepted. The C bridge
+still verifies the selected ABI and object snapshots and coordinates
+the external executable image.
+
+### File-facing provider transaction
+
+The active `cao-provider-entry f` command replaces the external CPF2
+packet. The bridge passes the staged ELF and symbol receipt paths, the
+locked object and ABI digests, and the already parsed ABI snapshot on
+stdin. The source-built transaction opens bounded regular snapshots
+and independently hashes the exact in-memory object and ABI bytes
+before locating the provider entry, mapping sections, and applying
+relocations. It emits CPR1 only after all stages accept. The old
+bridge-framed `d` entry is no longer accepted. The bridge still
+selects the owner from the lock and coordinates remaining stages.
+
+The following revision makes `cao-provider-entry f` read the staged
+CAB4 carrier by path. It validates the record sizes and seal, extracts
+the raw ABI and checks the lock-pinned digest before using the entry.
+The bridge no longer transmits ABI bytes on stdin. The external
+`cao-query-plan y ABSOLUTE_SCRATCH_PLAN` command accepts the same sealed
+inputs as diagnostic `x`, but writes the unsealed finalizer input
+itself with exclusive creation and returns an acknowledgement only
+after closing the plan. The bridge retains package selection, its
+binding recheck, and transaction coordination.

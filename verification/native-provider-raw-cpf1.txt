@@ -1,0 +1,40 @@
+Linux x86-64 public CBP7 third-party build accepts one private CPF1
+envelope. The earlier CBP5/CPD1 formats are not accepted by the current
+scheduler/dispatcher. The envelope carries the lock-verified ELF
+snapshot, ABI entry and sealed symbols from native preflight. The Cao
+dispatcher reads the ELF section count and counts the SHT_RELA records
+from bounded section sizes in those exact bytes. CRP3 still verifies
+every raw relocation independently and its output size must match the
+count. The header, section, symbol and relocation checks in native
+object preflight all remain active before the bridge runs.
+
+Five positional roles were removed from the C bridge: the header,
+section and RELA receipts plus the obsolete explicit patch/layout
+tools. The C path does not open the RELA receipt or assemble the
+section/relocation counts. The bridge still verifies the final snapshot,
+submits ABI/provider ownership, and hands off the application image;
+this is not whole-toolchain self-hosting.
+
+The immutable Cao bootstrap (SHA-256 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990)
+rebuilt the two changed emitters under empty PATH. Their executable
+outputs matched relocation-free reference bytes independently:
+provider-entry f5ec440805a6e17aff6442e57b6ddaf651c9d7456ec83caa8608ebfa6a311ffd
+bound-schedule 9a4374a2fb261f023ce3857665b974e74ae1dfe843f618d2c745aee5c7b13114
+
+Public empty-PATH acceptance: real Ember (two relocations in two
+distinct RELA sections) produced 44 06 ff ff and the existing ELF
+digest 3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175.
+Spark built fresh from machine-code text and with zero relocations
+produced 8e 06 ff ff. A stale object lock produced no executable.
+Direct CPF1 tests accepted the normal bounded sealed reply and rejected
+11 malformed envelopes or section/RELA sizes/ranges without emitting
+a partial reply. The builtin tensor sample with both C executables
+absent remained byte-identical and ran to its golden output.
+All 1,920 truncations of the valid Ember frame were rejected without
+a partial receipt. In the same no-C test checkout, Ember correctly
+failed with no output; the third-party bridge is still required.
+Existing destination preserved on a rejected public build.
+
+Independent SDK rebuild produced 77 files under empty PATH.
+Installed 53 byte-identical rebuilt tools in a fresh checkout;
+repeated the public Ember and Spark checks and stale lock refusal.

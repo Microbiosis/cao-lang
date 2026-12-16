@@ -1,0 +1,26 @@
+Starting point: tested CPF1/CBP7. The C bridge no longer frames CSO1,
+tracks provider service ranges or passes a service hint to its metadata
+child. Source-built cao-query-source emits metadata after rechecking
+import identity and deriving one service from all provider contracts,
+including unused methods. Old CSO1 request denied without output.
+
+Linux x86-64, empty PATH: Ember ELF matched prior output and executable
+SHA-256 3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175;
+fresh Spark text-to-ELF output 8e 06 ff ff for input 01. A separately
+locked ABI with an unused method at service 44 built byte-identically;
+changing that unused method to service 45 and regenerating both locks
+failed during final native ABI metadata and produced no executable.
+
+Fixed bootstrap 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990
+rebuilt both changed emitters under empty PATH; emitted binaries matched
+relocation-free review references:
+cao-query-source b052f675392f7d02ac9cd28dfb92f2af6baa944fc5c8214d14b2405a091503c8
+cao-provider-owner bb4da13f5e6760907925304fe4d0445cc0c3cf07d2736c9df58c5bb1e8cf1166
+Development C rebuild, not source-built Cao:
+cao-bound-frame 01ee53c229ae0a7c3500094d374e5a006c5b9fa61d625d6d3d13b57b0d3af70b
+
+Builtin Tensor ran with the C bridge physically absent, SHA-256
+9a5382f50275e1f6677af5fee49e21484672d4880a691c26860348a7b645a01f.
+
+77 SDK files rebuilt without PATH, 53 installed byte-identically in
+a fresh copy. Public provider and unused-method tests were repeated.

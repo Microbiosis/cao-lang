@@ -16,7 +16,7 @@
 .equ ANSWER,48
 _start:
     cld
-    cmp qword ptr [rsp],4
+    cmp qword ptr [rsp],11
     je dispatch
     cmp qword ptr [rsp],1
     jne fail
@@ -575,20 +575,24 @@ materialize_map:
     dec ecx
     jnz .map_row
     ret
-# CPD1 one immutable object transaction. Only CPR1 is published, after
+# File-facing immutable provider transaction. Only CPR1 is published, after
 # all four native stages have returned exact-size sealed receipts.
-.equ DFRAME,0x230000
-.equ DOUT,0x460000
+.equ DCARRIER,0x630000
+.equ DFRAME,0x250000
+.equ DOUT,0x480000
 .equ DMAP,512
 .equ DENTRY,1600
-.equ DPATCH,0x570000
-.equ DCAP,0x220000
+.equ DPATCH,0x590000
+.equ DCAP,0x240000
 .equ DPATH,96
 .equ DRAW,128
 .equ DNAME,136
 .equ DSYM,144
 .equ DUSED,152
-.equ DARG,176
+.equ DARG,240
+.equ DSEAL,280
+.equ DSTAT,300
+.equ DHASH,448
 .equ DEXPF,192
 .equ DREPLY,200
 .equ DPAIR,208
@@ -600,7 +604,11 @@ dispatch:
     mov rdi,[r12+16]
     mov ecx,2
     repe cmpsb
+    je .mode_ok
+    mov rax,[r12+16]
+    cmp word ptr [rax],0x67
     jne fail
+.mode_ok:
     mov rax,[r12+8]
     cmp byte ptr [rax],47
     jne fail
@@ -611,7 +619,7 @@ dispatch:
     cmp byte ptr [rax],47
     jne fail
     xor edi,edi
-    mov esi,0x600000
+    mov esi,0x740000
     mov edx,3
     mov r10d,34
     mov r8d,-1
@@ -627,51 +635,163 @@ dispatch:
     mov [r15+DPATH+8],rax
     mov rax,[r12+32]
     mov [r15+DPATH+16],rax
-    xor edi,edi
-    lea rsi,[r15+INPUT]
-    mov edx,DCAP+1
-    call read_bounded
-    cmp rax,25
+    mov rax,[r12+16]
+    cmp byte ptr [rax],103
+    jne .read_object
+    mov rdi,[r12+72]
+    lea rsi,[r15+DCARRIER+0x110000-160]
+    call digest_file
+    mov [r12+72],rax
+    mov rdi,[r12+80]
+    lea rsi,[r15+DCARRIER+0x110000-80]
+    call digest_file
+    mov [r12+80],rax
+.read_object:
+    # Read the staged CAB4 carrier independently. The bridge supplies
+    # only the selected file path and its previously locked digest.
+    mov rdi,[r12+56]
+    lea rsi,[r15+INPUT+16]
+    mov edx,1048577
+    call snapshot_read
+    cmp eax,64
     jb fail
-    lea rbx,[r15+INPUT]
-    cmp dword ptr [rbx],0x31445043
-    jne fail
-    cmp byte ptr [rbx+rax-1],0xa7
-    jne fail
-    mov r12d,[rbx+4]
-    cmp r12d,64
+    mov [r15+INPUT+4],eax
+    mov rdi,[r12+88]
+    lea rsi,[r15+DCARRIER]
+    mov edx,1068053
+    call snapshot_read
+    cmp eax,16
     jb fail
-    cmp r12d,1048576
-    ja fail
-    mov r13d,[rbx+8]
-    test r13d,r13d
+    lea rsi,[r15+DCARRIER]
+    cmp dword ptr [rsi],0x34424143 # CAB4
+    jne fail
+    mov ecx,[rsi+4]
+    test ecx,ecx
     jz fail
-    cmp r13d,1024
+    cmp ecx,262144
     ja fail
-    mov ebp,[rbx+12]
-    cmp ebp,46
+    mov edx,[rsi+8]
+    cmp edx,2
     jb fail
-    cmp ebp,1004870
+    lea edi,[rcx+rcx*2+3]
+    cmp edx,edi
     ja fail
-    mov r14d,[rbx+16]
-    cmp r14d,43690
+    mov edi,[rsi+12]
+    cmp edi,39
+    jb fail
+    cmp edi,19457
     ja fail
-    mov ecx,[rbx+20]
+    add edi,edx
+    lea edx,[rdi+rcx+16]
+    cmp eax,edx
+    jne fail
+    cmp byte ptr [rsi+rax-1],0xa8
+    jne fail
+    mov [r15+INPUT+8],ecx
+    mov eax,[r15+INPUT+4]
+    lea rdi,[r15+INPUT+16+rax]
+    add rsi,16
+    rep movsb
+    mov eax,[r15+INPUT+4]
+    add eax,[r15+INPUT+8]
+    lea rsi,[r15+INPUT+16+rax]
+    mov rdi,[r12+64]
+    mov edx,1004872
+    call snapshot_read
+    cmp eax,47
+    jb fail
+    dec eax
+    lea rbx,[r15+INPUT]
+    mov ecx,[rbx+4]
+    add ecx,[rbx+8]
+    add ecx,16
+    add rcx,rax
+    cmp byte ptr [rbx+rcx],0xa8
+    jne fail
+    mov [rbx+12],eax
+
+    # The exact buffer authenticated here is used for all downstream work.
+    lea rsi,[rbx+16]
+    mov ecx,[rbx+4]
+    mov rdx,[r12+72]
+    call snapshot_digest
+    lea rbx,[r15+INPUT]
+    mov eax,[rbx+4]
+    lea rsi,[rbx+16+rax]
+    mov ecx,[rbx+8]
+    mov rdx,[r12+80]
+    call snapshot_digest
+    lea rbx,[r15+INPUT]
+    mov byte ptr [r15+DSEAL],0xa8
+    mov r12d,[rbx+4]
+    mov r13d,[rbx+8]
+    mov ebp,[rbx+12]
+    lea rax,[rbx+16]
+    mov [r15+DRAW],rax
+    cmp dword ptr [rax],0x464c457f
+    jne fail
+    cmp word ptr [rax+4],0x0102
+    jne fail
+    cmp dword ptr [rax+16],0x003e0001
+    jne fail
+    cmp word ptr [rax+58],64
+    jne fail
+    movzx ecx,word ptr [rax+60]
     cmp ecx,4
     jb fail
     cmp ecx,256
     ja fail
     mov [r15+NSECS],ecx
-    lea rdx,[r12+r13+25]
-    add rdx,rbp
-    cmp rax,rdx
-    jne fail
-    lea rax,[rbx+24]
-    mov [r15+DRAW],rax
+    mov rsi,[rax+40]
+    cmp rsi,64
+    jb fail
+    cmp rsi,r12
+    ja fail
+    mov edx,ecx
+    shl edx,6
+    add rdx,rsi
+    cmp rdx,r12
+    ja fail
+    lea r8,[rax+rsi+64]
     add rax,r12
-    mov [r15+DNAME],rax
-    add rax,r13
-    mov [r15+DSYM],rax
+    lea rdx,[rax+r13]
+    mov [r15+DSYM],rdx
+    push rcx
+    push r8
+    call abi_provider_entry
+    pop r8
+    pop rcx
+
+    # Read the relocation count from the exact locked bytes that CRP3 consumes.
+    # The independent preflight still validates its sealed record receipt;
+    # the bridge no longer reads it, converts its length, or supplies a count.
+    dec ecx
+    xor r14d,r14d
+.count_sections:
+    cmp dword ptr [r8+4],4
+    jne .next_count_section
+    cmp qword ptr [r8+56],24
+    jne fail
+    mov rdx,[r8+24]
+    cmp rdx,r12
+    ja fail
+    mov rdi,r12
+    sub rdi,rdx
+    mov rax,[r8+32]
+    cmp rax,rdi
+    ja fail
+    xor edx,edx
+    mov esi,24
+    div esi
+    test edx,edx
+    jne fail
+    add r14d,eax
+    cmp r14d,43690
+    ja fail
+.next_count_section:
+    add r8,64
+    dec ecx
+    jnz .count_sections
     mov eax,ebp
     xor edx,edx
     mov ecx,23
@@ -786,6 +906,132 @@ dispatch:
     call write_all
     xor edi,edi
     jmp exit_now
+# rax = raw lock-checked ABI, rdx = exclusive end. Read header only.
+# C lexical validation and raw lock checks still run before this transaction.
+abi_provider_entry:
+    mov rsi,rax
+    cmp byte ptr [rdx-1],10
+    jne fail
+.abi_prefix:
+    cmp rsi,rdx
+    jae fail
+    mov al,[rsi]
+    cmp al,10
+    je .abi_ws
+    cmp al,13
+    je .abi_ws
+    cmp al,32
+    je .abi_ws
+    cmp al,9
+    je .abi_ws
+    cmp al,35
+    jne .abi_header
+.abi_comment:
+    inc rsi
+    cmp rsi,rdx
+    jae fail
+    cmp byte ptr [rsi],10
+    jne .abi_comment
+.abi_ws:
+    inc rsi
+    jmp .abi_prefix
+.abi_header:
+    call abi_field
+    cmp eax,14
+    jne fail
+    push rsi
+    lea rsi,[rip+abi_entry_magic]
+    mov ecx,14
+    repe cmpsb
+    pop rsi
+    jne fail
+    call abi_field
+    cmp eax,1
+    jne fail
+    cmp byte ptr [rdi],49
+    jne fail
+    call abi_field             # package
+    call abi_field             # version
+    call abi_field             # symbol
+    cmp eax,63
+    ja fail
+    mov r13d,eax
+    mov [r15+DNAME],rdi
+    xor ecx,ecx
+.abi_ident:
+    movzx eax,byte ptr [rdi+rcx]
+    mov r9d,eax
+    or eax,32
+    sub eax,97
+    cmp eax,25
+    jbe .abi_ident_ok
+    test ecx,ecx
+    jz fail
+    cmp r9b,95
+    je .abi_ident_ok
+    sub r9b,48
+    cmp r9b,9
+    ja fail
+.abi_ident_ok:
+    inc ecx
+    cmp ecx,r13d
+    jb .abi_ident
+.abi_end:
+    cmp rsi,rdx
+    jae fail
+    mov al,[rsi]
+    cmp al,10
+    je .abi_ok
+    cmp al,35
+    je .abi_ok
+    cmp al,13
+    je .abi_tail_ws
+    cmp al,32
+    je .abi_tail_ws
+    cmp al,9
+    jne fail
+.abi_tail_ws:
+    inc rsi
+    jmp .abi_end
+.abi_ok:
+    ret
+abi_field:
+    cmp rsi,rdx
+    jae fail
+    mov al,[rsi]
+    cmp al,13
+    je .field_skip
+    cmp al,32
+    je .field_skip
+    cmp al,9
+    jne .field_start
+.field_skip:
+    inc rsi
+    jmp abi_field
+.field_start:
+    mov rdi,rsi
+.field_read:
+    cmp rsi,rdx
+    jae fail
+    mov al,[rsi]
+    cmp al,10
+    je .field_done
+    cmp al,13
+    je .field_done
+    cmp al,32
+    je .field_done
+    cmp al,9
+    je .field_done
+    inc rsi
+    jmp .field_read
+.field_done:
+    mov rax,rsi
+    sub rax,rdi
+    jz fail
+    cmp byte ptr [rdi],35
+    je fail
+    ret
+abi_entry_magic: .ascii "CAO-NATIVE-ABI"
 copy_raw:
     mov rsi,[r15+DRAW]
     mov ecx,r12d
@@ -807,6 +1053,110 @@ end_packet:
     sub rdi,rdx
     mov rdx,rdi
     ret
+
+# rdi path, rsi destination, edx exclusive size limit.
+snapshot_read:
+    push rsi
+    push rdx
+    mov rsi,rdi
+    mov edi,-100
+    mov edx,0xa0800 # no final symlink, close on exec, non-blocking
+    xor r10d,r10d
+    mov eax,257
+    syscall
+    test rax,rax
+    js fail
+    mov edi,eax
+    lea rsi,[r15+DSTAT]
+    mov eax,5
+    syscall
+    test rax,rax
+    jne fail
+    mov eax,[r15+DSTAT+24]
+    and eax,0xf000
+    cmp eax,0x8000
+    jne fail
+    pop rdx
+    pop rsi
+    call read_bounded
+    push rax
+    call dispatch_close
+    pop rax
+    ret
+
+# g mode consumes the exact digests previously issued after CBO3
+# object-lock and CBI2 ABI-lock validation. Encode to the same digest check.
+digest_file:
+    push rsi
+    mov edx,34
+    call snapshot_read
+    cmp eax,33
+    jne fail
+    pop rdi
+    cmp byte ptr [rdi+32],0xa6
+    jne fail
+    mov rsi,rdi
+    mov ecx,32
+    add rdi,64
+    mov byte ptr [rdi],0
+    lea r8,[rip+sha_digits]
+.digit_back:
+    dec rdi
+    dec ecx
+    movzx eax,byte ptr [rsi+rcx]
+    mov edx,eax
+    and eax,15
+    shr edx,4
+    mov al,[r8+rax]
+    mov [rdi],al
+    dec rdi
+    mov dl,[r8+rdx]
+    mov [rdi],dl
+    test ecx,ecx
+    jnz .digit_back
+    mov rax,rdi
+    ret
+
+# rsi bytes, ecx length, rdx pointer to expected lowercase SHA-256.
+snapshot_digest:
+    push rdx
+    mov edx,ecx
+    lea rdi,[r15+DFRAME]
+    rep movsb
+    mov rdi,[r12+40]
+    mov rax,[r12+48]
+    mov [r15+DARG+8],rax
+    lea rax,[rip+dispatch_stdin]
+    mov [r15+DARG+16],rax
+    mov byte ptr [r15+DSEAL],0xa6
+    mov ecx,33
+    lea r8,[r15+DHASH]
+    call native_run
+    mov qword ptr [r15+DARG+8],0
+    mov qword ptr [r15+DARG+16],0
+    pop rsi
+    lea rdi,[r15+DHASH]
+    lea r8,[rip+sha_digits]
+    mov ecx,32
+.sha_compare:
+    movzx eax,byte ptr [rdi]
+    mov edx,eax
+    shr eax,4
+    and edx,15
+    mov al,[r8+rax]
+    cmp al,[rsi]
+    jne fail
+    mov dl,[r8+rdx]
+    cmp dl,[rsi+1]
+    jne fail
+    inc rdi
+    add rsi,2
+    loop .sha_compare
+    cmp byte ptr [rsi],0
+    jne fail
+    ret
+sha_digits: .ascii "0123456789abcdef"
+dispatch_stdin: .asciz "-"
 
 # rdi absolute tool, edx request length, ecx exact reply size, r8 reply.
 native_run:
@@ -855,7 +1205,8 @@ native_run:
     cmp eax,[r15+DEXPF]
     jne fail
     mov rsi,[r15+DREPLY]
-    cmp byte ptr [rsi+rax-1],0xa8
+    mov dl,[r15+DSEAL]
+    cmp byte ptr [rsi+rax-1],dl
     jne fail
     mov edi,[r15+DPAIR+4]
     jmp dispatch_close
@@ -904,6 +1255,6 @@ dispatch_close:
     test eax,eax
     jne fail
     ret
-dispatch_word: .asciz "d"
+dispatch_word: .asciz "f"
 dispatch_mem: .asciz "cao-provider-dispatch"
 dispatch_path: .asciz "PATH=/nonexistent"

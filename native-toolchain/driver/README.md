@@ -21,4 +21,29 @@ printf '\001' | ./ember-app | od -An -tx1
 
 草语言机器码文本提供者使用同样的参数顺序，但去掉 `--provider-object`，并提供文本及其对象锁。Ember 预期输出 `44 06 ff ff`。
 
-这里不再发行旧 C 启动器、独立 C ELF 链接入口或旧的 C 生成模式。当前仅第三方路径调用内部 `cao-bound-frame build image-plan`；标准库构建和 CPD1 ELF 对象处理均由草语言调度。这不是整套工具链已经脱离 C 的声明。普通编译请参见[根目录示例](../../README.md)。
+这里不再发行旧 C 启动器、独立 C ELF 链接入口、旧的 C 生成模式或内部 C 构建桥。Linux x86-64 第三方构建使用 CBP8：前置原生任务核验源码和 ABI/对象锁，随后重新生成并比较类型回执，物化提供者、拼合应用镜像、序列化调用表并发布。普通编译请参见[根目录示例](../../README.md)。锁生成与 SDK 再自举使用下面的独立原生命令。
+
+## 从原始第三方源码准备新锁（Linux x86-64）
+
+`cao-abi-envelope` 检查 ABI 清单并生成固定宽度的包名和版本标识。
+`cao-sha256` 从实际文件重新计算摘要，支持输出源绑定首行、ABI 锁和对象锁。
+`--emit-object-lock` 的最后一个参数是同一份 ABI 清单的 33 字节摘要回执（32 字节摘要和 A6 结束标志），不是文本十六进制。实际构建会再次验证三份锁，写出锁文件并不代表获得通过。
+
+从仓库根目录运行，`WORK` 是已存在的空工作目录。应用源码、绑定声明、ABI 文件和提供者文本均由使用者提供：
+
+```sh
+T="$PWD/native-toolchain/linux-x64"
+N="$PWD/native-toolchain/experimental/linux-x64"
+export PATH=/nonexistent
+"$N/cao-abi-envelope" "$T" "$ABI" "$WORK/identity" > "$WORK/abi.carrier"
+"$N/cao-sha256" "$T" "$ABI" > "$WORK/abi.digest"
+"$N/cao-sha256" "$T" "$ABI" --emit-lock "$WORK/identity" > "$WORK/abi.lock"
+"$T/provider-hex" < "$PROVIDER_TEXT" > "$WORK/provider.frame"
+"$T/elf-object-pack" < "$WORK/provider.frame" > "$WORK/provider.o"
+"$N/cao-sha256" "$T" "$WORK/provider.o" --emit-object-lock "$WORK/identity" "$WORK/abi.digest" > "$WORK/object.lock"
+"$N/cao-sha256" "$T" "$SOURCE" --emit-lock - > "$WORK/source.header"
+```
+
+以生成的 `source.header` 作为绑定声明首行，再写入导入和调用声明。
+随后使用本页的第三方构建命令，传入对应的 ABI、ABI 锁、提供者文本和对象锁。
+草语言工具自行解析并封装提供者；`.caohex` 是带符号和位移标记的机器码文本，不是通用汇编语言。

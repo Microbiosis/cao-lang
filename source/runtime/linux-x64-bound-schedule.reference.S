@@ -72,7 +72,7 @@ _start:
     je .supervisor
     cmp dword ptr [r15],0x36504243 # CBP6
     je .builtin_build_roles
-    cmp dword ptr [r15],0x35504243 # CBP5
+    cmp dword ptr [r15],0x38504243 # CBP8
     je .build_roles
     cmp dword ptr [r15],0x32494243 # CBI2
     je .ingress_roles
@@ -114,10 +114,11 @@ _start:
     add ebp,13
     jmp .role_ready
 .build_roles:
-    imul r14d,eax,14
-    add r14d,24
+    cmp eax,1
+    jne fail
+    mov r14d,34
     lea rsi,[rip+workflow]
-    mov ebp,4
+    mov ebp,9
     jmp .role_ready
 .builtin_build_roles:
     test eax,eax
@@ -133,8 +134,14 @@ _start:
     call take_string
     cmp byte ptr [rax],0
     je fail
-    cmp byte ptr [r15+2],0x50   # CBP5 caller output may be relative
+    cmp byte ptr [r15+2],0x50   # CBP6 and CBP8 caller output may be relative
     jne .absolute
+    cmp dword ptr [r15],0x38504243
+    jne .builtin_output
+    cmp r9d,29
+    je .save_role
+    jmp .absolute
+.builtin_output:
     cmp r9d,18
     je .save_role
 .absolute:
@@ -305,10 +312,20 @@ super_provider:
     .byte 255,255, 0,153,158,16,17,255
     .byte 3,255, 0,255
 workflow:
-    .byte 255,15, 2,1,10,14,255
-    .byte 15,16, 0,128,130,7,8,9,10,11,12,13,254,24,25,131,26,27,28,29,30,31,32,33,34,35,36,37,253,143,22,23,159,21,132,6,142,20,139,19,255
-    .byte 16,17, 3,255
-    .byte 255,255, 4,5,9,17,18,255
+    # roles: lower, code, source, typed, qsource, bind, builtin, decisions,
+    # provider ABI, qplan, type checker, second query, second typed, provider
+    # entry, reloc, compose, sha, tools, object, symbols, object/ABI digest,
+    # provider receipt, binding rows, image plan, records tool, table,
+    # finalizer, seed, final output. No C bridge role.
+    .byte 255,1, 0,30,2,31,255
+    .byte 255,11, 4,136,5,6,7,9,8,255
+    .byte 11,12, 10,255
+    .byte 255,22, 13,164,14,15,16,17,18,19,20,21,8,255
+    .byte 255,23, 4,165,5,6,7,12,8,255
+    .byte 255,24, 9,166,22,23,1,3,12,255
+    .byte 23,32, 25,153,255
+    .byte 32,26, 33,255
+    .byte 255,255, 27,28,24,26,29,255
 builtin_workflow:
     .byte 255,15, 2,1,10,14,255
     .byte 255,25, 20,136,11,12,7,19,255
@@ -384,6 +401,7 @@ literal_offsets:
     .long verify_abi_mode-literal_offsets,verify_binding_mode-literal_offsets,verify_object_mode-literal_offsets
     .long type_validator_str-literal_offsets
     .long meta_native_str-literal_offsets,no_service_str-literal_offsets,builtin_pack_str-literal_offsets,unsealed_str-literal_offsets
+    .long provider_verified_str-literal_offsets,provider_meta_str-literal_offsets,provider_files_str-literal_offsets
 build_str: .asciz "build"
 count_str: .asciz "c"
 plan_str: .asciz "image-plan"
@@ -420,6 +438,9 @@ meta_native_str: .asciz "n"
 no_service_str: .asciz "0000"
 builtin_pack_str: .asciz "b"
 unsealed_str: .asciz "s"
+provider_verified_str: .asciz "g"
+provider_meta_str: .asciz "m"
+provider_files_str: .asciz "z"
 empty: .byte 0
 job_failed:
     mov eax,[r15+0x114200]
@@ -462,7 +483,7 @@ job_message_end:
 
 # User-facing bound entry: explicit SDK, output, program and binding files.
 # C is not used to parse this command, choose its mode, or stage phase plans.
-.equ PUB_COUNT,93
+.equ PUB_COUNT,97
 .equ PUB_SCRATCH_COUNT,51
 .equ PUB_SCHED_ID,62
 .equ PUB_PIPE_ID,44
@@ -624,7 +645,7 @@ public_build:
 .emit_plan:
     lea rdi,[r15+PUB_BUF]
     mov eax,[r14]
-    cmp eax,0x35504243
+    cmp eax,0x38504243
     jne .emit_tag
     test r9d,r9d
     jne .emit_tag
@@ -635,11 +656,11 @@ public_build:
     stosb
     movsxd r8,dword ptr [r14+8]
     add r8,r13
-    cmp eax,1
-    jne .role_bytes
     cmp ebp,3
     jne .role_bytes
-    lea r8,[rip+pub_rows_3]
+    test eax,eax
+    jnz .role_bytes
+    lea r8,[rip+pub_rows_3_builtin]
 .role_bytes:
     mov ecx,0x28000-5
 .role_path:
@@ -769,6 +790,11 @@ public_cleanup:
 .cleanup_next:
     inc ebx
     cmp ebx,PUB_SCRATCH_COUNT
+    jb .cleanup_item
+    jne .tail_cleanup
+    mov ebx,93
+.tail_cleanup:
+    cmp ebx,PUB_COUNT
     jb .cleanup_item
     lea rdi,[r15+PUB_TEMP]
     mov eax,84
@@ -989,7 +1015,7 @@ pub_paths:
  .long pubstr_62-pub_paths # bound_schedule
  .byte 2,0
  .short 0
- .long pubstr_63-pub_paths # cao
+ .long pubstr_62-pub_paths # reserved slot, no C build entry
  .byte 2,0
  .short 0
  .long pubstr_64-pub_paths # elf_header
@@ -1077,6 +1103,22 @@ pub_paths:
  .byte 2,0
  .short 0
  .long pubstr_92-pub_paths # sha.tools
+ .byte 1,0
+ .short 0
+ .long pubstr_93-pub_paths
+ .byte 1,0
+ .short 0
+ .long pubstr_94-pub_paths
+ .byte 1,0
+ .short 0
+ .long pubstr_95-pub_paths
+ .byte 1,0
+ .short 0
+ .long pubstr_96-pub_paths
+pubstr_93: .asciz "/binding.recheck.query"
+pubstr_94: .asciz "/binding.recheck.types"
+pubstr_95: .asciz "/provider.verified.receipt"
+pubstr_96: .asciz "/provider.binding.rows"
 pubstr_0: .asciz "/binding.checked"
 pubstr_1: .asciz "/binding.source.frame"
 pubstr_2: .asciz "/binding.raw.words"
@@ -1139,7 +1181,6 @@ pubstr_59: .asciz "/native-toolchain/experimental/linux-x64/cao-binding-shape"
 pubstr_60: .asciz "/native-toolchain/linux-x64/native-binding-types"
 pubstr_61: .asciz "/native-toolchain/linux-x64/native-binding-table"
 pubstr_62: .asciz "/native-toolchain/experimental/linux-x64/cao-bound-schedule"
-pubstr_63: .asciz "/native-toolchain/linux-x64/cao-bound-frame"
 pubstr_64: .asciz "/native-toolchain/linux-x64/native-provider-elf-header"
 pubstr_65: .asciz "/native-toolchain/linux-x64/native-provider-elf-rela"
 pubstr_66: .asciz "/native-toolchain/linux-x64/native-provider-elf-sections"
@@ -1173,8 +1214,8 @@ pub_plan_descriptors:
  .ascii "CBO3"
  .byte 24,0,27,1
  .long pub_rows_2-pub_plan_descriptors
- .ascii "CBP5"
- .byte 39,27,38,0
+ .ascii "CBP8"
+ .byte 39,27,34,0
  .long pub_rows_3-pub_plan_descriptors
  .ascii "CBV1"
  .byte 44,12,18,0
@@ -1183,7 +1224,7 @@ pub_rows_0: .byte 69,52,73,89,42,86,5,51,25,54,26,9,7,91,43,6,1,57,2,90,3,59,0,5
 pub_rows_1: .byte 63,16,42,0,9,26,58,60,69,19,17,50,35,20,12,48,49,83,84,11,34,29
 pub_rows_2: .byte 69,91,92,21,27,31,30,23,22,74,64,66,67,65,14,15,40,41,45,46,37,38,76,33,13,68,75
 pub_rows_3_builtin: .byte 63,73,72,61,71,70,55,12,49,16,42,0,9,26,11,10,36,47,56,83,84,60,91,92,13,14,15
-pub_rows_3: .byte 63,73,72,61,71,70,55,12,49,16,42,0,9,26,11,10,36,47,56,83,84,60,91,92,34,29,21,27,15,41,46,38,81,79,77,78,82,80
+pub_rows_3: .byte 72,10,42,49,84,0,9,12,34,83,60,93,94,78,82,77,91,92,21,46,22,30,95,96,16,55,47,71,70,56,73,11,36,61
 pub_rows_4: .byte 62,18,4,39,9,7,6,43,3,0,49,11,34,31,30,24,22,15
 receipts:
     cmp qword ptr [r12],5
@@ -1220,7 +1261,7 @@ receipts:
     mov edx,r13d
     call plan_tag
     mov rdi,[r12+48]
-    mov esi,0x35504243 # CBP5
+    mov esi,0x38504243 # CBP8
     mov edx,r13d
     call plan_tag
     test r13d,r13d
@@ -1322,7 +1363,7 @@ plan_tag:
     mov eax,[rsp+24]
     cmp [rsp],eax
     je .tag_magic_ok
-    cmp eax,0x35504243
+    cmp eax,0x38504243
     jne fail
     cmp dword ptr [rsp],0x36504243
     jne fail

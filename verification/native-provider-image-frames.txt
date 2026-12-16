@@ -1,0 +1,28 @@
+The active third-party image planner reads intact sealed CPR1, binding
+CBR1 and lowered app code. Source-built cao-query-plan x derives their
+lengths, checks both receipts and entry bounds, and owns the final
+combined budget before emission. The C bridge forwards receipts intact;
+it no longer unpacks provider code or emits CIF1/entry/count fields.
+The obsolete external query-plan p mode is rejected.
+
+Linux x86-64, empty PATH: Ember ELF is byte-identical to the baseline
+3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175
+and produces 44 06 ff ff; fresh text-to-ELF Spark produces 8e 06 ff ff.
+Stale object lock rejected with no executable. Builtin Tensor still
+works with C bridge absent and remains byte-identical. Independently
+tested valid real frames and 12 malformed/over-budget/retired-mode
+cases; all negatives refused without plan output.
+
+The fixed Cao compiler rebuilt the changed emitter with empty PATH
+and it matched the relocation-free review reference exactly.
+cao-query-plan 73c2a7429a32b510a301afeaab6f654872e8da19864af3af07faff1ded484b06
+Development-only C bridge rebuild (not self-built):
+cao-bound-frame f7926907f0f18a3aeaefe1a292d2980d5656c48fc26c9ae030e8b96e28e122ee
+Third-party owner, verified snapshots and overall orchestration still
+use the C bridge. This is not complete self-hosting.
+
+Public output collision preserved the original destination bytes.
+
+Independent empty-PATH SDK rebuild produced 77 artifacts. Installed
+53 byte-identical rebuilt tools into a fresh copy and re-ran both
+public providers and the stale-lock test.

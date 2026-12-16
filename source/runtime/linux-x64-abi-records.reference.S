@@ -13,7 +13,10 @@ _start:
     jne fail
     mov rax,[rsp+16]
     cmp word ptr [rax],0x73
+    je .allocate
+    cmp word ptr [rax],0x72
     jne fail
+    mov r14d,3
 .allocate:
     xor edi,edi
     mov esi,0x30000
@@ -30,6 +33,14 @@ _start:
     mov rsi,r15
     mov edx,CAP+1
     call read_bounded
+    cmp r14d,3
+    jne .size
+    cmp rax,10
+    jb fail
+    dec rax
+    cmp byte ptr [r15+rax],0xa8
+    jne fail
+.size:
     cmp rax,9
     jb fail
     cmp rax,CAP
@@ -102,8 +113,8 @@ _start:
     jnz .binding
     mov ax,0xa8a7
     stosw
-    cmp r14d,2
-    jne .output
+    cmp r14d,1
+    je .output
     dec rdi
 .output:
     lea rsi,[r15+OUT]

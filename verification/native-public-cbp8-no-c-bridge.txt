@@ -1,0 +1,43 @@
+Linux x86-64 public native third-party build, CBP8
+
+The public supervisor now chooses CBP8 for a provider and CBP6 for
+builtins. CBI2 snapshots and verifies source/ABI/ABI locks; CBQ3
+resolves imports, bindings and types; CBO3 locks and verifies the
+provider's actual object and ABI. CBP8 regenerates the type receipt
+from the verified declarations, uses the checked digest receipts to
+materialize the exact provider, generates CBR1, checks equality of
+the original and regenerated type receipts, then emits the CBLD1
+plan and binding table for the native finalizer. There is no
+cao-bound-frame binary in the candidate and CBP7 is not accepted by
+the scheduler. The old cao-native-build binary remains absent.
+
+Under env -i PATH=/nonexistent, with both C build executables absent:
+- Direct object Ember ran, output 44 06 ff ff; unchanged ELF
+  3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175.
+- Text provider Spark was assembled and ran, output 8e 06 ff ff.
+- Builtin Tensor matched its expected output.
+- Stale and foreign owner locks, missing and duplicate imports,
+  malformed binding header and stale source hash failed without
+  producing an executable. Existing destination was preserved.
+- Separate test instrumented the second type receipt just before
+  image planning: same-size altered receipt with its seal intact
+  was rejected and did not produce an executable.
+
+Four changed Cao source artifacts were rebuilt using the frozen
+bootstrap under empty PATH and matched independent relocation-free
+references:
+provider-entry 9c7d6df12bbb010976e2ecd51b3a192751709a35c7271ec7e28abd0eca194c50
+query-plan 34caf27923acfb54fe1bc6f5c00f735de6767087b720d31665e8b98fedf20020
+abi-records 05a4b4134cd91f610c8624c8ca57bc8e51afa014b81a0e71d09be8b753ab2de6
+bound-schedule 97dbe2fd2890addc12a887780aebd6e60e81710920eff255b91ce8b7557d9d6d
+
+G0 compiler SHA-256 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990
+was held fixed. Under empty PATH the SDK source replay emitted 77 files.
+The G1 compiler, rebuilt SDK launcher and 53 G1 executables were used
+for a second complete Linux x86-64 SDK replay; the original bootstrap
+and C integrity executables were absent from that replay checkout.
+G2 contains the exact same 77 output bytesets as G1 by name, with all
+files compared byte-for-byte. The G2-installed public route assembled
+Spark from source text and linked Ember from the existing object;
+both reproduced the original program bytes and actual output.
+Existing ABI and object locks were reused, not authored by this replay.

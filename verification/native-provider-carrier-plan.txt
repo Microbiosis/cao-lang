@@ -1,0 +1,38 @@
+File-facing CAB4 and native finalizer-input write, Linux x86-64
+
+cao-provider-entry f directly opens the bounded CAB4 carrier and checks
+its lengths and seal. It extracts and independently checks the raw ABI
+against the pinned SHA-256, so the former bridge-supplied ABI stdin
+snapshot is not accepted. The C bridge still independently parses the
+same carrier for package/owner/binding selection; the new transaction
+does not replace that bridge-wide validation.
+
+cao-query-plan y exclusively creates the private unsealed CBLD1 plan
+for the finalizer, with a one-byte acknowledgment after close. The
+single-frame adapter in C no longer receives, strips the seal from,
+or writes the plan. It still forwards original CPR1, CBR1 and app code
+and coordinates finalization, so this is not the complete closed loop.
+
+With PATH=/nonexistent, public Ember ELF was byte-identical to SHA-256
+3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175,
+and input 01 yielded 44 06 ff ff. Public Spark was rebuilt from text
+and input 01 yielded 8e 06 ff ff. Stale object lock produced no final
+program. Builtin Tensor passed with the internal C executable and
+legacy launcher both absent.
+
+Direct tests using public-build frames: the valid CPR1 stayed bit
+identical; bad CAB4 magic, length, seal, changed raw content, truncation,
+extra trailer and the old ABI stdin invocation were denied without a
+receipt. The y output matched x minus its final seal; malformed input
+made no file, and pre-existing file and symlink did not get replaced.
+
+With fixed Cao bootstrap, both new binaries emitted with empty PATH
+matched their relocation-free development references:
+provider-entry 874e1e94b1a5e4746637d13f930d06a556ec267c395de9b5a44f175840e56817
+query-plan 7ce72af15c64c8b3def247fdcafc74e7431a52e2287939d4c4c0ca657e6b0b02
+Development-only C bridge (not self-built):
+96311963a634ceca01e8fbe2e23476cc66319812e14e44adf41fe668d339ffa7
+
+One independent source replay with empty PATH emitted 77 artifacts.
+53 installed artifact matches were byte-identical; both fresh-copy
+public provider builds reproduced their executable bytes.

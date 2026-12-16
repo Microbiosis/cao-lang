@@ -1,0 +1,59 @@
+Native ABI, static-object and source-binding lock preparation
+Target: Linux x86-64 native. This is not a Windows/ARM64/RISC-V64 SDK test.
+
+The source-built cao-sha256 driver emits canonical lock records from exact
+file digests, a fixed identity from cao-abi-envelope, and for object
+locks a binary ABI digest receipt marked A6. Binding headers are text.
+The public build independently validates the locks and typed bindings.
+
+Fresh provider: from examples/native/provider/spark.caohex, change the
+single LEA encoding 8d444001 to 8d444002 (bias result v*3+2). Update the
+ABI and application's import cao-spark from version 1.0.0 to 1.0.7.
+Make a new ABI identity, ABI digest, ABI lock, source header and object
+lock with the commands in native-toolchain/driver/README.md. The new
+object is created from the edited text with provider-hex and elf-object-pack.
+No old lock or object is an input to this positive test.
+
+New ELF object SHA-256:
+0ce276cb40544b7b6547cad19de730b68005671313cacef6a4a2c90c0fde53fa
+The standard-library plus third-party application SHA-256:
+f8fd77ff199df8c7ffd88fca575146fa137b2aef27d0aa11a543ca0d0ca9a0cc
+Input byte 01 produced 81 06 ff ff; the shipped provider produces
+8e 06 ff ff. The raw ELF and text provider routes produce identical
+application bytes. Canonical generated locks for unmodified Spark
+matched the existing text records.
+
+Negative controls: stale ABI lock, stale object lock, edited provider with
+the prior object lock, and a collision at the requested output path.
+The first three fail without an executable; a collision leaves the
+existing executable intact. Malformed identity/digest receipts fail
+without emitting a record. The optional C integrity source no longer
+contains a build dispatch.
+
+Source rebuild, Linux x86-64, env -i PATH=/nonexistent:
+G0 alone compiled the SDK rebuild source; its emitter produced exactly
+the same launcher as the installed SDK. Immutable G0 compiler SHA-256:
+090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990
+G0 -> G1 and G1 -> G2 each produced 77 files. All 77 pairs were
+byte-identical. All 53 installed target-side SDK tools matched both
+rebuilt sets byte for byte, and none has PT_INTERP or PT_DYNAMIC.
+The G1 -> G2 run used a fresh install without the G0 file, the separate
+C integrity executable, the obsolete C launcher or the internal C
+build bridge. It invoked the G1-built launcher and compiler.
+G2 launcher SHA-256:
+82d689667a1c81006d034bd87d7427b8990e0b82feaaca160d94536a89ec8735
+G2 digest-and-lock tool SHA-256:
+036e33d8ef490c342c0dace6180cdc0b97dea5879d827bf12e7e7a8d95373fa9
+G2 unified native scheduler SHA-256:
+e46e1e02066c4fd62004878654dcfb261754d4c6df8c70273ee7d61deda64881
+
+The fresh provider and negative controls above were all rerun after
+installing G2. A relocked malformed ELF was rejected, and an external
+ABI claiming a reserved service number was rejected at ABI ingress.
+The standard-library tensor example matched gold output, with ELF SHA-256:
+9a5382f50275e1f6677af5fee49e21484672d4880a691c26860348a7b645a01f
+
+G2 also compiled the core sixteen.cao example for Linux ARM64 and RISC-V64;
+both outputs ran in QEMU and printed 20. G2 generated Windows x64 PE32+,
+inspected as a file only. These are core backend checks, not full SDK
+bootstraps or Windows OS execution.

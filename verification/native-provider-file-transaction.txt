@@ -1,0 +1,37 @@
+Native provider file transaction, Linux x86-64
+
+The source-built cao-provider-entry f reads the staged ELF and symbol
+receipt directly, checks the receipt envelope, authenticates exact
+object and ABI bytes with the source-built SHA tool, then operates on
+those same buffers. It publishes only successful sealed CPR1 output.
+The bridge no longer reads the object or symbol payload, compares the
+object digest, chooses a provider entry label, or marshals CPF2.
+It still resolves the locked owner, parses the ABI carrier, and
+coordinates the remaining externally linked build stages.
+
+Empty PATH public route:
+- Ember ELF SHA-256:
+  3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175
+  identical to the previous checkpoint; input 01 produced 44 06 ff ff.
+- Fresh Spark text-to-object path, input 01 produced 8e 06 ff ff.
+- A stale lock produced no executable. A destination collision kept
+  the existing file unchanged.
+
+Direct native f verification on staged data from a public build:
+- The valid sealed CPR1 digest was
+  848a30fc924c0ee9baba6c16cfef612442e242f540c975eba38670affa4b0c2e.
+- Wrong object digest, wrong ABI digest, changed ABI, short object
+  digest, extra ABI digest byte, changed object, unsealed symbol
+  receipt, truncated symbol receipt, symlink and FIFO object all
+  rejected without a receipt. Retired d/CPF2 also rejected.
+
+The immutable Cao bootstrap regenerated the new entry binary with
+empty PATH and matched the relocation-free development oracle:
+c9234ba8a515d8908249e7629c665a878fcdcd3b1b72672f55746e2ab8378737.
+The temporary development C bridge build (not self-hosted) was:
+f3df15ce813e8e2b2f3cfa00eee148e467e359dd1517873d900d03b58a802b17.
+An independent empty-PATH SDK replay produced 77 artifacts. All 53
+matching installed executables in a fresh copy were byte-identical
+to the checkpoint. Both public providers rebuilt to identical
+executable bytes in that copy. Builtin tensor also ran with the
+remaining C bridge and legacy C launcher absent.
