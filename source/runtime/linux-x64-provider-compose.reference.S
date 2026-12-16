@@ -32,7 +32,7 @@ _start:
     jb fail
     cmp rax,CAP
     ja fail
-    cmp dword ptr [r15+INPUT],0x314f5043 # CPO1
+    cmp dword ptr [r15+INPUT],0x324f5043 # CPO2
     jne fail
     cmp byte ptr [r15+INPUT+rax-1],0xa7
     jne fail
@@ -56,7 +56,7 @@ _start:
     mov ebp,[r15+INPUT+16]
     cmp ebp,MAX_PATCHES
     ja fail
-    imul ecx,r14d,12
+    imul ecx,r14d,16
     lea rdx,[r12+rcx+21]
     lea rdx,[rdx+rbp*8]
     cmp rax,rdx
@@ -68,8 +68,23 @@ _start:
     mov r8d,[rbx]
     mov r9d,[rbx+4]
     mov r10d,[rbx+8]
+    mov eax,[rbx+12]
+    test eax,2
+    jz .next_map
     test r10d,r10d
-    jz fail
+    jz .next_map
+    cmp eax,6
+    jne .nonexec_flags
+    mov byte ptr [r15],1
+    jmp .map_flags_ok
+.nonexec_flags:
+    cmp eax,2
+    je .map_flags_ok
+    cmp eax,18
+    je .map_flags_ok
+    cmp eax,50
+    jne fail
+.map_flags_ok:
     cmp r8d,64
     jb fail
     lea rax,[r8+r10]
@@ -90,10 +105,13 @@ _start:
     lea rdi,[r15+OUT+r9]
     mov ecx,r10d
     rep movsb
-    add rbx,12
+ .next_map:
+    add rbx,16
     dec r14d
     jmp .map
 .patch:
+    cmp byte ptr [r15],1
+    jne fail
     test ebp,ebp
     jz .finish
     mov eax,[rbx]
@@ -137,7 +155,7 @@ exit_now:
 
 fail_msg: .ascii "cao-provider-compose: invalid or overlapping provider layout\n"
 fail_end:
-usage_msg: .ascii "usage: cao-provider-compose < CPO1 > IMAGE_AND_A8\n"
+usage_msg: .ascii "usage: cao-provider-compose < CPO2 > IMAGE_AND_A8\n"
 usage_end:
 read_bounded:
     mov r8,rsi

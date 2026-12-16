@@ -1,0 +1,23 @@
+Linux x86-64, public native-bound CLI:
+- CBP6 rederives type rows and compares them byte-for-byte to the
+  preflight receipt before the image planner emits anything. It writes
+  builtin metadata, image plan and ABI rows without cao-bound-frame
+  or the legacy C outer entry; both executables were physically absent.
+- Tensor geometry compiled and ran with env -i PATH=/nonexistent. The
+  executable matched the CBP5 baseline byte-for-byte:
+  9a5382f50275e1f6677af5fee49e21484672d4880a691c26860348a7b645a01f.
+  Program output matched the committed fixture.
+- Stale bound source and four individually changed preflight width/tag
+  values (argument and result) were tested through the same public
+  entry. All were rejected with no application output. Fault injection
+  ran only in the test harness, then was removed.
+- Reinstated the untouched C bridge for the external-provider branch:
+  Ember ELF output still 44 06 ff ff; executable SHA-256 unchanged,
+  3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175.
+- The four changed tools were compiled with the pinned prior Cao
+  compiler under empty PATH, then run as emitters; all four new tool
+  executables matched the relocation-free reference encodings. The
+  reference assembler participated only in the independent producing
+  and checking of the encodings, not in source reconstruction.
+- External provider image preparation still depends on C. This is not
+  full source-only SDK self-hosting.

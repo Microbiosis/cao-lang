@@ -1,0 +1,27 @@
+Linux x86-64 experimental native-bound final provider check:
+* The final verification hashes the exact in-memory provider bytes consumed by
+  the bridge, via a regular anonymous file on native SHA stdin. Explicit CBP3
+  roles select the SHA tool and its directory; no C digest fallback.
+* 17 SHA boundary lengths matched hashlib with exact 33-byte receipts.
+  Stdin pipes and combining stdin with lock arguments were rejected.
+* A tripwire restricted to the final SHA call rejected absent output, a wrong
+  digest, a wrong receipt seal and surplus output; no executable was written.
+* Ember matches the output ELF of ce63f35 byte-for-byte
+  (3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175);
+  execution on byte 01 emitted 44 06 ff ff. Builtin-only tensor/geometry
+  also ran under the same workflow.
+* Both updated executables were emitted by Cao source under empty PATH
+  using fixed G0 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990.
+* C still reads provider bytes, normalizes validated records, checks the
+  digest receipt against the lock and coordinates the outer build. This is
+  not C-free end-to-end SDK reconstruction.
+
+CBO2 provider preflight (second stage):
+* Source-built scheduler owns the full ten-job workflow and verifies
+  identity/hash before launching the ELF readers.
+* Four malformed or obsolete schedule records refused; changed object
+  with stale lock refused before decoding; locked bad ELF and missing
+  RELA reader refused with no output. Final-stage digest tripwires also
+  remain fail-closed (no C digest fallback).
+* Ember and Spark ELF outputs both matched ce63f35 byte-for-byte and ran.
+  Tensor/geometry with the shipped binary input matched its shipped output.

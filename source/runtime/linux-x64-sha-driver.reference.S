@@ -57,7 +57,16 @@ _start:
     lea rax,[rip+env_path]
     mov [r15+ENV],rax
     mov rdi,[r12+24]
+    cmp word ptr [rdi],0x002d   # explicit stdin snapshot mode
+    jne .path
+    cmp qword ptr [r12],3
+    jne usage
+    xor edi,edi
+    call check_regular
+    jmp .input
+.path:
     call open_regular
+.input:
     mov r13d,edi
     mov rbx,[r15+STAT+48]
     cmp rbx,0xffffff
@@ -430,6 +439,7 @@ open_regular:
     syscall
     call safe_fd
     mov edi,eax
+check_regular:
     lea rsi,[r15+STAT]
     mov eax,5
     syscall
@@ -592,5 +602,5 @@ abi_prefix: .ascii "CAO-NATIVE-LOCK\t1\t"
 hex_chars: .ascii "0123456789abcdef"
 fail_msg: .ascii "cao-sha256: invalid file or incomplete digest stage\n"
 fail_end:
-usage_msg: .ascii "usage: cao-sha256 TOOLS_DIR INPUT [LOCK IDENTITY_OR_DASH] > DIGEST_AND_A6\n"
+usage_msg: .ascii "usage: cao-sha256 TOOLS_DIR INPUT [LOCK IDENTITY_OR_DASH] | TOOLS_DIR - > DIGEST_AND_A6\n"
 usage_end:

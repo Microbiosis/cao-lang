@@ -1,0 +1,15 @@
+Linux x86-64 native public command and CSE3:
+* Verified all three supported modes after removing the old C outer
+  cao-native-build from a copy of the SDK located in a path with spaces.
+  The source-built public command parsed files and modes, staged its own
+  phase plans and executed them under PATH=/nonexistent.
+* Ember ELF remained byte-identical to ce63f35 (3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175)
+  and output 44 06 ff ff. Spark text-provider output 8e 06 ff ff, and the
+  builtin tensor/geometry path matched the shipped golden output.
+* Existing output unchanged, six bad input cases rejected, no leaked
+  scratch directory observed in the real success/failure modes.
+* Native CSE3 derived the unique SHT_SYMTAB index from a real Ember ELF.
+  Six malformed metadata cases and 2080 truncations were refused without
+  a receipt. Relocation planning receives the native symbol-table ordinal.
+* The C bound-frame bridge is still installed and used. Neither published
+  CLI support for other legacy operations nor complete self-hosting is claimed.

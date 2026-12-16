@@ -55,6 +55,8 @@ _start:
     mov [r15+ARGV],rbx
     mov [r15+NARGS],ebp
     mov rax,[rbx+8]
+    cmp word ptr [rax],0x6e
+    je .meta_mode
     cmp word ptr [rax],0x6d
     je .meta_mode
     cmp ebp,7
@@ -539,6 +541,11 @@ _start:
     cmp rbx,r13
     jne fail
     mov byte ptr [rdi],0xa7
+    mov rbx,[r15+ARGV]
+    mov rbx,[rbx+8]
+    cmp word ptr [rbx],0x6e
+    mov rbx,rdi
+    je .output_frame
     lea rbx,[rdi+1]
     mov byte ptr [rbx],0xa8
     jmp .output_frame

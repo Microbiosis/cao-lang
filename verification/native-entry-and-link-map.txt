@@ -1,0 +1,15 @@
+Linux x86-64, --native-bound, CBI2/CBO3/CPO2:
+* Native key checking accepted 512 distinct keys and rejected 513 keys,
+  duplicate routes or names, and malformed receipts. 13 direct cases.
+  A real provider with a duplicate built-in method name was rejected
+  in the final combined uniqueness job before publication.
+* Native provider DAG staged a prebuilt ELF object or encoded and packed
+  source text, then checked its lock and read ELF records.
+* Ember produced identical ELF bytes to ce63f35 and output 44 06 ff ff.
+  Spark text provider emitted 8e 06 ff ff; builtin tensor/geometry
+  produced the shipped golden output. Build stdout remained empty.
+* Source-generated CPO2 selects allocation/size-based maps and validates
+  sections and patches. The isolated composer rejected 7 malformed
+  packets and all 205 truncation points without output.
+* Full external CLI, orchestration across stages, and parts of ELF
+  metadata loading remain C. This is not full toolchain self-hosting.

@@ -6,8 +6,15 @@
 .equ OUT,0x15000
 _start:
     cld
-    cmp qword ptr [rsp],1
+    mov r14d,[rsp]
+    cmp r14d,1
+    je .allocate
+    cmp r14d,2
     jne fail
+    mov rax,[rsp+16]
+    cmp word ptr [rax],0x73
+    jne fail
+.allocate:
     xor edi,edi
     mov esi,0x30000
     mov edx,3
@@ -95,6 +102,10 @@ _start:
     jnz .binding
     mov ax,0xa8a7
     stosw
+    cmp r14d,2
+    jne .output
+    dec rdi
+.output:
     lea rsi,[r15+OUT]
     mov rdx,rdi
     sub rdx,rsi

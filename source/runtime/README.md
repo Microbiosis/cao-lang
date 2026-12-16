@@ -241,11 +241,12 @@ steps, and constructs normalized link metadata.
 `cao-front-data` captures bounded regular-file input bytes and builds the
 binding lexer frame. It also validates selected package/method receipts
 and emits the binding-decision frame (including import uniqueness).
-The fixed Cao scheduler now accepts CBL1 roles for the source and ABI
-locks, CBO1 roles for the third-party ELF object lock, and CBQ1 roles
-for import lookup, method selection, and call type computation. It owns command order and arguments for these phases.
+The fixed Cao scheduler accepts CBI2 roles for input preparation, CBO3
+roles for third-party object locking and the complete ELF
+record-reading sequence, and CBQ3 roles for imports, methods and call types.
+It owns the command order and argument vectors for these phases.
 The C launcher still assigns scratch filenames, launches the individual
-high-level workflows, frames declaration uniqueness and ELF object
+high-level workflows and transports normalized declaration and object
 metadata. A bound app still executes that C bridge in the image-plan stage.
 
 ### Solver-query and executable image-plan generation
@@ -281,7 +282,7 @@ receipts and participates in the full driver.
 
 ### Native binding count
 
-The CBQ3 preflight follows the existing CBL1 source and ABI lock checks.
+The CBQ3 preflight follows the CBI2 input preparation and lock checks.
 It resolves imports and methods and runs the native type validator before
 `cao-front-data c` reads the two receipts. The count stage validates
 CBR1 structure, import uniqueness and method index bounds, checks that
@@ -299,7 +300,7 @@ It checks the selected call names, method owners and signature shapes,
 then packs the package slots, service/method routes and argument/result
 width/tag records in ABI package order. The verified external provider
 service number is supplied by the existing object stage. The resulting
-sealed metadata is required by the CBP2 workflow; there is no C record
+sealed metadata is required by the CBP3 workflow; there is no C record
 constructor fallback. The existing Cao serializer consumes the same
 unsealed rows as before. The surrounding C bridge still performs its
 checks, stages provider code and coordinates the executable image plan.
@@ -314,3 +315,104 @@ validated CIP1 for differential testing. Existing direct CIP1
 decoding is unchanged. The bound workflow does not fall back to C
 packing. Object verification, raw transfers and overall driver
 coordination are still handled by the bridge.
+
+## 提供者对象的最终摘要检查
+
+CBP3 的带提供者调度给镜像组装入口传入固定 SDK 的摘要工具路径。
+镜像桥把自己实际读入、随后链接的对象字节写入匿名文件并通过标准输入
+交给草语言实现的 `cao-sha256 TOOLS_DIR -`，不再调用 C 散列函数，
+也不再打开对象路径来重新散列。工具只接受普通文件的输入描述符，
+不接受管道或锁参数；只认完整的 32 字节摘要和 A6 尾标。映像桥依照锁
+对比该摘要，工具失败或帧不完整直接拒绝，不回退到 C。
+
+这一步仅覆盖 Linux x86-64 的实验性原生镜像路径。对象字节加载、
+锁行处理、最终摘要比对和外围调度仍有 C 代码；完整发行驱动尚未自举。
+
+CBO2 用一个原生调度表串起十步：校验第三方提供者身份和对象锁，
+再读 ELF 文件头、节表、符号表和重定位记录。先通过锁校验才解包；
+C 宿主只提供工具和暂存路径并消费结果，不再逐步调度 ELF 读取。
+
+## 总驱动的原生输入准备
+
+CBI1 将应用源码和绑定快照、ABI 封装、源码与 ABI 锁校验、
+绑定词法和格式检查纳入同一草语言调度表。纯标准库路径执行 11 步，
+第三方提供者路径执行 16 步。C 调用方提供绝对角色路径、检查产物
+边界并衔接后续阶段，不再逐步启动输入准备工具。旧内部 CBL1 帧
+不再接受。此迁移不等于完整驱动已经脱离 C。
+
+## 总入口命名空间检查和最终节映射
+
+CBI2 在草语言中检查 ABI 方法名与数字路由是否重复，不再由 C
+收集两张表并展开逐对比较请求。CBO3 按显式输入模式选择复制对象
+或从文本生成对象，并先锁定对象身份，再读 ELF 记录。
+
+最终链接桥的 CPO2 直接携带逐节的源偏移、目标偏移、长度和 ELF
+标志，由草语言组合器选择非空载入节并验证结果。不接受 CPO1 或回退
+到 C 组合。C 仍负责外层命令、跨阶段总调度和部分 ELF 元数据的
+读取与传递，因此仍未完整自举。
+
+## 原生总调度与 ELF 入口元数据
+
+实验性带库构建使用 `cao-bound-schedule --pipeline /绝对路径/计划`。
+CBV1 先核对各阶段的计划类型与模式，再按顺序执行输入准备、绑定检查、
+可选的提供者验锁与 ELF 解码，以及镜像生成和落盘。阶段间的摘要、
+ABI 载体、绑定及对象收据由草语言校验；工具即使退出成功，缺失、截断
+或尾标错误的收据也不允许进入下一阶段。C 启动器只发起一次总调度，
+但仍负责对外参数、SDK 路径和工作目录生命周期。
+
+提供者入口解析使用 CSE2：草语言读取原始 ELF 的节表、符号表元数据和
+关联字符串表，C 不再事先切出字符串表。C 仍传递符号序号和若干规范化
+记录，也仍保留最终链接桥与旧的独立驱动路径。这不是完整自举。
+
+## 对外的原生带库命令
+
+Linux x86-64 的草语言版本可以直接使用，不需要 C 外层构建器：
+
+    native-toolchain/experimental/linux-x64/cao-bound-schedule --native-bound SDK OUTPUT SOURCE BIND
+    native-toolchain/experimental/linux-x64/cao-bound-schedule --native-bound SDK OUTPUT SOURCE BIND ABI ABI_LOCK PROVIDER.caohex OBJECT_LOCK
+    native-toolchain/experimental/linux-x64/cao-bound-schedule --native-bound --provider-object SDK OUTPUT SOURCE BIND ABI ABI_LOCK PROVIDER.o OBJECT_LOCK
+
+命令自行检查参数模式、解析 SDK 和输入路径，在 0700 的临时目录中
+建立 CBV1 及阶段计划，运行草语言总调度，并清理已知的暂存产物；
+不会调用旧 C 外层命令。若输出已存在则拒绝覆盖。本入口仅覆盖上列
+带库构建模式，不替换旧命令的其他工具功能。目前每个实际带库构建
+仍会使用 `cao-bound-frame` 处理部分绑定与 ELF 链接记录，尚未完全去 C。
+
+CSE3 不再接受 C 预先选择的符号表编号。草语言从当前原始 ELF 节表
+选出唯一普通符号表，在入口求解后同时返回入口偏移和选定节编号；
+C 链接桥据此传递其余重定位元数据。
+
+## 最终绑定复算与原始 ELF 重定位读取
+
+CBP4 在输出镜像前重新用草语言解析调用处的宽度参数，并运行草语言类型
+计算器重建完整回执。只有参数种类、宽度、标签与返回类型组成的回执
+逐字节一致，才进入链接。C 桥转交原始记号和读入的回执，不再在这条
+原生路径上解释十进制宽度；旧的独立路径不在此次迁移范围。
+
+CRP2 由草语言规划器直接扫描原始 ELF 的 RELA 节及其重定位记录，读取
+目标节、符号编号、类型和加数，并生成补丁规划。C 不再为原生路径逐条
+拼装重定位输入，但仍负责部分 ABI 读取、桥接和最终镜像准备。完整工具链
+仍未全部从草语言重建。
+
+### CBP5: final input digests
+
+CBP5 requires the absolute native SHA driver and its tool directory for
+both builtin-only and external-provider builds. The final bridge sends
+the in-memory source bytes, raw ABI declaration bytes (not the carrier
+as a whole), and raw provider object bytes to that driver using its
+sealed stdin mode. Lock comparison is unchanged. A bad result or
+missing SHA executable fails the build; the CBP5 path never falls back
+to C's digest. CBQ3 namespace resolution is unchanged and already runs
+via the native query-source tool. C still consumes ABI/binding records
+and prepares the image plan. This is not full SDK self-hosting.
+
+### CBP6: direct builtin-library builds
+
+The public scheduler now selects CBP6 for builtin-only library builds.
+It re-derives the native typed receipt from the checked binding and ABI
+carriers and compares it byte-for-byte with preflight. Native namespace
+metadata, ELF image planning and ABI record emission replace the C
+bridge in this route. The source and ABI locks are checked by native
+ingress against the private snapshots that subsequent jobs consume.
+The external-provider route still requires the CBP5 C bridge; it is not
+a fallback for a rejected CBP6 input.

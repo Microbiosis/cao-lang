@@ -1,0 +1,18 @@
+CBP5 final-consumption SHA proof, Linux x86-64:
+- Built the new public scheduler by compiling its Cao emitter with the
+  pinned Cao compiler (empty PATH); the emitted ELF matched the
+  relocation-free reference byte-for-byte.
+- Removed the old C outer CLI and built and ran three programs with
+  the public native-bound CLI under env -i PATH=/nonexistent.
+  Builtin tensor output matched golden; Spark text provider returned
+  8e 06 ff ff; Ember ELF provider returned 44 06 ff ff. Ember executable
+  SHA-256: 3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175.
+- A development-only probe observed the original application, raw
+  external ABI and object bytes delivered to the native SHA stdin
+  mode. Injected a bad digest on source bytes, a bad digest on ABI
+  bytes, and a bad ABI receipt seal after ingress. All three public
+  builds refused and created no output. The probe was removed.
+- Removed the remaining C image preparation bridge separately; the
+  public builtin build failed and did not create output, as expected.
+  ABI record consumption/image preparation remain open. No C-free
+  end-to-end self-hosting claim.

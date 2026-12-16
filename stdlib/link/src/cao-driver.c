@@ -45,7 +45,7 @@ typedef struct {
     unsigned np, nm, nb, line, query_count;
     uint8_t query_keys[BINDINGS][100];
     uint8_t *type_requests;
-    size_t type_request_size;
+    size_t type_request_size, type_wire_size;
     char *code;
     size_t size, cap;
     const char *file;
@@ -288,11 +288,11 @@ static int write_c(Link *l,const char *fmt,...) {
     va_end(args);l->size+=(size_t)n;
     return 1;
 }
-/* C tokenizes declared decimal widths and transports kinds. The native
- * stage computes actual widths, type tags and aggregate request limits. */
+/* Raw width tokens are transported to Cao. Native image builds validate
+ * the final type receipt against the exact raw declarations a second time. */
 static int typed_bind_line(Link *l,Binding *b,const Contract *c,int n,char **w,
                            int type_query,const uint8_t **receipt,size_t *left) {
-    if(type_query){
+    if(type_query||l->type_requests){
         if(!l->type_requests||n<3||n>35||c->argc>32||
            l->type_request_size+3u+c->argc>=CAO_LEX_WIRE_MAX)return 0;
         uint8_t *row=l->type_requests+l->type_request_size;
@@ -309,23 +309,23 @@ static int typed_bind_line(Link *l,Binding *b,const Contract *c,int n,char **w,
             row+=len;
         }
         l->type_request_size=(size_t)(row-l->type_requests);
-        return 1;
+        l->type_wire_size+=6u+3u*c->argc;
+        if(type_query)return 1;
     }
-    uint8_t frame[6+3*32]={0xb0,(uint8_t)c->argc,(uint8_t)c->result};
-    unsigned result_raw=65535;
-    if(c->result==BYTES){
-        if(!num(w[2],CELLS,&result_raw))return err(l,"raw bytes result needs its expected width");
-    }else if(strcmp(w[2],"-"))return err(l,"typed or same results require -");
-    cao_image_p16(frame+3,(uint16_t)result_raw);
-    int next=3;
-    for(unsigned i=0;i<c->argc;++i){
-        unsigned raw=65535;
-        frame[5+3u*i]=(uint8_t)c->args[i];
-        if(c->args[i]==BYTES&&(next>=n||!num(w[next++],CELLS,&raw)))
-            return err(l,"each raw bytes argument needs one width");
-        cao_image_p16(frame+6+3u*i,(uint16_t)raw);
+    const int native=l->type_requests!=NULL;
+    unsigned raw_arg[32],result_raw=65535u;
+    if(!native){
+        if(c->result==BYTES){
+            if(!num(w[2],CELLS,&result_raw))return err(l,"raw bytes result needs its expected width");
+        }else if(strcmp(w[2],"-"))return err(l,"typed or same results require -");
+        int next=3;
+        for(unsigned i=0;i<c->argc;++i){
+            raw_arg[i]=65535u;
+            if(c->args[i]==BYTES&&(next>=n||!num(w[next++],CELLS,&raw_arg[i])))
+                return err(l,"each raw bytes argument needs one width");
+        }
+        if(next!=n)return err(l,"extra raw argument widths");
     }
-    if(next!=n)return err(l,"extra raw argument widths");
     const size_t end=3u+5u*c->argc, size=end+5u;
     const uint8_t *r=*receipt;
     if(*left<size||r[0]!=0xb0||r[1]!=c->argc||r[2]!=c->result||r[size-1]!=0xb1)
@@ -334,13 +334,13 @@ static int typed_bind_line(Link *l,Binding *b,const Contract *c,int n,char **w,
         const uint8_t *a=r+3+5u*i;
         const unsigned w_arg=cao_image_u16(a+1),tag_arg=cao_image_u16(a+3);
         if(a[0]!=c->args[i]||w_arg>4096u||
-           (a[0]==BYTES?(tag_arg!=65535u||w_arg!=cao_image_u16(frame+6+3u*i)):tag_arg>127u))
+           (a[0]==BYTES?(tag_arg!=65535u||(!native&&w_arg!=raw_arg[i])):tag_arg>127u))
             return err(l,"Cao call argument type receipt does not match binding");
         b->widths[i]=w_arg;b->tags[i]=tag_arg==65535u?-1:(int)tag_arg;
     }
     const unsigned result=cao_image_u16(r+end), tag_result=cao_image_u16(r+end+2);
     if(result>4096u||(c->result>=U8?tag_result>127u:tag_result!=65535u)||
-       (c->result==BYTES&&result!=result_raw))
+       (!native&&c->result==BYTES&&result!=result_raw))
         return err(l,"Cao call result type receipt does not match binding");
     b->result_width=result;b->result_tag=tag_result==65535u?-1:(int)tag_result;
     *receipt+=size;*left-=size;
@@ -595,10 +595,10 @@ static int builtin_package(const Package *p){
 }
 enum { FRAMED_OBJECT_ARGS=12, PATCH_TOOL_ARG=6, LAYOUT_TOOL_ARG=7, COMPOSE_TOOL_ARG=8, ENTRY_TOOL_ARG=9, RELOC_TOOL_ARG=10, OWNER_TOOL_ARG=11 };
 /* Launch an SDK Cao tool with a bounded, exact result frame. */
-static int provider_frame_args(char *const args[],const uint8_t *input,size_t length,
-                               uint8_t *result,size_t expected) {
+static int provider_frame_receipt(char *const args[],const uint8_t *input,size_t length,
+                                  uint8_t *result,size_t expected,uint8_t seal) {
 #ifdef _WIN32
-    (void)args;(void)input;(void)length;(void)result;(void)expected;
+    (void)args;(void)input;(void)length;(void)result;(void)expected;(void)seal;
     return 1; /* Bound provider frames are Linux x86-64 only. */
 #else
     const char *program=args[0];
@@ -622,7 +622,7 @@ static int provider_frame_args(char *const args[],const uint8_t *input,size_t le
     do got=waitpid(child,&status,0);while(got<0&&errno==EINTR);
     if(got!=child||!WIFEXITED(status)||WEXITSTATUS(status)||fseek(out,0,SEEK_SET))goto done;
     if(expected){
-        bad=fread(result,1,expected,out)!=expected||result[expected-1u]!=0xa8||
+        bad=fread(result,1,expected,out)!=expected||result[expected-1u]!=seal||
             fgetc(out)!=EOF||ferror(out);
     }else{
         if(fseek(out,0,SEEK_END))goto done;
@@ -645,10 +645,54 @@ done:
     return bad;
 #endif
 }
+static int provider_frame_args(char *const args[],const uint8_t *input,size_t length,
+                               uint8_t *result,size_t expected) {
+    return provider_frame_receipt(args,input,length,result,expected,0xa8);
+}
+/* Hash only bytes already read by this stage. Do not reopen a path whose
+ * contents might differ from the bytes actually being consumed. */
+static int native_snapshot_digest(const uint8_t *data,size_t size,char out[65],
+                                  const char *sha_tool,const char *sha_dir) {
+    uint8_t receipt[33];
+    char *const args[]={(char *)sha_tool,(char *)sha_dir,"-",NULL};
+    static const char digits[]="0123456789abcdef";
+    if(!sha_tool||!sha_dir||
+       provider_frame_receipt(args,data,size,receipt,sizeof receipt,0xa6))return 0;
+    for(size_t i=0;i<32;++i){
+        out[2*i]=digits[receipt[i]>>4];
+        out[2*i+1]=digits[receipt[i]&15u];
+    }
+    out[64]=0;
+    return 1;
+}
+static int provider_snapshot_matches(const uint8_t *data,size_t size,const char *hex,
+                                     const char *sha_tool,const char *sha_dir) {
+    char hash[65];
+    if(strlen(hex)!=64||!native_snapshot_digest(data,size,hash,sha_tool,sha_dir))return 0;
+    unsigned diff=0;
+    for(size_t i=0;i<64;++i)diff|=(unsigned char)hex[i]^(unsigned char)hash[i];
+    return !diff;
+}
 static int provider_frame(const void *context,const uint8_t *input,size_t length,
                           uint8_t *result,size_t expected) {
     char *const args[]={(char *)context,NULL};
     return provider_frame_args(args,input,length,result,expected);
+}
+static int native_verify_bound_types(Link *l,const char *query,const char *validator,
+                                     const uint8_t *expected,size_t expected_n){
+    if(!l->nb||!l->type_requests||!expected||!expected_n||!validator)return 0;
+    const size_t wire_n=l->type_wire_size+2u;
+    uint8_t *wire=malloc(wire_n),*receipt=malloc(expected_n);
+    if(!wire||!receipt){free(wire);free(receipt);return 0;}
+    cao_image_p16(l->type_requests+4,(uint16_t)l->nb);
+    l->type_requests[l->type_request_size]=0xa7;
+    char *const token_args[]={(char *)query,"t",NULL};
+    const int ok=!provider_frame_receipt(token_args,l->type_requests,l->type_request_size+1u,
+                         wire,wire_n,0xa7)&&
+                 !provider_frame(validator,wire,wire_n,receipt,expected_n)&&
+                 !memcmp(receipt,expected,expected_n);
+    free(receipt);free(wire);
+    return ok;
 }
 static int native_query_rows(Link *l,const char *tool,int imports){
     const unsigned nq=l->query_count,nc=imports?l->np:l->nm;
@@ -722,7 +766,8 @@ static int native_object_service(const Link *l,const StaticObject *objs,unsigned
     *service=cao_image_u16(reply);
     return *service>CAO_NATIVE_BUILTIN_LAST_SERVICE;
 }
-static int verify_objects(Link *l,StaticObject *objs,int count,char **args,int framed){
+static int verify_objects(Link *l,StaticObject *objs,int count,char **args,int framed,
+                          const char *sha_tool,const char *sha_dir){
     const int stride=framed?FRAMED_OBJECT_ARGS:2;
     for(int i=0;i<count;i+=stride){
         size_t n=0;char *lock=readfile(l,args[i+1],&n);
@@ -741,8 +786,12 @@ static int verify_objects(Link *l,StaticObject *objs,int count,char **args,int f
         StaticObject *o=objs+index;
         o->data=read_binary(l,args[i],&n,CAO_IMAGE_SLOT);
         if(!o->data){free(lock);return 0;}
-        char hash[65];digest((const char *)o->data,n,hash);
-        int bad=strcmp(w[5],hash)!=0;
+        int bad;
+        if(framed==2)bad=!provider_snapshot_matches(o->data,n,w[5],sha_tool,sha_dir);
+        else{
+            char hash[65];digest((const char *)o->data,n,hash);
+            bad=strcmp(w[5],hash)!=0;
+        }
         const char *entry=l->packages[index].provider;
         if(!bad&&framed){
             size_t h=0,rows_n=0,syms_n=0,relocs_n=0;
@@ -908,7 +957,8 @@ static int native_image_plan(const char *tool,const char *out,const uint8_t *mac
     return ok;
 }
 static int join_image(Link *l,const char *seed_path,const char *lock_path,const char *out,
-                      const char *src_path,const uint8_t *src,size_t source_n,int object_argc,char **objects,int frame_only,const char *abi_tool,const char *query_plan_tool,const NativeBindingInput *native_bind) {
+                      const char *src_path,const uint8_t *src,size_t source_n,int object_argc,char **objects,int frame_only,const char *abi_tool,const char *query_plan_tool,const NativeBindingInput *native_bind,
+                      const char *sha_tool,const char *sha_dir) {
     const int deferred=frame_only==2;
     int result=1,target=CAO_IMAGE_LINUX_X64;
     size_t len=0,slot=0,nlock=0,used=0;
@@ -930,7 +980,7 @@ static int join_image(Link *l,const char *seed_path,const char *lock_path,const 
     }
     const int static_x64=target==CAO_IMAGE_LINUX_X64;
     if(object_argc&&!static_x64){err(l,"static provider objects require a Linux x86-64 seed");goto done;}
-    if(!verify_objects(l,objs,object_argc,objects,frame_only))goto done;
+    if(!verify_objects(l,objs,object_argc,objects,frame_only,sha_tool,sha_dir))goto done;
     unsigned reqs=0;
     const StaticObject *one=NULL;
     size_t reserve=0;
@@ -1109,7 +1159,7 @@ int cao_driver(int argc,char **argv) {
     int img_plan=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"image-plan");
     const int wants_query_plan=img_plan||(argc>=7&&!strcmp(argv[1],"build")&&
         (!strcmp(argv[2],"binding-query")||!strcmp(argv[2],"import-query")||!strcmp(argv[2],"binding-type-query")));
-    const char *query_plan_tool=NULL,*abi_tool=NULL,*metadata_tool=NULL;
+    const char *query_plan_tool=NULL,*abi_tool=NULL,*metadata_tool=NULL,*sha_tool=NULL,*sha_dir=NULL,*type_validator=NULL;
     if(wants_query_plan){
         if(argc<9||strcmp(argv[argc-2],"--native-query-plan")||argv[argc-1][0]!='/')
             return 2;
@@ -1126,6 +1176,17 @@ int cao_driver(int argc,char **argv) {
             return 2;
         }
         abi_tool=argv[argc-1];argc-=2;
+        if(argc<9||strcmp(argv[argc-2],"--native-binding-types")||argv[argc-1][0]!='/')
+            return 2;
+        type_validator=argv[argc-1];argc-=2;
+    }
+    if(img_plan){
+        if(argc<10||strcmp(argv[argc-3],"--native-snapshot-sha")||
+           argv[argc-2][0]!='/'||argv[argc-1][0]!='/'){
+            fputs("cao: native binding requires pinned snapshot SHA tool paths\n",stderr);
+            return 2;
+        }
+        sha_tool=argv[argc-2];sha_dir=argv[argc-1];argc-=3;
     }
     int img_frame=img_plan||(argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"image-frame"));
     int sites_plan=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"binding-count-plan");
@@ -1188,7 +1249,11 @@ int cao_driver(int argc,char **argv) {
             const uint8_t *raw_bytes=wire+CAO_ABI_WIRE_HEADER;
             unsigned lines=0;
             for(size_t j=0;j<raw;++j)if(raw_bytes[j]=='\n')++lines;
-            digest((const char*)raw_bytes,raw,hash);
+            if(img_plan){
+                if(!native_snapshot_digest(raw_bytes,raw,hash,sha_tool,sha_dir)){
+                    err(l,"native ABI snapshot digest failed");goto done;
+                }
+            }else digest((const char*)raw_bytes,raw,hash);
             if(!manifest(l,(char*)raw_bytes+raw,lex,p,raw_bytes+raw+lex,sig))goto done;
             if(raw_bytes[raw-1]!='\n'||lines!=(unsigned)l->line){
                 err(l,"Cao ABI token record count does not match raw declaration");goto done;
@@ -1210,14 +1275,19 @@ int cao_driver(int argc,char **argv) {
         if(!valid)goto done;
     }
     if(!(input=readfile_n(l,argv[src_index],&n,4u*1024u*1024u)))goto done;
-    if(type_query){
+    if(type_query||img_plan){
         l->type_requests=malloc(CAO_LEX_WIRE_MAX);
         if(!l->type_requests)goto done;
         memcpy(l->type_requests,"CTQ1",4);
         l->type_request_size=6;
     }
     if(extra){
-        char source_hash[65];digest(input,n,source_hash);
+        char source_hash[65];
+        if(img_plan){
+            if(!native_snapshot_digest((const uint8_t *)input,n,source_hash,sha_tool,sha_dir)){
+                err(l,"native source snapshot digest failed");goto done;
+            }
+        }else digest(input,n,source_hash);
         size_t bind_size=0;
         if(img_plan||sites_plan||type_query||query){
             size_t decision_n=0;
@@ -1249,6 +1319,9 @@ int cao_driver(int argc,char **argv) {
         if(!bindings(l,bind,lexed?bind_size:0,source_hash,query,choices,choice_count,
                      type_query,types,type_n,import_query,imports,import_count))goto done;
     }else if(query||img_plan||sites_plan||type_query||import_query){err(l,"binding records required");goto done;}
+    if(img_plan&&!native_verify_bound_types(l,query_plan_tool,type_validator,types,type_n+1u)){
+        err(l,"native final binding type receipt does not match locked declarations");goto done;
+    }
     if(query||import_query){
         rc=native_query_rows(l,query_plan_tool,import_query)?0:1;
         goto done;
@@ -1271,7 +1344,7 @@ int cao_driver(int argc,char **argv) {
             img_plan&&extra>=5?argv[src_index+4]:NULL,argv[3],argv[4]};
         rc=join_image(l,argv[3],argv[4],argv[5],argv[src_index],(const uint8_t*)input,n,
                       obj_n,obj_n?argv+obj_at+1:NULL,img_plan?2:img_frame,
-                      abi_tool,query_plan_tool,&metadata);
+                      abi_tool,query_plan_tool,&metadata,sha_tool,sha_dir);
         goto done;
     }
     if(!preamble(l))goto done;

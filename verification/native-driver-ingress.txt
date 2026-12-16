@@ -1,0 +1,14 @@
+Linux x86-64 --native-bound: CBI1 native input preparation.
+The 11-job builtin / 16-job provider schedule owns source and binding
+snapshots, ABI envelopes, lock validation, lexer, record reader and shape
+checker. The C caller provides paths, checks receipts and still dispatches
+the larger phases. The final bind image bridge and actual top-level
+driver are not rebuilt as part of the source-only SDK.
+
+Ember ELF was byte-for-byte equal to ce63f35, with relative CLI paths
+and PATH=/nonexistent. Input byte 01 emitted 44 06 ff ff. Spark emitted
+8e 06 ff ff using the text-provider path. Builtin tensor/geometry matched
+the shipped binary output exactly. Six malformed or obsolete role
+frames were rejected. Missing source, malformed bindings, wrong
+provider ABI lock and missing shape tool all failed without publishing
+an executable.

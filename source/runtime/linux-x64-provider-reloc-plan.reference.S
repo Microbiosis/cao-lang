@@ -4,9 +4,10 @@
 .text
 .global _start
 .equ INPUT,4096
-.equ CAP,0x190000
-.equ OUT,0x1a0000
-.equ MARK,0x200000
+.equ CAP,0x220000
+.equ OUT,0x240000
+.equ MARK,0x2a0000
+.equ ROWS,0x3b0000
 .equ NSECS,0
 .equ NSYMS,4
 .equ REST,8
@@ -18,7 +19,7 @@ _start:
     cmp qword ptr [rsp],1
     jne fail
     xor edi,edi
-    mov esi,0x300000
+    mov esi,0x450000
     mov edx,3
     mov r10d,34
     mov r8,-1
@@ -32,12 +33,12 @@ _start:
     lea rsi,[r15+INPUT]
     mov edx,CAP+1
     call read_bounded
-    cmp rax,21
+    cmp rax,29
     jb fail
     cmp rax,CAP
     ja fail
     lea rbx,[r15+INPUT]
-    cmp dword ptr [rbx],0x31505243 # CRP1
+    cmp dword ptr [rbx],0x32505243 # CRP2
     jne fail
     cmp byte ptr [rbx+rax-1],0xa7
     jne fail
@@ -65,12 +66,47 @@ _start:
     mov [r15+USED],r11d
     imul r12d,r8d,12
     imul r13d,r9d,23
-    imul r14d,r10d,14
-    lea rdx,[r12+r13+21]
+    mov r14d,[rbx+20]
+    cmp r14d,64
+    jb fail
+    cmp r14d,1048576
+    ja fail
+    lea rdx,[r12+r13+29]
     add rdx,r14
     cmp rax,rdx
     jne fail
-    lea r14,[rbx+20]
+    mov [r15+32],r14d
+    mov eax,[rbx+24]
+    test eax,eax
+    jz fail
+    cmp eax,r8d
+    jae fail
+    mov [r15+36],eax
+    lea rdx,[rbx+28]
+    mov [r15+40],rdx
+    cmp dword ptr [rdx],0x464c457f
+    jne fail
+    cmp word ptr [rdx+4],0x0102
+    jne fail
+    cmp dword ptr [rdx+16],0x003e0001
+    jne fail
+    cmp word ptr [rdx+58],64
+    jne fail
+    cmp [rdx+60],r8w
+    jne fail
+    mov rax,[rdx+40]
+    cmp rax,64
+    jb fail
+    cmp rax,r14
+    ja fail
+    mov ecx,r8d
+    shl ecx,6
+    add rcx,rax
+    cmp rcx,r14
+    ja fail
+    add rax,rdx
+    mov [r15+48],rax
+    lea r14,[rdx+r14]
     mov [r15+SECS],r14
     xor ecx,ecx
 .check_section:
@@ -99,7 +135,77 @@ _start:
     cmp ecx,[r15+NSECS]
     jb .check_section
     mov [r15+SYMS],r14
-    lea rbx,[r14+r13]
+    lea rbp,[r15+ROWS]
+    xor r11d,r11d
+    mov r8d,1
+.raw_section:
+    cmp r8d,[r15+NSECS]
+    jae .raw_done
+    mov eax,r8d
+    shl eax,6
+    mov rdi,[r15+48]
+    add rdi,rax
+    cmp dword ptr [rdi+4],4
+    jne .raw_next
+    mov eax,[rdi+40]
+    cmp eax,[r15+36]
+    jne fail
+    cmp qword ptr [rdi+56],24
+    jne fail
+    mov r9d,[rdi+44]
+    test r9d,r9d
+    jz fail
+    cmp r9d,[r15+NSECS]
+    jae fail
+    imul eax,r9d,12
+    mov rdx,[r15+SECS]
+    cmp dword ptr [rdx+rax+8],0
+    je fail
+    mov rsi,[rdi+24]
+    mov edx,[r15+32]
+    cmp rsi,rdx
+    ja fail
+    sub rdx,rsi
+    mov r10,[rdi+32]
+    cmp r10,rdx
+    ja fail
+    add rsi,[r15+40]
+.raw_row:
+    test r10,r10
+    jz .raw_next
+    cmp r10,24
+    jb fail
+    cmp r11d,[r15+REST]
+    jae fail
+    mov rax,[rsi]
+    cmp rax,0xffffff
+    ja fail
+    mov [rbp],r9d
+    mov [rbp+4],eax
+    mov eax,[rsi+8]
+    cmp eax,255
+    ja fail
+    mov [rbp+7],al
+    mov eax,[rsi+12]
+    cmp eax,65535
+    ja fail
+    mov [rbp+8],ax
+    movsxd rax,dword ptr [rsi+16]
+    cmp rax,[rsi+16]
+    jne fail
+    mov [rbp+10],eax
+    inc r11d
+    add rbp,14
+    add rsi,24
+    sub r10,24
+    jmp .raw_row
+.raw_next:
+    inc r8d
+    jmp .raw_section
+.raw_done:
+    cmp r11d,[r15+REST]
+    jne fail
+    lea rbx,[r15+ROWS]
     lea rbp,[r15+OUT]
 .reloc:
     cmp dword ptr [r15+REST],0

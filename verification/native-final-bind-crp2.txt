@@ -1,0 +1,16 @@
+Linux x86-64, public native-bound CLI, CBP4 and CRP2:
+* The native type converter and validator recompute the exact type
+  receipt for the actual final declaration tokens. Altered argument
+  width or tag and altered result width or tag are individually rejected
+  after preflight and before output, despite structurally valid receipts.
+* CRP2 independently scanned genuine Ember raw ELF RELA metadata and
+  produced two patches; twelve malformed raw/header cases and all 2070
+  truncations were rejected without output.
+* Removed old external C launcher for three live modes. Ember output
+  executable matches ce63f35 (3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175),
+  and returned 44 06 ff ff; Spark text provider and builtin tensor match
+  golden. Existing destinations unchanged; six invalid public inputs
+  rejected; no leaked staging directory.
+* The current C bridge still transports package/ABI/binding metadata
+  and initiates image assembly. It still has to be replaced for full
+  end-to-end toolchain self-hosting.

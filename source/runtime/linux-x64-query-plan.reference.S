@@ -16,6 +16,15 @@
 _start:
     cld
     xor ebp,ebp
+    mov r12,rsp
+    cmp qword ptr [rsp],5
+    jne .normal
+    mov rax,[rsp+16]
+    cmp word ptr [rax],0x62
+    jne fail
+    mov ebp,5
+    jmp .startup
+.normal:
     cmp qword ptr [rsp],1
     je .startup
     cmp qword ptr [rsp],2
@@ -51,6 +60,8 @@ _start:
     jae fail
     mov r15,rax
     mov [r15+INPUT_ONLY],ebp
+    cmp ebp,5
+    je builtin_files
     xor edi,edi
     mov rsi,r15
     mov edx,CAP+1
@@ -292,6 +303,93 @@ type_token:
     ja fail
     ret
 // Consume raw code and the sealed metadata written by the native binder.
+builtin_files:
+    mov rdi,[r12+32]
+    lea rsi,[r15+0x200000]
+    mov edx,86018
+    call read_named
+    cmp eax,9
+    jb fail
+    cmp byte ptr [r15+0x200000+rax-1],0xa8
+    jne fail
+    mov r13,rax
+    mov rdi,[r12+40]
+    lea rsi,[r15+0x220000]
+    mov edx,86018
+    call read_named
+    cmp rax,r13
+    jne fail
+    mov ecx,eax
+    lea rsi,[r15+0x200000]
+    lea rdi,[r15+0x220000]
+    repe cmpsb
+    jne fail
+    lea rbx,[r15+PACK_IN]
+    mov rdi,[r12+24]
+    lea rsi,[rbx+20]
+    mov edx,80002
+    call read_named
+    cmp eax,9
+    jb fail
+    cmp byte ptr [rbx+20+rax-1],0xa7
+    jne fail
+    mov byte ptr [rbx+20+rax],0xa8
+    inc eax
+    mov [rbx+4],eax
+    lea rsi,[rbx+20+rax]
+    xor edi,edi
+    mov edx,1048578
+    call read_bounded
+    cmp eax,14
+    jb fail
+    mov ecx,[rbx+4]
+    lea rsi,[rbx+20+rcx]
+    cmp byte ptr [rsi+rax-1],0xa8
+    jne fail
+    mov byte ptr [rsi+rax-1],0xa7
+    dec eax
+    mov [rbx+8],eax
+    mov dword ptr [rbx],0x31464943
+    lea eax,[rax+rcx+21]
+    jmp pack_image
+read_named:
+    cmp byte ptr [rdi],47
+    jne fail
+    push rsi
+    push rdx
+    mov esi,0xa0800                # O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK
+    xor edx,edx
+    mov eax,2
+    syscall
+    test eax,eax
+    js fail
+    mov edi,eax
+    pop rdx
+    pop rsi
+    push rdi
+    # Scratch input must be a regular file, never a pipe/device.
+    sub rsp,160
+    push rsi
+    mov eax,5
+    lea rsi,[rsp+8]
+    syscall
+    test eax,eax
+    jne fail
+    mov eax,[rsp+32]
+    and eax,0xf000
+    cmp eax,0x8000
+    jne fail
+    pop rsi
+    add rsp,160
+    call read_bounded
+    pop rdi
+    push rax
+    mov eax,3
+    syscall
+    test eax,eax
+    jne fail
+    pop rax
+    ret
 pack_image:
     cmp rax,21
     jb fail
@@ -545,6 +643,9 @@ image:
     lea rsi,[r15+OUT]
     mov rdx,rdi
     sub rdx,rsi
+    cmp dword ptr [r15+INPUT_ONLY],5
+    jne emit
+    dec rdx                        # finalizer reads the unsealed image plan
     jmp emit
 .packed_wire:
     lea edx,[rcx+r8+1]

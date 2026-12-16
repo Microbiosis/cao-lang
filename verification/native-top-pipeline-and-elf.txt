@@ -1,0 +1,13 @@
+Linux x86-64, native-bound CBV1 + CSE2:
+* C invokes one native --pipeline command. It validates child plan types
+  and orders ingress, binding, optional provider and publication. Bounded
+  native gates check receipts before advancing; absent receipts fail even
+  if the fault-injected ingress process reports success.
+* Six invalid/swapped plans and three object receipt shape/seal variants
+  tested. An existing executable destination was left byte-identical.
+* Ember ELF matched ce63f35 and emitted 44 06 ff ff; text-provider Spark
+  emitted 8e 06 ff ff; builtin tensor/geometry matched its shipped output.
+* Actual Ember ELF supplied to the native entry reader. 13 malformed ELF
+  metadata cases and 2080 truncations rejected without output.
+* External CLI argument/path preparation and part of native linker metadata
+  transport remain in the C driver/bridge; full toolchain self-host unproven.

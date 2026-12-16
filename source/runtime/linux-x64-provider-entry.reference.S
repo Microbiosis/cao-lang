@@ -38,25 +38,114 @@ _start:
     cmp rax,CAP
     ja fail
     lea rbx,[r15+INPUT]
-    cmp dword ptr [rbx],0x31455343 # CSE1
+    cmp dword ptr [rbx],0x33455343 # CSE3
     jne fail
     cmp byte ptr [rbx+rax-1],0xa7
     jne fail
-    mov r8d,[rbx+4]              # string table length
-    test r8d,r8d
-    jz fail
-    cmp r8d,1048576
-    ja fail
-    mov r9d,[rbx+8]              # symbol count, including mandatory zero
-    cmp r9d,2
+    mov [r15+56],rax             # frame length
+    mov r12d,[rbx+4]             # entire raw object length
+    cmp r12d,64
     jb fail
-    cmp r9d,43690
+    cmp r12d,1048576
     ja fail
-    mov r10d,[rbx+12]             # section count
+    lea rdx,[r12+21]
+    cmp rax,rdx
+    jb fail
+    lea rbp,[rbx+20]             # raw ELF object
+    cmp dword ptr [rbp],0x464c457f
+    jne fail
+    cmp word ptr [rbp+4],0x0102
+    jne fail
+    cmp dword ptr [rbp+16],0x003e0001
+    jne fail
+    cmp word ptr [rbp+58],64
+    jne fail
+    mov r10d,[rbx+12]
     cmp r10d,4
     jb fail
     cmp r10d,256
     ja fail
+    cmp r10w,[rbp+60]
+    jne fail
+    mov rsi,[rbp+40]
+    cmp rsi,64
+    jb fail
+    cmp rsi,r12
+    ja fail
+    mov eax,r10d
+    shl eax,6
+    add rax,rsi
+    cmp rax,r12
+    ja fail
+    add rsi,rbp
+    cmp dword ptr [rbx+8],0
+    jne fail
+    xor edi,edi
+    mov ecx,1
+.scan_symtab:
+    mov eax,ecx
+    shl eax,6
+    cmp dword ptr [rsi+rax+4],2
+    jne .scan_next
+    test rdi,rdi
+    jnz fail
+    lea rdi,[rsi+rax]
+    mov [r15+ANSWER+4],ecx
+.scan_next:
+    inc ecx
+    cmp ecx,r10d
+    jb .scan_symtab
+    test rdi,rdi
+    jz fail
+    cmp qword ptr [rdi+56],24
+    jne fail
+    mov rax,[rdi+24]
+    cmp rax,r12
+    ja fail
+    mov rcx,r12
+    sub rcx,rax
+    mov rax,[rdi+32]
+    cmp rax,rcx
+    ja fail
+    xor edx,edx
+    mov ecx,24
+    div rcx
+    test edx,edx
+    jnz fail
+    cmp eax,2
+    jb fail
+    cmp eax,43690
+    ja fail
+    cmp [rdi+44],eax
+    ja fail
+    mov r9d,eax
+    mov eax,[rdi+40]             # sh_link is read here, not by host C
+    test eax,eax
+    jz fail
+    cmp eax,r10d
+    jae fail
+    shl eax,6
+    add rsi,rax
+    cmp dword ptr [rsi+4],3
+    jne fail
+    mov rax,[rsi+24]
+    cmp rax,r12
+    ja fail
+    mov rcx,r12
+    sub rcx,rax
+    mov r8,[rsi+32]
+    test r8,r8
+    jz fail
+    cmp r8,rcx
+    ja fail
+    lea r14,[rbp+rax]
+    mov [r15+STRS],r14
+    cmp byte ptr [r14],0
+    jne fail
+    cmp byte ptr [r14+r8-1],0
+    jne fail
+    lea r14,[rbp+r12]            # name follows entire raw object
+    mov rax,[r15+56]
     mov r11d,[rbx+16]             # entry name bytes (not NUL terminated)
     test r11d,r11d
     jz fail
@@ -68,18 +157,13 @@ _start:
     mov [r15+REST],r9d
     imul r12d,r10d,12
     imul r13d,r9d,23
-    lea rdx,[r8+r11+21]
+    mov rdx,r14
+    sub rdx,rbx
+    lea rdx,[rdx+r11+1]
     add rdx,r12
     add rdx,r13
     cmp rax,rdx
     jne fail
-    lea r14,[rbx+20]
-    mov [r15+STRS],r14
-    cmp byte ptr [r14],0
-    jne fail
-    cmp byte ptr [r14+r8-1],0
-    jne fail
-    lea r14,[r14+r8]
     mov [r15+ENAME],r14
     mov rdi,r14
     mov ecx,r11d
@@ -181,7 +265,7 @@ _start:
     mov eax,[r14+4]
     add eax,r12d
     mov [r15+ANSWER],eax
-    mov byte ptr [r15+ANSWER+4],0xa8
+    mov byte ptr [r15+ANSWER+8],0xa8
     inc dword ptr [r15+FOUND]
 .next_symbol:
     add rbx,23
@@ -191,7 +275,7 @@ _start:
     jne fail
     mov edi,1
     lea rsi,[r15+ANSWER]
-    mov edx,5
+    mov edx,9
     call write_all
     xor edi,edi
     jmp exit_now

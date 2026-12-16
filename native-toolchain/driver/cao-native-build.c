@@ -186,18 +186,6 @@ static int rela_table_frame(const char *name,const char *sections,size_t section
     if(ok)*count=n;
     return ok;
 }
-static int native_object_frame(const char *tool,char *mode,const char *object,
-                               const char *metadata,const char *out,size_t row,
-                               size_t min_count,size_t max_count,size_t *count) {
-    char *args[]={(char *)tool,mode,(char *)object,(char *)metadata,NULL};
-    if(!step("source-built Cao object frame transport",args,NULL,out))return 0;
-    if(!row)return verify_frame(out,65u,0xa5);
-    struct stat st;
-    if(stat(out,&st)||st.st_size<1||(size_t)st.st_size>1u+row*max_count)return 0;
-    const size_t n=((size_t)st.st_size-1u)/row;
-    if(n<min_count||n>max_count||!verify_frame(out,n*row+1u,0xa6))return 0;
-    *count=n;return 1;
-}
 // Bridge OS files into the pure Cao SHA-256 u24 padding and compression tools.
 static int raw_frame(const char *name,const char *frame) {
     FILE *in=fopen(name,"rb");
@@ -476,12 +464,6 @@ static int snapshot(const char *src,const char *dst,size_t max,int decoder_frame
     if(fclose(out))ok=0;
     return ok;
 }
-static int snapshot_bound(int native,const char *tool,const char *src,const char *dst,
-                          char *mode,size_t max,int decoder_frame) {
-    if(!native)return snapshot(src,dst,max,decoder_frame);
-    char *args[]={(char *)tool,mode,(char *)src,NULL};
-    return step("source-built Cao input snapshot",args,NULL,dst);
-}
 /* Anchor the x86-64 image to the Cao tool's pinned slot map, digest and
  * original full-image lock. Hash only the two immutable exterior slices;
  * Cao checks every interior byte against the canonical empty slot. */
@@ -677,114 +659,10 @@ static int publish_bound(const char *writer,const char *seed,const char *frame,c
     if(!ok)fputs("cao-native-build: incomplete bound program or new output required\n",stderr);
     unlink(image);rmdir(staged);return ok;
 }
-static int choices_load(const char *file,uint8_t *bytes,size_t max,size_t *n) {
-    FILE *f=fopen(file,"rb");
-    if(!f)return 0;
-    size_t got=fread(bytes,1,2u*max+1u,f);
-    int ok=got>=3&&(got&1u)&&bytes[got-1u]==0xa8&&fgetc(f)==EOF&&!ferror(f);
-    if(fclose(f))ok=0;
-    if(ok)*n=(got-1u)/2u;
-    return ok;
-}
-/* The source-built driver emits the CAB4 format and a
- * bounded package/version receipt. The transitioning consumer does not
- * rescan textual ABI here. */
-static int abi_carrier(const char *pack,const char *tools,const char *raw,const char *out,
-                       const char *identity_file) {
-    char *args[]={(char *)pack,(char *)tools,(char *)raw,(char *)identity_file,NULL};
-    struct stat st;
-    int ok=step("source-built Cao ABI envelope",args,NULL,out)&&
-        !stat(out,&st)&&st.st_size>=CAO_ABI_WIRE_HEADER+3u+CAO_ABI_SIG_WIDTH+1u&&
-        st.st_size<=CAO_ABI_WIRE_HEADER+CAO_ABI_RAW_MAX+CAO_LEX_WIRE_MAX+CAO_ABI_SIG_MAX&&
-        verify_frame(out,(size_t)st.st_size,0xa8);
-    return ok&&!stat(identity_file,&st)&&st.st_size==96;
-}
-/* Transport decimal route fields verbatim as canonical numeric keys.
- * The existing pure Cao matcher, not the host, proves one hit per row. */
-enum { ABI_ROUTES_MAX=512, ABI_ROUTE_WIDTH=8, ABI_METHOD_NAME_MAX=63 };
-typedef struct {
-    uint8_t route[ABI_ROUTE_WIDTH], name[ABI_METHOD_NAME_MAX], name_len;
-} AbiKey;
-static int abi_keys_collect(const char *tool,const char *carrier,const char *scratch,
-                            AbiKey keys[ABI_ROUTES_MAX],size_t *count) {
-    char receipt[LIMIT];
-    if(!path(receipt,scratch,"abi.keys.receipt"))return 0;
-    char *args[]={(char *)tool,NULL};
-    if(!step("source-built Cao ABI key extraction",args,carrier,receipt)){
-        unlink(receipt);return 0;
-    }
-    FILE *f=fopen(receipt,"rb");
-    int ok=f!=NULL,marker=0;
-    const size_t first=*count;
-    if(f){
-        while(ok&&(marker=fgetc(f))!=EOF&&marker!=0xa8){
-            uint8_t row[ABI_ROUTE_WIDTH+1+ABI_METHOD_NAME_MAX];
-            row[0]=(uint8_t)marker;
-            if(*count==ABI_ROUTES_MAX||fread(row+1,1,sizeof row-1,f)!=sizeof row-1){
-                ok=0;break;
-            }
-            const uint8_t len=row[ABI_ROUTE_WIDTH];
-            for(unsigned i=0;i<ABI_ROUTE_WIDTH;++i)if(!row[i]||row[i]>16)ok=0;
-            if(!ok||!len||len>ABI_METHOD_NAME_MAX){ok=0;break;}
-            AbiKey *key=keys+*count;
-            key->name_len=len;
-            memcpy(key->route,row,ABI_ROUTE_WIDTH);
-            memcpy(key->name,row+ABI_ROUTE_WIDTH+1,len);
-            ++*count;
-        }
-        ok=ok&&marker==0xa8&&*count>first&&fgetc(f)==EOF&&!ferror(f);
-        if(fclose(f))ok=0;
-    }
-    unlink(receipt);
-    return ok;
-}
-static int abi_keys_prove(const char *tool,const AbiKey *keys,size_t count,
-                          int names,const char *scratch) {
-    uint8_t proof[2u*ABI_ROUTES_MAX+1u];
-    size_t n=0;
-    char frame[LIMIT],out[LIMIT];
-    if(!path(frame,scratch,names?"abi.name.query":"abi.route.query")||
-       !path(out,scratch,names?"abi.name.proof":"abi.route.proof"))return 0;
-    FILE *f=fopen(frame,"wb");
-    if(!f)return 0;
-    int ok=fputc(0xa6,f)!=EOF;
-    for(size_t i=0;i<count&&ok;++i){
-        const unsigned len=names?keys[i].name_len:ABI_ROUTE_WIDTH;
-        const uint8_t *left=names?keys[i].name:keys[i].route;
-        ok=fputc(0xb0,f)!=EOF;
-        for(size_t j=0;j<count&&ok;++j){
-            if(names&&keys[j].name_len!=len)continue;
-            const uint8_t *right=names?keys[j].name:keys[j].route;
-            uint8_t row[4u+2u*ABI_METHOD_NAME_MAX]={0xb2,(uint8_t)j,(uint8_t)(j>>8),(uint8_t)len};
-            for(unsigned k=0;k<len;++k){
-                row[4u+2u*k]=left[k];row[5u+2u*k]=right[k];
-            }
-            ok=fwrite(row,1,4u+2u*len,f)==4u+2u*len;
-        }
-        if(ok)ok=fputc(0xb1,f)!=EOF;
-    }
-    if(ok)ok=fputc(0xa7,f)!=EOF;
-    if(fclose(f))ok=0;
-    char *args[]={(char *)tool,NULL};
-    ok=ok&&step(names?"Cao ABI method-name uniqueness":"Cao ABI route uniqueness",args,frame,out)&&
-        choices_load(out,proof,ABI_ROUTES_MAX,&n)&&n==count;
-    for(size_t i=0;ok&&i<count;++i)ok=cao_image_u16(proof+2u*i)==i;
-    unlink(frame);unlink(out);
-    return ok;
-}
-static int abi_declarations_unique(const char *tool,const char *keys_tool,const char *builtin,const char *provider,const char *scratch) {
-    AbiKey keys[ABI_ROUTES_MAX];
-    size_t count=0;
-    if(!abi_keys_collect(keys_tool,builtin,scratch,keys,&count)||(provider&&!abi_keys_collect(keys_tool,provider,scratch,keys,&count))){
-        fputs("cao-native-build: invalid Cao ABI key transport\n",stderr);return 0;
-    }
-    if(!abi_keys_prove(tool,keys,count,0,scratch)){
-        fputs("cao-native-build: Cao ABI duplicate route or invalid route proof\n",stderr);return 0;
-    }
-    if(!abi_keys_prove(tool,keys,count,1,scratch)){
-        fputs("cao-native-build: Cao ABI duplicate method name or invalid name proof\n",stderr);return 0;
-    }
-    return 1;
+static int absolute_arg(char out[LIMIT],const char *cwd,const char *arg) {
+    if(!arg||!*arg)return 0;
+    const int n=*arg=='/'?snprintf(out,LIMIT,"%s",arg):snprintf(out,LIMIT,"%s/%s",cwd,arg);
+    return n>0&&n<LIMIT;
 }
 int main(int argc,char **argv) {
     if(argc==6&&!strcmp(argv[1],"--plain-target"))return plain_source(argv[2],argv[3],argv[4],argv[5]);
@@ -876,10 +754,10 @@ int main(int argc,char **argv) {
     if(!mkdtemp(scratch)){perror("cao-native-build: staging directory");return 1;}
     char frame[LIMIT],obj[LIMIT],lock_frame[LIMIT],receipt[LIMIT],image_frame[LIMIT],header_frame[LIMIT],header_receipt[LIMIT],section_frame[LIMIT],section_receipt[LIMIT],symbol_frame[LIMIT],symbol_receipt[LIMIT],rela_frame[LIMIT],rela_receipt[LIMIT];
     char bind_frame[LIMIT],bind_raw_words[LIMIT],bind_words[LIMIT],bind_checked[LIMIT],iq[LIMIT],imports[LIMIT],unsigned_decisions[LIMIT],decisions[LIMIT];
-    char lock_schedule[LIMIT],binding_schedule[LIMIT],builtin_id_path[LIMIT],provider_id_path[LIMIT];
+    char ingress_schedule[LIMIT],binding_schedule[LIMIT],builtin_id_path[LIMIT],provider_id_path[LIMIT],builtin_keys[LIMIT],provider_keys[LIMIT];
     char object_schedule[LIMIT],object_identity_path[LIMIT],object_digest_path[LIMIT];
     char source_digest_path[LIMIT],builtin_digest_path[LIMIT],provider_digest_path[LIMIT],provider_text[LIMIT];
-    char schedule_frame[LIMIT],query_frame[LIMIT],matched[LIMIT],type_frame[LIMIT],typed[LIMIT],records[LIMIT],table[LIMIT],plan[LIMIT],code[LIMIT],source[LIMIT],bindings[LIMIT],source_frame[LIMIT],events[LIMIT],fused[LIMIT],count[LIMIT],struct_frame[LIMIT],skeletal[LIMIT],spans[LIMIT];
+    char schedule_frame[LIMIT],supervisor[LIMIT],query_frame[LIMIT],matched[LIMIT],type_frame[LIMIT],typed[LIMIT],records[LIMIT],table[LIMIT],plan[LIMIT],code[LIMIT],source[LIMIT],bindings[LIMIT],source_frame[LIMIT],events[LIMIT],fused[LIMIT],count[LIMIT],struct_frame[LIMIT],skeletal[LIMIT],spans[LIMIT];
     if(!path(frame,scratch,"provider.frame")||!path(obj,scratch,"provider.o")||
        !path(seed,scratch,"runtime.seed")||!path(seed_lock,scratch,"runtime.seed.lock")||
        !path(lock_frame,scratch,"lock.frame")||!path(receipt,scratch,"lock.receipt")||
@@ -892,13 +770,14 @@ int main(int argc,char **argv) {
        !path(iq,scratch,"import.query")||!path(imports,scratch,"import.match")||
        !path(unsigned_decisions,scratch,"import.decisions")||
        !path(object_schedule,scratch,"object.schedule")||!path(object_identity_path,scratch,"object.identity")||
-       !path(object_digest_path,scratch,"object.digest")||!path(lock_schedule,scratch,"lock.schedule")||!path(binding_schedule,scratch,"binding.schedule")||
+       !path(object_digest_path,scratch,"object.digest")||!path(ingress_schedule,scratch,"ingress.schedule")||!path(binding_schedule,scratch,"binding.schedule")||
+       !path(builtin_keys,scratch,"builtin.keys")||!path(provider_keys,scratch,"provider.keys")||
        !path(builtin_id_path,scratch,"builtin.identity")||!path(provider_id_path,scratch,"provider.identity")||
        !path(source_digest_path,scratch,"source.digest")||!path(builtin_digest_path,scratch,"builtin.digest")||
        !path(provider_digest_path,scratch,"provider.digest")||!path(provider_text,scratch,"provider.text")||
        !path(decisions,scratch,"namespace.receipt")||
        !path(query_frame,scratch,"binding.query")||!path(matched,scratch,"binding.match")||
-       !path(schedule_frame,scratch,"bound.schedule")||!path(type_frame,scratch,"binding.types")||!path(typed,scratch,"binding.typed")||!path(records,scratch,"bindings.frame")||
+       !path(supervisor,scratch,"build.pipeline")||!path(schedule_frame,scratch,"bound.schedule")||!path(type_frame,scratch,"binding.types")||!path(typed,scratch,"binding.typed")||!path(records,scratch,"bindings.frame")||
        !path(table,scratch,"bindings.table")||!path(plan,scratch,"machine.plan")||
        !path(code,scratch,"machine.code")||!path(source,scratch,"source.cao")||
        !path(bindings,scratch,"source.bind")||!path(source_frame,scratch,"source.frame")||
@@ -919,125 +798,75 @@ int main(int argc,char **argv) {
     const char *object_lock=builtin_only?NULL:argv[8];
     pinned_abi[0]=pinned_abi_lock[0]=pinned_provider[0]=pinned_provider_lock[0]=pinned_object_lock[0]=0;
     if(ok&&native_image){
-        ok=path(pinned_abi,scratch,"builtin.abi")&&path(pinned_abi_lock,scratch,"builtin.lock")&&
-           snapshot_bound(native_image,front_data,builtin_abi,pinned_abi,"a",262144u,0)&&snapshot_bound(native_image,front_data,builtin_lock,pinned_abi_lock,"a",262144u,0);
-        if(ok){builtin_abi=pinned_abi;builtin_lock=pinned_abi_lock;}
-        if(ok&&!builtin_only){
-            ok=path(pinned_provider,scratch,"provider.abi")&&path(pinned_provider_lock,scratch,"provider.lock")&&
-               path(pinned_object_lock,scratch,"provider.objlock")&&
-               snapshot_bound(native_image,front_data,provider_abi,pinned_provider,"a",262144u,0)&&snapshot_bound(native_image,front_data,provider_lock,pinned_provider_lock,"a",262144u,0)&&
-               snapshot_bound(native_image,front_data,object_lock,pinned_object_lock,"a",262144u,0);
-            if(ok){provider_abi=pinned_provider;provider_lock=pinned_provider_lock;object_lock=pinned_object_lock;}
+        char cwd[LIMIT],raw_source[LIMIT],raw_bind[LIMIT],raw_abi[LIMIT],raw_lock[LIMIT],raw_object_lock[LIMIT];
+        ok=getcwd(cwd,sizeof cwd)&&absolute_arg(raw_source,cwd,argv[3])&&absolute_arg(raw_bind,cwd,argv[4])&&
+           path(pinned_abi,scratch,"builtin.abi")&&path(pinned_abi_lock,scratch,"builtin.lock")&&
+           path(builtin_wire,scratch,"builtin.abi.wire")&&
+           (builtin_only||(absolute_arg(raw_abi,cwd,provider_abi)&&absolute_arg(raw_lock,cwd,provider_lock)&&
+            absolute_arg(raw_object_lock,cwd,object_lock)&&path(pinned_provider,scratch,"provider.abi")&&
+            path(pinned_provider_lock,scratch,"provider.lock")&&path(pinned_object_lock,scratch,"provider.objlock")&&
+            path(provider_wire,scratch,"provider.abi.wire")));
+        if(ok){
+            const char *roles[]={front_data,abi_envelope,native_tools,raw_source,source,raw_bind,bindings,
+                builtin_abi,pinned_abi,builtin_lock,pinned_abi_lock,builtin_wire,builtin_id_path,
+                sha.driver,source_digest_path,builtin_digest_path,bind_frame,binding_lex,bind_raw_words,
+                record_reader,bind_words,binding_shape_tool,bind_checked,abi_keys_tool,builtin_keys,raw_abi,pinned_provider,
+                raw_lock,pinned_provider_lock,raw_object_lock,pinned_object_lock,provider_wire,
+                provider_id_path,provider_digest_path,provider_keys};
+            ok=write_role_frame(ingress_schedule,"CBI2",roles,builtin_only?25:35,!builtin_only);
         }
-        if(!ok)fputs("cao-native-build: could not snapshot ABI files and locks\n",stderr);
-    }
-    if(ok&&!native_image){
-        ok=abi_shape(abi_validator,builtin_abi,scratch)&&(builtin_only||abi_shape(abi_validator,provider_abi,scratch));
-        if(!ok)fputs("cao-native-build: Cao ABI grammar rejected\n",stderr);
-    }
-    if(ok){
-        ok=snapshot_bound(native_image,front_data,argv[3],source,"s",4u*1024u*1024u,0)&&snapshot_bound(native_image,front_data,argv[4],bindings,"a",262144u,0)&&
-           (native_image||snapshot(source,source_frame,4u*1024u*1024u,1));
-        if(!ok)fputs("cao-native-build: could not stage source and bindings\n",stderr);
-    }
-    if(ok&&native_image){
-        ok=path(builtin_wire,scratch,"builtin.abi.wire")&&
-            abi_carrier(abi_envelope,native_tools,builtin_abi,builtin_wire,builtin_id_path)&&
-            (builtin_only||(path(provider_wire,scratch,"provider.abi.wire")&&
-            abi_carrier(abi_envelope,native_tools,provider_abi,provider_wire,provider_id_path)));
-        if(!ok)fputs("cao-native-build: invalid Cao ABI lexer carrier\n",stderr);
+        if(ok){
+            builtin_abi=pinned_abi;builtin_lock=pinned_abi_lock;
+            if(!builtin_only){provider_abi=pinned_provider;provider_lock=pinned_provider_lock;object_lock=pinned_object_lock;}
+        }else fputs("cao-native-build: Cao input plan could not be prepared\n",stderr);
+    }else if(ok){
+        ok=abi_shape(abi_validator,builtin_abi,scratch)&&(builtin_only||abi_shape(abi_validator,provider_abi,scratch))&&
+           snapshot(argv[3],source,4u*1024u*1024u,0)&&snapshot(argv[4],bindings,262144u,0)&&
+           snapshot(source,source_frame,4u*1024u*1024u,1);
+        if(!ok)fputs("cao-native-build: could not validate or snapshot source, bindings and ABI\n",stderr);
     }
     const char *builtin_input=native_image?builtin_wire:builtin_abi;
     const char *provider_input=builtin_only?NULL:(native_image?provider_wire:provider_abi);
-    if(ok&&native_image){
-        const char *roles[]={sha.driver,sha.tools,source,bindings,builtin_abi,builtin_lock,
-            builtin_id_path,source_digest_path,builtin_digest_path,provider_abi,provider_lock,
-            provider_id_path,provider_digest_path};
-        char *args[]={bound_schedule,NULL};
-        ok=write_role_frame(lock_schedule,"CBL1",roles,builtin_only?9:13,!builtin_only)&&
-           step("Cao source and ABI lock preflight",args,lock_schedule,NULL)&&
-           verify_frame(source_digest_path,33,0xa6)&&verify_frame(builtin_digest_path,33,0xa6)&&
-           (builtin_only||verify_frame(provider_digest_path,33,0xa6));
-        if(!ok)fputs("cao-native-build: Cao source binding or ABI lock rejected\n",stderr);
-    }
-    if(ok&&native_image)
-        ok=abi_declarations_unique(binding_match,abi_keys_tool,builtin_input,provider_input,scratch);
-    if(ok&&native_image){
-        struct stat st;
-        char *lex[]={binding_lex,NULL},*reader[]={record_reader,NULL},*shape[]={binding_shape_tool,NULL};
-        ok=snapshot_bound(native_image,front_data,bindings,bind_frame,"f",262144u,1)&&
-           step("Cao raw binding lexer",lex,bind_frame,bind_raw_words)&&
-           step("Cao binding record reader",reader,bind_raw_words,bind_words)&&
-           !stat(bind_words,&st)&&st.st_size>=2&&st.st_size<=3u*262144u+3u&&
-           verify_frame(bind_words,(size_t)st.st_size,0xa8)&&
-           step("source-built Cao binding shape validation",shape,bind_words,bind_checked)&&
-           verify_frame(bind_checked,(size_t)st.st_size,0xa8);
-        if(!ok)fputs("cao-native-build: invalid raw binding syntax or receipt\n",stderr);
-    }
     const char *bind_input=native_image?bind_checked:bindings;
     if(ok&&native_image){
         const char *roles[]={cao,image_frame,source,bind_input,builtin_input,builtin_lock,
             binding_match,binding_types,front_data,iq,imports,unsigned_decisions,query_frame,
             matched,decisions,type_frame,typed,query_plan_tool,query_source_tool,count,provider_input,provider_lock};
-        char *args[]={bound_schedule,NULL};
-        struct stat st;
-        ok=write_role_frame(binding_schedule,"CBQ3",roles,builtin_only?20:22,!builtin_only)&&
-           step("Cao library binding preflight",args,binding_schedule,NULL)&&
-           !stat(typed,&st)&&st.st_size>=9&&st.st_size<=86017&&
-           verify_frame(typed,(size_t)st.st_size,0xa8)&&verify_frame(count,3,0xa3);
-        if(!ok)fputs("cao-native-build: Cao rejected imports, methods or binding types\n",stderr);
+        ok=write_role_frame(binding_schedule,"CBQ3",roles,builtin_only?20:22,!builtin_only);
     }
-    if(ok&&!input_object&&!builtin_only){
-        ok=(!native_image||snapshot_bound(1,front_data,argv[7],provider_text,"a",262144u,0))&&
-           step("provider byte/branch encoding",enc_args,native_image?provider_text:argv[7],frame)&&verify_frame(frame,321,165);
-        if(!ok)fputs("cao-native-build: provider encoder did not complete the frame\n",stderr);
+    if(ok&&!builtin_only&&native_image){
+        char cwd[LIMIT],provider_arg[LIMIT];
+        const char *roles[]={front_data,sha.driver,sha.tools,obj,object_lock,provider_id_path,
+            provider_digest_path,object_identity_path,object_digest_path,object_frames,
+            elf_header,elf_sections,elf_symbols,elf_rela,header_frame,header_receipt,
+            section_frame,section_receipt,symbol_frame,symbol_receipt,rela_frame,rela_receipt,
+            provider_arg,provider_text,frame,encode,pack};
+        ok=getcwd(cwd,sizeof cwd)&&absolute_arg(provider_arg,cwd,argv[7])&&
+           write_role_frame(object_schedule,"CBO3",roles,input_object?23:27,!input_object);
     }
-    if(ok&&!builtin_only){
-        char *decode_header[]={elf_header,NULL};
-        ok=(input_object?snapshot_bound(native_image,front_data,argv[7],obj,"o",CAO_IMAGE_SLOT,0):
-                         step("native ELF packaging",pack_args,frame,obj))&&
-           (native_image?native_object_frame(object_frames,"h",obj,NULL,header_frame,0,0,0,NULL):
-                         object_header_frame(obj,header_frame))&&
-           step("Cao provider ELF header decoding",decode_header,header_frame,header_receipt)&&
-           verify_frame(header_receipt,7,0xa8);
-        if(!ok)fputs("cao-native-build: provider object has no valid ELF frame\n",stderr);
+    if(ok&&!builtin_only&&!native_image){
+        ok=input_object?snapshot(argv[7],obj,CAO_IMAGE_SLOT,0):
+            (step("provider byte/branch encoding",enc_args,argv[7],frame)&&verify_frame(frame,321,165)&&
+             step("native ELF packaging",pack_args,frame,obj));
     }
-    if(ok&&!builtin_only){
-        if(native_image){
-            const char *roles[]={front_data,sha.driver,sha.tools,obj,object_lock,provider_id_path,
-                provider_digest_path,object_identity_path,object_digest_path};
-            char *args[]={bound_schedule,NULL};
-            ok=write_role_frame(object_schedule,"CBO1",roles,9,0)&&
-               step("Cao static object lock preflight",args,object_schedule,NULL)&&
-               verify_frame(object_digest_path,33,0xa6);
-        }else ok=locked_object(lock_tool,provider_abi,obj,object_lock,lock_frame,receipt,&sha,scratch);
-        if(!ok)fputs("cao-native-build: Cao object lock rejected\n",stderr);
-    }
-    if(ok&&!builtin_only){
+    if(ok&&!builtin_only&&!native_image){
         size_t section_count=0,symbol_count=0,rela_count=0;
-        char *decode_sections[]={elf_sections,NULL},*decode_symbols[]={elf_symbols,NULL},*decode_rela[]={elf_rela,NULL};
-        ok=(native_image?native_object_frame(object_frames,"s",obj,header_receipt,section_frame,
-                                             CAO_PROVIDER_SECTION_BYTES+1u,4u,CAO_PROVIDER_SECTION_LIMIT,&section_count):
-                         section_table_frame(obj,header_receipt,section_frame,&section_count))&&
+        char *decode_header[]={elf_header,NULL},*decode_sections[]={elf_sections,NULL};
+        char *decode_symbols[]={elf_symbols,NULL},*decode_rela[]={elf_rela,NULL};
+        ok=object_header_frame(obj,header_frame)&&
+           step("Cao provider ELF header decoding",decode_header,header_frame,header_receipt)&&
+           verify_frame(header_receipt,7,0xa8)&&
+           locked_object(lock_tool,provider_abi,obj,object_lock,lock_frame,receipt,&sha,scratch)&&
+           section_table_frame(obj,header_receipt,section_frame,&section_count)&&
            step("Cao provider ELF section decoding",decode_sections,section_frame,section_receipt)&&
-           verify_frame(section_receipt,section_count*CAO_PROVIDER_SECTION_RECORD+1u,0xa8);
-        if(!ok)fputs("cao-native-build: provider section table rejected\n",stderr);
-        else{
-            ok=(native_image?native_object_frame(object_frames,"y",obj,section_receipt,symbol_frame,
-                                                 CAO_PROVIDER_SYMBOL_BYTES+1u,2u,CAO_PROVIDER_SYMBOL_LIMIT,&symbol_count):
-                             symbol_table_frame(obj,section_receipt,section_count,symbol_frame,&symbol_count))&&
-               step("Cao provider ELF symbol decoding",decode_symbols,symbol_frame,symbol_receipt)&&
-               verify_frame(symbol_receipt,symbol_count*CAO_PROVIDER_SYMBOL_RECORD+1u,0xa8);
-            if(!ok)fputs("cao-native-build: provider symbol table rejected\n",stderr);
-        }
-        if(ok){
-            ok=(native_image?native_object_frame(object_frames,"r",obj,section_receipt,rela_frame,
-                                                 CAO_PROVIDER_RELA_BYTES+1u,0u,CAO_PROVIDER_RELA_LIMIT,&rela_count):
-                             rela_table_frame(obj,section_receipt,section_count,rela_frame,&rela_count))&&
-               step("Cao provider ELF RELA decoding",decode_rela,rela_frame,rela_receipt)&&
-               verify_frame(rela_receipt,rela_count*CAO_PROVIDER_RELA_RECORD+1u,0xa8);
-            if(!ok)fputs("cao-native-build: provider relocation table rejected\n",stderr);
-        }
+           verify_frame(section_receipt,section_count*CAO_PROVIDER_SECTION_RECORD+1u,0xa8)&&
+           symbol_table_frame(obj,section_receipt,section_count,symbol_frame,&symbol_count)&&
+           step("Cao provider ELF symbol decoding",decode_symbols,symbol_frame,symbol_receipt)&&
+           verify_frame(symbol_receipt,symbol_count*CAO_PROVIDER_SYMBOL_RECORD+1u,0xa8)&&
+           rela_table_frame(obj,section_receipt,section_count,rela_frame,&rela_count)&&
+           step("Cao provider ELF RELA decoding",decode_rela,rela_frame,rela_receipt)&&
+           verify_frame(rela_receipt,rela_count*CAO_PROVIDER_RELA_RECORD+1u,0xa8);
+        if(!ok)fputs("cao-native-build: object preflight rejected\n",stderr);
     }
     if(ok){
         char *build[]={cao,"build",native_image?"image-plan":"image-frame",native_image?decisions:seed,native_image?typed:seed_lock,image_frame,source,(char *)bind_input,(char *)builtin_input,(char *)builtin_lock,
@@ -1050,15 +879,20 @@ int main(int argc,char **argv) {
         char *emit_machine[]={machine_writer,NULL};
         char *serialize[]={binding_writer,NULL};
         if(native_image){
-            const char *roles[35]={cao,native_tools,native_lower,binding_writer,image_finalize,
+            const char *roles[38]={cao,native_tools,native_lower,binding_writer,image_finalize,
                 image_compiler,abi_records_tool,decisions,typed,image_frame,source,bind_input,
-                builtin_input,builtin_lock,count,code,records,table,argv[2],query_plan_tool,query_source_tool,
+                builtin_input,builtin_lock,count,code,records,table,argv[2],query_plan_tool,query_source_tool,binding_types,sha.driver,sha.tools,
                 provider_input,provider_lock,obj,object_lock,header_receipt,section_receipt,
                 symbol_receipt,rela_receipt,provider_patch,provider_layout,provider_compose,
                 provider_entry,provider_reloc_plan,provider_owner};
-            char *schedule_args[]={bound_schedule,NULL};
-            ok=write_role_frame(schedule_frame,"CBP2",roles,builtin_only?21:35,!builtin_only)&&
-               step("source-built Cao bound scheduler",schedule_args,schedule_frame,NULL);
+            const char *stages[]={bound_schedule,ingress_schedule,binding_schedule,schedule_frame,
+                builtin_wire,builtin_id_path,builtin_digest_path,source_digest_path,bind_words,bind_checked,
+                typed,count,provider_wire,provider_id_path,provider_digest_path,object_schedule,
+                object_digest_path,header_receipt};
+            char *schedule_args[]={bound_schedule,"--pipeline",supervisor,NULL};
+            ok=write_role_frame(schedule_frame,"CBP5",roles,builtin_only?24:38,!builtin_only)&&
+               write_role_frame(supervisor,"CBV1",stages,builtin_only?12:18,!builtin_only)&&
+               step("source-built Cao cross-stage pipeline",schedule_args,NULL,NULL);
         }else{
             ok=step("Cao source decoding and instruction expansion",decode,source_frame,events)&&
                primitive_shape(events)&&step("Cao primitive coalescing",fold,events,fused)&&
@@ -1081,10 +915,10 @@ int main(int argc,char **argv) {
     if(pinned_provider[0])unlink(pinned_provider);
     if(pinned_provider_lock[0])unlink(pinned_provider_lock);
     if(pinned_object_lock[0])unlink(pinned_object_lock);
-    unlink(schedule_frame);unlink(bind_frame);unlink(bind_raw_words);unlink(bind_words);unlink(bind_checked);
+    unlink(supervisor);unlink(schedule_frame);unlink(bind_frame);unlink(bind_raw_words);unlink(bind_words);unlink(bind_checked);
     unlink(iq);unlink(imports);unlink(unsigned_decisions);unlink(decisions);
     unlink(object_schedule);unlink(object_identity_path);unlink(object_digest_path);
-    unlink(lock_schedule);unlink(binding_schedule);unlink(builtin_id_path);unlink(provider_id_path);
+    unlink(ingress_schedule);unlink(binding_schedule);unlink(builtin_keys);unlink(provider_keys);unlink(builtin_id_path);unlink(provider_id_path);
     unlink(source_digest_path);unlink(builtin_digest_path);unlink(provider_digest_path);unlink(provider_text);
     unlink(query_frame);unlink(matched);unlink(type_frame);unlink(typed);
     unlink(seed);unlink(seed_lock);unlink(rela_frame);unlink(rela_receipt);unlink(symbol_frame);unlink(symbol_receipt);unlink(section_frame);unlink(section_receipt);unlink(header_frame);unlink(header_receipt);unlink(spans);unlink(skeletal);unlink(struct_frame);unlink(count);unlink(fused);unlink(events);unlink(source_frame);unlink(bindings);unlink(source);unlink(code);unlink(plan);unlink(table);unlink(records);unlink(image_frame);unlink(receipt);unlink(lock_frame);unlink(obj);unlink(frame);rmdir(scratch);
