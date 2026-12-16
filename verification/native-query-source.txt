@@ -1,0 +1,25 @@
+Linux x86-64 source-built namespace report
+==========================================
+CBQ2 now launches cao-query-source for import and method queries. Given
+the native-validated compact binding list, lock-verified CAB4 carriers
+and (for method lookup) native import decisions, it constructs CQQ1
+rows in declaration order. The imported package choice must map to the
+same package and version, may occur only once, and filters which methods
+are candidates. Missing or invalid inputs stop the build; CBQ2 never
+calls the old C import-query or binding-query.
+The query planner has explicit q mode for matcher wire output without
+the receipt marker; its default receipt format and CTQ1/CIP1 modes are
+unchanged. No change to standard library calling conventions.
+C remains for call-type requests and compact receipts consumed by image
+planning, and the outer driver still requires work before full self-host.
+
+Eight old-C/new-Cao query streams compared exactly on four actual apps.
+256 independent CQQ1 byte comparisons; 18 malformed/truncated frames
+rejected without output. Empty PATH Ember and Spark native images match
+previous SHA-256 exactly, and tensor geometry matches its golden output.
+
+Prior unchanged compiler:
+090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990
+New query source, plan, scheduler, runner were produced by the prior Cao
+compiler and tested against independent instruction byte references.
+Not a claim of a completed C-free driver or other platforms.

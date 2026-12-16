@@ -1,0 +1,8 @@
+Linux x86-64 native-bound:
+* 320 direct canonical-record comparisons; 33 invalid marker streams rejected.
+* Three actual CAB3->CAB4 comparisons preserved raw ABI payload, signature
+  rows and package identities; direct compact record bytes match their oracle.
+* Ember and Spark output executables match previous SHA-256 values and ran
+  with PATH=/nonexistent; pure standard library tensor/geometry golden output.
+* This migrates raw record decoding, not all semantic binding and ABI checks
+  or full driver self-rebuild.

@@ -1,0 +1,30 @@
+Linux x86-64 / native-bound ABI uniqueness key handoff
+=====================================================
+After the verified ABI envelope is generated, the source-built cao-abi-keys
+reads CAB4 directly, skips the unchanged raw payload, synchronizes compact
+lexical rows with canonical signature rows, and emits 72-byte keys plus A8.
+A record has eight nonzero route nibbles in little-endian nibble order,
+a one-byte method-name length, and 63 zero-padded method-name bytes.
+The transition driver only copies and bounds these keys before handing
+both ABI tables to the existing native uniqueness checker. The semantic
+binding bridge and process coordination still use C.
+
+Pinned previous Cao compiler SHA-256:
+090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990.
+New native extractor SHA-256:
+2cebfe8c96735a725d4d3f8f206a5f9c66ccd40361e2d3526629e9515ef07cb9.
+The previous compiler built the emitter with empty PATH; running the
+emitter with empty PATH produced the native executable byte-for-byte
+against independent instruction reference output. The reference assembly
+and the C transition-driver build are not part of the source-only SDK replay.
+
+136 parity cases, including actual builtin/Ember/Spark locked interfaces,
+and 327 malformed/truncated CAB4 inputs rejected with no stdout.
+Real Ember app via updated native-bound driver, empty PATH:
+3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175
+Input 01 => stdout 44 06 ff ff.
+No non-x86-64 claim; no claim of complete driver self-hosting.
+
+A missing key extractor was rejected before any executable was published.
+The updated full SDK graph is a separate running acceptance test; this
+checkpoint records the proven extractor and integrated app, not a graph pass.

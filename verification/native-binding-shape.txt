@@ -1,0 +1,26 @@
+Linux x86-64 source-built binding syntax gate
+=============================================
+The experimental bound path now passes the decoded C9 binding rows through
+cao-binding-shape before starting import/method/type queries. It checks a
+canonical source digest field, import-before-bind ordering, segmented
+names, versions, method/argument widths and bounded row counts. The source
+lock still checks the actual digest; package eligibility and ABI types
+are not syntax checks and remain independently checked downstream.
+The filter emits no bytes on rejection; on success it preserves all
+lexical rows, including blank rows, and their positions byte-for-byte.
+32 imports, 512 callsites, 32 argument widths per callsite, byte width
+0..16384, and the existing compact binding stream cap.
+
+Pinned compiler: 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990.
+New executable: fff3992f23c7491f3c2fcb1a619ae7861188f058867b733b0c7cec141ade7894.
+The prior Cao compiler built the emitter; running it in empty PATH
+produced exactly the locally assembled independent reference ELF. The
+assembly reference is not used by the source-only SDK rebuild.
+167 passing byte-for-byte cases (including five real lists); 151 bad
+or truncated frames returned nonzero without stdout. An actual over-limit
+Ember binding was refused by the new gate before output publication.
+Empty PATH Ember output image exactly 3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175;
+input 01 => 44 06 ff ff. Stdlib-only tensor geometry matched its oracle.
+The fallback/default path is unchanged. The bound-frame C consumer
+retains defensive validation; driver and remaining semantic bridge
+are not fully self-hosted. No claim for other architectures.

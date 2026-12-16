@@ -1,0 +1,13 @@
+Linux x86-64 native-bound count migration
+Both changed native tools were rebuilt with the pinned previous Cao compiler
+and PATH=/nonexistent, and compared to independently assembled reference
+binaries. The remaining outer launcher is a C development build.
+21 decision and type receipt cases emitted the exact expected count,
+including 512 bindings with 32 arguments each. 23 malformed receipt
+pairs were rejected without output. Ember, Spark and tensor geometry
+produced byte-identical images relative to the prior toolchain and their
+executed outputs matched. Refusing the old C binding-count-plan still
+allowed Ember to compile and run. A changed source with the old binding
+lock and an independently disabled new count stage were each rejected
+without producing an executable.
+This is not proof of whole-driver self-hosting or of another platform.

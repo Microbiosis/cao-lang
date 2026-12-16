@@ -678,6 +678,18 @@ s113: .asciz "/cao-front-data"
 s114: .asciz "/source/runtime/linux-x64-query-plan.cao"
 s115: .asciz "/emit-query-plan"
 s116: .asciz "/cao-query-plan"
+s117: .asciz "/source/runtime/linux-x64-record-reader.cao"
+s118: .asciz "/emit-record-reader"
+s119: .asciz "/cao-record-reader"
+s120: .asciz "/source/runtime/linux-x64-abi-keys.cao"
+s121: .asciz "/emit-abi-keys"
+s122: .asciz "/cao-abi-keys"
+s123: .asciz "/source/runtime/linux-x64-binding-shape.cao"
+s124: .asciz "/emit-binding-shape"
+s125: .asciz "/cao-binding-shape"
+s126: .asciz "/source/runtime/linux-x64-query-source.cao"
+s127: .asciz "/emit-query-source"
+s128: .asciz "/cao-query-source"
 .balign 4
 compile_jobs:
  .long s0-labels_base,s1-labels_base
@@ -726,6 +738,10 @@ compile_jobs:
  .long s108-labels_base,s109-labels_base
  .long s111-labels_base,s112-labels_base
  .long s114-labels_base,s115-labels_base
+ .long s117-labels_base,s118-labels_base
+ .long s120-labels_base,s121-labels_base
+ .long s123-labels_base,s124-labels_base
+ .long s126-labels_base,s127-labels_base
  .long 0,0
 .balign 4
 emit_jobs:
@@ -746,6 +762,10 @@ emit_jobs:
  .long s109-labels_base,s110-labels_base
  .long s112-labels_base,s113-labels_base
  .long s115-labels_base,s116-labels_base
+ .long s118-labels_base,s119-labels_base
+ .long s121-labels_base,s122-labels_base
+ .long s124-labels_base,s125-labels_base
+ .long s127-labels_base,s128-labels_base
  .long 0,0
 install_jobs:
  .long s70-labels_base,s79-labels_base

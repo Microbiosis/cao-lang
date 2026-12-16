@@ -7,12 +7,40 @@
 .equ QLEFT,0x100100
 .equ NC,0x100104
 .equ CP,0x100108
+.equ INPUT_ONLY,0x102100
+.equ PACK_IN,0x2300000
+.equ PACK_MAX,0x120000
+.equ PACK_FLAGS,0x102120
+.equ PACK_SLOT,0x102140
+.equ PACK_SERVICE,0x102144
 _start:
     cld
+    xor ebp,ebp
     cmp qword ptr [rsp],1
+    je .startup
+    cmp qword ptr [rsp],2
     jne fail
+    mov rax,[rsp+16]
+    cmp word ptr [rax],0x71
+    je .qq
+    cmp word ptr [rax],0x70
+    je .pack_arg
+    cmp word ptr [rax],0x77
+    je .wire_arg
+    cmp word ptr [rax],0x74
+    jne fail
+    inc ebp
+.qq:
+    inc ebp
+    jmp .startup
+.pack_arg:
+    mov ebp,3
+    jmp .startup
+.wire_arg:
+    mov ebp,4
+.startup:
     xor edi,edi
-    mov esi,0x2300000
+    mov esi,0x2430000
     mov edx,3
     mov r10d,34
     mov r8,-1
@@ -22,9 +50,17 @@ _start:
     cmp rax,-4095
     jae fail
     mov r15,rax
+    mov [r15+INPUT_ONLY],ebp
     xor edi,edi
     mov rsi,r15
     mov edx,CAP+1
+    cmp ebp,3
+    jb .legacy
+    lea rsi,[r15+PACK_IN]
+    mov edx,PACK_MAX+1
+    call read_bounded
+    jmp pack_image
+.legacy:
     call read_bounded
     cmp rax,9
     jb fail
@@ -32,10 +68,15 @@ _start:
     ja fail
     cmp byte ptr [r15+rax-1],0xa7
     jne fail
+    cmp ebp,1
+    je .only_cqq
     cmp dword ptr [r15],0x31515443 # CTQ1
     je type_query
+    test ebp,ebp
+    jnz fail
     cmp dword ptr [r15],0x31504943 # CIP1
     je image
+ .only_cqq:
     cmp dword ptr [r15],0x31515143 # CQQ1
     jne fail
     movzx r8d,word ptr [r15+4]
@@ -118,7 +159,12 @@ _start:
     dec dword ptr [r15+QLEFT]
     jnz .query
     mov ax,0xa8a7
-    stosw
+    stosb
+    cmp dword ptr [r15+INPUT_ONLY],0
+    jne .query_output
+    mov al,0xa8
+    stosb
+.query_output:
     lea rsi,[r15+OUT]
     mov rdx,rdi
     sub rdx,rsi
@@ -204,7 +250,13 @@ type_query:
     cmp rbx,r14
     jne fail
     mov ax,0xa8a7
+    cmp dword ptr [r15+INPUT_ONLY],2
+    jne .type_seal
+    stosb
+    jmp .type_output
+.type_seal:
     stosw
+.type_output:
     lea rsi,[r15+OUT]
     mov rdx,rdi
     sub rdx,rsi
@@ -239,6 +291,145 @@ type_token:
     cmp rbx,r14
     ja fail
     ret
+// Consume raw code and the sealed metadata written by the native binder.
+pack_image:
+    cmp rax,21
+    jb fail
+    cmp rax,PACK_MAX
+    ja fail
+    lea rbx,[r15+PACK_IN]
+    cmp dword ptr [rbx],0x31464943
+    jne fail
+    cmp byte ptr [rbx+rax-1],0xa7
+    jne fail
+    mov edx,[rbx+4]
+    mov r8d,[rbx+8]
+    mov r9d,[rbx+12]
+    mov r10d,[rbx+16]
+    cmp edx,10
+    jb fail
+    cmp edx,80001
+    ja fail
+    cmp r8d,13
+    jb fail
+    cmp r8d,1048576
+    ja fail
+    cmp r9d,1048576
+    ja fail
+    lea ecx,[rdx+r8+21]
+    add ecx,r9d
+    cmp rax,rcx
+    jne fail
+    lea rsi,[rbx+20]
+    lea rbp,[rsi+rdx]
+    cmp word ptr [rbp-2],0xa8a7
+    jne fail
+    cmp dword ptr [rsi],0x31524243
+    jne fail
+    movzx r13d,word ptr [rsi+4]
+    movzx r12d,word ptr [rsi+6]
+    lea eax,[r13-1]
+    cmp eax,31
+    ja fail
+    lea eax,[r12-1]
+    cmp eax,511
+    ja fail
+    imul eax,r13d,102
+    imul ecx,r12d,140
+    lea eax,[rax+rcx+10]
+    cmp eax,edx
+    jne fail
+    lea eax,[r12+r12*4+21]
+    add eax,r8d
+    add eax,r9d
+    cmp eax,CAP
+    ja fail
+    add rsi,8
+    mov byte ptr [r15+PACK_SLOT],255
+    xor ecx,ecx
+.pack_pkg:
+    movzx eax,byte ptr [rsi]
+    dec eax
+    cmp eax,62
+    ja fail
+    movzx edx,byte ptr [rsi+1]
+    dec edx
+    cmp edx,30
+    ja fail
+    cmp eax,10
+    jne .pack_service
+    mov rax,0x66696e752d6f6163
+    cmp [rsi+2],rax
+    jne .pack_service
+    cmp word ptr [rsi+10],0x6569
+    jne .pack_service
+    cmp byte ptr [rsi+12],0x64
+    jne .pack_service
+    mov byte ptr [r15+PACK_FLAGS+rcx],1
+.pack_service:
+    movzx eax,word ptr [rsi+98]
+    cmp ax,[rsi+100]
+    jne fail
+    test eax,eax
+    jz .pack_next
+    cmp eax,11
+    jbe fail
+    cmp byte ptr [r15+PACK_FLAGS+rcx],0
+    jne fail
+    cmp byte ptr [r15+PACK_SLOT],255
+    jne fail
+    mov byte ptr [r15+PACK_SLOT],cl
+    mov word ptr [r15+PACK_SERVICE],ax
+.pack_next:
+    add rsi,102
+    inc ecx
+    cmp ecx,r13d
+    jb .pack_pkg
+    mov rdi,r15
+    mov eax,0x31504943
+    stosd
+    mov eax,r8d
+    stosd
+    mov eax,r9d
+    stosd
+    mov eax,r10d
+    stosd
+    mov eax,r12d
+    stosw
+    mov eax,r13d
+    stosb
+    mov al,[r15+PACK_SLOT]
+    stosb
+    mov ecx,r12d
+.pack_route:
+    movzx edx,word ptr [rsi]
+    cmp edx,r13d
+    jae fail
+    cmp word ptr [rsi+6],32
+    ja fail
+    cmp word ptr [rsi+2],0
+    je fail
+    cmp word ptr [rsi+4],0
+    je fail
+    mov eax,[rsi+2]
+    cmp dl,[r15+PACK_SLOT]
+    jne .pack_write
+    cmp ax,[r15+PACK_SERVICE]
+    jne fail
+.pack_write:
+    stosd
+    mov al,[r15+PACK_FLAGS+rdx]
+    stosb
+    add rsi,140
+    dec ecx
+    jnz .pack_route
+    mov rsi,rbp
+    lea ecx,[r8+r9]
+    rep movsb
+    mov al,0xa7
+    stosb
+    mov rax,rdi
+    sub rax,r15
 image:
     cmp rax,21
     jb fail
@@ -329,6 +520,8 @@ image:
     add rbx,5
     dec ebp
     jnz .route
+    cmp dword ptr [r15+INPUT_ONLY],4
+    je .packed_wire
     lea rdi,[r15+OUT]
     mov rax,0x0031444c424f4143
     stosq
@@ -352,6 +545,11 @@ image:
     lea rsi,[r15+OUT]
     mov rdx,rdi
     sub rdx,rsi
+    jmp emit
+.packed_wire:
+    lea edx,[rcx+r8+1]
+    add edx,r9d
+    mov rsi,r15
 emit:
     mov edi,1
     call write_all

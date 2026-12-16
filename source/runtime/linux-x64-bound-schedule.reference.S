@@ -35,17 +35,17 @@ _start:
     movzx eax,byte ptr [r15+4]
     cmp eax,1
     ja fail
-    cmp dword ptr [r15],0x31504243 # CBP1
+    cmp dword ptr [r15],0x32504243 # CBP2
     je .build_roles
     cmp dword ptr [r15],0x314c4243 # CBL1
     je .lock_roles
     cmp dword ptr [r15],0x314f4243 # CBO1
     je .object_roles
-    cmp dword ptr [r15],0x31514243 # CBQ1
+    cmp dword ptr [r15],0x33514243 # CBQ3
     jne fail
-    lea r14d,[rax*2+18]
+    lea r14d,[rax*2+20]
     lea rsi,[rip+binding_workflow]
-    mov ebp,8
+    mov ebp,9
     jmp .role_ready
 .object_roles:
     test eax,eax
@@ -61,9 +61,9 @@ _start:
     jmp .role_ready
 .build_roles:
     imul r14d,eax,14
-    add r14d,20
+    add r14d,21
     lea rsi,[rip+workflow]
-    mov ebp,5
+    mov ebp,4
 .role_ready:
     mov [r15+0x111200],ebp
     lea r8,[r15+0x111000]
@@ -72,7 +72,7 @@ _start:
     call take_string
     cmp byte ptr [rax],0
     je fail
-    cmp byte ptr [r15+2],0x50   # CBP1 caller output may be relative
+    cmp byte ptr [r15+2],0x50   # CBP2 caller output may be relative
     jne .absolute
     cmp r9d,18
     je .save_role
@@ -227,9 +227,8 @@ role_or_empty:
     lea rax,[rip+empty]
     ret
 workflow:
-    .byte 255,14, 0,128,129,7,8,9,10,11,12,13,254,20,21,253,255
     .byte 255,15, 2,1,10,14,255
-    .byte 15,16, 0,128,130,7,8,9,10,11,12,13,254,20,21,131,22,23,24,25,26,27,28,29,30,31,32,33,253,132,6,139,19,255
+    .byte 15,16, 0,128,130,7,8,9,10,11,12,13,254,21,22,131,23,24,25,26,27,28,29,30,31,32,33,34,253,132,6,142,20,139,19,255
     .byte 16,17, 3,255
     .byte 255,255, 4,5,9,17,18,255
 lock_workflow:
@@ -240,31 +239,35 @@ object_workflow:
     .byte 255,7, 0,138,5,6,255
     .byte 255,8, 1,2,3,4,7,255
 binding_workflow:
-    .byte 255,9, 0,128,134,133,133,1,2,3,4,5,254,18,19,253,139,17,255
+    .byte 255,9, 18,140,3,4,133,17,254,20,253,255
     .byte 9,10, 6,255
     .byte 255,11, 8,137,10,255
-    .byte 255,12, 0,128,135,11,133,1,2,3,4,5,254,18,19,253,139,17,255
+    .byte 255,12, 18,141,3,4,11,17,254,20,253,255
     .byte 12,13, 6,255
     .byte 255,14, 8,137,10,13,255
-    .byte 255,15, 0,128,136,14,133,1,2,3,4,5,254,18,19,253,139,17,255
+    .byte 255,15, 18,136,3,4,14,17,254,20,253,255
     .byte 15,16, 7,255
+    .byte 255,19, 8,129,14,16,255
 literal_offsets:
     .long build_str-literal_offsets,count_str-literal_offsets,plan_str-literal_offsets
     .long objects_str-literal_offsets,records_str-literal_offsets,dash_str-literal_offsets
     .long import_str-literal_offsets,binding_str-literal_offsets,type_str-literal_offsets
     .long decision_str-literal_offsets,identity_str-literal_offsets,query_plan_str-literal_offsets
+    .long identity_str-literal_offsets,method_mode-literal_offsets,metadata_str-literal_offsets
 build_str: .asciz "build"
-count_str: .asciz "binding-count-plan"
+count_str: .asciz "c"
 plan_str: .asciz "image-plan"
 objects_str: .asciz "--framed-objects"
 records_str: .asciz "--native-abi-records"
 dash_str: .asciz "-"
 import_str: .asciz "import-query"
 binding_str: .asciz "binding-query"
-type_str: .asciz "binding-type-query"
+type_str: .asciz "t"
 decision_str: .asciz "d"
 identity_str: .asciz "i"
+method_mode: .asciz "b"
 query_plan_str: .asciz "--native-query-plan"
+metadata_str: .asciz "--native-binding-metadata"
 empty: .byte 0
 job_failed:
     mov eax,[r15+0x111200]

@@ -187,6 +187,30 @@ _start:
     sete byte ptr [r15+BUILTIN]
     call signatures
 
+    // The matched ABI syntax and signatures are fixed. Convert only
+    // lexical transport to compact, NUL-terminated record views.
+    call newfd
+    mov r12d,eax
+    mov edi,eax
+    lea rsi,[r15+LEX]
+    mov rdx,[r15+LEX_LEN]
+    call write_all
+    lea rdi,[rip+record_reader]
+    mov esi,r12d
+    call filter
+    mov edi,eax
+    lea rsi,[r15+LEX]
+    mov rdx,[r15+LEX_LEN]
+    inc rdx
+    call read_rewind
+    cmp rax,2
+    jb fail
+    cmp byte ptr [r15+LEX],0xc9
+    jne fail
+    cmp byte ptr [r15+LEX+rax-1],0xa8
+    jne fail
+    mov [r15+LEX_LEN],rax
+
     // ID is a separate fixed-size wire file; no raw manifest text is
     // interpreted by the C caller. Binding logic still verifies receipt.
     mov rdi,[r15+ID_FILE]
@@ -207,7 +231,7 @@ _start:
     test rax,rax
     jne fail
 
-    mov dword ptr [r15+HEADER],0x33424143 # "CAB3"
+    mov dword ptr [r15+HEADER],0x34424143 # "CAB4"
     mov rax,[r15+RAW_LEN]
     mov [r15+HEADER+4],eax
     mov rax,[r15+LEX_LEN]
@@ -657,3 +681,5 @@ usage_end:
 
 grammar: .asciz "/abi-validate"
 grammar_end_mark: .byte 0xa7
+
+record_reader: .asciz "/../experimental/linux-x64/cao-record-reader"

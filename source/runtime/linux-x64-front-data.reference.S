@@ -28,6 +28,8 @@ _start:
     cmp byte ptr [rsi+1],0
     jne fail
     movzx ebp,byte ptr [rsi]
+    cmp ebp,'c'
+    je count_bindings
     cmp ebp,'d'
     je decisions
     cmp ebp,'i'
@@ -201,6 +203,149 @@ decisions:
     lea rsi,[rip+marker]
     mov edx,1
     call write_all
+    jmp done
+// Count only after CBL1 has matched the source and ABI locks, and
+// CBQ3 has resolved the selected methods and run the native type validator.
+// Both receipts are mandatory and must have exactly the same row count.
+count_bindings:
+    cmp qword ptr [r12],4
+    jne fail
+    mov rdi,[r12+24]
+    lea rsi,[r15+IM]
+    mov edx,1098
+    call receipt_file
+    cmp eax,13
+    jb fail
+    cmp dword ptr [r15+IM],0x31524243
+    jne fail
+    movzx ecx,word ptr [r15+IM+4]
+    test ecx,ecx
+    jz fail
+    cmp ecx,32
+    ja fail
+    movzx ebp,word ptr [r15+IM+6]
+    test ebp,ebp
+    jz fail
+    cmp ebp,512
+    ja fail
+    lea edx,[rcx+rbp]
+    lea edx,[rdx*2+9]
+    cmp eax,edx
+    jne fail
+    cmp byte ptr [r15+IM+rax-1],0xa8
+    jne fail
+    lea rbx,[r15+IM+8]
+    xor edx,edx
+.count_imports:
+    movzx eax,word ptr [rbx]
+    cmp eax,32
+    jae fail
+    bts edx,eax
+    jc fail
+    add rbx,2
+    dec ecx
+    jnz .count_imports
+    mov ecx,ebp
+.count_methods:
+    cmp word ptr [rbx],512
+    jae fail
+    add rbx,2
+    dec ecx
+    jnz .count_methods
+    mov rdi,[r12+32]
+    lea rsi,[r15+RAW]
+    mov edx,86018
+    call receipt_file
+    cmp eax,9
+    jb fail
+    lea r13,[r15+RAW+rax-1]
+    cmp byte ptr [r13],0xa8
+    jne fail
+    mov r14d,ebp
+    lea rbx,[r15+RAW]
+.type_row:
+    lea rax,[rbx+8]
+    cmp rax,r13
+    ja fail
+    cmp byte ptr [rbx],0xb0
+    jne fail
+    movzx r10d,byte ptr [rbx+1]
+    cmp r10d,32
+    ja fail
+    movzx r11d,byte ptr [rbx+2]
+    cmp r11d,6
+    ja fail
+    lea rsi,[rbx+3]
+    lea rax,[r10+r10*4]
+    lea rax,[rsi+rax+5]
+    cmp rax,r13
+    ja fail
+    test r10d,r10d
+    jz .type_result
+.type_arg:
+    movzx ecx,byte ptr [rsi]
+    cmp ecx,1
+    je .arg_raw
+    cmp ecx,3
+    jb fail
+    cmp ecx,6
+    ja fail
+    cmp word ptr [rsi+3],127
+    ja fail
+    jmp .arg_width
+.arg_raw:
+    cmp word ptr [rsi+3],0xffff
+    jne fail
+.arg_width:
+    cmp word ptr [rsi+1],4096
+    ja fail
+    add rsi,5
+    dec r10d
+    jnz .type_arg
+.type_result:
+    cmp word ptr [rsi],4096
+    ja fail
+    cmp r11d,3
+    jb .result_raw
+    cmp word ptr [rsi+2],127
+    ja fail
+    jmp .type_end
+.result_raw:
+    cmp word ptr [rsi+2],0xffff
+    jne fail
+.type_end:
+    cmp byte ptr [rsi+4],0xb1
+    jne fail
+    lea rbx,[rsi+5]
+    dec r14d
+    jnz .type_row
+    cmp rbx,r13
+    jne fail
+    mov word ptr [r15+HDR],bp
+    mov byte ptr [r15+HDR+2],0xa3
+    mov edi,1
+    lea rsi,[r15+HDR]
+    mov edx,3
+    call write_all
+    jmp done
+receipt_file:
+    cmp byte ptr [rdi],'/'
+    jne fail
+    push rsi
+    push rdx
+    call open_regular
+    pop rdx
+    pop rsi
+    mov r14d,edi
+    call read_bounded
+    mov rbx,rax
+    mov edi,r14d
+    mov eax,3
+    syscall
+    test rax,rax
+    jne fail
+    mov rax,rbx
+    ret
 done:
     xor edi,edi
     jmp exit_now

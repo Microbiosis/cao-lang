@@ -1,0 +1,13 @@
+Linux x86-64 native-bound type request migration
+The pinned previous Cao compiler rebuilt all three changed executables in an
+empty PATH. Each executable matched an independent instruction encoding.
+Ember, Spark and the tensor-geometry sample: compared old and migrated
+validator input, typed receipts and executable images byte for byte.
+Ember and Spark executed with their known outputs; tensor-geometry matched
+its checked-in output. Ember again matched with the C type query forbidden;
+removing the native query tool failed without writing an executable.
+Seven canonical request batches spanning 959 bindings, including the full
+512-binding batch, matched reference bytes. Eleven malformed selectors,
+package choices or width/type combinations failed with no output.
+This does not verify native binding counts, the rest of the image plan, or
+full SDK driver self-hosting. No per-platform inference from this run.

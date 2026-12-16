@@ -246,8 +246,7 @@ locks, CBO1 roles for the third-party ELF object lock, and CBQ1 roles
 for import lookup, method selection, and call type computation. It owns command order and arguments for these phases.
 The C launcher still assigns scratch filenames, launches the individual
 high-level workflows, frames declaration uniqueness and ELF object
-metadata, and answers some import/method/type queries. A bound app
-also still executes that C bridge in the image-plan stage.
+metadata. A bound app still executes that C bridge in the image-plan stage.
 
 ### Solver-query and executable image-plan generation
 
@@ -258,11 +257,60 @@ validates CIP1 executable layout input: limit, provider entry, binding/site
 counts, implemented built-in routes, and image-slot budget. It emits the
 CBLD1 plan consumed by the existing image finalizer. The fixed Cao scheduler
 requires this tool in both lookup phases and image preparation. The C bridge
-still interprets lexical carriers, produces normalized request keys and
-argument-width/type queries, chooses provider metadata and invokes the tool.
+still chooses provider metadata and invokes the tool for the image plan.
 
-CTQ1 now carries normalized call-site types and raw decimal tokens without C
-interpretation on query generation. The Cao generator validates width syntax
-and ranges and emits the exact existing type-solver input. The C consumer
-still rechecks the resulting call-site contracts when generating the final
-binding metadata.
+In the native-bound path, `cao-query-source` produces import and method
+lookup keys. Its `t` mode reads the final CBR1 method decisions, checks
+that each ordinal points to the named method in an imported, locked
+package, and produces CTQ1 from the CAB4 signature and the original
+binding width tokens. `cao-query-plan t` validates those widths and
+provides the type validator's input without a receipt seal. The workflow
+does not invoke the old C type-query command or fall back to it. The
+later C consumer still rechecks the resulting call-site contracts when
+generating final binding metadata.
+
+### Raw binding record normalization and CAB4
+
+`cao-record-reader` validates the lexer marker stream and emits compact
+NUL-separated words and records. The native-bound build reads binding
+records in this form, and the ABI envelope emits the same form as CAB4.
+The raw ABI payload, its locked identity, and fixed signature rows are
+unchanged. The C bridge now takes bounded views instead of decoding
+per-byte lexer markers; it still interprets binding semantics, consumes
+receipts and participates in the full driver.
+
+### Native binding count
+
+The CBQ3 preflight follows the existing CBL1 source and ABI lock checks.
+It resolves imports and methods and runs the native type validator before
+`cao-front-data c` reads the two receipts. The count stage validates
+CBR1 structure, import uniqueness and method index bounds, checks that
+the sealed type receipt has exactly one well-formed row per method
+selection, and emits a three-byte count only after both pass. The
+image-build schedule consumes that count; it no longer calls the C
+`binding-count-plan` command. No fallback is used. The C image planner
+still rechecks bindings when producing its image metadata.
+
+### Final image binding metadata
+
+In the native bound build, `cao-query-source m` reads the checked binding
+rows, locked CAB4 ABI carriers, final decisions and sealed type receipts.
+It checks the selected call names, method owners and signature shapes,
+then packs the package slots, service/method routes and argument/result
+width/tag records in ABI package order. The verified external provider
+service number is supplied by the existing object stage. The resulting
+sealed metadata is required by the CBP2 workflow; there is no C record
+constructor fallback. The existing Cao serializer consumes the same
+unsealed rows as before. The surrounding C bridge still performs its
+checks, stages provider code and coordinates the executable image plan.
+
+### Native image-plan packaging
+
+The bridge hands raw application and provider code, verified provider
+entry and sealed binding records to `cao-query-plan p` in a bounded
+CIF1 transport. Cao derives the provider slot and call routes and
+packs CIP1, then validates and emits CBLD1. Mode `w` emits the
+validated CIP1 for differential testing. Existing direct CIP1
+decoding is unchanged. The bound workflow does not fall back to C
+packing. Object verification, raw transfers and overall driver
+coordination are still handled by the bridge.
