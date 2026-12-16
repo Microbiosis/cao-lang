@@ -1,0 +1,32 @@
+Linux x86-64: source-built cao-install-compiler consumes an empty native
+CLI seed and the machine frame generated from compiler.cao by the native
+source-born lowerer. No copied application payload, host assembler,
+linker or C program is invoked in this route. A clean compiler slot
+requires zero lengths, zero package/binding counts, the known magic,
+and the canonical 0xCC fill. Fixed executable format, machine code
+preamble and A8 match required. No bytes emitted on invalid input.
+Fresh rebuilt plain file compiler is byte-identical to prior baseline
+bfc54574fdd6938ebfee8644b6698775421206496211744d5525b7e65aa71e0b.
+Both filled CLI variants generated the example and it returned 20.
+Rejected truncated machine frame and an already populated seed.
+This proof concerns two file compiler executables, not the surviving
+outer C ABI and ELF provider preparation bridge.
+
+Validated with stdin closed too. In the staged reconstruction proof on
+the 41-route revision, this installed both file compilers using the
+core machine frame produced from compiler.cao by the native lowerer.
+The 45 resulting artifacts include both compilers, the empty runtime
+seeds, helpers and their pure emitters. The image compiler then compiled
+sixteen.cao and the resulting program returned 20. A separate test
+recompiled both seeds of the integrated 43-route revision using the
+previous rebuilt core; the seeds matched the installed bytes and the
+filled image compiler produced 20 as well.
+
+A 75-route reconstruction produced 53 native SDK artifacts directly
+from 40 isolated .cao files, with stdin closed and PATH empty. Both
+file compilers matched the corresponding independently installed
+version, and a real locked Ember app built using the freshly rebuilt
+native phases plus the retained C binder/provider bridge ran exactly.
+At 76 and 77 routes the larger runtime seed emitters were separately
+proved via the pure 1 MiB tape installation path. Source-only SDK
+orchestration now selects this route explicitly for bound/image seeds.

@@ -1,0 +1,5 @@
+segment_intersects2 788
+triangle_contains2 788
+orient2 771
+orient3 788
+Total differential 3135

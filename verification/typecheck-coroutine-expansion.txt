@@ -1,0 +1,13 @@
+Linux x86-64 experimental pure-Cao source runtime 75/77 routes.
+New: typecheck.check (eight local slots, fully validates all records before
+semantics; declare/literal/assign/call/contract, previous failure precedence);
+coroutine.run (exact two six-instruction tasks, independent PCs/accumulators,
+cooperative yields, implicit/explicit completion, ordered logs; checks
+unreachable instructions too). These are the exact older ABI behaviors,
+not a claim of adding threads to the cooperative coroutine library.
+Ten real .cao workloads through active native-bound and the blank image
+publisher; 3612 byte-for-byte independent prior library comparisons.
+G3 built Cao emitters and both resulting seeds matched development encodings.
+Two remaining truly concurrent services async.batch and parallel.batch are
+intentionally not approximated or claimed. No GitHub push.
+Apply allowlist delta on top of 73 routes and rebuild cao-bound-frame.

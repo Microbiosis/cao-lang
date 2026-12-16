@@ -1,0 +1,27 @@
+Linux x86-64 source-built experimental bound runtime covers 13 of 77 ABI declarations:
+number.sabs/sadd/smul/sneg/ssub/uadd/ugcd/uisqrt/umul/usub and pipe.copy/drop_zero/invert.
+Rebuild each seed .cao with immutable Cao G3, execute emitter with empty PATH.
+References are development instruction oracles only. Rebuild actual image-compiler
+by compiling source/compiler.cao with current Cao native backend to source-built seed-image;
+that step used existing C frontend/backend build driver, not an old copied seed or payload.
+The staged driver whitelist must be extended separately (see repository integration).
+No GitHub push. This is not complete source-native standard library coverage.
+
+Integrated follow-up: experimental cao-native-build now invokes
+the source-generated, payload-free cao-image-seed for --emit-bound,
+not the filled compiler executable. The empty seed cannot execute as
+an application and refuses ordinary file-compilation mode. It validates
+the frame, lays out the output and publishes without overwrite.
+The optional filled image-compiler remains available for its original
+CLI, but is no longer an input to the new bound publishing path.
+The standard-library allowlist and the upstream ABI/provider preparation
+are still in the transitional C bridge. No claim of full self-bootstrap.
+
+Integration check: generated the new bound and image seeds from their
+Cao sources using the freshly rebuilt G1 compiler, then used the latter
+to publish the real Ember executable (output 44 06 ff ff for 01) in
+an SDK copy with the filled image-compiler deleted. New Ember SHA:
+565647a3207fe3bb5247da16f176fff0b316a6f2fc4b9b1c2024fc536beb7c73.
+Conversely, deleting the empty publisher caused a build refusal and no
+output even when the filled image-compiler still existed.
+Both arguments and output bytes were checked with PATH=/nonexistent.

@@ -1,0 +1,30 @@
+Linux x86-64 source-built runtime: all 77 previously specified library
+routes implemented within the existing native tape request/result binding
+limits, not an expansion of legacy host transport capacity. No other
+architecture or full toolchain self-hosting asserted.
+The final independent candidate unites the accepted parallel clone-thread
+worker runtime and real async clone(CLONE_VM|SIGCHLD) workers (bounded FIFO,
+futex wait/wake, sleep, poll/join, drain and reaping).
+Both updated emitters were lowered from actual Cao source with the pure
+cao-lower-x64 helper and installed into the blank 1MiB Cao tape seed with
+cao-install-compiler, then executed under PATH=/nonexistent. Both emitted
+blank runtime seeds exactly matched separately assembled development
+reference encodings. This emitter outgrows the old fixed G3 output mode.
+Actual applications used active native-bound and blank image publisher.
+Async 371 deterministic legacy comparisons, five timed two-task trials of
+350ms each completed in 352–385ms. Async child PIDs were not visible from
+this sandbox process table and ptrace was denied; no claim of PID tracking.
+Parallel actual app ran 64 operations on 892 elements and matched legacy;
+its process task directory showed five total simultaneous threads.
+Typecheck/coroutine regression: 3612 old-library byte comparisons.
+Same executable async+parallel+coroutine mixed-stage: 30 comparisons exact.
+Allowlist change here assumes the 76-route base with parallel already active.
+No push; keep main candidate separate until integration verification.
+
+The root candidate integrates this runtime with the native ABI envelope,
+digest and three lock modes, four native ELF frame stages, native
+lowering and payload-free finalization. With this combined path the 371
+async comparisons passed again, and two 350 ms jobs completed in
+0.351, 0.352, 0.358, 0.353 and 0.355 seconds. Async workers are tasks
+sharing Linux memory, not described as members of the pthread group.
+All claim scope is Linux x86-64 and the existing request/result cap.

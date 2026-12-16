@@ -1,0 +1,11 @@
+Linux x86-64 experimental source-built native runtime implements 35/77 ABI routes.
+Twelve new routes: byte.add/sub/mul/divmod/cmp/sum/hex; number.scmp/sdivmod/ucmp/udivmod;
+compute.gcd_i16. Extend the bound-frame driver with expand-route-allowlist.patch
+(on top of the prior 23-route candidate) and rebuild it. native-build.c is unchanged.
+G3 regenerates both .cao emitters and their seeds in an empty PATH; each output
+matches independently assembled development references exactly. The image seed is
+the payload-free publisher used by the real --native-bound app build.
+Twelve actual .cao programs plus binding files ran 971 independent prior-C-provider
+comparisons byte-identical. Coverage includes all hex byte values, scalar wrap,
+signed extrema, divide by zero, signed MIN/-1, wrong tags, array length mismatches,
+and successful execution of each added method. No other hosts asserted.

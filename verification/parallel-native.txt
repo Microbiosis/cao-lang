@@ -1,0 +1,19 @@
+Linux x86-64 UA parallel.batch 7.1. Builds on checkpoint 75/77.
+Independent 76-route candidate; does not implement async.batch.
+New seed uses clone(CLONE_THREAD | CLONE_VM | ...), one 16 KiB private
+stack per shard, kernel child-clear TID and shared futex wait to join.
+Unsigned wraparound, ordered maps, deterministic shard reductions, range
+and malformed cases are compared to the frozen old provider.
+The pure Cao seed emits an empty application slot and is byte-equal to
+the reference ELF on both seed variants. A launcher built with the
+existing cao-native-build --native-bound under PATH=/nonexistent,
+with existing bound-frame build helper patched to permit route 7.1,
+has no C provider, child process launch, library dependency or PA1 translation.
+The independent route tests exercise the UA1 max input; in-image ABI
+stays bound by the existing 4 KiB input binding extent.
+Patch is incremental against the 75-route driver. No publisher changes.
+Differential direct runner: 184
+Cao-image differential fixed width: 6
+1,048,576 mapped x64 elements, 64 stages, deterministic sum, /proc peak 9 (1 main + 8 workers)
+2800 differential native-bound vs legacy image observations under PATH=/nonexistent.
+Native-bound app: 64 mapped operations on 892 items, requested 8 workers, /proc observed 4 total threads concurrently.

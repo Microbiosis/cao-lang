@@ -1,0 +1,17 @@
+Native experimental driver runs Cao native-binding-match immediately
+after raw ABI locks validate, before import and binding resolution.
+Both selected declaration tables contribute complete u16/u16 keys, with
+nonzero nibble encoding. Driver checks only receipt length, ordered
+self-index and terminal success marker for this decision. Existing C
+bridge retains defensive validation; default path is unchanged.
+
+Linux x86-64, empty PATH: real Ember and Spark reproduced exact prior
+images and output 44 06 ff ff and 8e 06 ff ff. Valid locked Ember ABI with
+a second method on the same service produced the same application bytes.
+A different name on the duplicate route was denied by the Cao gate even
+with recalculated ABI and object locks; no binary appeared. An invalid
+third-party route in the builtin range was refused earlier by the ABI
+grammar gate. Pure matcher tested 512 route keys, high u16 values,
+ordered exact output, and refusal of a reappearing key at the last row.
+No build-script or C toolchain at application build time; the current
+host driver itself is still compiled from C.

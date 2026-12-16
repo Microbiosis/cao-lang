@@ -1,0 +1,5 @@
+CAO-SOURCE-BIND	1	773745e908941337796ce1f985e8ab6f9957edacad5e3e71a7cb192de7734218
+import cao-unified 0.4.0
+bind async.batch 32 32
+bind parallel.batch 9 16
+bind coroutine.run 2 24

@@ -1,0 +1,11 @@
+Linux x86-64 experimental native-bound:
+* Empty-PATH Ember and Spark binaries match the previous exact digests.
+  Standard-library-only tensor/geometry matched its golden output.
+* 20 snapshot boundary cases, 8 snapshot rejects, 160 decision receipt
+  matches and 6 malformed decision receipt rejects.
+* Changed source under an old lock, wrong ABI lock, altered ELF object
+  and duplicate import failed closed without creating the final output.
+* The complete C-free driver is not yet rebuilt; C still handles scratch
+  roles, ELF object metadata transport and parts of ABI query/image planning.
+* CBO1 object lock checks the captured object bytes against the 128-byte
+  identity generated from the provider identity and verified ABI digest.

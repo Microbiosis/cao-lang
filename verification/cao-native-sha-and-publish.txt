@@ -1,0 +1,23 @@
+Linux x86-64, PATH=/nonexistent; the SHA/lock and finalization executables
+are regenerated from their respective .cao sources. Their .reference.S
+files are development encoding oracles and are not rebuild inputs.
+
+Digest: 32 independent SHA-256 vectors, including binary bytes and SHA
+padding boundaries, matched hashlib. 10 source/ABI formats (all supported
+separator pairs with LF/CRLF; single ABI line) accepted. 15 malformed
+or absent inputs refused with no digest. Real object lock accepted and
+seven tamper variants rejected. Verified active end-to-end rejection of
+bad source, ABI and object locks before emitting any executable.
+Trusted lexical identities and exact prior source digests are data, not
+authority to change an unsigned lock.
+
+Finalization: fixed image magic, raw/code/provider lengths and independent
+binding-table record totals are checked before handing the complete
+frame to the trusted native image seed through an anonymous descriptor.
+An exact composed-frame check and eight no-output negatives passed.
+Active Ember total output ELF remained byte-for-byte identical to the
+pre-finalizer 62-route executable:
+07adf9706ebf66a1dc248c0581458c16dcc95edc0047a4907e8db0be5f80c117.
+Input 01 produced 44 06 ff ff. Source/runtime and image output on this
+path do not call a historical C emitter as fallback. ABI semantic binding
+and physical ELF provider extraction remain in the C transition layer.

@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: MIT
+// Instruction-level review only; executable emitted from .cao source.
+.intel_syntax noprefix
+.text
+.global _start
+.equ INPUT,4096
+.equ CAP,0x190000
+.equ OUT,0x1a0000
+.equ MARK,0x200000
+.equ NSECS,0
+.equ NSYMS,4
+.equ REST,8
+.equ USED,12
+.equ SECS,16
+.equ SYMS,24
+_start:
+    cld
+    cmp qword ptr [rsp],1
+    jne fail
+    xor edi,edi
+    mov esi,0x300000
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    mov eax,9
+    syscall
+    cmp rax,-4095
+    jae fail
+    mov r15,rax
+    xor edi,edi
+    lea rsi,[r15+INPUT]
+    mov edx,CAP+1
+    call read_bounded
+    cmp rax,21
+    jb fail
+    cmp rax,CAP
+    ja fail
+    lea rbx,[r15+INPUT]
+    cmp dword ptr [rbx],0x31505243 # CRP1
+    jne fail
+    cmp byte ptr [rbx+rax-1],0xa7
+    jne fail
+    mov r8d,[rbx+4]
+    cmp r8d,4
+    jb fail
+    cmp r8d,256
+    ja fail
+    mov r9d,[rbx+8]
+    cmp r9d,2
+    jb fail
+    cmp r9d,43690
+    ja fail
+    mov r10d,[rbx+12]
+    cmp r10d,43690
+    ja fail
+    mov r11d,[rbx+16]
+    test r11d,r11d
+    jz fail
+    cmp r11d,1048544
+    ja fail
+    mov [r15+NSECS],r8d
+    mov [r15+NSYMS],r9d
+    mov [r15+REST],r10d
+    mov [r15+USED],r11d
+    imul r12d,r8d,12
+    imul r13d,r9d,23
+    imul r14d,r10d,14
+    lea rdx,[r12+r13+21]
+    add rdx,r14
+    cmp rax,rdx
+    jne fail
+    lea r14,[rbx+20]
+    mov [r15+SECS],r14
+    xor ecx,ecx
+.check_section:
+    mov eax,[r14]
+    mov edx,[r14+4]
+    mov esi,[r14+8]
+    test esi,esi
+    jnz .mapped_section
+    or eax,edx
+    jnz fail
+    jmp .next_section
+.mapped_section:
+    test ecx,ecx
+    jz fail
+    cmp esi,2
+    ja fail
+    test eax,eax
+    jz fail
+    add eax,edx
+    jc fail
+    cmp eax,[r15+USED]
+    ja fail
+.next_section:
+    add r14,12
+    inc ecx
+    cmp ecx,[r15+NSECS]
+    jb .check_section
+    mov [r15+SYMS],r14
+    lea rbx,[r14+r13]
+    lea rbp,[r15+OUT]
+.reloc:
+    cmp dword ptr [r15+REST],0
+    je .finish
+    mov eax,[rbx]                # patch section index
+    test eax,eax
+    jz fail
+    cmp eax,[r15+NSECS]
+    jae fail
+    imul eax,eax,12
+    mov rsi,[r15+SECS]
+    add rsi,rax
+    cmp dword ptr [rsi+8],0
+    je fail
+    mov r8d,[rbx+4]              # offset u24 and type u8
+    mov r9d,r8d
+    shr r9d,24
+    and r8d,0xffffff
+    lea edx,[r8+4]
+    cmp edx,[rsi]
+    ja fail
+    add r8d,[rsi+4]              # P, checked in patch section
+    cmp r9d,2
+    je .type_ok
+    cmp r9d,4
+    jne fail
+.type_ok:
+    movzx eax,word ptr [rbx+8]   # symbol index
+    test eax,eax
+    jz fail
+    cmp eax,[r15+NSYMS]
+    jae fail
+    imul eax,eax,23
+    mov rdi,[r15+SYMS]
+    add rdi,rax
+    movzx eax,word ptr [rdi]     # defining section
+    test eax,eax
+    jz fail
+    cmp eax,[r15+NSECS]
+    jae fail
+    imul eax,eax,12
+    mov rsi,[r15+SECS]
+    add rsi,rax
+    mov edx,[rsi+8]
+    test edx,edx
+    jz fail
+    mov r12,[rdi+7]              # symbol value within defining section
+    mov r13,[rdi+15]
+    mov eax,[rsi]
+    cmp r12,rax
+    ja fail
+    sub rax,r12
+    cmp r13,rax
+    ja fail
+    movsxd r10,dword ptr [rbx+10]
+    cmp r9d,4
+    jne .reference
+    cmp edx,2
+    jne fail
+    movzx eax,byte ptr [rdi+2]
+    and eax,15
+    cmp eax,2
+    jne fail
+    cmp r10,-4
+    jne fail
+.reference:
+    add r12,r10                  # S (relative to section) + A
+    cmp r12,-15
+    jl fail
+    mov eax,[rsi]
+    cmp r12,rax
+    jg fail
+    mov eax,[rsi+4]
+    add r12,rax                  # S + A
+    sub r12,r8                   # S + A - P; never beyond signed 32 bit
+    cmp dword ptr [r15+MARK+r8],0
+    jne fail
+    mov dword ptr [r15+MARK+r8],0x01010101
+    mov [rbp],r8d
+    mov [rbp+4],r12d
+    add rbp,8
+    add rbx,14
+    dec dword ptr [r15+REST]
+    jmp .reloc
+.finish:
+    mov byte ptr [rbp],0xa8
+    mov edi,1
+    lea rsi,[r15+OUT]
+    lea rdx,[rbp+1]
+    sub rdx,rsi
+    call write_all
+    xor edi,edi
+    jmp exit_now
+fail:
+    lea rsi,[rip+fail_msg]
+    mov edx,fail_end-fail_msg
+    mov edi,2
+    mov eax,1
+    syscall
+    mov edi,1
+exit_now:
+    mov eax,60
+    syscall
+fail_msg: .ascii "cao-provider-reloc-plan: invalid or overlapping PC32/PLT32 relocation\n"
+fail_end:
+read_bounded:
+    mov r8,rsi
+    mov r9,rdx
+.rb:
+    test rdx,rdx
+    jz fail
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .rb
+    test rax,rax
+    js fail
+    jz .rdone
+    add rsi,rax
+    sub rdx,rax
+    jmp .rb
+.rdone:
+    mov rax,r9
+    sub rax,rdx
+    ret
+write_all:
+    test rdx,rdx
+    jz .wdone
+    mov eax,1
+    syscall
+    cmp rax,-4
+    je write_all
+    test rax,rax
+    jle fail
+    add rsi,rax
+    sub rdx,rax
+    jmp write_all
+.wdone:
+    ret

@@ -1,0 +1,15 @@
+CAO-SOURCE-BIND	1	1f285a1b00c56a2dcb72ed32b55be5036aba36e1c36f72d4830b44fd4b11e1bd
+import cao-unified 0.4.0
+bind vars.get -
+bind vars.set -
+bind vars.has -
+bind vars.copy -
+bind vars.get -
+bind vars.clear -
+bind vars.has -
+bind vars.get -
+bind vars.reset -
+bind vars.get -
+bind vars.set -
+bind vars.copy -
+bind vars.has -

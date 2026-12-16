@@ -1,0 +1,11 @@
+Linux x86-64 experimental --native-bound:
+* ABI serializer: 240 direct case comparisons with a reference encoder;
+  262 malformed frames rejected before output.
+* Five-stage scheduler: ordered transformations, fail-fast child handling,
+  exclusive output creation, malformed plans rejected before the first job.
+* Ember ELF and Spark text provider output executables match previous digest;
+  standard-library-only tensor/geometry output matches its golden fixture.
+* Build from the earlier Cao compiler produces each new helper without a
+  shell or external C compiler at application build time.
+* C frontend still constructs the job plan and handles preflight, ABI text
+  validation and deferred image framing; the whole driver is not self-built.

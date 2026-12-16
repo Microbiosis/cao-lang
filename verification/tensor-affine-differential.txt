@@ -1,0 +1,13 @@
+sub4 268
+sub3 268
+add4 268
+reshape3 316
+reshape4 316
+permute3 268
+add3 268
+mul4 268
+permute4 268
+affine24 268
+affine23 268
+mul3 268
+Total differential 3312

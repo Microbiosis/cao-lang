@@ -1,0 +1,17 @@
+The experimental native-bound build checks declared method names across
+the entire selected builtin+provider ABI table after verifying ABI
+locks and route uniqueness. Cao native-binding-match compares all
+bytes of each same-length candidate and proves the declaration is
+unique; the host verifies only the ordered receipt for this decision.
+The existing C semantic bridge retains defensive checks and the default
+driver path is unchanged. This is not complete toolchain self-bootstrap.
+
+Linux x86-64, empty PATH, real locked Ember and Spark built and ran with
+byte-identical images (44 06 ff ff / 8e 06 ff ff for byte 01). Fresh ABI
+and object locks did not bypass a duplicate name on different routes in
+one provider, nor a provider name colliding with a builtin. Two 63-byte
+method names sharing the first 62 bytes but differing in the last byte
+were accepted and produced the same image. Nonadjacent duplicates of a
+63-byte name and a duplicate route under a different name were refused
+without any output. Driver source builds warning-clean; no runtime
+compiler, script, system linker, or assembler added.

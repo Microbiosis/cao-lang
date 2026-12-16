@@ -1,0 +1,13 @@
+Linux x86-64 source-built native runtime covers 68/77 ABI routes.
+New: geometry.affine2 (all geometry is now migrated), tensor.add/sub/mul/
+reshape/permute. All support both signed i16 and exact Cao-F16 values.
+Twelve real .cao workloads built with native-bound and the payload-free
+publisher yielded 3312 independent prior unified provider byte comparisons,
+all identical. Tests included invalid tensor tags, type/size/extent
+mismatches, overflow, reshape axes, axis permutations and affine bias.
+Both pure source emitters built under G3 and produced reference-identical
+machine images. The emitter now reuses adjacent output byte cell values
+to fit G3's fixed machine-code capacity without falling back to other tools.
+Apply allowlist patch over 62 routes and rebuild cao-bound-frame.
+Still missing: tensor.sum/contract; three arbitrary precision integer
+methods; typecheck.check and three concurrency methods. No publication.

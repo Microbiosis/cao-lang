@@ -1,0 +1,26 @@
+Linux x86-64, experimental --native-bound path; not full driver self-hosting.
+
+CAB3 carries raw ABI bytes for existing locks, lexical rows, and 38-byte
+method-contract rows (service, method, arity, result kind, and 32 argument
+kinds). The Cao-emitted normalizer checks method routes and types. The driver
+still validates names, packages, lock agreement and binding selection.
+
+CPO1 carries the locked object's bytes, output length, section copy ranges,
+and four-byte relocation writes. The Cao-emitted composer zero-fills gaps,
+copies selected sections, and applies precomputed relocation bytes. It rejects
+overlapping copies, overlapping writes, unmapped writes, and invalid bounds
+before returning an image. The C bridge still selects sections / symbols and
+normalizes ELF relocation metadata. The opt-in path never falls back to C
+image composition when its composer is missing. The legacy path is separate.
+
+Local results:
+* 240 reference-model image comparisons and 186 malformed frames rejected.
+* Ember (.o; PC32 and PLT32) ran with PATH=/nonexistent, input 01, output
+  44 06 ff ff; unchanged SHA-256
+  3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175.
+* Spark (.caohex) ran with PATH=/nonexistent, input 01, output 8e 06 ff ff.
+* Missing composer produced no executable.
+* CAB3 integration passed the 30 mixed async/parallel/coroutine comparisons.
+
+Scope: no evidence here of complete SDK driver self-rebuild or native
+ARM64, RISC-V64, or Windows provider composition.

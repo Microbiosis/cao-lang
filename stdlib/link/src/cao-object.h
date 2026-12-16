@@ -16,6 +16,6 @@ typedef int (*cao_object_frame_runner)(const void *,const uint8_t *,size_t,uint8
 int cao_object_parse_sections(const uint8_t *, size_t, const char *, uint64_t,
                               unsigned, unsigned, const uint8_t *, size_t, const uint8_t *, size_t,
                               const uint8_t *, size_t, cao_object_frame_runner, const void *,
-                              const void *, cao_object *);
+                              const void *, const void *, const void *, const void *, cao_object *);
 void cao_object_free(cao_object *);
 #endif

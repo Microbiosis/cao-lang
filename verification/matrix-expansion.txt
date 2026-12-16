@@ -1,0 +1,12 @@
+Linux x86-64 experimental runtime covers 43/77 ABI declarations:
+new routes number.matmul and compute.row_dot. They share the bounded RX seed's
+native matrix kernel. row_dot validates the complete matrix multiplication
+(including unselected rows for overflow) before row extraction and unsigned
+byte dot product. The bound/empty image seeds both regenerated from Cao with
+G3 and compared to independently assembled encoding references; empty publisher
+remained the actual --native-bound CLI output path. Eight .cao applications
+ran 1,423 byte-identical comparisons against the original unified provider,
+including uneven and full 8x8 dimensions, header mutation, typed error statuses,
+invalid row, representational limits and overflow in unselected rows.
+Apply the allowlist patch on top of 41 routes and rebuild cao-bound-frame.
+This does not add compute.root_square, which still requires native Cao-F16 semantics.

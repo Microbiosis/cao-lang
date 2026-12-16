@@ -1,0 +1,11 @@
+Linux x86-64 source-built native runtime covers 62/77 ABI routes.
+New routes geometry.orient2, orient3, segment_intersects2, triangle_contains2.
+The exact 64-bit determinants cover all i16 coordinate extrema; collinear
+and touching segments, triangle boundaries, degenerate shapes, malformed
+ranks/extents/tags and F16 payloads were compared against the old provider.
+Four actual .cao callers built through native-bound/empty publisher and ran
+3,135 byte-identical comparisons. The seeds were produced by G3-compiled Cao
+emitters and matched independently assembled instruction oracles.
+The remaining affine2 needs the exact I16/F16 tensor linear algebra path;
+this patch does not claim affine, tensors, or other hosts. No push.
+Apply expand-route-allowlist.patch over 58 routes and rebuild cao-bound-frame.

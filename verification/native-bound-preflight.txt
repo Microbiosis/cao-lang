@@ -1,0 +1,11 @@
+Linux x86-64, experimental --native-bound:
+* Both CBP1 workflows produced exactly the intended five jobs and output.
+  422 truncated, malformed or wrong-mode requests failed before launching.
+* ABI grammar preflight now feeds abi-validate inside the CAB3 producer.
+  Built-in, Ember and Spark carriers and identity receipts matched byte for
+  byte; six malformed/oversize inputs rejected before any receipt or output.
+  Removing abi-validate rejected a real standard-library build without output.
+* Real Ember and Spark applications match their prior SHA-256 values; the
+  standard-library-only tensor/geometry fixture ran and matched its output.
+* C still snapshots the files, provides role paths and orchestrates other
+  preflight work. The complete driver is not yet C-free.

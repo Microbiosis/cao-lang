@@ -1,0 +1,24 @@
+Native Linux x86-64 ELF preparation moves the raw header, section,
+symbol and RELA framing of --native-bound from the C branches to the
+source-born cao-object-frames executable. Real assembler/decoder
+semantics remain in the respective Cao filters. The host knows bounded
+lengths and markers, but no longer extracts or writes those four frames
+in the experimental path.
+
+Six real .o inputs produced 24 byte-for-byte exact frame comparisons
+against an independent binary-reader oracle. Six malformed inputs
+(including high offset, bad receipts and truncated ELF) produced no
+frames. Actual Ember still ran. Removing the experimental hash,
+object-frame or finalizer executable separately refused publication;
+the historical C branch did not supply a fallback. C provider merge
+and ABI semantics remain.
+
+Integrated latest 70-route candidate: regenerated the bound seed and
+empty image seed from Cao source using the rebuilt core; images matched
+their archived bytes. The filled image compiler was installed from
+pure-lowered compiler.cao and its native example printed 20.
+Fourteen tensor reduction programs made 2,934 exact comparisons with
+the old runtime along the complete new framing/hash/finalize path.
+A fresh Ember link gave SHA
+e70f41c7726e9f651e0f5b99e95f1fca23a49ff1314f1fdcf116fae3e5bc2e07
+and output 44 06 ff ff for byte 01. All production runs empty PATH.

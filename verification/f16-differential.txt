@@ -1,0 +1,16 @@
+rceil 483
+rabs 483
+fcmp 562
+fdiv 562
+fsub 562
+fadd 562
+rconst 768
+rfloor 483
+fmul 562
+rround 483
+rsign 483
+rneg 483
+root_square 483
+rtrunc 483
+rsqrt 483
+Total differential 7925

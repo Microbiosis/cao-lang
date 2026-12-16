@@ -1,0 +1,5 @@
+width 256 differential
+checked 51 differential
+fn 256 differential
+hex 11 differential
+stateful programs: 65 x 13 routes/statuses with per-process isolation; cross-run reset confirmed

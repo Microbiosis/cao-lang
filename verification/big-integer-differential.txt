@@ -1,0 +1,7 @@
+bigcmp2046 86
+bigadd5 205
+bigsub5 205
+bigcmp5 205
+bigadd2046 86
+bigsub2046 86
+Total differential 873

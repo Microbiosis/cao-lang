@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: MIT
+// Instruction-level review only. Cao source emits this executable.
+.intel_syntax noprefix
+.text
+.global _start
+.equ INPUT,4096
+.equ OUT,0x170000
+.equ MARK,0x280000
+.equ CAP,0x160000
+.equ SLOT,1048576
+.equ MAX_PATCHES,43690
+_start:
+    cld
+    cmp qword ptr [rsp],1
+    jne usage
+    xor edi,edi
+    mov esi,0x390000
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    mov eax,9
+    syscall
+    cmp rax,-4095
+    jae fail
+    mov r15,rax
+    xor edi,edi
+    lea rsi,[r15+INPUT]
+    mov edx,CAP+1
+    call read_bounded
+    cmp rax,85
+    jb fail
+    cmp rax,CAP
+    ja fail
+    cmp dword ptr [r15+INPUT],0x314f5043 # CPO1
+    jne fail
+    cmp byte ptr [r15+INPUT+rax-1],0xa7
+    jne fail
+    mov r12d,[r15+INPUT+4]
+    mov r13d,[r15+INPUT+8]
+    cmp r12d,64
+    jb fail
+    cmp r12d,SLOT
+    ja fail
+    test r13d,r13d
+    jz fail
+    cmp r13d,SLOT-32
+    ja fail
+    movzx r14d,word ptr [r15+INPUT+12]
+    test r14d,r14d
+    jz fail
+    cmp r14d,256
+    ja fail
+    cmp word ptr [r15+INPUT+14],0
+    jne fail
+    mov ebp,[r15+INPUT+16]
+    cmp ebp,MAX_PATCHES
+    ja fail
+    imul ecx,r14d,12
+    lea rdx,[r12+rcx+21]
+    lea rdx,[rdx+rbp*8]
+    cmp rax,rdx
+    jne fail
+    lea rbx,[r15+INPUT+r12+20]
+.map:
+    test r14d,r14d
+    jz .patch
+    mov r8d,[rbx]
+    mov r9d,[rbx+4]
+    mov r10d,[rbx+8]
+    test r10d,r10d
+    jz fail
+    cmp r8d,64
+    jb fail
+    lea rax,[r8+r10]
+    cmp rax,r12
+    ja fail
+    lea rax,[r9+r10]
+    cmp rax,r13
+    ja fail
+    lea rdi,[r15+MARK+r9]
+    mov ecx,r10d
+.mark:
+    cmp byte ptr [rdi],0
+    jne fail
+    mov byte ptr [rdi],1
+    inc rdi
+    loop .mark
+    lea rsi,[r15+INPUT+r8+20]
+    lea rdi,[r15+OUT+r9]
+    mov ecx,r10d
+    rep movsb
+    add rbx,12
+    dec r14d
+    jmp .map
+.patch:
+    test ebp,ebp
+    jz .finish
+    mov eax,[rbx]
+    lea rdx,[rax+4]
+    cmp rdx,r13
+    ja fail
+    cmp dword ptr [r15+MARK+rax],0x01010101
+    jne fail
+    mov dword ptr [r15+MARK+rax],0x02020202
+    mov edx,[rbx+4]
+    mov [r15+OUT+rax],edx
+    add rbx,8
+    dec ebp
+    jmp .patch
+.finish:
+    mov byte ptr [r15+OUT+r13],0xa8
+    mov edi,1
+    lea rsi,[r15+OUT]
+    lea rdx,[r13+1]
+    call write_all
+    xor edi,edi
+    jmp exit_now
+usage:
+    lea rsi,[rip+usage_msg]
+    mov edx,usage_end-usage_msg
+    mov edi,2
+    mov eax,1
+    syscall
+    mov edi,2
+    jmp exit_now
+fail:
+    lea rsi,[rip+fail_msg]
+    mov edx,fail_end-fail_msg
+    mov edi,2
+    mov eax,1
+    syscall
+    mov edi,1
+exit_now:
+    mov eax,60
+    syscall
+
+fail_msg: .ascii "cao-provider-compose: invalid or overlapping provider layout\n"
+fail_end:
+usage_msg: .ascii "usage: cao-provider-compose < CPO1 > IMAGE_AND_A8\n"
+usage_end:
+read_bounded:
+    mov r8,rsi
+    mov r9,rdx
+.rb:
+    test rdx,rdx
+    jz fail
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .rb
+    test rax,rax
+    js fail
+    jz .rdone
+    add rsi,rax
+    sub rdx,rax
+    jmp .rb
+.rdone:
+    mov rax,r9
+    sub rax,rdx
+    ret
+write_all:
+    test rdx,rdx
+    jz .wdone
+    mov eax,1
+    syscall
+    cmp rax,-4
+    je write_all
+    test rax,rax
+    jle fail
+    add rsi,rax
+    sub rdx,rax
+    jmp write_all
+.wdone:
+    ret

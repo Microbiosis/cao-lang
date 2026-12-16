@@ -1,0 +1,13 @@
+Linux x86-64 experimental pure-source native runtime coverage is 23/77 ABI routes.
+New methods: vars.set/get/clear/has/copy/reset, types.width, fn.call,
+interop.checked_add, pipe.from_hex. No change to native-build.c. The application
+driver publishes via its existing source-built empty image seed with no compiler
+payload. Rebuild the source emitters with G3 using an empty PATH, and execute
+them to generate seeds. Byte parity with separately assembled references passed.
+State is separate from the bounded tape, on a new private zeroed RW page.
+The existing source-generated compiler payload path was not replaced/updated.
+639 paired programs against the previous unified C provider, equivalent to
+1,419 calls: same bytes for all cases; each test traverses the real .cao binding
+flow, including in-process slot-state sequences and new process isolation.
+Windows/ARM64/RISC-V64 not changed or claimed. Complete standard-library
+migration is not finished. Rebuild cao-bound-frame after applying allowlist patch.

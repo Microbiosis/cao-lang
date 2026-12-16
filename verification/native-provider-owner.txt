@@ -1,0 +1,6 @@
+Linux x86-64 / experimental --native-bound, with PATH=/nonexistent.
+COW1 and CSO1: 1025 positive oracle cases, 389 invalid frames rejected.
+A missing provider-owner tool fails without publishing an executable.
+Both Ember (.o) and Spark (.caohex) matched the prior binary and ran.
+The previous Cao compiler reproduced the standalone tool from .cao source.
+This does not constitute a self-built C-free driver.

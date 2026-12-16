@@ -1,0 +1,14 @@
+number.sabs 00000700
+number.sadd 0000feff
+number.smul 00001c00
+number.sneg 00000300
+number.ssub 0000f3ff
+number.uadd 00001700
+number.ugcd 00000400
+number.uisqrt 0000ff00
+number.umul 00003f00
+number.usub 00000a00
+pipe.copy 0000616263
+pipe.drop_zero 00006163
+pipe.invert 00009eff9c
+8 runtime overflow / underflow cases preserved original tape values

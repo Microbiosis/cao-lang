@@ -1,0 +1,11 @@
+Linux x86-64 experimental source-built native runtime covers 73/77 routes.
+Added number.bigadd, bigsub, bigcmp, preserving decimal tags, line delimiters,
+leading zero normalization, signed subtraction, exact carry/borrow, malformed
+request responses, and the existing native request/binding limit of 4096 bytes.
+Not a claim that this seed lifts the old runtime transport size restriction.
+Both G3-built pure emitters generated reference-identical seed bytes.
+Six .cao programs built by active native-bound/empty publisher were compared
+873 times against the previous unified implementation, including 258 requests
+at 4096 bytes: two 2046-digit operands plus tags and delimiters.
+Apply the allowlist delta over 70 routes and rebuild cao-bound-frame.
+No change to the app driver, no GitHub push. Four routes remain.

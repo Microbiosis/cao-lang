@@ -1,0 +1,11 @@
+Linux x86-64 experimental source-built runtime now covers 70/77 routes.
+Adds tensor.sum and tensor.contract, completing dense tensor coverage.
+Checked axis extent, matching contraction dimensions, scalar rank-zero / rank
+1–4 outputs, 2048-cell limit; signed int64 accumulation and final I16 bounds
+or exact sequential F16 multiply/add with original rounding.
+G3 rebuilt the actual blank-app seeds and they matched instruction oracles.
+Fourteen .cao fixtures built via native-bound + empty publisher; 2934
+independent old-provider differential executions were byte-identical.
+The three arbitrary precision integers, type checker, coroutine, asynchronous
+and parallel providers remain separate. Do not claim other platforms. No push.
+Allowlist patch applies over 68 routes and requires rebuilt cao-bound-frame.

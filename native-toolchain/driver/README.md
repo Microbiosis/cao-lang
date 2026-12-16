@@ -47,6 +47,19 @@ cc -std=c11 -O2 -static -Istdlib/native/include stdlib/link/src/*.c \
   -o native-toolchain/linux-x64/cao-bound-frame
 ```
 
+## 原生源码编译调度器
+
+实验 `--native-bound` 在拿到经 ABI 验证的绑定数量后，用源码生成的
+`cao-lower-x64` 从原文编译到 x86-64 机器码。调度器用匿名内存文件串接
+五个草语言阶段：UTF-8 解码与指令展开、基础操作合并、结构校验、
+循环布局、机器码生成。它检查完整回执、循环记录配对、代码大小及
+终止标记，再输出机器码帧。不会运行 C 的循环拼接或旧源码调度作为回退。
+
+它只接收可信 SDK 工具目录、草语言源文件、已确认绑定数文件
+（u16 小端 + A3），标准输出是机器码字节 + A8。原始 ABI 的语义、
+静态目标文件准备与外层统一入口仍有 C 参与。此调度器是 SDK
+重建命令的输出之一，无需系统汇编器或编译器即可由上一代草语言重建。
+
 ## 同一个命令检查跨对象解析
 
 ```sh
@@ -101,3 +114,9 @@ PATH=/nonexistent ./native-toolchain/linux-x64/cao-native-build --link-elf . \
 cc -std=c11 -O2 -static native-toolchain/driver/elf-rx-link.c \
   -o native-toolchain/linux-x64/elf-rx-link
 ```
+
+实验 `--native-bound` 的源码、ABI、对象摘要及验锁由
+`cao-sha256` 处理；`cao-object-frames` 准备四类 ELF 输入帧；
+`cao-finalize-image` 核验镜像与 ABI 表边界并用原生种子发布。
+这些工具均为 SDK 从草语言源码生成的组件，无 C 路径回退。
+完整语义绑定、提供者归并及总入口仍由过渡层协调。

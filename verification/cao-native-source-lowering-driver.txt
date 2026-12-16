@@ -1,0 +1,44 @@
+Linux x86-64 empty-PATH test. Source-born cao-lower-x64 invokes the five
+Cao filters using anonymous memfd channels and explicit SDK paths,
+directly from a read-only source snapshot and locked binding count.
+It independently checks skeleton and loop receipt lengths, exact
+pair coverage, loop sizes, machine code size and A8. It does not fall
+back to the legacy C source pipeline. The associated .reference.S is a
+development encoding oracle only and is absent from reconstruction inputs.
+
+115 source cases matched a separately orchestrated reference byte for
+byte, including empty source, nested/empty loops, 120-level nesting,
+multiple binding counts, wrapping arithmetic, different pointer moves
+and multiline input. Ten invalid inputs/states produced no machine
+bytes, including truncated/malformed counts, over-limit depth, FIFO,
+forbidden sentinel/BOM, wrong binding count and absent SDK executables.
+Real Ember and Spark bound builds through the production experimental
+entry executed as before, output 44 06 ff ff and 8e 06 ff ff for input 01.
+Existing ABI/ELF preparation remains part of the C bridge; unchanged
+legacy outside experimental mode is not a silent fallback.
+
+Prior-runtime, pre-migration Spark matched byte-for-byte. Legacy
+Ember still matched historical SHA 548bf7a62995cfac82b6acf1415bb158119a62944764552b13abb43ba3002b90.
+With the new lowerer removed, experimental mode refused without output;
+there was no fallback to the C source pipeline.
+
+Latest combined 35-route seed independently ran the full 971 paired
+byte/numeric cases again through the active source-born lowering path.
+Third-party Ember, input 01, output 44 06 ff ff; merged executable SHA
+c2ce7b362d2e5e8a608781b9360cfae14d8bd62dc44f4a97113a63256d210898.
+
+Final combined 41-route seed: the active source-born lowering route
+repeated all 1,540 independent type/vector comparisons successfully.
+Seeds rebuilt with the freshly built previous generation core matched
+the integrated bytes; fresh installed image compiler also ran the
+ordinary example and returned 20. At input 01, real third-party Ember
+output 44 06 ff ff (ELF SHA
+1da1f79a1c0817d73422c91c9445007a66880983320d16071e9274c15c11af37).
+The lowerer also explicitly accepts closed stdin, without using it as a
+source or leaking an anonymous intermediate frame to it.
+
+Integrated matrix follow-up: tested the 43-route revision through this
+same lowering path. Eight real programs ran 1,423 differential input
+cases for number.matmul and compute.row_dot with no byte difference.
+Real Ember still emitted 44 06 ff ff for 01 (ELF SHA
+2ea61ae9b5cf64611ec921c9e9ece79c8258a8b0598e68228630849e47728941).

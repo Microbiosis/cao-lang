@@ -1,0 +1,12 @@
+Linux x86-64 experimental Cao-source native runtime covers 58/77 ABI declarations.
+New routes: five number.f* and nine number.r*, and compute.root_square.
+Exact-integer Cao-F16 mantissa/exponent decoding, rounding to nearest ties-to-even,
+overflow and malformed values, signed compare, division and integer square-root
+with midpoint rounding. Standard constants preserve respective canonical encodings.
+G3 built both Cao emitters and the generated seeds matched separately assembled
+instruction references. The active native-bound CLI used the payload-free image
+publisher. Fifteen actual .cao applications, 7,925 byte-identical observations
+against the previous unified provider across invalid tags, malformed operands,
+exponent boundaries, random inputs, divide by zero and sqrt/square composition.
+Apply allowlist delta to the 43-route base; rebuild cao-bound-frame. No claim
+of other runtime architectures or full standard library. No GitHub push.

@@ -1,0 +1,11 @@
+Linux x86-64 experimental native-bound:
+* 360 direct solver-query and image-plan oracle comparisons; 259 rejects;
+  34,079,747-byte maximal method query transported by the native generator.
+* Unknown method, mismatched import version and missing query/plan tool
+  failed before creating an executable.
+* Ember and Spark actual executable digest and golden tensor/geometry
+  runtime output unchanged, with PATH=/nonexistent and closed build stdin.
+* Normalized selections and type metadata still travel through the C
+  bridge. The full C-free compiler driver has not been self-rebuilt.
+* Call type query: 210 direct oracle cases and 37 malformed requests rejected.
+  Actual invalid width in an Ember bind rejected before application output.

@@ -4,7 +4,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { CAO_ABI_WIRE_HEADER=12, CAO_ABI_RAW_MAX=262144, CAO_LEX_WIRE_MAX=3*CAO_ABI_RAW_MAX+3 };
+#define CAO_ABI_WIRE_MAGIC "CAB3"
+enum { CAO_ABI_WIRE_HEADER=16, CAO_ABI_RAW_MAX=262144, CAO_LEX_WIRE_MAX=3*CAO_ABI_RAW_MAX+3,
+       CAO_ABI_SIG_WIDTH=38, CAO_ABI_SIG_MAX=512*CAO_ABI_SIG_WIDTH+1 };
 /* Decode length-independent Cao lexical receipts into NUL-terminated
  * words in place. Markers, token boundaries and comments were determined
  * by the frontend; this consumes only the framed representation. */

@@ -1,0 +1,9 @@
+row232 180
+mat232 176
+row111 179
+mat111 176
+row756 180
+row888 180
+mat756 176
+mat888 176
+Total differential 1423

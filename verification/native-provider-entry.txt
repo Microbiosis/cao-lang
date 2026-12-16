@@ -1,0 +1,19 @@
+Linux x86-64, experimental --native-bound:
+* Native entry resolution is now source-generated from
+  source/runtime/linux-x64-provider-entry.cao by the previous Cao compiler
+  with PATH=/nonexistent. The instruction reference is for review, not
+  a build dependency.
+* CSE1 contains the ELF symbol string table, exact requested name, normalized
+  section extents and section-relative symbols. Invalid types, bounds,
+  export visibility, missing names, and duplicate definitions fail closed.
+* 360 differential symbol-table comparisons and 160 rejected invalid frames.
+* Ember ELF provider (PC32 and PLT32) and Spark text provider are tested through
+  the same build entry; target outputs and binary hashes match the previous
+  compose checkpoint. No ARM64/RV64/Windows provider claim.
+* SDK graph now has two additional products. C still orchestrates the driver
+  and package selection; this is not complete C-free driver reconstruction.
+* Prior compiler SHA-256 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990.
+  New resolver SHA-256 cf7339732a0e639654f607b1085950b22a66dd4d654765828f608b264f004b39.
+  Resolver built from source by the newly rebuilt prior compiler matched exactly;
+  Ember was rebuilt and actually ran with that resolver and an empty PATH.
+* Omitting the native resolver fails without creating an executable.

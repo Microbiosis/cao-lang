@@ -1,0 +1,12 @@
+Linux x86-64 native-bound provider relocation:
+* 380 differential table comparisons, an empty relocation table, and the
+  maximum CRP1 shape (256 sections, 43,690 symbols and 43,690 relocations).
+  187 malformed tables rejected without partial output.
+* Ember ELF provider exercises PC32 data and PLT32 call relocations. Spark
+  exercises the text provider path. Both exact prior binary SHA-256 hashes
+  and runtime outputs matched with PATH=/nonexistent and closed build stdin.
+* Removing the old rel32-patch tool did not change native-bound Ember.
+  Removing the new planner caused the build to fail without an output file.
+* The previous Cao compiler emitted this tool from a Cao source program.
+  The assembly listing is not an SDK input. Native-bound still uses a C
+  coordinator to frame relocation groups, handle bindings and invoke tools.

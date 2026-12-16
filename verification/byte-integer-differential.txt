@@ -1,0 +1,13 @@
+byte.mul 64
+byte.add 64
+byte.sum 64
+byte.cmp 65
+byte.divmod 65
+number.scmp 66
+number.ucmp 66
+number.sdivmod 66
+number.udivmod 66
+byte.sub 64
+byte.hex 256
+compute.gcd_i16 65
+Total differential 971

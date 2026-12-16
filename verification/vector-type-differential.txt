@@ -1,0 +1,11 @@
+val16 112
+val8 112
+dot8 105
+cross3 105
+add8 105
+cast88 224
+cast816 224
+cast168 224
+cast1616 224
+sub8 105
+Total differential 1540

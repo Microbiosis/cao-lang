@@ -1,0 +1,10 @@
+Linux x86-64 experimental source-built native runtime covers 41 of 77 ABI declarations.
+Six more: types.validate/types.cast (completes types library), and vector number
+vadd/vsub/vdot/cross3. Two source emitters were compiled by G3 and each source-built
+seed matched its separately assembled encoding oracle. The real --native-bound
+driver built ten .cao programs using the empty publisher; 1540 independent old/new
+unified provider comparisons were byte-identical. Cases include zero/extreme
+components, overflow, dimensional checks, bad tags, type/coercion/range errors.
+The field scanner does not imply that currently unimplemented matrix or float
+operations are supported. No GitHub push or other architecture runtime claim.
+Apply the included allowlist patch over 35 routes and rebuild cao-bound-frame.

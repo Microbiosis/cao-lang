@@ -42,7 +42,10 @@ typedef struct {
     Package packages[PACKAGES];
     Contract methods[METHODS];
     Binding bindings[BINDINGS];
-    unsigned np, nm, nb, line;
+    unsigned np, nm, nb, line, query_count;
+    uint8_t query_keys[BINDINGS][100];
+    uint8_t *type_requests;
+    size_t type_request_size;
     char *code;
     size_t size, cap;
     const char *file;
@@ -159,7 +162,8 @@ static int c_identifier(const char *s) {
     for(unsigned i=0;i<sizeof reserved/sizeof *reserved;++i)if(!strcmp(reserved[i],s))return 0;
     return 1;
 }
-static int manifest(Link*l,char *in,size_t lex_n,Package *pkg) {
+static int manifest(Link*l,char *in,size_t lex_n,Package *pkg,
+                    const uint8_t *shapes,size_t sig_n) {
     char *w[WORDS],*p;
     uint8_t *cur=(uint8_t *)in;
     const uint8_t *end=cur+lex_n;
@@ -168,6 +172,10 @@ static int manifest(Link*l,char *in,size_t lex_n,Package *pkg) {
     if(lex_n){
         if(lex_n<2||*cur++!=0xa6||cao_lex_words(&cur,end,w,WORDS,&n)!=1)
             return err(l,"invalid Cao ABI token header");
+        if(!shapes||sig_n<1u+CAO_ABI_SIG_WIDTH||sig_n>CAO_ABI_SIG_MAX||
+           (sig_n-1u)%CAO_ABI_SIG_WIDTH||shapes[sig_n-1u]!=0xa8)
+            return err(l,"invalid Cao ABI signature receipt");
+        --sig_n;
     }else{
         p=line(&in);
         if(p)n=split(p,w);
@@ -196,9 +204,14 @@ static int manifest(Link*l,char *in,size_t lex_n,Package *pkg) {
         ++l->line;
         if(!n)continue;
         unsigned s,m;
-        if(n!=5||!name(w[0],1)||!strchr(w[0],'.')||!num(w[1],65535,&s)||!s||
-           !num(w[2],65535,&m)||!m||find(l,w[0])||l->nm==METHODS)
+        if(n!=5||!name(w[0],1)||!strchr(w[0],'.')||find(l,w[0])||l->nm==METHODS)
             return err(l,"invalid or duplicate method declaration");
+        if(lex_n){
+            if(sig_n<CAO_ABI_SIG_WIDTH)return err(l,"missing Cao ABI contract");
+            s=cao_image_u16(shapes);m=cao_image_u16(shapes+2u);
+        }else if(!num(w[1],65535,&s)||!num(w[2],65535,&m))
+            return err(l,"invalid ABI method route");
+        if(!s||!m)return err(l,"invalid ABI method route");
         if((s<=CAO_NATIVE_BUILTIN_LAST_SERVICE)!=builtin)return err(l,"service outside package namespace (reserved builtin service range)");
         for(unsigned i=0;i<l->nm;++i)
             if(l->methods[i].service==s){
@@ -206,22 +219,38 @@ static int manifest(Link*l,char *in,size_t lex_n,Package *pkg) {
                 if(l->methods[i].method==m)return err(l,"duplicate route");
             }
         Contract *a=&l->methods[l->nm++];
-        a->name=w[0];a->owner=l->np;a->service=s;a->method=m;a->result=kind(w[4]);
-        if(a->result>BOOL)return err(l,"unknown result type");
-        if(strcmp(w[3],"-")){
-            char *q=w[3];
-            for(;;){
-                char *e=strchr(q,',');
-                if(e)*e=0;
-                unsigned t=kind(q);
-                if(a->argc==32||t==SAME||t==NOTHING||t>BOOL)return err(l,"invalid argument type list");
-                a->args[a->argc++]=t;
-                if(!e)break;
-                q=e+1;
+        a->name=w[0];a->owner=l->np;a->service=s;a->method=m;
+        if(lex_n){
+            a->argc=shapes[4];a->result=shapes[5];
+            if(a->argc>32u||a->result>BOOL)return err(l,"invalid Cao ABI signature fields");
+            for(unsigned j=0;j<32u;++j){
+                const unsigned t=shapes[j+6u];
+                if(j<a->argc){
+                    if(t==SAME||t==NOTHING||t>BOOL)return err(l,"invalid Cao ABI signature argument");
+                    a->args[j]=t;
+                }else if(t)return err(l,"nonzero Cao ABI signature padding");
+            }
+            shapes+=CAO_ABI_SIG_WIDTH;
+            sig_n-=CAO_ABI_SIG_WIDTH;
+        }else{
+            a->result=kind(w[4]);
+            if(a->result>BOOL)return err(l,"unknown result type");
+            if(strcmp(w[3],"-")){
+                char *q=w[3];
+                for(;;){
+                    char *e=strchr(q,',');
+                    if(e)*e=0;
+                    unsigned t=kind(q);
+                    if(a->argc==32||t==SAME||t==NOTHING||t>BOOL)return err(l,"invalid argument type list");
+                    a->args[a->argc++]=t;
+                    if(!e)break;
+                    q=e+1;
+                }
             }
         }
         if(a->result==SAME && (a->argc!=1||a->args[0]!=BYTES))return err(l,"same requires one bytes argument");
     }
+    if(lex_n&&sig_n)return err(l,"extra Cao ABI signature records");
     return l->nm>first?1:err(l,"no methods");
 }
 static void digest(const char *s,size_t n,char out[65]) {
@@ -263,6 +292,25 @@ static int write_c(Link *l,const char *fmt,...) {
  * stage computes actual widths, type tags and aggregate request limits. */
 static int typed_bind_line(Link *l,Binding *b,const Contract *c,int n,char **w,
                            int type_query,const uint8_t **receipt,size_t *left) {
+    if(type_query){
+        if(!l->type_requests||n<3||n>35||c->argc>32||
+           l->type_request_size+3u+c->argc>=CAO_LEX_WIRE_MAX)return 0;
+        uint8_t *row=l->type_requests+l->type_request_size;
+        *row++=(uint8_t)c->argc;
+        *row++=(uint8_t)c->result;
+        *row++=(uint8_t)(n-2);
+        for(unsigned k=0;k<c->argc;++k)*row++=(uint8_t)c->args[k];
+        for(int k=2;k<n;++k){
+            size_t len=strlen(w[k]),at=(size_t)(row-l->type_requests);
+            if(!len||at+4u+len>=CAO_LEX_WIRE_MAX)return 0;
+            cao_image_p32(row,(uint32_t)len);
+            row+=4;
+            memcpy(row,w[k],len);
+            row+=len;
+        }
+        l->type_request_size=(size_t)(row-l->type_requests);
+        return 1;
+    }
     uint8_t frame[6+3*32]={0xb0,(uint8_t)c->argc,(uint8_t)c->result};
     unsigned result_raw=65535;
     if(c->result==BYTES){
@@ -278,11 +326,6 @@ static int typed_bind_line(Link *l,Binding *b,const Contract *c,int n,char **w,
         cao_image_p16(frame+6+3u*i,(uint16_t)raw);
     }
     if(next!=n)return err(l,"extra raw argument widths");
-    if(type_query){
-        const size_t end=5u+3u*c->argc;
-        frame[end]=0xb1;
-        return fwrite(frame,1,end+1u,stdout)==end+1u;
-    }
     const size_t end=3u+5u*c->argc, size=end+5u;
     const uint8_t *r=*receipt;
     if(*left<size||r[0]!=0xb0||r[1]!=c->argc||r[2]!=c->result||r[size-1]!=0xb1)
@@ -344,39 +387,27 @@ static int bind_line(Link *l,int n,char **w,const uint8_t *choices,size_t choice
     ++l->nb;
     return 1;
 }
+static int query_key(uint8_t row[100],const char *name_text,const char *version_text,int eligible){
+    const size_t a=strlen(name_text),b=version_text?strlen(version_text):0;
+    if(!a||a>63||b>31)return 0;
+    row[0]=(uint8_t)(a+b+(version_text!=NULL)); row[1]=version_text?(uint8_t)a:0;
+    row[2]=(uint8_t)eligible;
+    memcpy(row+3,name_text,a);
+    if(version_text){
+        row[3+a]=1;
+        memcpy(row+4+a,version_text,b);
+    }
+    return 1;
+}
 static int binding_query_line(Link *l,int n,char **w) {
     if(n<3||l->nb>=BINDINGS||!name(w[1],1))return err(l,"invalid binding query name");
-    const size_t len=strlen(w[1]);
-    if(fputc(0xb0,stdout)==EOF)return 0;
-    for(unsigned i=0;i<l->nm;++i){
-        const Contract *c=l->methods+i;
-        if(!l->packages[c->owner].imported||strlen(c->name)!=len)continue;
-        uint8_t h[4]={0xb2,(uint8_t)i,(uint8_t)(i>>8),(uint8_t)len};
-        if(fwrite(h,1,sizeof h,stdout)!=sizeof h)return 0;
-        for(size_t j=0;j<len;++j)
-            if(fputc(w[1][j],stdout)==EOF||fputc(c->name[j],stdout)==EOF)return 0;
-    }
+    if(!query_key(l->query_keys[l->query_count++],w[1],NULL,1))return 0;
     ++l->nb;
-    return fputc(0xb1,stdout)!=EOF;
+    return 1;
 }
-/* The existing Cao resolver compares the complete package identity, not
- * a host lookup or name hash. Distinct key components are length-separated. */
 static int import_query_line(Link *l,int n,char **w) {
     if(n!=3||!name(w[1],1)||!version(w[2]))return err(l,"invalid package import syntax");
-    const size_t a=strlen(w[1]),b=strlen(w[2]);
-    if(fputc(0xb0,stdout)==EOF)return 0;
-    for(unsigned i=0;i<l->np;++i){
-        const Package *p=l->packages+i;
-        if(strlen(p->name)!=a||strlen(p->version)!=b)continue;
-        const uint8_t h[]={0xb2,(uint8_t)i,0,(uint8_t)(a+b+1u)};
-        if(fwrite(h,1,sizeof h,stdout)!=sizeof h)return 0;
-        for(size_t j=0;j<a;++j)
-            if(fputc(w[1][j],stdout)==EOF||fputc(p->name[j],stdout)==EOF)return 0;
-        if(fputc(1,stdout)==EOF||fputc(1,stdout)==EOF)return 0;
-        for(size_t j=0;j<b;++j)
-            if(fputc(w[2][j],stdout)==EOF||fputc(p->version[j],stdout)==EOF)return 0;
-    }
-    return fputc(0xb1,stdout)!=EOF;
+    return query_key(l->query_keys[l->query_count++],w[1],w[2],1);
 }
 static int bindings(Link *l,char *in,size_t lex_n,const char *source_hash,
                     int query,const uint8_t *choices,size_t choice_count,
@@ -388,7 +419,6 @@ static int bindings(Link *l,char *in,size_t lex_n,const char *source_hash,
     if(lex_n){
         if(lex_n<2||*cur++!=0xa6)return err(l,"invalid Cao binding lexer header");
     }
-    if((query||type_query||import_query)&&fputc(0xa6,stdout)==EOF)return 0;
     for(;;){
         int n=0;
         if(lex_n){
@@ -439,7 +469,7 @@ static int bindings(Link *l,char *in,size_t lex_n,const char *source_hash,
     if(choices&&l->nb!=choice_count)return err(l,"extra Cao binding choices");
     if(types&&type_n)return err(l,"extra Cao call type receipts");
     if(imports&&imported!=import_count)return err(l,"extra Cao import choices");
-    return !(query||type_query||import_query)||(fputc(0xa7,stdout)!=EOF&&!fflush(stdout));
+    return 1;
 }
 static int preamble(Link *l) {
     if(!write_c(l,"/* Generated from Cao16 source by Cao unified compiler 2.2.0. */\n"
@@ -563,7 +593,7 @@ static int builtin_package(const Package *p){
     return (!strcmp(p->name,"cao-unified")&&!strcmp(p->version,CAO_NATIVE_BUILTIN_VERSION)&&!strcmp(p->provider,"-"))||
            (!strcmp(p->name,"cao-lab")&&!strcmp(p->version,"1.0.0")&&!strcmp(p->provider,"cao_lab_provider"));
 }
-enum { FRAMED_OBJECT_ARGS=8, PATCH_TOOL_ARG=6, LAYOUT_TOOL_ARG=7 };
+enum { FRAMED_OBJECT_ARGS=12, PATCH_TOOL_ARG=6, LAYOUT_TOOL_ARG=7, COMPOSE_TOOL_ARG=8, ENTRY_TOOL_ARG=9, RELOC_TOOL_ARG=10, OWNER_TOOL_ARG=11 };
 /* Launch an SDK Cao tool with a bounded, exact result frame. */
 static int provider_frame(const void *context,const uint8_t *input,size_t length,
                           uint8_t *result,size_t expected) {
@@ -592,14 +622,101 @@ static int provider_frame(const void *context,const uint8_t *input,size_t length
     pid_t got;
     do got=waitpid(child,&status,0);while(got<0&&errno==EINTR);
     if(got!=child||!WIFEXITED(status)||WEXITSTATUS(status)||fseek(out,0,SEEK_SET))goto done;
-    bad=!expected||fread(result,1,expected,out)!=expected||result[expected-1u]!=0xa8||
-        fgetc(out)!=EOF||ferror(out);
+    if(expected){
+        bad=fread(result,1,expected,out)!=expected||result[expected-1u]!=0xa8||
+            fgetc(out)!=EOF||ferror(out);
+    }else{
+        if(fseek(out,0,SEEK_END))goto done;
+        const long size=ftell(out);
+        if(size<3||size>35000000L||fseek(out,-2,SEEK_END)||
+           fgetc(out)!=0xa7||fgetc(out)!=0xa8||fseek(out,0,SEEK_SET))goto done;
+        size_t left=(size_t)size-1u;
+        uint8_t buf[4096];
+        while(left){
+            const size_t n=left<sizeof buf?left:sizeof buf;
+            if(fread(buf,1,n,out)!=n||fwrite(buf,1,n,stdout)!=n)goto done;
+            left-=n;
+        }
+        bad=fflush(stdout)!=0;
+    }
 done:
     if(in&&fclose(in))bad=1;
     if(out&&fclose(out))bad=1;
     if(bad)fputs("cao: provider frame tool failed or gave an invalid receipt\n",stderr);
     return bad;
 #endif
+}
+static int native_query_rows(Link *l,const char *tool,int imports){
+    const unsigned nq=l->query_count,nc=imports?l->np:l->nm;
+    if(!nq||nq>BINDINGS||!nc||nc>METHODS)return 0;
+    const size_t len=9u+100u*(nq+nc);
+    uint8_t *wire=calloc(len,1);
+    if(!wire)return 0;
+    memcpy(wire,"CQQ1",4);
+    cao_image_p16(wire+4,(uint16_t)nq);
+    cao_image_p16(wire+6,(uint16_t)nc);
+    memcpy(wire+8,l->query_keys,100u*nq);
+    uint8_t *row=wire+8+100u*nq;
+    int ok=1;
+    for(unsigned i=0;ok&&i<nc;++i,row+=100){
+        if(imports)ok=query_key(row,l->packages[i].name,l->packages[i].version,1);
+        else{
+            const Contract *c=&l->methods[i];
+            ok=query_key(row,c->name,NULL,l->packages[c->owner].imported);
+        }
+    }
+    if(ok){*row=0xa7;ok=!provider_frame(tool,wire,len,NULL,0);}
+    free(wire);
+    return ok;
+}
+enum { OWNER_KEY=160, OWNER_ROW=161, OWNER_PREFIX=168 };
+static int export_owner_key(uint8_t *dest,const char *name,const char *version,const char *hash){
+    const size_t n=strlen(name),v=strlen(version);
+    if(!n||n>=64u||!v||v>=32u||strlen(hash)!=64u)return 0;
+    memset(dest,0,OWNER_KEY);
+    memcpy(dest,name,n);
+    memcpy(dest+64,version,v);
+    memcpy(dest+96,hash,64);
+    return 1;
+}
+static int native_object_owner(const Link *l,const StaticObject *objs,char **w,const char *tool){
+    uint8_t frame[OWNER_PREFIX+PACKAGES*OWNER_ROW+1u],reply[2];
+    if(!l->np||l->np>PACKAGES||!export_owner_key(frame+8,w[2],w[3],w[4]))return -1;
+    memcpy(frame,"COW1",4);
+    cao_image_p32(frame+4,l->np);
+    uint8_t *row=frame+OWNER_PREFIX;
+    for(unsigned j=0;j<l->np;++j,row+=OWNER_ROW){
+        const Package *a=&l->packages[j];
+        row[0]=(a->imported?1u:0u)|(reserved_package(a)?2u:0u)|
+               (!strcmp(a->provider,"-")?4u:0u)|(objs[j].data?8u:0u);
+        if(!export_owner_key(row+1,a->name,a->version,a->abi_hash))return -1;
+    }
+    *row=0xa7;
+    if(provider_frame(tool,frame,(size_t)(row-frame)+1u,reply,sizeof reply)||reply[0]>=l->np)return -1;
+    return reply[0];
+}
+static int native_object_service(const Link *l,const StaticObject *objs,unsigned index,
+                                 const char *tool,uint16_t *service){
+    uint8_t frame[13u+2u*PACKAGES+4u*METHODS],reply[3];
+    unsigned lab=0;
+    memcpy(frame,"CSO1",4);
+    cao_image_p16(frame+4,(uint16_t)l->np);
+    cao_image_p16(frame+6,(uint16_t)l->nm);
+    cao_image_p16(frame+8,(uint16_t)index);
+    uint8_t *row=frame+12;
+    for(unsigned j=0;j<l->np;++j,row+=2){
+        cao_image_p16(row,objs[j].first);
+        lab|=l->packages[j].imported&&!strcmp(l->packages[j].name,"cao-lab");
+    }
+    cao_image_p16(frame+10,(uint16_t)lab);
+    for(unsigned j=0;j<l->nm;++j,row+=4){
+        cao_image_p16(row,(uint16_t)l->methods[j].owner);
+        cao_image_p16(row+2,(uint16_t)l->methods[j].service);
+    }
+    *row=0xa7;
+    if(provider_frame(tool,frame,(size_t)(row-frame)+1u,reply,sizeof reply))return 0;
+    *service=cao_image_u16(reply);
+    return *service>CAO_NATIVE_BUILTIN_LAST_SERVICE;
 }
 static int verify_objects(Link *l,StaticObject *objs,int count,char **args,int framed){
     const int stride=framed?FRAMED_OBJECT_ARGS:2;
@@ -609,7 +726,8 @@ static int verify_objects(Link *l,StaticObject *objs,int count,char **args,int f
         char *cursor=lock,*p=line(&cursor),*w[WORDS];
         int index=-1;
         if(p&&split(p,w)==6&&!strcmp(w[0],"CAO-STATIC-OBJECT")&&!strcmp(w[1],"1")&&!*cursor){
-            for(unsigned j=0;j<l->np;++j){
+            if(framed==2)index=native_object_owner(l,objs,w,args[i+OWNER_TOOL_ARG]);
+            else for(unsigned j=0;j<l->np;++j){
                 const Package *a=&l->packages[j];
                 if(a->imported&&!reserved_package(a)&&strcmp(a->provider,"-")&&!strcmp(w[2],a->name)&&
                    !strcmp(w[3],a->version)&&!strcmp(w[4],a->abi_hash)){index=(int)j;break;}
@@ -635,13 +753,22 @@ static int verify_objects(Link *l,StaticObject *objs,int count,char **args,int f
                 cao_object_parse_sections(o->data,n,entry,
                     (uint32_t)r[0]|((uint32_t)r[1]<<8)|((uint32_t)r[2]<<16),
                     cao_image_u16(r+3),r[5],rows,rows_n,syms,syms_n,relocs,relocs_n,
-                    provider_frame,args[i+PATCH_TOOL_ARG],args[i+LAYOUT_TOOL_ARG],&o->object);
+                    provider_frame,args[i+PATCH_TOOL_ARG],args[i+LAYOUT_TOOL_ARG],
+                    strcmp(args[i+COMPOSE_TOOL_ARG],"-")?args[i+COMPOSE_TOOL_ARG]:NULL,
+                    strcmp(args[i+ENTRY_TOOL_ARG],"-")?args[i+ENTRY_TOOL_ARG]:NULL,
+                    strcmp(args[i+RELOC_TOOL_ARG],"-")?args[i+RELOC_TOOL_ARG]:NULL,&o->object);
             free(relocs);free(syms);free(rows);free(r);
         }else if(!bad)bad=cao_object_parse(o->data,n,entry,&o->object);
         if(bad){
             free(lock);return err(l,"object hash mismatch or unsupported native object; expected x86-64 RX/RO sections, internal PC32/PLT32 relocations and ABI entry");
         }
         free(lock);
+        if(framed==2){
+            if(!native_object_service(l,objs,(unsigned)index,args[i+OWNER_TOOL_ARG],&o->first))
+                return err(l,"invalid or overlapping native provider service");
+            o->last=o->first;
+            continue;
+        }
         for(unsigned j=0;j<l->nm;++j)if(l->methods[j].owner==(unsigned)index){
             uint16_t svc=(uint16_t)l->methods[j].service;
             if(!o->first||o->first>svc)o->first=svc;
@@ -664,7 +791,7 @@ static int object_lock(Link *l,const char *abi,const char *obj){
     int rc=1;
     if(!(p->abi=readfile(l,abi,&n)))return rc;
     digest(p->abi,n,p->abi_hash);
-    if(!manifest(l,p->abi,0,p))goto done;
+    if(!manifest(l,p->abi,0,p,NULL,0))goto done;
     if(!strcmp(p->provider,"-")||reserved_package(p)){err(l,"expected an external native provider ABI");goto done;}
     uint8_t *data=read_binary(l,obj,&n,CAO_IMAGE_SLOT);
     if(data){
@@ -724,8 +851,95 @@ static int abi_records(Link *l,const StaticObject *objs,int deferred_layout) {
     }
     return fputc(0xa7,stdout)!=EOF&&!fflush(stdout);
 }
+static int native_abi_records(Link *l,const StaticObject *objs,const char *tool){
+    enum { PKG_ROW=102, BIND_ROW=140 };
+    unsigned slots[PACKAGES],np=0;
+    size_t expected=2; /* existing A7 plus tool receipt A8 */
+    if(!l->nb||l->nb>BINDINGS||l->np>PACKAGES)return 0;
+    uint8_t *frame=calloc(9u+l->np*PKG_ROW+l->nb*BIND_ROW,1),*reply=NULL;
+    if(!frame)return 0;
+    int ok=0;
+    uint8_t *row=frame+8;
+    memcpy(frame,"CBR1",4);
+    for(unsigned i=0;i<l->np;++i){
+        slots[i]=PACKAGES;
+        const Package *p=&l->packages[i];
+        if(!p->imported)continue;
+        const size_t n=strlen(p->name),v=strlen(p->version);
+        if(!n||n>63||!v||v>31)goto done;
+        slots[i]=np++;
+        row[0]=(uint8_t)n;row[1]=(uint8_t)v;
+        memcpy(row+2,p->name,n);
+        memcpy(row+66,p->version,v);
+        cao_image_p16(row+98,objs[i].first);
+        cao_image_p16(row+100,objs[i].last);
+        expected+=15u+n+v;
+        row+=PKG_ROW;
+    }
+    if(!np)goto done;
+    cao_image_p16(frame+4,(uint16_t)np);
+    cao_image_p16(frame+6,(uint16_t)l->nb);
+    for(unsigned i=0;i<l->nb;++i,row+=BIND_ROW){
+        const Binding *b=&l->bindings[i];
+        const Contract *m=b->method;
+        if(m->owner>=l->np||slots[m->owner]>=np||m->argc>32)goto done;
+        cao_image_p16(row,(uint16_t)slots[m->owner]);
+        cao_image_p16(row+2,(uint16_t)m->service);
+        cao_image_p16(row+4,(uint16_t)m->method);
+        cao_image_p16(row+6,(uint16_t)m->argc);
+        cao_image_p16(row+8,(uint16_t)b->result_width);
+        cao_image_p16(row+10,(uint16_t)b->result_tag);
+        for(unsigned j=0;j<m->argc;++j){
+            cao_image_p16(row+12+4*j,(uint16_t)b->widths[j]);
+            cao_image_p16(row+14+4*j,(uint16_t)b->tags[j]);
+        }
+        expected+=12u+strlen(l->packages[m->owner].name)+4u*m->argc;
+    }
+    *row=0xa7;
+    reply=malloc(expected);
+    if(!reply||provider_frame(tool,frame,(size_t)(row-frame)+1u,reply,expected)||
+       reply[expected-2]!=0xa7)goto done;
+    ok=fwrite(reply,1,expected-1u,stdout)==expected-1u&&!fflush(stdout);
+done:
+    free(reply);free(frame);
+    return ok;
+}
+static int native_image_plan(Link *l,const char *tool,const char *out,const uint8_t *machine,
+                             size_t used,const StaticObject *one,unsigned reqs,unsigned selected){
+    const size_t pn=one?one->object.size:0u,len=21u+5u*l->nb+used+pn;
+    uint8_t *wire=malloc(len),*reply=malloc(25u+used+pn);
+    if(!wire||!reply){free(wire);free(reply);return 0;}
+    memcpy(wire,"CIP1",4);
+    cao_image_p32(wire+4,(uint32_t)used);
+    cao_image_p32(wire+8,(uint32_t)pn);
+    cao_image_p32(wire+12,one?(uint32_t)one->object.entry:0);
+    cao_image_p16(wire+16,(uint16_t)l->nb);
+    wire[18]=(uint8_t)reqs;wire[19]=(uint8_t)selected;
+    uint8_t *row=wire+20;
+    for(unsigned i=0;i<l->nb;++i,row+=5){
+        const Contract *c=l->bindings[i].method;
+        cao_image_p16(row,(uint16_t)c->service);
+        cao_image_p16(row+2,(uint16_t)c->method);
+        row[4]=(uint8_t)!strcmp(l->packages[c->owner].name,"cao-unified");
+    }
+    memcpy(row,machine,used);
+    if(one)memcpy(row+used,one->object.text,pn);
+    wire[len-1]=0xa7;
+    int ok=!provider_frame(tool,wire,len,reply,25u+used+pn);
+    if(ok){
+        FILE *f=fopen(out,"wbx");
+        if(!f)ok=0;
+        else{
+            ok=fwrite(reply,1,24u+used+pn,f)==24u+used+pn;
+            if(fclose(f))ok=0;
+            if(!ok)remove(out);
+        }
+    }
+    free(reply);free(wire);
+    return ok;
+}
 static int join_image(Link *l,const char *seed_path,const char *lock_path,const char *out,
-                      const char *src_path,const uint8_t *src,size_t source_n,int object_argc,char **objects,int frame_only) {
+                      const char *src_path,const uint8_t *src,size_t source_n,int object_argc,char **objects,int frame_only,const char *abi_tool,const char *query_plan_tool) {
     const int deferred=frame_only==2;
     int result=1,target=CAO_IMAGE_LINUX_X64;
     size_t len=0,slot=0,nlock=0,used=0;
@@ -788,29 +1002,11 @@ static int join_image(Link *l,const char *seed_path,const char *lock_path,const 
         if(!valid){err(l,"invalid or oversized Cao application machine code");goto done;}
     }else if(cao_machine_emit(src_path,src,source_n,l->nb,target,p+CAO_IMAGE_HEADER,budget,&used))goto done;
     if(deferred){
-        if(!reqs||!l->nb){err(l,"native image plan requires bindings");goto done;}
-        for(unsigned i=0;i<l->nb;++i){
-            const Contract *m=l->bindings[i].method;
-            const Package *pkg=l->packages+m->owner;
-            if(!strcmp(pkg->name,"cao-unified")&&
-               !((m->service==1u&&m->method==27u)||(m->service==3u&&m->method==3u))){
-                err(l,"standard library method not implemented in source-built runtime");goto done;
-            }
+        if(!native_image_plan(l,query_plan_tool,out,p+CAO_IMAGE_HEADER,used,one,reqs,selected)){
+            err(l,"could not create native image plan");goto done;
         }
-        uint8_t h[24]={'C','A','O','B','L','D','1',0};
-        cao_image_p32(h+8,(uint32_t)used);
-        cao_image_p32(h+12,one?(uint32_t)one->object.size:0);
-        cao_image_p32(h+16,one?(uint32_t)one->object.entry:0);
-        cao_image_p16(h+20,(uint16_t)l->nb);
-        h[22]=(uint8_t)reqs;h[23]=(uint8_t)selected;
-        FILE *f=fopen(out,"wbx");
-        if(!f){err(l,"cannot create a new deferred image plan");goto done;}
-        int ok=fwrite(h,1,sizeof h,f)==sizeof h&&
-            fwrite(p+CAO_IMAGE_HEADER,1,used,f)==used&&
-            (!one||fwrite(one->object.text,1,one->object.size,f)==one->object.size);
-        if(fclose(f))ok=0;
-        if(!ok||!abi_records(l,objs,1)){
-            remove(out);err(l,"could not write deferred image plan or ABI rows");goto done;
+        if(!native_abi_records(l,objs,abi_tool)){
+            remove(out);err(l,"could not write ABI rows");goto done;
         }
         result=0;goto done;
     }
@@ -940,6 +1136,21 @@ int cao_driver(int argc,char **argv) {
         return puts("cao 2.5.1 (unified Cao16 compiler / native ABI 1)")<0||fflush(stdout)?2:0;
     int pin=argc==3&&!strcmp(argv[1],"lock");
     int img_plan=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"image-plan");
+    const int wants_query_plan=img_plan||(argc>=7&&!strcmp(argv[1],"build")&&
+        (!strcmp(argv[2],"binding-query")||!strcmp(argv[2],"import-query")||!strcmp(argv[2],"binding-type-query")));
+    const char *query_plan_tool=NULL,*abi_tool=NULL;
+    if(wants_query_plan){
+        if(argc<9||strcmp(argv[argc-2],"--native-query-plan")||argv[argc-1][0]!='/')
+            return 2;
+        query_plan_tool=argv[argc-1];argc-=2;
+    }
+    if(img_plan){
+        if(argc<9||strcmp(argv[argc-2],"--native-abi-records")||argv[argc-1][0]!='/'){
+            fputs("cao: native image plan requires an absolute ABI records tool path\n",stderr);
+            return 2;
+        }
+        abi_tool=argv[argc-1];argc-=2;
+    }
     int img_frame=img_plan||(argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"image-frame"));
     int sites_plan=argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"binding-count-plan");
     int sites=sites_plan||(argc>=7&&!strcmp(argv[1],"build")&&!strcmp(argv[2],"binding-count"));
@@ -969,6 +1180,12 @@ int cao_driver(int argc,char **argv) {
               "  cao sha256 FILE | cao verify-dist SHA256SUMS\n",help?stdout:stderr);
         return help?0:2;
     }
+    if(img_plan)for(int i=obj_at+1;i<argc;i+=stride){
+        if(argv[i+COMPOSE_TOOL_ARG][0]!='/'||argv[i+ENTRY_TOOL_ARG][0]!='/'||argv[i+RELOC_TOOL_ARG][0]!='/'||argv[i+OWNER_TOOL_ARG][0]!='/'){
+            fputs("cao: native provider composition, relocation, entry and owner selection require absolute tool paths\n",stderr);
+            return 2;
+        }
+    }
     Link *l=calloc(1,sizeof *l);
     if(!l)return 2;
     char *input=NULL,*bind=NULL;
@@ -981,28 +1198,29 @@ int cao_driver(int argc,char **argv) {
         char hash[65];
         Package *p=&l->packages[l->np];
         if(img_plan||sites_plan||query||type_query||import_query){
-            uint8_t *wire=read_binary(l,argv[i],&n,CAO_ABI_WIRE_HEADER+CAO_ABI_RAW_MAX+CAO_LEX_WIRE_MAX);
+            uint8_t *wire=read_binary(l,argv[i],&n,CAO_ABI_WIRE_HEADER+CAO_ABI_RAW_MAX+CAO_LEX_WIRE_MAX+CAO_ABI_SIG_MAX);
             p->abi=(char *)wire;
-            if(!wire||n<CAO_ABI_WIRE_HEADER||memcmp(wire,"CABI",4)){
+            if(!wire||n<CAO_ABI_WIRE_HEADER||memcmp(wire,CAO_ABI_WIRE_MAGIC,4)){
                 err(l,"invalid Cao ABI carrier");goto done;
             }
-            const size_t raw=cao_image_u32(wire+4),lex=cao_image_u32(wire+8);
+            const size_t raw=cao_image_u32(wire+4),lex=cao_image_u32(wire+8),sig=cao_image_u32(wire+12);
             if(!raw||raw>CAO_ABI_RAW_MAX||lex<2||lex>3u*raw+3u||
-               n!=CAO_ABI_WIRE_HEADER+raw+lex||memchr(wire+CAO_ABI_WIRE_HEADER,0,raw)){
+               sig<1u+CAO_ABI_SIG_WIDTH||sig>CAO_ABI_SIG_MAX||
+               n!=CAO_ABI_WIRE_HEADER+raw+lex+sig||memchr(wire+CAO_ABI_WIRE_HEADER,0,raw)){
                 err(l,"invalid Cao ABI carrier lengths");goto done;
             }
             const uint8_t *raw_bytes=wire+CAO_ABI_WIRE_HEADER;
             unsigned lines=0;
             for(size_t j=0;j<raw;++j)if(raw_bytes[j]=='\n')++lines;
             digest((const char*)raw_bytes,raw,hash);
-            if(!manifest(l,(char*)wire+CAO_ABI_WIRE_HEADER+raw,lex,p))goto done;
+            if(!manifest(l,(char*)raw_bytes+raw,lex,p,raw_bytes+raw+lex,sig))goto done;
             if(raw_bytes[raw-1]!='\n'||lines!=(unsigned)l->line){
                 err(l,"Cao ABI token record count does not match raw declaration");goto done;
             }
         }else{
             if(!(p->abi=readfile(l,argv[i],&n)))goto done;
             digest(p->abi,n,hash);
-            if(!manifest(l,p->abi,0,p))goto done;
+            if(!manifest(l,p->abi,0,p,NULL,0))goto done;
         }
         memcpy(p->abi_hash,hash,sizeof hash);
         ++l->np;
@@ -1016,6 +1234,12 @@ int cao_driver(int argc,char **argv) {
         if(!valid)goto done;
     }
     if(!(input=readfile_n(l,argv[src_index],&n,4u*1024u*1024u)))goto done;
+    if(type_query){
+        l->type_requests=malloc(CAO_LEX_WIRE_MAX);
+        if(!l->type_requests)goto done;
+        memcpy(l->type_requests,"CTQ1",4);
+        l->type_request_size=6;
+    }
     if(extra){
         char source_hash[65];digest(input,n,source_hash);
         size_t bind_size=0;
@@ -1049,13 +1273,23 @@ int cao_driver(int argc,char **argv) {
         if(!bindings(l,bind,lexed?bind_size:0,source_hash,query,choices,choice_count,
                      type_query,types,type_n,import_query,imports,import_count))goto done;
     }else if(query||img_plan||sites_plan||type_query||import_query){err(l,"binding records required");goto done;}
-    if(query||type_query||import_query){rc=0;goto done;}
+    if(query||import_query){
+        rc=native_query_rows(l,query_plan_tool,import_query)?0:1;
+        goto done;
+    }
+    if(type_query){
+        if(!l->nb)goto done;
+        cao_image_p16(l->type_requests+4,(uint16_t)l->nb);
+        l->type_requests[l->type_request_size]=0xa7;
+        rc=provider_frame(query_plan_tool,l->type_requests,l->type_request_size+1u,NULL,0)?1:0;
+        goto done;
+    }
     if(sites){
         uint8_t count[3]={(uint8_t)l->nb,(uint8_t)(l->nb>>8),0xa3};
         rc=fwrite(count,1,sizeof count,stdout)!=sizeof count||fflush(stdout);
         goto done;
     }
-    if(img){rc=join_image(l,argv[3],argv[4],argv[5],argv[src_index],(const uint8_t*)input,n,obj_n,obj_n?argv+obj_at+1:NULL,img_plan?2:img_frame);goto done;}
+    if(img){rc=join_image(l,argv[3],argv[4],argv[5],argv[src_index],(const uint8_t*)input,n,obj_n,obj_n?argv+obj_at+1:NULL,img_plan?2:img_frame,abi_tool,query_plan_tool);goto done;}
     if(!preamble(l))goto done;
     if(cao_source_codegen(argv[src_index],(const unsigned char *)input,n,l->nb,write_slice,l))goto done;
     if(!write_c(l,"    result = 0;\n    goto done;\ndone:\n    cao_tape_close(&tape);\n    cao_native_close(runtime);\n    return result;\n}\n"))goto done;
@@ -1068,7 +1302,7 @@ int cao_driver(int argc,char **argv) {
 done:
     free(input);free(bind);free(decisions);free(types);
     for(unsigned i=0;i<PACKAGES;++i)free(l->packages[i].abi);
-    free(l->code);free(l);return rc;
+    free(l->type_requests);free(l->code);free(l);return rc;
 }
 
 int main(int argc,char **argv){return cao_driver(argc,argv);}

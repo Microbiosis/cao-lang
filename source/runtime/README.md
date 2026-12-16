@@ -41,7 +41,11 @@ linux-x64-bound-seed.cao 在纸带运行时上实现了 CI_CALL：使用原生
 默认工具链不会自动选择实验种子；实验文件是
 native-toolchain/experimental/linux-x64/cao-bound-seed。
 
-已实现的标准库方法为 number.uadd（含 u16 溢出状态）和 pipe.invert。
+Linux x86-64 的草语言源码运行时已实现统一 ABI 的全部 77 项方法，
+覆盖任意精度整数、静态类型检查、协程、异步和并行等。
+并行用同进程的 Linux 工作线程；异步使用两个 `CLONE_VM|SIGCHLD`
+共享内存 worker、futex 阻塞唤醒及回收，并非 pthread 同线程组。
+现有绑定大小限制不变；这里只断言 Linux x86-64 的实测，不外推其他平台。
 目前允许最多 32 个参数，拼好的请求和期望的结果载荷各不超过 4096
 字节；第三方 SysV 调用仍提供标准规定的 64 KiB 输出区。未实现的
 标准库方法会返回路由错误，不调用旧 C 运行时。默认构建入口和其他
@@ -73,8 +77,10 @@ linux-riscv64、win64。它直接读取普通文件、注入目标选择字节�
 由 linux-x64-image-seed.cao 生成的新版种子，保留原文件编译功能，
 并提供下面的内部构建入口：
 
-    ./native-toolchain/experimental/linux-x64/cao-image-compiler --emit-bound link.frame ./application
+    ./native-toolchain/experimental/linux-x64/cao-image-seed --emit-bound link.frame ./application
 
+空种子不再需要嵌入编译器机器码即可发件，只接受 `--emit-bound`；
+普通源码文件编译仍由装载编译器的 `cao-image-compiler` 接受。
 它接收前面阶段已校验过的二进制链接输入，不接收目录、原始 ABI 清单
 或未重定位的通用 .o。发布过程不用脚本或 C 驱动。当前支持 Linux
 x86-64，最多一份静态提供者和草语言实验标准库，无外部库时也能输出。
@@ -104,8 +110,7 @@ x86-64，最多一份静态提供者和草语言实验标准库，无外部库�
 提供者；如果手中是 provider.caohex 及其锁，去掉 --provider-object。
 过渡驱动在私有目录快照源码、绑定、ABI 和锁，准备不带最终位置
 的链接帧；草语言序列化表，随后交给新版原生入口完成放置和发布。
-不读取旧运行时种子，也不调用旧镜像写出器。实验标准库当前只支持
-number.uadd 与 pipe.invert，其他标准库绑定在构建时拒绝，不回退。
+不读取旧运行时种子，也不调用旧镜像写出器。实验标准库支持这 77 个统一 ABI 方法；不为未知 ABI 绑定回退。
 默认构建路径未改变。ABI 语义验证、对象装入协调及启动步骤仍有
 C 过渡工具参与，不能把此模式视作完整工具链的无 C 自举。
 
@@ -124,3 +129,140 @@ C 过渡工具参与，不能把此模式视作完整工具链的无 C 自举。
 
 实验路径由[草语言读取 .caobind 原文](../tools/NATIVE-BINDING-LEX.md)，
 后续步骤复用词法回执而不是让 C 重新分割原文件。
+
+
+## 实验性原生 SDK 重建入口
+
+`linux-x64-sdk-rebuild.cao` 生成一个只使用 Linux x86-64 系统调用的
+重建器，不需要脚本、系统 C 工具链、旧驱动或预编译运行时。源文件旁的
+`.reference.S` 仅供检查指令，不是重建输入。使用可信编译器和源码：
+
+    ROOT=/absolute/path/to/cao-lang
+    PATH=/nonexistent "$ROOT/native-toolchain/experimental/linux-x64/cao-sdk-rebuild" \
+      "$ROOT/bootstrap/linux-x64/cao" "$ROOT" /absolute/path/to/new-sdk
+
+它重编编译器、`source/tools` 当前的 28 个草语言工具、四个运行时生成器、
+源码编译调度器、编译器装入器和自己的生成器，再执行生成器。随后
+用新调度器从源码编译内核，并通过装入器把机器码写入自举生成的两个空种子，
+生成文件编译器和镜像编译器。只有全部子编译
+和生成通过才在同目录一次性发布新目录，拒绝覆盖；构建目录不能预先
+存在。用 `new-sdk/cao-sdk-rebuild` 和 `new-sdk/cao` 可重建同一组产物。
+装入器只接收可信的空 CLI 种子和带 A8 的机器码帧，检查 ELF 头、应用槽
+签名、陷阱填充及机器码入口，不读取旧编译器成品。输出是草语言组件的
+SDK，不含仍由 C 提供的带库准备桥，也不是完整工具链发行包。目标平台和发布流程均限 Linux x86-64。
+
+## 原生验锁与镜像收尾
+
+`cao-sha256` 在匿名文件描述符中串接草语言 SHA-256 四段工具。
+传入原始输入、锁记录和可选 ABI 词法标识后，源绑定、ABI 和对象锁
+均交给草语言验锁阶段；不再由 C 驱动逐字节构造锁比较帧。哈希阶段核对
+实际产生的完整块序列长度，失败不输出摘要。
+
+`cao-finalize-image` 核对已重定位镜像片段与草语言 ABI 表的精确边界，
+使原生镜像发布器从匿名文件描述符读取完整帧。Linux procfs 提供
+`/proc/self/fd`，无临时拼接文件或 PATH 命令。外层 C 桥仍负责尚未迁移的
+ABI 参数语义和提供者 ELF 对象准备，不能把此阶段视作整套无 C。
+
+## 原生 ELF 对象分帧
+
+`cao-object-frames` 为实验带库路径准备 ELF64 文件头、节表、符号表和
+重定位的输入帧。它根据已验收的元数据复制真实对象字节，对未知范围、
+截断和格式错误直接拒绝。不计算完整绑定语义、不替代 C 的提供者
+归并/重定位对象准备，也不是通用系统链接器。
+
+### 大发码器重建
+
+`cao-sdk-rebuild` 对较大的 bound/image 发码器先运行已有的纯
+`cao-lower-x64`，再用 `cao-install-compiler` 装入从源码生成的
+1 MiB 空纸带种子。运行这个发码器生成新空种。此方式不受旧固定大小
+G3 产物限制，不复制旧运行时或调用 C 工具链。未迁完的外层绑定、提供者
+归并和原始 ELF 构建准备，仍由过渡 C 驱动完成。
+
+### Provider entry selection (Linux x86-64 native-bound experiment)
+
+The Cao-generated `cao-provider-entry` resolves the required default-visible
+global function in a locked ELF provider. Its CSE1 frame contains the validated
+string table, requested name, normalized section extents and symbol rows.
+The tool checks section ranges and all symbol rows, rejects missing, ambiguous
+or invalid entries, and returns an image-relative offset with an A8 receipt.
+The native-bound build requires the tool; it does not retry the C selector.
+The C bridge still frames the inputs, chooses provider packages and sections,
+validates locks against the ABI and coordinates link steps.
+
+### Provider relocation plan (Linux x86-64 native-bound experiment)
+
+The Cao-generated `cao-provider-reloc-plan` takes CRP1: bounded section extents,
+the normalized ELF symbol table, and indexed PC32/PLT32 records. It selects
+the defining section, validates the symbol and signed addend, checks the patch
+span and duplicate writes, and emits a sequence of image-relative offsets
+and little-endian 32-bit words. The existing Cao composer consumes those
+writes. Native-bound requires both tools; it no longer runs the old rel32
+batch helper for providers. The C bridge still frames section/relocation
+groups, validates locks and manifests, and invokes the tools.
+
+### Provider ownership and service allocation (Linux x86-64 native-bound)
+
+`cao-provider-owner` consumes COW1 package keys (name, version and pinned ABI
+digest) and chooses one eligible, imported and unused provider. It also
+consumes CSO1 route information to allocate the unique external service,
+rejecting built-in services, conflicting providers and service 42 when
+the lab provider is imported. This compiled Cao tool is required on the
+experimental path. The C bridge still parses the lock and ABI text,
+verifies file digests, carries normalized fields and invokes the tool.
+
+### Native-bound ABI records and execution schedule
+
+The Cao-generated `cao-abi-records` converts normalized CBR1 package/binding
+rows into the A5/A6/A7 stream consumed by the existing table serializer.
+Object ownership, service checking and relocation are separate stages.
+`cao-bound-schedule` validates a complete CBS1 five-job plan before launching
+it, then runs binding count, lowering, image/ABI preparation, ABI table
+serialization and final image writing in order. Child commands are absolute,
+use an empty PATH, fail fast, and redirection outputs use exclusive creation.
+The initial CLI, snapshots, lock/manifest validation, plan construction and
+deferred image-plan transport are still in the C bridge. This is not yet
+a standalone self-hosted driver or a multi-platform scheduling proof.
+
+### Fixed native-bound planning and ABI preflight
+
+The current native-bound launcher supplies CBP1 role paths, not child argv,
+redirections, or job ordering. The Cao scheduler validates either the
+19-role standard-library-only or 33-role provider request, and constructs
+the fixed five-job workflow internally. Its former arbitrary CBS1 command
+list is not accepted. Before producing CAB3, the Cao ABI envelope validates
+regular input, length and line bounds, and runs the existing Cao grammar
+validator with an exact receipt. The native-bound C launcher no longer builds
+the grammar frame or checks its text bounds. The legacy launcher is unchanged.
+The C launcher still selects and snapshots paths, orchestrates other preflight
+steps, and constructs normalized link metadata.
+
+### Bound input and binding preflight
+
+`cao-front-data` captures bounded regular-file input bytes and builds the
+binding lexer frame. It also validates selected package/method receipts
+and emits the binding-decision frame (including import uniqueness).
+The fixed Cao scheduler now accepts CBL1 roles for the source and ABI
+locks, CBO1 roles for the third-party ELF object lock, and CBQ1 roles
+for import lookup, method selection, and call type computation. It owns command order and arguments for these phases.
+The C launcher still assigns scratch filenames, launches the individual
+high-level workflows, frames declaration uniqueness and ELF object
+metadata, and answers some import/method/type queries. A bound app
+also still executes that C bridge in the image-plan stage.
+
+### Solver-query and executable image-plan generation
+
+`cao-query-plan` converts CQQ1 normalized lookup keys into import and method
+queries for the existing exact solver. It chooses eligible candidates of the
+correct name/version shape and interleaves the comparison bytes. It also
+validates CIP1 executable layout input: limit, provider entry, binding/site
+counts, implemented built-in routes, and image-slot budget. It emits the
+CBLD1 plan consumed by the existing image finalizer. The fixed Cao scheduler
+requires this tool in both lookup phases and image preparation. The C bridge
+still interprets lexical carriers, produces normalized request keys and
+argument-width/type queries, chooses provider metadata and invokes the tool.
+
+CTQ1 now carries normalized call-site types and raw decimal tokens without C
+interpretation on query generation. The Cao generator validates width syntax
+and ranges and emits the exact existing type-solver input. The C consumer
+still rechecks the resulting call-site contracts when generating the final
+binding metadata.
