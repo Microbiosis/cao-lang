@@ -1,0 +1,33 @@
+Linux x86-64 provider-link path now runs the existing pure Cao rel32-patch
+calculator for real PC32/PLT32 relocations. C passes checked S/P/A frames
+and installs exact four-byte receipts after confirming status, length,
+terminator, EOF and no overlapping locations. Independent legacy object path
+retains C calculation as an oracle, not a framed fallback.
+
+Real Ember plus a test-only relocatable assembly section forced 602 fixups.
+An instrumented SDK copy recorded 255/255/92, delegating each batch to the
+unaltered Cao calculator. The executable was byte-identical to the legacy
+oracle and printed 44 06 ff ff for input 01. An updated lock did not let a
+tampered object with overlapping fixups pass the loader. Test fixture tools
+and assembly are development-only, not part of the SDK or native rebuild.
+
+No executable on missing calculator; separate test SDK exercises nonzero child
+exit, truncated receipt, bad terminator, extra data after receipt, and bad
+terminator on the third batch after two valid receipts. All rejected.
+
+Empty PATH fixed point 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990.
+G4 independently compiled all 23 Cao tools byte-identically. The fresh tools
+with the old installed CLI removed produced exact known native applications:
+Ember: 548bf7a62995cfac82b6acf1415bb158119a62944764552b13abb43ba3002b90
+Synthetic 602-relocation Ember:
+dbd2397a98c18a90e456849c06a1222fa89d732a729d4288c37cb35504b39178
+Spark text provider:
+599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95
+Plain application and independent RX linking passed. The rel32-patch binary
+(unchanged x86-64):
+bfc1d85256e4745bb7116c7c817d57601d87f871e9e2ef891406a60eaa9001d6
+The complete toolchain still depends on a transitional driver and runtime
+seed. None of these results are full closure or were published.
+The calculator (not the whole driver) also matched 1,404 independent patch
+records and rejected 31 frames on each of Linux x86-64, ARM64 QEMU and
+RISC-V64 QEMU. Windows was cross-built as PE32+ only.

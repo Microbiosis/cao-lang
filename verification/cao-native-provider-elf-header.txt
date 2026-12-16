@@ -1,0 +1,21 @@
+Pure Cao provider ELF64 header reader integrated before the real locked
+provider object load. It reads the real header, emits section-table offset,
+section count and name-table index; legacy C header parsing is not used in the
+native image-frame branch. C still validates section bounds and reads the
+section/symbol/relocation metadata; OS driver and seed remain transitional.
+
+Linux x86-64, ARM64 QEMU and RISC-V64 QEMU each: 65 byte-accurate receipt
+cases, 156 fixed-byte mutations, 65 truncation positions. Windows x64 was
+cross-built as PE32+ only. These tools decode x86-64 ELF on all four hosts.
+
+Empty PATH G4 matched trusted G3:
+090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990
+G4 rebuilt all 20 Cao source tools in an empty PATH; all matched.
+x86-64 header tool:
+f29afaf5df72cc63106426f4734dcc4ebfc5c9dffc48f2f5f293449e81c6b5ad
+Fresh tools, old installed CLI moved out, built real Spark + stdlib program:
+599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95
+The preceding program was identical byte for byte; input 01 gives 8e 06 ff ff;
+EOF gives 06 ff ff. Missing header tool rejected with no output. The plain
+compiler path printed 1; the separate two-object RX linker printed its success
+string. No GitHub push and no complete-toolchain closure claim.

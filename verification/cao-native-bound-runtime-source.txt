@@ -1,0 +1,36 @@
+Experimental Linux x86-64 runtime: exact native source G3/G4 rebuild,
+seed generation with PATH=/nonexistent, no original runtime or libc used
+by the new executable. The readable mnemonic reference was used as a
+development encoding comparison only. No C or external assembler/linker
+is called to generate the runtime from its .cao source.
+
+Seed length 1,054,240, slot at 5664, same header and 1 MiB slot contract.
+Single RX load segment and NX stack. The .cao seed and full seed hashes:
+edb84b48f5e8b1bbd1740b2fe2cfdb52d26579aefc868558c3b46a03ab7895e7
+d69e3c91e525acbf018fdc017936a0d881bcbefd5859c913d9c3d5caa86298d2
+Source and generated x64 bytes are accepted by the independent image-lock
+oracle. Emitter other targets (ARM64, RV64, Windows x64) cross-generated
+only in this cycle; new bound program execution is Linux x86-64.
+
+The two real bound applications were built with the existing unified
+command from the installed ABI, source/bindings and independent external
+providers. Pure Cao slot writer then used only the actual used application
+slot, not any stock runtime bytes, and placed it in the reconstructed seed.
+A separate build-image path on the same new seed produced byte-identical
+Ember. 257 cases per application (all byte inputs plus EOF), exact
+exit/status/output agreement with prior runtime. New runtime executed
+these applications in empty PATH. Plain application emitted 1;
+unlinked seed refused to run.
+
+Additional CI_CALL cases: 11 real typed Ember arguments verified against
+its arithmetic and overflow status, 7 standard add/overflow cases,
+all 256 raw invert cases, and 8 cases for malformed layout, tape bound,
+unsupported route, unknown package or invalid provider entry. Invalid
+return types/lengths leave previous data untouched. Standard routes
+number.uadd and pipe.invert only. No external-provider sandbox is claimed.
+
+The existing driver still prepares the ABI bindings and linking input;
+the default C runtime was not replaced. Complete toolchain self-rebuild
+and full library parity not demonstrated. No GitHub push.
+9e3d07478378d03642bde14c86a4a4dce5f8ccf1783cedcf35537bd1e6f97638
+3c21252bccc86cef2fd3a806b87ffa101a412ff46f524b640b22fae7edcf5c15

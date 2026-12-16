@@ -1,0 +1,17 @@
+Cao fold stage merges modular arithmetic and same-direction moves, preserving
+control flow, IO and ABI calls. Linux x86-64 compared 709 positive cases against
+an independent reference including wraparound, caps, reversals and random streams;
+7 malformed input streams rejected and 10 invalid compact streams rejected by
+the layout boundary. 169 source-to-machine code outputs matched the standalone
+legacy backend exactly. Linux ARM64 and RISC-V64 host utilities each passed
+8 positive and 1 negative under QEMU; Windows PE built only.
+
+Empty PATH: G3 rebuilt byte-identical G4 (090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990);
+G4 then rebuilt all 17 Cao tools without invoking C or external toolchains; every
+tool matched the expected build of this candidate and the rebuilt files were used.
+x64 fold SHA-256: 2a2cf76a533b28acb0248dfdb46fabfa764a800d6a0756f4c89fd3c7862ec19f.
+With the legacy CLI removed, real standard + Spark app was byte-identical to the
+prior image (599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95).
+Input 01: 8e 06 ff ff; EOF: 06 ff ff. Missing fold produced no app and did not
+fall back to C. Plain and cross-object ELF programs also passed. Full native
+toolchain bootstrap still unproven: C structural validation and layouts remain.

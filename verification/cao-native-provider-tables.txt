@@ -1,0 +1,19 @@
+Native ABI tables: 41 positive x86-64 fixture cases, 38 malformed or overflowing
+fixtures rejected; 202 original binding-positive and 51 negative regressions.
+Also tested six u32 addition cases and overflow rejection on both Linux ARM64
+and Linux RISC-V64 under QEMU. Windows x64 is cross-built only.
+
+Rebuild phase: bootstrap/linux-x64/cao generated a byte-identical G4 from
+source/compiler.cao in an empty PATH. G4 compiled all 15 migrated tools from
+source/tools with an empty PATH; all matched the G3-built versions, and their
+newly rebuilt versions were installed in the candidate before integration.
+G3/G4: 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990.
+New x64 table tool: d4a4c5a29720e245edf316b931c4722a1394d226c26d908c1a9bd275195a1e1c.
+No C tool ran in that 15-tool rebuild; the feature integration remains a mixed pipeline.
+
+Unified CLI, PATH=/nonexistent: removed the legacy installed cao. Standard library
+plus Spark matched the prior executable byte-for-byte (SHA-256
+599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95),
+and ran with input 01 and EOF, producing 8e 06 ff ff and 06 ff ff.
+Missing the Cao ABI table serializer fails closed. Plain and multi-object ELF
+link paths also reran. Full driver and seed remain outside the proven rebuild.

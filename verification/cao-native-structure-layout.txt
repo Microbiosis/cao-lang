@@ -1,0 +1,21 @@
+Two stages: pure Cao validates structure and produces skeleton records;
+pure Cao lays out x86-64 instruction spans and emits index-based fixups.
+C host copies explicitly addressed operands and independently verifies the plan.
+
+Linux x86-64: 169 end-to-end machine-byte comparisons matched the legacy
+standalone backend; 10 targeted fixtures included 120-level nesting, a 67,500-byte
+loop body, 255/256/512 calls, and 16 invalid structures and 5 invalid layout
+streams were rejected. ARM64 and RISC-V64 host tools each passed 5 paired
+positive cases + 1 malformed-structure case under QEMU. Windows PE host tools
+built only. Bound application targets other than Linux x86-64 were not tested.
+
+Empty PATH: fixed G3 generated identical G4 (090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990).
+G4 then compiled all 19 Cao tools from source without C; each matched this
+candidate byte-for-byte. Fresh outputs were installed and tested:
+structure x64 f3dfeb1e2c7d496758a814204528a5f9fac3d61f5e050f11cdfcbddb3056c145
+loop layout x64 9356a48df558d2c8cfd9e04ea7bd58278bf91d82e4cb040fb3194f99be1d8eb1.
+Linux x64 full standard+Spark app with installed old CLI removed matched prior ELF
+599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95.
+Input 01 printed 8e 06 ff ff; EOF printed 06 ff ff. Removing either new tool
+independently prevented output, no fallback. Plain and multi-object ELF link
+regressions passed. The driver, provider ingestion and seed are not rebuilt by Cao yet.

@@ -1,0 +1,20 @@
+Cao lexer / instruction expansion:
+- Complete 16 × 16 glyph-pair domain: all 37 defined including ABI C match the
+  historic C opcode semantics; 219 undefined pairs rejected.
+- 9 valid streams, including empty and whitespace, mixed directives and 425,050
+  bytes of mixed program text; 360 additional malformed/framing cases rejected.
+- QEMU Linux ARM64 and RISC-V64: six positives and nine rejects each.
+  Windows x64 cross-built, not executed.
+- Large input validation is a correctness result, not a compiler speedup;
+  the x64 suite's 9 positive streams took 5.447 s in this run.
+
+Empty PATH: fixed G3 compiled byte-identical G4 (090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990);
+G4 rebuilt all 16 migrated tools from Cao, each byte-identical to this candidate.
+New x64 source decoder SHA-256: 5b0d4efd6212b924db40a69d025d7ddd44fa20487511a2aa1807c6a461490a6c.
+Using the freshly rebuilt tools and no legacy installed CLI, the actual Spark
+plus standard library application matched the pre-stage executable byte-for-byte
+(599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95).
+Native output for input 01: 8e 06 ff ff; EOF: 06 ff ff.
+No decoder, raw FF and split glyph with valid source lock all failed closed.
+Primitive boundary: two valid and seven invalid streams tested separately.
+Plain and multi-object ELF regressions passed. Full driver not yet self-hosted.

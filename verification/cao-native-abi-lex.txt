@@ -1,0 +1,25 @@
+Experimental native bound build uses the pure Cao lexer on the raw
+canonical ABI TSV, while keeping the pure Cao ABI grammar gate.
+All five semantic bridge passes read a private CABI carrier (original
+bytes and A6...A8 token frame), verify SHA on the exact original bytes,
+and parse package, version and methods only from tokens. The outer ABI
+lock and provider object-lock also take the package/version identity
+from the tokenized header, not a raw ABI header scanner. C still
+decodes frames and validates semantic fields. The carrier rejects
+truncated or malformed token records and raw-to-token row mismatch.
+Legacy canonical TSV grammar is not widened; no C-free full closure.
+
+Native Linux x86-64 Ember/Spark/builtin built from clean SDK without
+the installed old compiler, stock seed and old slot writer; exact
+previous ELF hashes and real outputs read 44 06 ff ff, 8e 06 ff ff, 3.
+Real ABI method renamed in exact raw TSV, matching binding and locks
+regenerated; Ember still matched original output and bytes. Changed
+raw ABI with the old lock, lexer absence, removing a complete ABI
+token row while preserving A8, and corrupt row marker all refused.
+Development-only negative shims not shipped.
+Actual standard-library and Ember ABI token frames were reproduced
+byte-for-byte by rebuilt ARM64 and RISC-V64 lexer emitters under QEMU;
+Windows lexer cross-built to PE only. Bound application tests were native
+Linux x86-64. The Cao lexer source and installed x64 binary are unchanged
+from the preceding binding-file stage.
+Default independent Ember SHA remains 548bf7a62995cfac82b6acf1415bb158119a62944764552b13abb43ba3002b90.

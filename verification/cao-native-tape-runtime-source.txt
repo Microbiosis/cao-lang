@@ -1,0 +1,51 @@
+Scope: experimental Linux x86-64 tape and I/O runtime, not the full bound
+runtime or CLI. Its artifact is separate from the default locked runtime.
+The existing default bound driver and its seed were not changed.
+
+With PATH=/nonexistent, pinned Cao compiled
+source/runtime/linux-x64-tape-seed.cao, then the emitted Cao program
+constructed an ELF64 file directly without reading an existing ELF.
+Same derivation with rebuilt G4 produced identical emitter and seed.
+Pure source  eb1cbfd11fdd6f6896517af7e6f0d1119cb8d4fabff533b83fd84a8e663943ce
+x64 emitter  e692eb28492c972e51e42fa73faf06a38fd17552d65ead7ebca532c18a1734ec
+x64 seed     aadf8ba32c346e519393290f80f551eacc2e885a5f0e4ea40f500ef71299e903
+Seed size 1,053,184; slot offset 4608; entry 0x401000; one RX file segment,
+non-executable stack, no dynamic segment. The tape uses an anonymous RW
+mapping; no process calls to external executable paths.
+Independently encoded assembly reference was a development oracle only.
+G4-built ARM64 and RISC-V64 emitters under QEMU created the same x86-64
+seed bytes. Windows PE emitter cross-compiled only.
+
+Cao machine-code writer and slot writer exercised the new runtime.
+Checks passed with PATH=/nonexistent:
+- all 256 input bytes plus EOF retention, decimal and raw output, clear;
+- closed stdin returns failure; 10 loop input cases;
+- 1 tape boundary walk and 6 rejected out-of-range movements;
+- unlinked seed, six malformed headers, extra argument and CI_CALL rejected;
+- 92 deterministic generated plans matched a separate tape interpreter.
+In these development tests short plan frames and comparison images were
+formed externally; no external encoder was used for the indicated Cao
+machine-code/slot-writing steps. No such harness is required to generate
+the seed. Default library ABI, providers, and the complete CLI are not
+provided by this experimental runtime. No GitHub push.
+
+Compiler-host test: existing Cao decoder, primitive fold, structure,
+loop layout, x64 machine-code emitter and slot writer compiled the entire
+source/compiler.cao (680,595 B) into 861,898 B of native app code and
+installed it in the new runtime. The test harness supplied only frames
+and transported loop spans calculated by Cao. No shell wrapper or old C
+runtime is used by the resulting executable. Using that executable with
+stdin selector 02, examples/one.cao, and NUL produced an ELF that runs 1.
+That ELF matched the trusted direct compiler's output byte for byte.
+Compiler-on-new-seed: 007a372724973c453997c37c77fbe32be8820158469502f487c50a9bec76af4f
+One example ELF: 6d9e8e53503d5df94d7d09b1a1463d22e126a7e3433b12a5ba1f9d093773141b
+
+Minimal cycle verified: using the standalone filter running on the new
+source-built Linux x86-64 runtime, compiler.cao produced the exact
+529,920-byte pure compiler fixed point
+090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990.
+That executable was run with empty PATH to recompile the tape-seed Cao
+source. The new emitter ran and produced the identical seed
+aadf8ba32c346e519393290f80f551eacc2e885a5f0e4ea40f500ef71299e903.
+This cycle is for the tape runtime and compiler core only; it rejects
+CI_CALL and does not close the entire library/driver toolchain.

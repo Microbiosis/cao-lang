@@ -1,0 +1,24 @@
+Experimental --native-bound now resolves each exact package-name/version
+key using the existing pure Cao native-binding-match, then dispatches a
+second equality query for uniqueness of the selected import ordinals.
+No package-name lookup in C for consumption of the native receipt; the
+bridge only checks the chosen declaration against the original import and
+defensively detects duplicate/unconsumed records. Method/type/frame stages
+reuse the same CBR1 envelope ordinal list. Legacy C token normalization
+and semantic bridge retained; default unaffected, no full closure/push.
+
+Real Ember, Spark and builtin-only executed with old runtime/compiler
+and slot writer removed and matched verified prior ELF hashes. Reversed
+import order produced byte-identical Ember. A test with a 63-byte package
+name and 31-byte version executed a real Ember dependency; a last-byte
+version change was refused. Wrong package, mismatched version, leading-
+zero version drift, duplicate import and late import produced no output.
+A swapped exact-length receipt with unique ordinals passed index shape but
+was rejected by the bridge's exact-identity defense. Independently proved
+the first exact matcher returned both duplicate IDs and the second Cao
+uniqueness query omitted its success marker. No dev shim shipped.
+
+Actual Ember import frame matched on x86-64 and in ARM64 and RISC-V64
+QEMU. Windows PE generated only. Default Ember on x86-64 still matched
+548bf7a62995cfac82b6acf1415bb158119a62944764552b13abb43ba3002b90.
+Ember and Spark sample outputs 44 06 ff ff and 8e 06 ff ff, builtin 3.

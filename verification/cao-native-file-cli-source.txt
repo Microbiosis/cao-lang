@@ -1,0 +1,42 @@
+Experimental Linux x86-64 native file CLI from source, no C runtime,
+external assembler/linker or script required at execution. Its assembly
+mnemonics were used as a development encoding oracle, not a build input
+to the Cao emitter. Compiler.cao compiled through the pure Cao decoder,
+primitive fold, structure/layout, native x64 app-code and slot writer
+using development framing glue: 861,898 bytes of code, same as previous
+compiler core. The CLI seed came from linux-x64-cli-seed.cao. Existing
+default bound driver was not replaced.
+
+Seed length: 1,055,488; slot offset: 6912. RX-only ELF load and NX stack.
+Seed SHA: 544bd1e451d5f05544465cc5386f577ab85249005802f9dba6d81ec6d51fb9e7
+CLI SHA:  bfc54574fdd6938ebfee8644b6698775421206496211744d5525b7e65aa71e0b
+
+File entry: reads only regular files, raw NUL rejected; buffered output
+must be exactly 529,920 bytes with the expected target format/machine.
+Private temporary file in destination directory; atomic hard-link
+publication without overwrite. The command does not link libraries.
+
+Using the new command with empty PATH, all four one.cao target outputs
+were byte-identical to G3. Linux x86-64 ran natively; outputs for Linux
+ARM64 and RISC-V64 ran in QEMU and emitted 1. Windows PE generated only.
+Verified default target, relative and Unicode paths and filenames,
+CRLF/multiline input and empty source. 13 invalid forms rejected: broken
+source, real NUL, unbalanced loops, FIFO, directory, absent source,
+unknown target, wrong argc, bad output parent, slash-only output,
+pre-existing destination, dangling symlink and input-as-output. Two
+concurrent writers to the same destination yielded one success, one
+failure, and no remaining staging files.
+Zero-argument compiler-filter behavior retained. Real Ember program
+built on the new seed emitted 44 06 ff ff for input 01, and refused
+file-compiler mode with bound imports. That sample was linked using
+the independent C development oracle, not the new file CLI.
+
+The new file CLI directly compiled source/compiler.cao with an empty
+PATH in 69.945 seconds here. The emitted executable was byte-identical
+to the previous pure compiler fixed point (090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990).
+That fresh compiler rebuilt the CLI emitter, which generated the seed
+again byte-identically (544bd1e451d5f05544465cc5386f577ab85249005802f9dba6d81ec6d51fb9e7).
+Cao source to new file compiler to fresh compiler to new seed verified;
+the construction of the experimental CLI image still used test-side
+framing. This does not close the complete library-aware toolchain.
+No GitHub push.

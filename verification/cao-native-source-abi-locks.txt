@@ -1,0 +1,28 @@
+New mandatory source/ABI admission gate for --native-bound. Raw SHA-256
+for the .cao source and each ABI is computed by the existing Cao
+padding/word/compression/digest tools on private snapshots. Text record
+matching is done by native-lock-compare, not a C comparator. C frames
+the bytes and validates result length; the legacy semantic bridge still
+independently rechecks the same files. External ABI digest is reused
+for the static-object lock. There is no fallback if the Cao gate fails.
+
+Source checker SHA:
+5130a3e6bc940065278b488787702884c2b97f107ea554ab9e2b11e658c45727
+Native x86-64 checker SHA:
+0b3f08f1b373ce6c0f88fc40f3092e1abffe627d55e070aa376db89ab49c13d8
+Compiler G3 -> G4 byte-identical and rebuilt this checker exactly.
+590 direct x86-64 cases (all nonzero equal/different byte pairs from a
+fixed walk, truncated/malformed records, multiple lengths up to 255).
+ARM64 and RISC-V64 checker each 15 cases in QEMU; Windows PE generated only.
+
+Ten end-to-end refusal cases: changed source, wrong binding digest,
+wrong binding prefix, altered ABI, wrong package identity and digest,
+trailing/truncated ABI lock, absent checker, and an intentionally wrong
+but validly framed Cao SHA receipt. Refused before the linking stage,
+without a program output. The last test used a dev shim not shipped.
+Real Ember, Spark and builtin-only apps recreated exact prior
+ELFs and ran (44 06 ff ff, 8e 06 ff ff, and 3 respectively); builtin used
+a tab-delimited CRLF source-binding file. Old compiler/seed/slot writers
+were absent from isolated native SDK. No default-pipeline replacement,
+full C-free closure, or GitHub push.
+Default-oracle Ember SHA still 548bf7a62995cfac82b6acf1415bb158119a62944764552b13abb43ba3002b90.

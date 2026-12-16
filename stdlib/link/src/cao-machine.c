@@ -3,6 +3,7 @@
 #include "cao-source.h"
 #include "cao-image.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int span(size_t n,uint64_t start,uint64_t count) {

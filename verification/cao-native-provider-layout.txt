@@ -1,0 +1,39 @@
+Scope: Cao provider-local RX/RO sections, and placement of provider blobs
+within a Linux x86-64 bound executable. No C round-up in framed linking.
+The independent legacy build-image C path is retained only as the oracle.
+
+Existing section-layout tool (x86-64):
+dd5926fb3ab4fda1a51c42622a3cc03a5948865623c6bdad263058ddc98d0e33
+
+The Cao program determined offsets for 7 allocated sections in a real
+locked Ember provider fixture, including 602 PC32/PLT32 relocations.
+Captured input (alignment, size):
+(16,25), (16,107), (16,2416), (16,16), (8,3), (4,2), (2,1).
+Offsets relative to the object: 0,32,144,2560,2576,2580,2582; end 2583.
+Actual final slot call: (1,923),(16,2583), offsets 0 and 928; end 3511.
+Compared the complete ELF against the independent legacy layout oracle.
+Fixture generation used the system assembler, relocatable link and
+objcopy as development oracles only, never for the native rebuild/run.
+
+Accepted and executable:
+- Locked Ember: 548bf7a62995cfac82b6acf1415bb158119a62944764552b13abb43ba3002b90
+- Packed Spark: 599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95
+- Aligned Ember fixture: 8ff6be7b5b61c500fc22b0e35869d16149d981624cee1be5bbbee62eef6463ce
+With stdin 01, Ember and fixture write 44 06 ff ff, Spark 8e 06 ff ff.
+Plain compilation outputs 1; independent RX link prints "cao rel32 executed OK!".
+
+The native bound build refused (without producing output): missing tool,
+nonzero subprocess status, short receipt, bad marker, trailing output,
+unaligned section receipt, and incorrect endpoint or overlap in the final
+slot placement after successful provider-local layout.
+Native x86-64, ARM64 QEMU and RISC-V64 QEMU each accepted and matched the
+80 deterministic reference frames and the two captured integration frames,
+and refused 5 invalid inputs. Windows: PE cross-generation only.
+
+Empty PATH G3 -> G4 self-rebuild exact:
+090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990
+G4 rebuilt all 23 Cao tools byte-identically. Rebuilt tools passed the
+bound app integration again with the installed legacy CLI absent.
+Development C bridge rebuilt with -Wall -Wextra -Werror.
+Not a full source bootstrap: command, semantic checks, I/O and existing
+native runtime seed still require migration. No GitHub push.

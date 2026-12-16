@@ -93,3 +93,39 @@ PATH=/nonexistent ./provider-hex < examples/native/provider/spark.caohex |
 不用先重编即可运行上面的例子，把相应命令替换成该目录里的程序就行。
 Windows 有原生 PE 工件，但本阶段未在 Windows OS 实跑；工具输出的
 提供者对象仍只适用于 Linux x86-64 链接。
+
+## 跨对象符号解析构件（本地阶段）
+
+[规范化符号解析入口](SYMBOL-RESOLVE.md)由草语言编写、从前一代纯草语言
+编译器构建。两份独立 ELF 对象互相引用不同名字的符号，解析器验证名称
+并求出实际的跨对象目标位置；重复、未定义等错误不产生成功收据。
+这是解析工件，而不是完整 ELF 符号读取或跨对象链接器。
+它暂未接到同一检查点的 `cao-native-build` 单提供者入口里。
+
+- [Static object lock verifier](STATIC-OBJECT-LOCK.md): checks the canonical record against independently supplied identity and digests.
+- [SHA-256 frame padding](SHA256-FRAMEPAD.md): pads raw input for the separate SHA-256 compression stage.
+- `rel32-patch.cao` computes checked signed x86-64 PC32 and PLT32 patch bytes from resolved target, addend and place values.
+- [Pure Cao SHA-256](SHA256.md): native object-lock preflight uses all four stages rather than a C hash routine.
+- [Pure Cao section layout](SECTION-LAYOUT.md) and [the ELF writer](ELF-RX-WRITE.md) compute section offsets and serialize the complete RX-only ELF image.
+- [Pure Cao native slot writer](NATIVE-SLOT-WRITE.md): serializes a bound application from a seed and a validated replacement frame.
+
+## 提供者 ELF 文件头（本地阶段）
+
+[文件头解析入口](NATIVE-PROVIDER-ELF-HEADER.md)直接读取实际封装对象，
+为 Linux x86-64 带库路径输出受校验的节表元数据。不调用旧 C 文件头
+解析器回退；节表、符号解析和重定位仍由当前过渡驱动处理。
+
+[节表解析入口](NATIVE-PROVIDER-ELF-SECTIONS.md)使用同一真实对象的
+节头生成供加载器消费的元数据。它替换带库构建的原始节头读取，
+不是替换符号解析、重定位或整套驱动。
+
+[符号表读取入口](NATIVE-PROVIDER-ELF-SYMBOLS.md)从真实对象读取静态
+ELF64 符号，输出由入口查找和重定位共享的规范记录。字符串查找以及
+重定位的解码、计算和应用仍待迁移。
+
+[重定位记录读取入口](NATIVE-PROVIDER-ELF-RELA.md)处理真实的 PC32/PLT32
+条目。已锁定的多节 Ember 目标文件可通过同一个草语言带库构建入口
+链接和实跑。C 仍计算并应用补丁。
+
+[提供者重定位位移](NATIVE-PROVIDER-REL32.md)由纯草语言计算，带库
+路径只批量输入经验证的坐标并复制收到的补丁字节。无 C 算术回退。

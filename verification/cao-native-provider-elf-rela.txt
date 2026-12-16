@@ -1,0 +1,31 @@
+The Linux x86-64 bound provider loader decodes original ELF64 RELA records
+using Cao. The bridge copies SHT_RELA rows from the locked object in section
+order. Cao accepts only normal PC32/PLT32 with a bounded offset, nonzero symbol
+index and sign-extended i32 addend; local PLT32 requires -4. No legacy raw-row
+parser is called on the framed route. C still calculates and applies patches,
+does layout/entry lookup and coordinates I/O.
+
+Linux x86-64 native, ARM64 QEMU, RISC-V64 QEMU each passed 260 valid (256
+signed high bytes, real Spark/Ember tables, empty stream and a 1,024-row
+group) and 94 invalid groups. Windows x64 cross-built PE32+ only. The objects
+and bound executables in this test target Linux x86-64.
+
+--provider-object allows the actual locked Ember object, which contains PC32
+and PLT32 records in separate sections, without invoking a compiler or
+linker. The resulting program matches the independently invoked legacy
+object-loading oracle byte-for-byte. With an invalid relocation type and a
+matching recomputed test lock, the pure reader rejected the build and wrote
+no executable, showing that its format checks are active in the real route.
+
+Empty PATH G3 -> G4 fixed point 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990;
+G4 rebuilt all 23 Cao tools under empty PATH, byte-identically. Fresh tools
+and no installed legacy CLI produced text Spark ELF SHA-256
+599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95
+and locked Ember ELF SHA-256
+548bf7a62995cfac82b6acf1415bb158119a62944764552b13abb43ba3002b90.
+Ember input 0 gives 06 ff ff, inputs 1/127/255 give 44 06 ff ff. Both
+fixtures matched legacy bytes, and no output was created for a corrupt
+object lock or missing RELA tool. Plain and independent RX links passed.
+RELA decoder x64 SHA-256:
+547470dcc0af7cde9169b0887ae27c3318b79ce207144723da3c85963f370783
+This is not complete driver bootstrap. Nothing published.

@@ -1,0 +1,31 @@
+With the experimental --native-bound option, one command starts with
+actual Cao source, source bindings, locked ABI and optionally a locked
+external .o/.caohex. No Python framing or previously linked image is
+required. The existing transition C driver reads and validates source
+and provider metadata using the staged Cao tools, and exports a deferred
+plan with no final provider addresses. The pure Cao binding-table
+serializer fills the wire records; new source-built cao-image-compiler
+does final layout and publishing. The C driver/semantic bridge remains.
+
+A test SDK had stock C runtime seed/lock, old seed checker, old slot
+writer and installed old cao executable removed. Empty PATH outputs:
+Ember object: 31028129eabcc398fc80499db5ae574944b0fc968538bd30524b93245bd23ed6
+Spark object: 1d89877b8136660c41fac198dcbff6ba6a5bff790fee2d9cb28753e77fb1ee63
+Spark hex source: fea061cb52668e2d3a5434ab790fa6a5c2b1889e4ad602e24c2bc427145fee79
+Builtin only: ee9ccd6bc74ac832bea5fbbf7a13bf20aafa4d3ae1860ae294a9c359c28ca08e
+Ember, Spark object and builtin matched the prior independent ELF oracle.
+Ember and both Spark variants: 257 inputs each exact output vs oracle.
+Standard-only adds 1+2 and prints 3. An unimplemented standard method
+was refused at build time. 602-relocation locked provider with variable
+section alignments: identical to independent C-development link oracle,
+SHA 055667aeae38d6e578f7e8988e4871862a3bda3ec355ecde57f3fbb4e60442d3;
+input 01 returned 44 06 ff ff.
+
+Refused changed source/object, bad ABI/object locks, missing C
+preparation bridge, missing Cao serializer/publisher and existing
+destination. Originals of installed/external ABI and locks were modified
+midway in an isolated development test; snapshotted preparation still
+produced the original exact output. No mutation/test shim shipped.
+Unchanged default build reproduced its prior Ember output, 548bf7a6...
+Both changed C binaries compile -Wall -Wextra -Werror, -static.
+Linux x86-64 prototype. Not a C-free full toolchain bootstrap. No push.

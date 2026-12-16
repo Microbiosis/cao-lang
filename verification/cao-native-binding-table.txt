@@ -1,0 +1,13 @@
+Linux x86-64 native: 202 positive serializer cases and 51 malformed/truncated cases.
+Positive cases include each arity 0..32 at six name lengths, and 512 bindings in one frame.
+Unified CLI with PATH=/nonexistent and the legacy shipped CLI removed:
+standard library + Spark output 8e 06 ff ff for input 01 and 06 ff ff at EOF.
+Executable SHA-256 remains 599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95.
+Removing the serializer rejects the build, and existing output is not replaced.
+Plain compilation and cross-object ELF linking rerun successfully.
+G4 rebuilt using the unified CLI is byte-identical to G3.
+Serializer rebuilt by G4 is byte-identical to the serializer built by G3.
+ARM64 and RISC-V64: serializer QEMU, two positive and one truncated case each.
+Windows x64: PE generated only. Bound application path verified on Linux x86-64 only.
+C still parses and matches bindings, emits app machine instructions, makes the provider lookup
+table, verifies the seed, and handles process and file orchestration. Full driver bootstrap not claimed.

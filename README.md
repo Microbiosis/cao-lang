@@ -7,12 +7,11 @@
 
 输出 20。添加绑定表和 ABI 锁可调用标准库或已预链接的第三方库，[见完整示例](stdlib/link/DIRECT-IMAGE.md)。同一个 cao 可直接生成 Linux x64、ARM64、RISC-V64 ELF 以及 Windows x64 EXE。用发行种子构建应用不调用 Zig、C 编译器或链接器；Linux x86-64 还可[直接链接独立的第三方原生对象](stdlib/link/STATIC-PROVIDER.md)，不必重新编译种子；对象支持多个代码/只读节与同对象 PC32、PLT32 重定位。其它对象类型仅能明确选择受支持的构建路径，没有自动回退。
 
-## 原生工具链阶段版
+## 原生工具链阶段版（实验性，尚未完整自举）
 
-`native-toolchain/` 包含由上一代草语言编译器重建的两个原生工具：
-`provider-hex` 从机器字节文本计算局部跳转位移，`elf-object-pack` 输出 ELF 目标文件。
-两个工具也可从 [草语言源码](source/tools/README.md) 重建，无需调用 C 工具链。
-目前只封装 Linux x86-64 的单代码节对象；命名标签、跨节重定位及完整驱动迁移尚未完成。
+[Linux x86-64 原生入口](native-toolchain/driver/README.md) 可从实际源码、绑定文件和锁构建应用。实验路径由草语言解析绑定文件和 ABI 声明、校验原文件摘要，并写出 ELF；已在空 PATH 下实跑标准库和 Ember、Spark 第三方库样例。详见[验收记录](verification/cao-native-abi-lex.txt)。
+
+这不是完整脱离 C 的版本：ABI 语义复核和实验驱动的部分协调仍由 C 实现，默认发行入口不变。ARM64 与 RISC-V64 的 ABI 分词用 QEMU 实跑，Windows 此项只生成了 PE，未实跑。
 
 - [编译器源码和自举范围](source/README.md) · [脱离外部依赖的验收标准](docs/BOOTSTRAP-DEPENDENCIES.md)
 - [算术、张量与几何标准库](stdlib/native/SPATIAL.md) · [绑定和显式链接](stdlib/link/README.md) · [提供者 ABI](stdlib/native/PROVIDER.md) · [标准库契约](stdlib/native/SPEC.md)

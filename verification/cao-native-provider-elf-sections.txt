@@ -1,0 +1,32 @@
+Linux x86-64 bound provider loading uses staged pure Cao section-header decoding.
+The bridge slices raw 64-byte rows from the actual hashed object using the
+previous Cao header receipt; it does not interpret fields. The Cao tool checks
+the null section, zero addresses and 64-bit power-of-two alignment, and emits
+52-byte records plus a group receipt. No C raw section-header decoding on this
+branch. Bounds checks, section layout, symbols, relocation and process/OS
+coordination still use C.
+
+Linux x86-64 native, ARM64 QEMU and RISC-V64 QEMU each passed 68 successful
+fixtures (including two real providers and the 256-row limit), and rejected
+300 malformed frames (truncated groups, damaged control markers, non-null
+first section, nonzero addresses, and multi-bit alignments). Windows only
+cross-built as PE32+. The input format is x86-64 ELF on every host.
+
+C consumer differential: from the actual pure Cao records, Spark and Ember
+loaded respectively 90 and 160 bytes, with entry offsets 0 and 32, both byte
+identical to the legacy object-loader oracle. Ember includes a PC32 data
+reference and a PLT32 function reference; the comparison covered the applied
+relocation bytes. Both rejected short receipts, bad terminators, out-of-file
+section tables and out-of-file section payload offsets.
+
+Empty PATH G3 -> G4 byte-identical:
+090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990
+G4 then rebuilt all 21 Cao tools from source under empty PATH, all byte-identical.
+x86-64 section decoder:
+a9c685d2aa071b90b2f21831fd6f0773a24a94fc3c6f18bae5a6423b60c072ca
+Fresh tools with old installed CLI removed built actual Spark + standard
+library sample under empty PATH:
+599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95
+Input 01 returned 8e 06 ff ff; EOF returned 06 ff ff. Missing section decoder
+failed without output. Plain and separate RX link commands also passed.
+No publication and no complete driver bootstrap claim.

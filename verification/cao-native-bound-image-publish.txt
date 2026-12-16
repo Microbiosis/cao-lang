@@ -1,0 +1,33 @@
+New experimental mode: cao-image-compiler --emit-bound FRAME NEW_EXE.
+Linux x86-64. Frame carries app machine code, an optional internally
+relocated provider and normalized ABI rows; it carries no ELF, runtime
+prefix or final provider position. The executable uses its own source-
+built runtime prefix, places the code and provider, writes validated
+metadata, and publishes the assembled executable atomically without
+replacing an existing output. No shell, C bridge, or external tool is
+invoked by this command. It does not verify input provenance and is
+not an ELF input verifier or general-purpose linker.
+
+Runtime source SHA: 9ff93863b6cf33a90ea9698a2c72153b763ea67423cc43d680b2675d41a2a994
+Runtime seed SHA: 51a1559119021a5725f1e4e085d36793086d74e31458dd5cc936e2792d4c3166
+CLI SHA: 3c3f6d1ddf07884b1a16c87142364050273ab1903aafc82fa7c1ad09d4a94be0
+Runtime seed 1,056,608 bytes; application slot starts at 8032.
+
+Cao frontend, fold, structure, branch layout and machine-code tools
+emitted real test application code. The C oracle provided independent
+reference ELFs and the tests took the relocated provider bytes and
+normalized ABI rows from those reference images (no ELF or final
+provider position was passed to the new CLI). In empty PATH, all three
+new outputs matched those oracle ELFs byte for byte. Ember and Spark
+each ran all 256 single-byte inputs plus EOF with matching output and
+return status. The standard-only add example output 3.
+- Ember: 31028129eabcc398fc80499db5ae574944b0fc968538bd30524b93245bd23ed6
+- Spark: 1d89877b8136660c41fac198dcbff6ba6a5bff790fee2d9cb28753e77fb1ee63
+- Builtin-only: ee9ccd6bc74ac832bea5fbbf7a13bf20aafa4d3ae1860ae294a9c359c28ca08e
+16 offsets covered every alignment residue. Rejected 21 malformed
+frames and verified existing-output and concurrent-publisher behavior.
+Regular file compilation still outputs a working example.
+The actual default bound driver has not been replaced, and manifest,
+lock and provider preparation are distinct remaining work. No push.
+The new CLI itself compiled linux-x64-image-seed.cao with an empty PATH;
+the fresh emitter and generated seed each matched byte-for-byte.

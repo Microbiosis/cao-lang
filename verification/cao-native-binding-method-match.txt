@@ -1,0 +1,31 @@
+Source-built native binding lookup for --native-bound. Existing trusted
+host tokenizes the locked ABI and binding manifests, and supplies name
+pairs only for same-length declarations from imported packages. It
+does not compare them to select a method. Cao selects exactly one
+declaration per call and returns little-endian row indices with A8.
+The count and image-plan bridge passes consume that same receipt;
+they check the chosen name/ownership instead of searching the namespace.
+Default build path unchanged. Types, operand widths, lock/ABI semantics
+and process coordination still use transition C.
+
+Cao source: 4ba6191761538567f89438c177470bdad561f03e026b15eb620ac1c6a1d869e7
+x64 solver: 9a9bba6613dbdf1e13423496a5c0163b6b6b5c5782f4d86d1cb247196858a134
+Real Ember, Spark and builtin ELF SHA unchanged from previous verification;
+they executed 44 06 ff ff, 8e 06 ff ff, and 3. Native test SDK had
+old stock runtime seed, old slot writer and installed old compiler absent.
+A real provider manifest and lock were independently regenerated with
+a 63-byte method name: resolution still yielded byte-identical Ember.
+Changing only the last byte refused; missing method and declarations from
+unimported packages refused. A missing tool, truncated receipt or an
+exact-length but incorrect ordinal produced no executable.
+Development-only negative shims not shipped.
+
+Empty PATH for native test runs. Still no complete toolchain
+bootstrap, and no GitHub push.
+
+Wire tests: 95 accepted inputs, including ordinals 0/511 and 512
+calls in one frame; 58 rejected including truncation at each cut,
+duplicates, missing definitions, invalid markers and NUL. G3 rebuilt G4,
+which rebuilt the matching component byte-identically. ARM64 and RISC-V64
+QEMU matched a multireference golden frame; PE compiled only.
+Default independent Ember SHA remains 548bf7a62995cfac82b6acf1415bb158119a62944764552b13abb43ba3002b90.

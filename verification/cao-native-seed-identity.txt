@@ -1,0 +1,41 @@
+Milestone: the Linux x86-64 bound entry takes a private snapshot of its
+fixed runtime seed and lock, hashes the 81,432 exterior bytes in Cao,
+and checks the 1 MiB empty slot and lock in Cao. A bit-matrix SHA-256
+of the complete 1,130,008-byte seed did not finish within 120 seconds.
+The split method checks all bytes, using a pinned compact digest and
+exact slot bytes. The ordinary lock retains its canonical whole-file
+SHA-256 for the remaining independent C bridge.
+
+Published-format seed lock (unchanged):
+a84f09979a3ab503f253fe68dc8022e78f136090ee4f7304818e543400c8fb51
+Cao compact SHA-256, pinned:
+e830037ed3fd1327443a283382b982872fb429275ccdccbaa26f33ce85668c7d
+Identity verifier source:
+8725f258c434523beca5e47d7308a96e0147abe05228f440274aaff16ed0ac89
+Identity verifier native x86-64:
+e01162692c530fdc8b0e5fe48c91d88cc8b7833ed2eba6700de739698d4bb2a1
+
+Native Linux x86-64, ARM64 QEMU, RISC-V64 QEMU each accepted the
+full canonical frame and rejected 24 variants (15 single-byte changes
+covering all fields and 9 truncations). Windows PE cross-generation only.
+In actual bound build, both inside-slot and outside-slot one-byte
+mutations were rejected with the original lock and with their recomputed
+whole-file locks. Wrong target text and missing verifier were rejected.
+No negative case emitted a program.
+
+With empty PATH, locked Ember and Spark executed and matched exact prior
+ELFs: 548bf7a62995cfac82b6acf1415bb158119a62944764552b13abb43ba3002b90
+and 599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95.
+Input 01: Ember 44 06 ff ff and Spark 8e 06 ff ff. Plain example: 1.
+G3->G4 compiler exact, then rebuilt all 24 Cao tools byte-identically:
+090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990.
+Development C bridge: -Wall -Wextra -Werror, static.
+
+The verified runtime is still the previous generation's binary. This does
+not prove runtime rebuild, independent CLI/ABI semantics or full closure.
+No GitHub push.
+Freshly rebuilt Cao tools (legacy installed CLI absent) also built Ember
+in an isolated test SDK where an instrumented bridge changed both original
+seed files *after* preflight. It executed with the same bytes, confirming
+both passes used the private verified snapshot rather than reopening the
+originals. The test shim is not part of the SDK.

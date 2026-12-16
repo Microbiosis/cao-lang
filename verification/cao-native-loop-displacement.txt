@@ -1,0 +1,21 @@
+The A4 application plan carries the unsigned body length on both loop markers.
+The Cao backend computes B+5 / -(B+26) and serializes little-endian rel32.
+Host validates nesting and actual byte lengths; no C rel32 calculation in this path.
+
+Linux x86-64: 169 end-to-end code comparisons byte-identical with the legacy backend;
+152 forward/backward span pairs pass independent arithmetic parity including carry
+boundaries and the largest representable 20-bit span. 18 invalid frames rejected
+including an obsolete A6 header, truncation and oversized spans.
+The same x86-64 emitter rebuilt as a host tool on Linux ARM64 and RISC-V64
+each passed 7 positive and 1 invalid frame under QEMU; only Windows PE was built.
+This does not validate bound ARM64/RV64/Windows application generation.
+Empty PATH: G3 compiled byte-identical G4, then G4 rebuilt all 15 migrated tools
+from Cao source; each matched the prior build of this candidate byte-for-byte.
+G4 SHA-256: 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990.
+x64 emitter SHA-256: 5966315dbbad72c3c9823ed4b2d97739ea4a5ae874554a82fbf1910bc4bb8e67.
+Installed those fresh native tools before testing; legacy installed CLI removed.
+Standard + Spark executable SHA-256:
+599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95 (unchanged).
+Input 01 -> 8e 06 ff ff; EOF -> 06 ff ff.
+Missing emitter rejects the build with no fallback/output. Plain executable and
+multi-object ELF linked executable rerun. This is not full driver self-hosting.

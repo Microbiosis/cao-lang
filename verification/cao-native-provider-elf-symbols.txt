@@ -1,0 +1,28 @@
+Linux x86-64 bound provider loading now decodes real raw ELF64 static symbol
+rows in Cao. The bridge selects the unique SHT_SYMTAB from the previous Cao
+section receipt and copies only raw 24-byte records into the framed reader.
+The staged loader consumes framed 23-byte records for both the entry lookup
+and relocation symbol references. No C raw symbol-decoding fallback in this
+branch. C still validates actual string/section sizes and looks up the entry
+by name; C also parses and applies relocation records and handles placement.
+
+Linux x86-64 native, ARM64 QEMU and RISC-V64 QEMU each passed 259 successful
+fixtures (two real objects, all 255 ordinary section indices, SHN_ABS, and a
+1,021-symbol group) and rejected 373 malformed or incomplete frames. Windows
+x86-64 cross-built as PE32+ only. The symbols describe x86-64 ELF on all hosts.
+The C consumer was checked against the original raw-object oracle: Spark 90
+loaded bytes, entry 0; Ember 160 loaded bytes, entry 32, including its PC32 and
+PLT32 fixups. Each matched byte-for-byte and rejected a missing, short, or
+unterminated receipt and a name outside the string table.
+
+Empty PATH fixed-point G3 -> G4:
+090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990
+G4 rebuilt all 22 Cao tools under empty PATH with byte-identical results.
+Decoder x86-64:
+ff0fe477138ec6f1167c74b07bcc3dc14210de807a82b52d5e112435e9b6ab51
+The freshly rebuilt tools with old installed CLI moved out built the real
+Spark + standard library executable with exact previous ELF SHA-256:
+599daffe856cda44ec507b0097bbef12820e4d6e99a34c040c20b9c44a0fda95
+Input 01 gives 8e 06 ff ff; EOF gives 06 ff ff. Missing the symbol decoder
+failed without output. Plain compiler and separate RX linker tests passed.
+No complete-driver self-host proof; not published.

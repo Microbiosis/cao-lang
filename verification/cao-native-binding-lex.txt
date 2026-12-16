@@ -1,0 +1,27 @@
+Experimental --native-bound now uses a pure Cao input lexer for raw
+.caobind snapshots. One lexical result is consumed by import-query,
+binding-query, binding-type-query, binding-count-plan and image-plan.
+The C bridge decodes binary records and still validates semantics;
+it no longer tokenizes the original binding file on this path.
+Source-binding hash header independently checked as before.
+Raw ABI manifest parser, process coordination and full bootstrap are
+outside this stage. Default build unchanged. No GitHub push.
+
+Source SHA: 19c5db343a80bc5156e2680999d4744b684122038ee0da10b5635a2cdfaea449
+x86-64 binary SHA: 3a186df9423e50e8a58b53e21af80d9c79ececc97b7001914f8d1e97537f4f71
+207 native lexer cases against a separate record reference and 284
+refusals (actual file at every truncation including omitted sentinel,
+and embedded NUL). Kept UTF-8 comments, whitespace, inline hash and
+escape of marker-byte values.
+
+Native Ember, Spark, builtin all reproduced exact prior ELF hashes
+and ran with old compiler/seed/writer removed. Reworked real Ember
+binding file with CRLF, UTF-8 and marker-byte comments, tabs, empty lines,
+and no final LF yielded a byte-identical executable. NUL, raw FF,
+missing lexer, malformed completed frame, 49+ fields, and an illegal
+inline hash method were all refused without an output program.
+G3 regenerated identical G4, which rebuilt the lexer byte-identically.
+Real Ember binding frame matched on ARM64/RISC-V64 QEMU and x86-64.
+Windows PE cross-generated only. The end-to-end bound executable tests
+are Linux x86-64, not Windows/ARM64/RISC-V application tests.
+Default legacy Ember SHA remains 548bf7a62995cfac82b6acf1415bb158119a62944764552b13abb43ba3002b90.
