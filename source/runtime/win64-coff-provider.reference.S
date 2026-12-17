@@ -391,7 +391,11 @@ parse_coff:
  * native Win64 call, returning the low status byte from the provider.
  */
 parse_cao_pair:
+#ifdef CAO_WIN_STDLIB
+    mov qword ptr [rsp+72],0
+#else
     mov dword ptr [rsp+72],0
+#endif
     xor r10d,r10d               /* current cell index */
     xor r11d,r11d               /* finished call marker */
 .cao_again:
@@ -406,8 +410,10 @@ parse_cao_pair:
     je .cao_space
     cmp al,13
     je .cao_space
+#ifndef CAO_WIN_STDLIB
     test r11d,r11d
     jnz fail
+#endif
     mov r13,rsi
     lea r9,[rip+cao_tokens]
 .cao_match:
@@ -430,19 +436,27 @@ parse_cao_pair:
     jmp .cao_again
 .cao_op:
     mov al,[r9+1]
+    cmp al,0x83
+    je .cao_call
+#ifdef CAO_WIN_STDLIB
+    test r11d,r11d
+    jnz fail
+#endif
     cmp al,0x80
     je .cao_right
     cmp al,0x81
     je .cao_left
     cmp al,0x82
     je .cao_clear
-    cmp al,0x83
-    je .cao_call
     add byte ptr [rsp+r10+72],al
     jmp .cao_again
 .cao_right:
     inc r10d
+#ifdef CAO_WIN_STDLIB
+    cmp r10d,5
+#else
     cmp r10d,3
+#endif
     ja fail
     jmp .cao_again
 .cao_left:
@@ -459,12 +473,23 @@ parse_cao_pair:
     cmp word ptr [rsp+72],0
     jne fail
     inc r11d
+#ifdef CAO_WIN_STDLIB
+    cmp r11d,2
+    ja fail
+#endif
     jmp .cao_again
 .cao_done:
+#ifdef CAO_WIN_STDLIB
+    cmp r11d,2
+    jne fail
+    mov eax,[rsp+74]
+    mov [rsp+68],eax
+#else
     test r11d,r11d
     jz fail
     mov ax,[rsp+74]
     mov [rsp+68],ax
+#endif
     jmp parse_coff
 cao_tokens:
     .byte 5,1

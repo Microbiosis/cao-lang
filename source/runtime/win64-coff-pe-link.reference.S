@@ -98,9 +98,15 @@ make_pe:
     lea r13,[r12+LIMIT+4096]
     mov [r13+0x600+app_entry-app_stub],r11d
 #ifdef DIRECT_COFF_PE
+#ifdef CAO_WIN_STDLIB
+    movzx eax,word ptr [rsp+68]
+    mov [r13+0x600+app_arg0-app_stub],eax
+    movzx eax,word ptr [rsp+70]
+#else
     movzx eax,byte ptr [rsp+68]
     mov [r13+0x600+app_arg0-app_stub],eax
     movzx eax,byte ptr [rsp+69]
+#endif
     mov [r13+0x600+app_arg1-app_stub],eax
 #endif
     lea eax,[rbp+app_provider-app_stub]
@@ -197,6 +203,14 @@ app_stub:
 app_arg0: .long 19
     .byte 0xba                 /* mov edx, imm32 */
 app_arg1: .long 23
+#ifdef CAO_WIN_STDLIB
+    call app_uadd
+    test edx,edx
+    jnz .app_overflow
+    movzx ecx,al
+    shr eax,8
+    mov edx,eax
+#endif
     lea rax,[rip+app_provider]
     mov r8d,[rip+app_entry]
     add rax,r8
@@ -204,6 +218,23 @@ app_arg1: .long 23
     mov ecx,eax
     call qword ptr [0x4010a8]
     ud2
+#ifdef CAO_WIN_STDLIB
+/* number.uadd: EAX is the result cell, EDX the Cao business status.
+ * The checked u16 method preserves the previous result cell on overflow. */
+app_uadd:
+    lea eax,[rcx+rdx]
+    xor edx,edx
+    cmp eax,0xffff
+    jbe .uadd_end
+    mov eax,ecx
+    mov edx,6
+.uadd_end:
+    ret
+.app_overflow:
+    mov ecx,edx
+    call qword ptr [0x4010a8]
+    ud2
+#endif
 .balign 4
 app_entry: .long 0
 app_provider:

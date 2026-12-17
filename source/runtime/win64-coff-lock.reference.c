@@ -38,7 +38,12 @@ U check_cwb3(const B *p,U n){
  if(!T("CAO-NATIVE-ABI\t1\tcao-winpair\t1.0.0\tcao_pfn\nwinpair.sum\t64\t1\tu8,u8\tu32\n")||m)return 0;
  B sh[64],ah[64],oh[64];hexsha(a[0],z[0],sh);hexsha(a[2],z[2],ah);hexsha(a[5],z[5],oh);
  q=a[1];m=z[1];
- if(!T("CAO-SOURCE-BIND 1 ")||!H(sh)||!T("\nimport cao-winpair 1.0.0\nbind winpair.sum -\n")||m)return 0;
+ if(!T("CAO-SOURCE-BIND 1 ")||!H(sh))return 0;
+#ifdef CAO_WIN_STDLIB
+ if(!T("\nimport cao-unified 0.4.0\nimport cao-winpair 1.0.0\nbind number.uadd -\nbind winpair.sum -\n")||m)return 0;
+#else
+ if(!T("\nimport cao-winpair 1.0.0\nbind winpair.sum -\n")||m)return 0;
+#endif
  q=a[3];m=z[3];
  if(!T("CAO-NATIVE-LOCK\t1\tcao-winpair\t1.0.0\t")||!H(ah)||!T("\n")||m)return 0;
  q=a[4];m=z[4];

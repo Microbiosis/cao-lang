@@ -1,0 +1,37 @@
+Experimental locked-only Windows profile integrating one standard method:
+cao-unified 0.4.0, service 1 method 27, number.uadd (u16,u16 -> u16).
+The standalone cao-coff-build-stdlib.exe accepts locked CWB3 with the
+binding import and route order described in verify-stdlib.py. It requires
+exactly two terminal Cao call sites, both addressed at status p=0 and
+with no operations in between. Input initializes a six-cell static tape
+prefix: p/p+1 status (zero), p+2..3 and p+4..5 little-endian u16 inputs.
+
+The emitted PE actually calls a runtime checked-add routine first. On
+success it passes two little-endian result bytes as the separate Win64
+arguments to the independently object-locked scalar COFF provider. The
+provider return is the application's exit code. On overflow the add
+routine returns status 6 and preserves the original result cell; the
+application terminates with status 6, before the third-party call.
+Linux public-entry tests independently confirm the corresponding Cao
+status/result bytes: 00 00 13 00 (8+11), 00 00 05 01 (255+6), and
+06 00 ff ff (65535+1). The emitted Windows fixtures exit 32, 19 and 6.
+The CWB3 verifier rejects undeclared binding, wrong or stale hashes,
+unlocked downgrade, missing call and instructions between call sites.
+
+Run from repo root: python3 verification/fixtures/win64-coff-provider/verify-stdlib.py
+The test rebuilds the tool byte-for-byte from Cao under empty PATH and
+runs the produced PEs in the Linux-hosted Win64 ABI harness. This is a
+bounded first native standard method, not the entire standard library,
+arbitrary application bindings, lock authoring or a full Windows SDK.
+The separate Stage8 locked-only provider tool is unchanged.
+
+Native Windows acceptance (17 Dec 2026, Windows x64 10.0.26300.0):
+the pinned Windows Cao bootstrap compiled the saved emitter and the
+emitter reproduced the dedicated tool exactly under empty PATH:
+0b6fc0fd109395ae340969e5f1bd7f70efb68d54ddfafdf3c3a8ec6d51df45b8.
+The freshly locked small-input, carry and overflow PE builds executed
+on Windows and returned 32, 19 and 6, respectively. Their PE hashes
+matched the ABI harness results. Stale source and object locks, wrong
+provider and standard method, wrong ABI and raw unlocked input all
+failed without emitting executable bytes. The isolated test folder was
+removed. The test harness generated the lock records.
