@@ -690,6 +690,12 @@ s125: .asciz "/cao-binding-shape"
 s126: .asciz "/source/runtime/linux-x64-query-source.cao"
 s127: .asciz "/emit-query-source"
 s128: .asciz "/cao-query-source"
+s129: .asciz "/source/runtime/linux-x64-bound-two.cao"
+s130: .asciz "/emit-bound-two"
+s131: .asciz "/cao-bound-two"
+s132: .asciz "/source/runtime/linux-x64-two-object.cao"
+s133: .asciz "/emit-two-object"
+s134: .asciz "/cao-two-object"
 .balign 4
 compile_jobs:
  .long s0-labels_base,s1-labels_base
@@ -742,6 +748,8 @@ compile_jobs:
  .long s120-labels_base,s121-labels_base
  .long s123-labels_base,s124-labels_base
  .long s126-labels_base,s127-labels_base
+ .long s129-labels_base,s130-labels_base
+ .long s132-labels_base,s133-labels_base
  .long 0,0
 .balign 4
 emit_jobs:
@@ -766,6 +774,8 @@ emit_jobs:
  .long s121-labels_base,s122-labels_base
  .long s124-labels_base,s125-labels_base
  .long s127-labels_base,s128-labels_base
+ .long s130-labels_base,s131-labels_base
+ .long s133-labels_base,s134-labels_base
  .long 0,0
 install_jobs:
  .long s70-labels_base,s79-labels_base

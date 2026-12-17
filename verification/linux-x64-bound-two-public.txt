@@ -1,0 +1,34 @@
+Linux x86-64 public two-object build
+Base: bce2b9de5c9d15bfdca86038be9e9614abd44fd4
+
+The public scheduler --native-bound-two takes source/binding, ABI/lock,
+two independently locked ELF objects and an explicit entry symbol.
+It snapshots metadata in a private 0700 scratch directory, uses the
+native locked prelinker for exact object snapshots, writes and seals
+the merged provider itself, and invokes the existing CBP8 path. Output
+publication uses the existing exclusive native publisher. Scratch files
+are removed after either success or ordinary rejection. No shell or
+external compiler/assembler/linker is invoked by this command.
+
+The previous Cao binary rebuilt the scheduler and both handoff programs
+from their .cao emitters with an empty PATH. The optional C development
+reference for the orchestration machine code is not consulted at rebuild
+or runtime, and is not an alternative public build path.
+
+Real example: the two .S fixture objects have provider-to-helper and
+helper-to-provider calls; the development assembler only prepares test
+inputs. Use the existing native ABI and lock commands to issue two
+individual object locks for Spark ABI 1.0.9, and bind that version
+in static-provider.caobind. The new public command emitted a real app,
+which printed 81 06 ff ff for byte 01. App SHA-256:
+d13f511e49e4735cf6d45e3dee81d90b620e42d6dd603a00e9ac2e58b1a1ac39
+
+Swapped locks and an object changed after lock issuance were rejected
+without executable. Missing or duplicate required symbols with valid
+object locks were also rejected; output collision preserved the existing ELF.
+Ordinary --native-bound tensor output still matched the golden file.
+
+Scope: exactly two ELF64 x86-64 RX single-section objects within one
+provider ABI, combined code at most 255 bytes, PC32/PLT32 only. No
+independent provider ABIs, archive search, GOT, writable sections,
+arbitrary ELF or other architecture support in this entry.

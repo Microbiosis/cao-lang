@@ -1,0 +1,54 @@
+Linux x86-64 constrained two-object native prelinker
+Base: bce2b9de5c9d15bfdca86038be9e9614abd44fd4
+
+Execution and rebuild used empty PATH. The previous Cao compiler
+compiled source/runtime/linux-x64-two-object.cao, whose emitter produced
+the exact checked candidate. An external assembler produced independent
+development reference bytes and test input objects only. It is not
+needed to run or rebuild the prelinker.
+
+Two real little-endian ELF64 ET_REL objects had live forward and reverse
+calls: provider -> helper -> provider-local arithmetic entry. The
+prelinker resolved both strong symbols and applied the relocation
+fields before writing .caohex. Actual native provider-hex and
+elf-object-pack converted those bytes to ELF; standard Cao ABI and
+object lock tools issued fresh locks for Spark 1.0.8. The existing
+public CBP8 entrance compiled an application with the standard library
+and that provider. The resulting executable printed 81 06 ff ff for
+input byte 01 (the shipped Spark result is 8e 06 ff ff). A stale object
+lock produced no executable. Missing helper and duplicate entry
+definitions produced nonzero exit and empty output.
+
+SHA-256:
+cao-two-object 5ae61ecfd68540726224d591136d9a046d9ccaa681ce6e640806600966abf98f
+prelinked .caohex 50a829c213be22f6697a564333788c5b81ccf4b5fe8f0f9746eaf878b6833a86
+packed object 2ce34f6e9243b3242adad7fc52a2c583ce794b926b65f6f4cfe9b6aec45810bf
+final application acc1832d178f058eaa63d4000e148c1c1d23f57feea4c65535d19d8670a2a841
+
+This is a prelinking stage, not arbitrary ELF or a new CBP8 protocol.
+Each input has one nonempty byte-aligned executable allocatable section;
+combined code is limited to 255 bytes and must start at the named entry.
+Supports signed PC32/PLT32, local definitions and uniquely resolved
+strong global references. No weak symbol, archive, GOT, data-section
+merge, PIE, per-input ABI/owner lock, or general multiple-provider
+dispatch. The current public driver verifies the lock of the resulting
+packed provider; it cannot validate independent source-object locks.
+
+Stage 2: locked snapshots. The stage 1 SHA above refers to the earlier
+prelinker; its unlocked CLI was replaced by --locked, not retained as a
+fallback. The input source, binding-header digest, raw ABI, ABI lock and
+two independent object locks now verify before prelinking. Both object
+digests are computed via the source-built Cao SHA driver over snapshots
+of the exact in-memory bytes subsequently used by the parser. The public
+CBP8 still checks the merged provider lock and binding semantics.
+
+Fresh Windows-independent Linux test used ABI version 1.0.9, two
+independently generated object locks, and a new merged-object lock.
+The public native build still printed 81 06 ff ff for input byte 01.
+13 fault controls rejected without emitted prelink text: nine wrong
+file/entry arguments, swapped object locks, mutated object with old lock,
+and missing or duplicated required definitions even with fresh locks.
+
+SHA-256:
+locked cao-two-object 2223c6dc30be7c1be60297836b8f3ea75e0ab967deccb7bf305d3e9e733edc6b
+final locked application d13f511e49e4735cf6d45e3dee81d90b620e42d6dd603a00e9ac2e58b1a1ac39

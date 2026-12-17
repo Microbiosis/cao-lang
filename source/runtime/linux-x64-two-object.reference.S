@@ -1,0 +1,782 @@
+// SPDX-License-Identifier: MIT
+// Narrow two-object ELF64 static prelinker, no libc.
+.intel_syntax noprefix
+.text
+.global _start
+.equ OBJ, 0x10000
+.equ CODE, 0x20000
+.equ OUTPUT, 0x30000
+.equ CAP, 0x8000
+_start:
+    cld
+    mov r12,rsp
+    mov eax,9
+    xor edi,edi
+    mov esi,0x40000
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    syscall
+    cmp rax,-4095
+    jae fail
+    mov r15,rax
+    call locked_init
+    lea r13,[r15+128]
+    mov rax,[r15+16]
+    mov [r13+80],rax
+    add rax,[r13+16]
+    cmp rax,255
+    ja fail
+    mov [r15+256],rax
+    lea rdi,[r15+CODE]
+    mov rsi,[r15+8]
+    mov rcx,[r15+16]
+    rep movsb
+    mov rsi,[r13+8]
+    mov rcx,[r13+16]
+    rep movsb
+    mov rdi,[r15+0x570]
+    mov rsi,rdi
+    mov ecx,64
+.chk:
+    lodsb
+    test al,al
+    jz .checked
+    cmp al,33
+    jb fail
+    cmp al,126
+    ja fail
+    loop .chk
+    jmp fail
+.checked:
+    cmp ecx,64
+    je fail
+    call resolve
+    test eax,eax
+    jne fail
+    mov r13,r15
+    call patch
+    lea r13,[r15+128]
+    call patch
+    lea rdi,[r15+OUTPUT]
+    movzx eax,byte ptr [r15+256]
+    lea rdx,[rip+hex]
+    mov ebx,eax
+    shr ebx,4
+    and eax,15
+    mov r8b,[rdx+rax]
+    mov al,[rdx+rbx]
+    stosb
+    mov al,r8b
+    stosb
+    mov al,10
+    stosb
+    mov rsi,[r15+0x570]
+.ent:
+    lodsb
+    test al,al
+    jz .entend
+    stosb
+    jmp .ent
+.entend:
+    mov al,10
+    stosb
+    lea rsi,[r15+CODE]
+    mov rcx,[r15+256]
+    lea rdx,[rip+hex]
+.he:
+    lodsb
+    movzx ebx,al
+    shr ebx,4
+    and eax,15
+    mov r8b,[rdx+rax]
+    mov al,[rdx+rbx]
+    stosb
+    mov al,r8b
+    stosb
+    loop .he
+    mov al,10
+    stosb
+    lea rsi,[r15+OUTPUT]
+    mov rdx,rdi
+    sub rdx,rsi
+.write:
+    mov eax,1
+    mov edi,1
+    syscall
+    cmp rax,-4
+    je .write
+    test rax,rax
+    jle fail
+    add rsi,rax
+    sub rdx,rax
+    jnz .write
+    xor edi,edi
+    jmp quit
+// r14 buffer; r13 object descriptor. Tables cannot escape the input.
+load_obj:
+    mov eax,2
+    mov esi,0xa0800
+    xor edx,edx
+    syscall
+    test eax,eax
+    js fail
+    mov edi,eax
+    mov rsi,r14
+    mov edx,CAP
+.read:
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .read
+    test rax,rax
+    js fail
+    jz .close
+    add rsi,rax
+    sub rdx,rax
+    jnz .read
+    jmp fail
+.close:
+    mov eax,3
+    syscall
+    sub rsi,r14
+    mov [r13],rsi
+    cmp rsi,64
+    jb fail
+    movabs rax,0x00010102464c457f
+    cmp [r14],rax
+    jne fail
+    cmp dword ptr [r14+16],0x003e0001
+    jne fail
+    cmp dword ptr [r14+20],1
+    jne fail
+    cmp dword ptr [r14+52],64
+    jne fail
+    cmp word ptr [r14+58],64
+    jne fail
+    movzx ebx,word ptr [r14+60]
+    cmp ebx,64
+    ja fail
+    cmp ebx,4
+    jb fail
+    mov rdx,rbx
+    shl rdx,6
+    mov rax,[r14+40]
+    call extent
+    mov r9,rax
+    mov [r13+88],r9
+    mov [r13+96],rbx
+    mov ebp,1
+.sect:
+    mov r10,rbp
+    shl r10,6
+    add r10,r9
+    mov eax,[r10+4]
+    mov rcx,[r10+8]
+    test cl,2
+    jz .nonalloc
+    cmp qword ptr [r10+32],0
+    je .next
+    cmp eax,1
+    jne fail
+    cmp rcx,6
+    jne fail
+    cmp qword ptr [r10+48],1
+    jne fail
+    cmp qword ptr [r13+8],0
+    jne fail
+    mov [r13+72],rbp
+    mov rax,[r10+24]
+    mov rdx,[r10+32]
+    call extent
+    mov [r13+8],rax
+    mov [r13+16],rdx
+    jmp .next
+.nonalloc:
+    cmp eax,2
+    je .sym
+    cmp eax,4
+    je .rela
+    cmp eax,9
+    je fail
+    jmp .next
+.sym:
+    lea r8,[r13+24]
+    jmp .rows
+.rela:
+    lea r8,[r13+56]
+.rows:
+    cmp qword ptr [r8],0
+    jne fail
+    cmp qword ptr [r10+56],24
+    jne fail
+    mov rax,[r10+24]
+    mov rdx,[r10+32]
+    call extent
+    mov [r8],rax
+    mov rax,rdx
+    xor edx,edx
+    mov ecx,24
+    div rcx
+    test edx,edx
+    jnz fail
+    cmp eax,256
+    ja fail
+    mov [r8+8],rax
+    lea rax,[r13+24]
+    cmp r8,rax
+    jne .save_rela
+    mov [r13+104],rbp
+    mov eax,[r10+40]
+    test eax,eax
+    jz fail
+    cmp rax,rbx
+    jae fail
+    shl rax,6
+    lea r11,[r9+rax]
+    cmp dword ptr [r11+4],3
+    jne fail
+    mov rax,[r11+24]
+    mov rdx,[r11+32]
+    call extent
+    test edx,edx
+    jz fail
+    mov [r13+40],rax
+    add rax,rdx
+    mov [r13+48],rax
+    jmp .next
+.save_rela:
+    mov [r13+112],r10
+.next:
+    inc ebp
+    cmp ebp,ebx
+    jb .sect
+    cmp qword ptr [r13+8],0
+    je fail
+    cmp qword ptr [r13+32],1
+    jb fail
+    mov rax,[r13+112]
+    test rax,rax
+    jz .loaded
+    mov ecx,[rax+40]
+    cmp rcx,[r13+104]
+    jne fail
+    mov ecx,[rax+44]
+    cmp rcx,[r13+72]
+    jne fail
+.loaded:
+    ret
+extent:
+    cmp rax,[r13]
+    ja fail
+    mov rsi,[r13]
+    sub rsi,rax
+    cmp rdx,rsi
+    ja fail
+    add rax,r14
+    ret
+// rdi bounded NUL-terminated name; unique global strong definition in either object.
+resolve:
+    push r13
+    push r14
+    push rbp
+    push rbx
+    mov r11,rdi
+    mov r10,-1
+    mov r13,r15
+.ob:
+    mov rbp,[r13+24]
+    mov r14,[r13+32]
+    add rbp,24
+    dec r14
+.si:
+    test r14,r14
+    jz .nextob
+    movzx eax,byte ptr [rbp+4]
+    shr eax,4
+    cmp eax,1
+    jne .nextsi
+    movzx eax,word ptr [rbp+6]
+    cmp rax,[r13+72]
+    jne .nextsi
+    mov eax,[rbp]
+    add rax,[r13+40]
+    cmp rax,[r13+48]
+    jae fail
+    mov rsi,rax
+    mov rdi,r11
+    mov ecx,64
+.eq:
+    cmp rsi,[r13+48]
+    jae fail
+    lodsb
+    scasb
+    jne .nextsi
+    test al,al
+    jz .found
+    loop .eq
+    jmp fail
+.found:
+    cmp r10,-1
+    jne fail
+    mov r10,[rbp+8]
+    cmp r10,[r13+16]
+    jae fail
+    add r10,[r13+80]
+.nextsi:
+    add rbp,24
+    dec r14
+    jmp .si
+.nextob:
+    add r13,128
+    lea rax,[r15+256]
+    cmp r13,rax
+    jb .ob
+    cmp r10,-1
+    je fail
+    mov rax,r10
+    pop rbx
+    pop rbp
+    pop r14
+    pop r13
+    ret
+patch:
+    mov r14,[r13+56]
+    mov rbp,[r13+64]
+.rec:
+    test rbp,rbp
+    jz .patched
+    mov ebx,[r14+8]
+    cmp ebx,2
+    je .kind
+    cmp ebx,4
+    jne fail
+.kind:
+    mov rbx,[r14]
+    cmp rbx,[r13+16]
+    ja fail
+    mov rax,[r13+16]
+    sub rax,rbx
+    cmp rax,4
+    jb fail
+    add rbx,[r13+80]
+    mov eax,[r14+12]
+    test eax,eax
+    jz fail
+    cmp rax,[r13+32]
+    jae fail
+    imul rax,rax,24
+    add rax,[r13+24]
+    cmp byte ptr [rax+5],0
+    jne fail
+    movzx ecx,word ptr [rax+6]
+    test ecx,ecx
+    jz .named
+    cmp rcx,[r13+72]
+    jne fail
+    movzx ecx,byte ptr [rax+4]
+    test cl,0xf0
+    jnz .named
+    mov rax,[rax+8]
+    cmp rax,[r13+16]
+    jae fail
+    add rax,[r13+80]
+    jmp .target
+.named:
+    cmp byte ptr [rax+4],0x10
+    jb fail
+    cmp byte ptr [rax+4],0x1f
+    ja fail
+    mov edi,[rax]
+    add rdi,[r13+40]
+    cmp rdi,[r13+48]
+    jae fail
+    mov rsi,rdi
+    mov ecx,64
+.terminated:
+    cmp rsi,[r13+48]
+    jae fail
+    lodsb
+    test al,al
+    jz .lookup
+    loop .terminated
+    jmp fail
+.lookup:
+    call resolve
+.target:
+    movsxd rdx,dword ptr [r14+16]
+    cmp rdx,[r14+16]
+    jne fail
+    add rax,rdx
+    sub rax,rbx
+    movsxd rdx,eax
+    cmp rax,rdx
+    jne fail
+    bts qword ptr [r15+0x28000],rbx
+    jc fail
+    lea rcx,[rbx+1]
+    bts qword ptr [r15+0x28000],rcx
+    jc fail
+    inc rcx
+    bts qword ptr [r15+0x28000],rcx
+    jc fail
+    inc rcx
+    bts qword ptr [r15+0x28000],rcx
+    jc fail
+    mov [r15+rbx+CODE],eax
+    add r14,24
+    dec rbp
+    jmp .rec
+.patched:
+    ret
+fail:
+    mov edi,1
+quit:
+    mov eax,60
+    syscall
+hex: .ascii "0123456789abcdef"
+// Authoritative locked path: process the exact snapshots that are verified.
+locked_init:
+    cmp qword ptr [r12],12
+    jne fail
+    mov rsi,[r12+16]
+    lea rdi,[rip+lock_arg]
+    mov ecx,9
+    repe cmpsb
+    jne fail
+    mov rsi,[r12+24]
+    cmp byte ptr [rsi],47
+    jne fail
+    lea rdi,[r15+0xa000]
+    lea rdx,[rip+sha_suffix]
+    call sdk_path
+    mov rsi,[r12+24]
+    lea rdi,[r15+0xb000]
+    lea rdx,[rip+tools_suffix]
+    call sdk_path
+    mov rdi,[r12+32]
+    call read_work
+    call hash_work
+    mov rdi,[r12+40]
+    call read_work
+    cmp eax,83
+    jb fail
+    lea rsi,[rip+source_prefix]
+    lea rdi,[r15+0x8000]
+    mov ecx,18
+    repe cmpsb
+    jne fail
+    lea rsi,[r15+0x400]
+    call cmp_hash
+    cmp byte ptr [rdi],10
+    jne fail
+    mov rdi,[r12+48]
+    call read_work
+    cmp eax,19
+    jb fail
+    call hash_work
+    lea rdi,[r15+0x8000]
+    lea rsi,[rip+abi_head]
+    mov ecx,17
+    repe cmpsb
+    jne fail
+    lea rsi,[r15+0x500]
+    xor ebx,ebx
+    xor ecx,ecx
+    mov edx,1
+.key:
+    cmp ecx,95
+    jae fail
+    mov al,[rdi]
+    inc rdi
+    cmp al,9
+    je .tab
+    cmp al,33
+    jb fail
+    cmp al,126
+    ja fail
+    mov [rsi+rcx],al
+    inc ecx
+    inc ebx
+    jmp .key
+.tab:
+    test ebx,ebx
+    jz fail
+    mov [rsi+rcx],al
+    inc ecx
+    inc edx
+    xor ebx,ebx
+    cmp edx,3
+    jne .key
+    mov [r15+0x560],ecx
+    mov rsi,[r12+96]
+    mov ecx,64
+.entry_eq:
+    lodsb
+    test al,al
+    jz .entry_end
+    scasb
+    jne fail
+    loop .entry_eq
+    jmp fail
+.entry_end:
+    cmp byte ptr [rdi],10
+    jne fail
+    lea rsi,[r15+0x400]
+    lea rdi,[r15+0x600]
+    mov ecx,32
+    rep movsb
+    mov rdi,[r12+56]
+    call read_work
+    mov edx,[r15+0x560]
+    add edx,83
+    cmp eax,edx
+    jne fail
+    lea rdi,[r15+0x8000]
+    lea rsi,[rip+abi_prefix]
+    mov ecx,18
+    repe cmpsb
+    jne fail
+    call cmp_key
+    lea rsi,[r15+0x600]
+    call cmp_hash
+    cmp byte ptr [rdi],10
+    jne fail
+    // Re-home argv-like dispatch after proof of source+ABI.
+    mov rdi,[r12+64]
+    lea r14,[r15+OBJ]
+    mov r13,r15
+    call load_obj
+    mov rdi,[r12+72]
+    call verify_object_lock
+    mov rdi,[r12+80]
+    lea r14,[r15+OBJ+CAP]
+    lea r13,[r15+128]
+    call load_obj
+    mov rdi,[r12+88]
+    call verify_object_lock
+    mov rax,[r12+96]
+    mov [r15+0x570],rax
+    ret
+sdk_path:
+    mov ecx,3900
+.copy_root:
+    lodsb
+    test al,al
+    jz .add
+    stosb
+    loop .copy_root
+    jmp fail
+.add:
+    mov rsi,rdx
+.copy_add:
+    lodsb
+    stosb
+    test al,al
+    jne .copy_add
+    ret
+verify_object_lock:
+    push rdi
+    mov rsi,r14
+    mov edx,[r13]
+    call sha_snapshot
+    pop rdi
+    call read_work
+    mov edx,[r15+0x560]
+    add edx,150
+    cmp eax,edx
+    jne fail
+    lea rdi,[r15+0x8000]
+    lea rsi,[rip+obj_prefix]
+    mov ecx,20
+    repe cmpsb
+    jne fail
+    call cmp_key
+    lea rsi,[r15+0x600]
+    call cmp_hash
+    cmp byte ptr [rdi],9
+    jne fail
+    inc rdi
+    lea rsi,[r15+0x400]
+    call cmp_hash
+    cmp byte ptr [rdi],10
+    jne fail
+    ret
+cmp_key:
+    lea rsi,[r15+0x500]
+    mov ecx,[r15+0x560]
+    repe cmpsb
+    jne fail
+    ret
+cmp_hash:
+    mov ecx,32
+    lea r8,[rip+hex]
+.h:
+    movzx eax,byte ptr [rsi]
+    inc rsi
+    mov edx,eax
+    shr edx,4
+    and eax,15
+    mov dl,[r8+rdx]
+    cmp [rdi],dl
+    jne fail
+    inc rdi
+    mov al,[r8+rax]
+    scasb
+    jne fail
+    loop .h
+    ret
+// Shared scratch at +0x8000 (8 KiB). Source is bounded by this milestone.
+read_work:
+    mov esi,0xa0800
+    xor edx,edx
+    mov eax,2
+    syscall
+    test eax,eax
+    js fail
+    mov edi,eax
+    lea rsi,[r15+0x8000]
+    mov edx,8192
+    call read_full
+    push rax
+    mov eax,3
+    syscall
+    pop rax
+    mov [r15+0x578],eax
+    ret
+hash_work:
+    lea rsi,[r15+0x8000]
+    mov edx,[r15+0x578]
+    jmp sha_snapshot
+// Read to EOF into a bounded location; capacity reached is rejected.
+read_full:
+    push rbx
+    mov ebx,edx
+.r:
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .r
+    test rax,rax
+    js fail
+    jz .end
+    add rsi,rax
+    sub edx,eax
+    jnz .r
+    jmp fail
+.end:
+    mov eax,ebx
+    sub eax,edx
+    pop rbx
+    ret
+sha_snapshot:
+    push rsi
+    push rdx
+    call memfd
+    mov [r15+0x580],eax
+    mov edi,eax
+    pop rdx
+    pop rsi
+    test edx,edx
+    jz fail
+.w:
+    mov eax,1
+    syscall
+    cmp rax,-4
+    je .w
+    test rax,rax
+    jle fail
+    add rsi,rax
+    sub edx,eax
+    jne .w
+    xor esi,esi
+    xor edx,edx
+    mov eax,8
+    syscall
+    test rax,rax
+    jne fail
+    call memfd
+    mov [r15+0x584],eax
+    mov eax,57
+    syscall
+    test eax,eax
+    js fail
+    jz .sha_child
+    mov edi,eax
+    xor edx,edx
+    lea rsi,[r15+0x590]
+    xor r10d,r10d
+.wait:
+    mov eax,61
+    syscall
+    cmp eax,-4
+    je .wait
+    test eax,eax
+    jle fail
+    cmp dword ptr [r15+0x590],0
+    jne fail
+    mov edi,[r15+0x580]
+    mov eax,3
+    syscall
+    mov edi,[r15+0x584]
+    xor esi,esi
+    xor edx,edx
+    mov eax,8
+    syscall
+    test rax,rax
+    jne fail
+    lea rsi,[r15+0x400]
+    mov edx,34
+    call read_full
+    cmp eax,33
+    jne fail
+    cmp byte ptr [r15+0x420],0xa6
+    jne fail
+    mov eax,3
+    syscall
+    ret
+.sha_child:
+    mov edi,[r15+0x580]
+    xor esi,esi
+    mov eax,33
+    syscall
+    test eax,eax
+    jne fail
+    mov edi,[r15+0x584]
+    mov esi,1
+    mov eax,33
+    syscall
+    cmp eax,1
+    jne fail
+    lea rdi,[r15+0xa000]
+    lea rax,[r15+0xb000]
+    lea rdx,[rip+dash]
+    push 0
+    push rdx
+    push rax
+    push rdi
+    mov rsi,rsp
+    xor edx,edx
+    mov eax,59
+    syscall
+    jmp fail
+memfd:
+    lea rdi,[rip+memname]
+    mov esi,1
+    mov eax,319
+    syscall
+    cmp eax,3
+    jb fail
+    cmp eax,-4095
+    jae fail
+    ret
+lock_arg: .asciz "--locked"
+sha_suffix: .asciz "/native-toolchain/experimental/linux-x64/cao-sha256"
+tools_suffix: .asciz "/native-toolchain/linux-x64"
+source_prefix: .ascii "CAO-SOURCE-BIND 1 "
+abi_head: .ascii "CAO-NATIVE-ABI\t1\t"
+abi_prefix: .ascii "CAO-NATIVE-LOCK\t1\t"
+obj_prefix: .ascii "CAO-STATIC-OBJECT\t1\t"
+dash: .asciz "-"
+memname: .asciz "cao-lock-snapshot"

@@ -18,6 +18,11 @@ _start:
     repe cmpsb
     je public_build
     mov rdi,[r12+16]
+    lea rsi,[rip+bound_two_word]
+    mov ecx,19
+    repe cmpsb
+    je .bound_two
+    mov rdi,[r12+16]
     cmp word ptr [rdi],0x0072       # r: internal bounded receipts
     je receipts
     cmp qword ptr [r12],3
@@ -29,6 +34,36 @@ _start:
     mov rdi,[r12+24]
     call regular_open
     mov r14d,eax
+    jmp .allocate
+.bound_two:
+    cmp qword ptr [r12],13
+    jne fail
+    mov rsi,[r12+24]
+    cmp byte ptr [rsi],'/'
+    jne fail
+    sub rsp,4096
+    mov rdi,rsp
+    mov ecx,4000
+.copy_two_root:
+    lodsb
+    test al,al
+    jz .two_suffix
+    stosb
+    loop .copy_two_root
+    jmp fail
+.two_suffix:
+    lea rsi,[rip+bound_two_path]
+    mov ecx,bound_two_path_end-bound_two_path
+    rep movsb
+    mov rdi,rsp
+    lea rsi,[r12+8]
+    xor edx,edx
+    mov eax,59
+    syscall
+    jmp fail
+bound_two_word: .asciz "--native-bound-two"
+bound_two_path: .asciz "/native-toolchain/experimental/linux-x64/cao-bound-two"
+bound_two_path_end:
 .allocate:
     xor edi,edi
     mov esi,0x120000

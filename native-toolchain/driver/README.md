@@ -47,3 +47,10 @@ export PATH=/nonexistent
 以生成的 `source.header` 作为绑定声明首行，再写入导入和调用声明。
 随后使用本页的第三方构建命令，传入对应的 ABI、ABI 锁、提供者文本和对象锁。
 草语言工具自行解析并封装提供者；`.caohex` 是带符号和位移标记的机器码文本，不是通用汇编语言。
+
+
+## 两个锁定对象直接构建
+
+`cao-bound-schedule --native-bound-two ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A A_LOCK B B_LOCK ENTRY`
+新增 Linux x86-64 双对象构建。它在空 PATH 下包含原生验锁、跨对象链接、对象封装和最终 CBP8 构建。
+适用限制及例子见[第三方提供者](../../stdlib/link/STATIC-PROVIDER.md)；原 `--native-bound` 不变。
