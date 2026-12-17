@@ -54,13 +54,14 @@ static int temp(void){
  for(U i=0;i<8;i++){char suffix[48];if(join(suffix,sizeof suffix,"/",names[i])||join(t[i],sizeof t[i],dir,suffix))return 1;}
  return 0;
 }
-static int build(const char* const*v){
+static int build(const char* const*v,int three){
  const char * const pr[]={exe[0],"--locked",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],0};
+ const char * const pr3[]={exe[0],"--locked-three",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],v[13],v[14],0};
  const char * const hex[]={exe[1],0},* const pack[]={exe[2],0};
  const char * const abi[]={exe[3],exe[6],t[2],t[6],0};
  const char * const digest[]={exe[4],exe[6],t[2],0};
  // Discard the binary ABI carrier after the identity receipt is produced.
- if(run(exe[0],pr,0,t[4])||run(exe[1],hex,t[4],t[7])||run(exe[2],pack,t[7],t[5]))return 1;
+ if(run(exe[0],three?pr3:pr,0,t[4])||run(exe[1],hex,t[4],t[7])||run(exe[2],pack,t[7],t[5]))return 1;
  sc(87,(long)t[7],0,0);
  if(run(exe[3],abi,0,t[7]))return 1;
  sc(87,(long)t[7],0,0);
@@ -72,12 +73,17 @@ static int build(const char* const*v){
  const char * const end[]={exe[5],"--native-bound","--provider-object",v[2],v[3],t[0],t[1],t[2],t[3],t[5],t[4],0};
  return run(exe[5],end,0,0);
 }
+static int equal(const char*a,const char*b) {
+ while(*a&&*a==*b){a++;b++;}
+ return *a==*b;
+}
 __attribute__((used)) void start(U* sp) {
  const char * const *v=(const char* const*)(sp+1);
  int fail=1;int made=0;
- if(*sp==13&&v[2][0]=='/'){
+ const int three=(*sp==15&&equal(v[1],"--native-bound-three"));
+ if((three||(*sp==13&&equal(v[1],"--native-bound-two")))&&v[2][0]=='/'){
   U i=0;for(;i<7;i++)if(join(exe[i],sizeof exe[i],v[2],tools[i]))break;
-  if(i==7&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(copy(v[i+4],t[i])){fail=1;break;}if(!fail)fail=build(v);}
+  if(i==7&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(copy(v[i+4],t[i])){fail=1;break;}if(!fail)fail=build(v,three);}
  }
  if(made){for(U i=0;i<8;i++)sc(87,(long)t[i],0,0);sc(84,(long)dir,0,0);}
  if(fail){static const char msg[]="cao-bound-two: locked multi-object build rejected\n";(void)write_all(2,msg,sizeof msg-1);}

@@ -1,0 +1,2 @@
+arm64: ABI integer parameter 19, provider adds 23, observed exit 42; undefined/absolute provider rejected. ELF SHA-256 3f1d44a1f26cc86e239dccf570733b7ff9ddefdf3ca0724c2391573b581d7bd6
+riscv64: ABI integer parameter 19, provider adds 23, observed exit 42; undefined/absolute provider rejected. ELF SHA-256 a477ae76ad86967ee5408c74856812a2255ab2cdaa4f3040bfef494f889e3a39

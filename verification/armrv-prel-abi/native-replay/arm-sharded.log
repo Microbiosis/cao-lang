@@ -1,0 +1,15 @@
+arm64 2: 400 bytes in 34.5s
+arm64 0: 400 bytes in 34.9s
+arm64 1: 400 bytes in 54.6s
+arm64 3: 400 bytes in 30.1s
+arm64 4: 400 bytes in 48.1s
+arm64 5: 400 bytes in 57.5s
+arm64 6: 400 bytes in 48.5s
+arm64 7: 400 bytes in 43.2s
+arm64 8: 400 bytes in 33.6s
+arm64 9: 400 bytes in 46.5s
+arm64 10: 400 bytes in 40.7s
+arm64 13: 344 bytes in 15.2s
+arm64 11: 400 bytes in 37.3s
+arm64 12: 400 bytes in 35.4s
+arm64 sharded compiler replay exact composer SHA256: 8cf82bef488c3700a39cc8cd0bc0c932e2e0e032d497afd1f230e2402c76c861

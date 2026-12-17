@@ -366,6 +366,61 @@ fn build(s: *Solver, ws: Workspace, dest: B) !void {
     }
     try c.save(dest, out.items);
 }
+// Use the same checked resolver snapshot as deps-build. The trusted SDK
+// root supplies fixed executable paths, not a shell command or PATH lookup.
+fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
+    const target = @import("builtin");
+    if (target.os.tag != .linux or target.cpu.arch != .x86_64) return error.NativeSdkUnavailable;
+    const c = s.c;
+    const cwd = Dir.cwd();
+    const dest = args[6];
+    const parent = std.fs.path.dirname(dest) orelse ".";
+    const base = std.fs.path.basename(dest);
+    c.where = dest;
+    if (base.len == 0 or eq(base, ".") or eq(base, "..")) return error.BadDestination;
+    if (cwd.access(c.io, dest, .{})) |_| return error.PathAlreadyExists else |err| {
+        if (err != error.FileNotFound) return err;
+    }
+    const sdk = try cwd.realPathFileAlloc(c.io, args[5], c.a);
+    var entropy: [16]u8 = undefined;
+    try c.io.randomSecure(&entropy);
+    const rand = std.fmt.bytesToHex(entropy, .lower);
+    const temp = try std.fs.path.join(c.a, &.{ parent, try fmt(c.a, ".caolib-build-{s}", .{&rand}) });
+    try cwd.createDir(c.io, temp, .fromMode(0o700));
+    defer cwd.deleteTree(c.io, temp) catch {};
+    const source = try std.fs.path.join(c.a, &.{ temp, "app.cao" });
+    const output = try std.fs.path.join(c.a, &.{ temp, "app" });
+    try build(s, ws, source);
+    var argv: std.ArrayList(B) = .empty;
+    if (args.len == 7) {
+        const exe = try std.fs.path.join(c.a, &.{ sdk, "bootstrap/linux-x64/cao" });
+        try argv.appendSlice(c.a, &.{ exe, "linux-x64", source, output });
+    } else {
+        const exe = try std.fs.path.join(c.a, &.{ sdk, "native-toolchain/experimental/linux-x64/cao-bound-schedule" });
+        if (args.len == 16 or args.len == 18) {
+            // The native SDK reads and verifies each original object; the
+            // resolver never reissues an object lock or rewrites provider input.
+            try argv.appendSlice(c.a, &.{ exe, if (args.len == 16) "--native-bound-two" else "--native-bound-three", sdk, output, source, args[7] });
+            for (args[9..]) |arg| try argv.append(c.a, arg);
+        } else {
+            try argv.appendSlice(c.a, &.{ exe, "--native-bound" });
+            if (args.len == 13 and eq(args[8], "--provider-object")) try argv.append(c.a, args[8]);
+            try argv.appendSlice(c.a, &.{ sdk, output, source, args[7] });
+            if (args.len == 12 or args.len == 13) {
+                const from: usize = if (args.len == 12) 8 else 9;
+                for (args[from..]) |arg| try argv.append(c.a, arg);
+            }
+        }
+    }
+    c.where = argv.items[0];
+    var env = std.process.Environ.Map.init(c.a);
+    defer env.deinit();
+    try env.put("PATH", "/nonexistent");
+    var child = try std.process.spawn(c.io, .{ .argv = argv.items, .environ_map = &env, .stdin = .ignore });
+    if (!(try child.wait(c.io)).success()) return error.NativeBuildFailed;
+    c.where = dest;
+    try cwd.renamePreserve(output, cwd, dest, c.io);
+}
 fn vendor(s: *Solver, ws: Workspace, locked: B, dest: B) !void {
     const c = s.c;
     c.where = dest;
@@ -408,11 +463,17 @@ pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
     const check = eq(cmd, "deps-check");
     const compile = eq(cmd, "deps-build");
     const copy = eq(cmd, "deps-vendor");
-    if ((!tree and !create and !check and !compile and !copy) or args.len != @as(usize, if (tree) 4 else if (compile or copy) 6 else 5)) return error.Usage;
+    const exe = eq(cmd, "deps-exe");
+    if (exe) {
+        if (args.len != 7 and args.len != 8 and args.len != 12 and
+            (args.len != 13 or !eq(args[8], "--provider-object")) and
+            (args.len != 16 or !eq(args[8], "--provider-objects")) and
+            (args.len != 18 or !eq(args[8], "--provider-objects"))) return error.Usage;
+    } else if ((!tree and !create and !check and !compile and !copy) or args.len != @as(usize, if (tree) 4 else if (compile or copy) 6 else 5)) return error.Usage;
     const ws = try readWorkspace(c, args[3]);
     const candidates = try readRegistry(c, args[2], false);
     var s: Solver = .{ .c = c, .reg = candidates, .uses = ws.uses };
-    const pinned: ?B = if (check or compile or copy) try c.read(args[4], M.manifest_limit) else null;
+    const pinned: ?B = if (check or compile or copy or exe) try c.read(args[4], M.manifest_limit) else null;
     if (pinned) |text| {
         s.pins = try pinRows(c, text, ws.raw);
         try verifyPins(c, candidates, s.pins.?);
@@ -428,6 +489,7 @@ pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
     if (create) return c.save(args[4], result);
     if (check) return c.print(try fmt(c.a, "OK: {d} locked packages, {d} build entries\n", .{ s.selected.items.len, ws.uses.len }));
     if (compile) return build(&s, ws, args[5]);
+    if (exe) return buildExecutable(&s, ws, args);
     return vendor(&s, ws, result, args[5]);
 }
 

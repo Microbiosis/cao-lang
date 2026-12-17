@@ -1,0 +1,34 @@
+Windows AMD64 COFF provider ingress: internal REL32
+The Cao source-built Windows parser still accepts the stage 1 canonical
+relocation-free input. It additionally accepts one canonical .text with
+one external entry and one defined internal function (cao_lcl), followed
+by a bounded table of internal IMAGE_REL_AMD64_REL32 records. Relocations
+must be sorted and their four-byte patches cannot overlap. Each offset,
+target symbol, signed addend, and resolved in-section target is checked.
+CWP1 contains patched bytes, not the original relocation table.
+
+From repository root in cmd.exe, with new output filenames:
+  native-toolchain\experimental\win64\cao-coff-provider.exe < verification\fixtures\win64-coff-provider\provider-rel32.obj > provider-rel32.cwp
+  fc /b provider-rel32.cwp verification\fixtures\win64-coff-provider\provider-rel32.cwp
+  native-toolchain\experimental\win64\cao-coff-pe-link.exe < provider-rel32.cwp > bound-rel32.exe
+  bound-rel32.exe
+  echo %ERRORLEVEL%
+
+Expected exit status: 42. The pre-link displacement is zero and would
+target the INT3 filler. Correct relocation writes +2 to reach cao_lcl.
+The same oracle and PE harness accepted a synthetic record using signed
+addend -1 to reach the same effective position, as well as the old
+zero-relocation path; they both rejected 153 malformed objects,
+including overlapping records, offset overflow and negative targets.
+The Linux Cao compiler and Win64 Cao compiler (under the development
+Win64 ABI harness) emitted identical parser PE bytes at an empty PATH:
+3e7638e3db058ab90f163259a1fd94f1214cb2661df2dc8e64b91a8564086128
+Linked positive executable SHA-256:
+bdc0b77c4762fef6b037fb9adb34ee038855fa7dc2dddb1939a8ecb31907496e
+
+This is Microsoft ABI harness evidence, not a Windows OS test of this
+revision. The linker still exercises the fixed Win64 call site from
+stage 2, not compilation of general Cao applications. Scope remains
+one RX section and one internal target, without cross-section RVA
+relocations, general symbol tables, ABI/lock validation or full SDK
+self-rebuild. Inputs are trusted; the linked program has no sandbox.

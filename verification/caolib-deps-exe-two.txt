@@ -1,0 +1,20 @@
+Linux x86-64 staged integration based on main 1b3188875df0ae7c283897a00891204125aa85c1.
+Build the manager with Zig 0.17.1:
+zig build-exe stdlib/manager/main.zig -O ReleaseSmall -target x86_64-linux-musl -femit-bin=linux-x64/caolib
+From the repository root: bash verification/caolib-deps-exe-two.sh
+The host assembler only constructs fixture input ELF objects. The deployed
+one-command flow is exercised with an empty usable PATH, no shell subprocess,
+and with fresh, distinct ABI/object/workspace locks. The generated ELF has SHA-256
+d13f511e49e4735cf6d45e3dee81d90b620e42d6dd603a00e9ac2e58b1a1ac39
+and outputs 81 06 ff ff for input 01. Plain and standard-library Tensor
+regressions passed. Swapped object lock, wrong workspace lock, absent entry,
+validly locked wrong target and existing destination were rejected. Existing
+bytes were preserved. Zig is a manager build dependency, not a runtime
+dependency. This is not full general ELF or support for another host.
+
+Integrated read-only cross-object fixture also passes through the same
+manager command: input 01 -> 0c 06 ff ff, generated ELF SHA-256
+84c6a8f6f28aa301bad6d35797c88590c66ada86efe49b5b0bfd415498974f7d.
+The underlying native prelinker was independently rebuilt from Cao in
+empty PATH: c92b59c4529220ed216678cab91a9d128a6cb3879c105754bafcd4cb0aa3feb7.
+See verification/two-object-ro/verify.sh for direct scheduler replays.

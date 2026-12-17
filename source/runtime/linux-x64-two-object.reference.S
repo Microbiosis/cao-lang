@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-// Narrow two-object ELF64 static prelinker, no libc.
+// Bounded two- or three-object ELF64 static prelinker, no libc.
 .intel_syntax noprefix
 .text
 .global _start
 .equ OBJ, 0x10000
-.equ CODE, 0x20000
-.equ OUTPUT, 0x30000
+.equ CODE, 0x30000
+.equ OUTPUT, 0x38000
 .equ CAP, 0x8000
 _start:
     cld
@@ -22,20 +22,47 @@ _start:
     jae fail
     mov r15,rax
     call locked_init
-    lea r13,[r15+128]
-    mov rax,[r15+16]
+    xor eax,eax
+    mov r13,r15
+.layout_code:
+    add rax,[r13+120]
+    mov rdx,[r13+120]
+    not rdx
+    and rax,rdx
     mov [r13+80],rax
     add rax,[r13+16]
+    add r13,128
+    cmp r13,[r15+0x270]
+    jb .layout_code
+    mov r13,r15
+.layout_data:
+    add rax,[r13+0x1820]
+    mov rdx,[r13+0x1820]
+    not rdx
+    and rax,rdx
+    mov [r13+0x1810],rax
+    add rax,[r13+0x1808]
+    add r13,128
+    cmp r13,[r15+0x270]
+    jb .layout_data
     cmp rax,255
     ja fail
-    mov [r15+256],rax
+    mov [r15+0x260],rax
+    mov r13,r15
+.copy_all:
     lea rdi,[r15+CODE]
-    mov rsi,[r15+8]
-    mov rcx,[r15+16]
-    rep movsb
+    add rdi,[r13+80]
     mov rsi,[r13+8]
     mov rcx,[r13+16]
     rep movsb
+    lea rdi,[r15+CODE]
+    add rdi,[r13+0x1810]
+    mov rsi,[r13+0x1800]
+    mov rcx,[r13+0x1808]
+    rep movsb
+    add r13,128
+    cmp r13,[r15+0x270]
+    jb .copy_all
     mov rdi,[r15+0x570]
     mov rsi,rdi
     mov ecx,64
@@ -56,11 +83,13 @@ _start:
     test eax,eax
     jne fail
     mov r13,r15
+.patch_all:
     call patch
-    lea r13,[r15+128]
-    call patch
+    add r13,128
+    cmp r13,[r15+0x270]
+    jb .patch_all
     lea rdi,[r15+OUTPUT]
-    movzx eax,byte ptr [r15+256]
+    movzx eax,byte ptr [r15+0x260]
     lea rdx,[rip+hex]
     mov ebx,eax
     shr ebx,4
@@ -83,7 +112,7 @@ _start:
     mov al,10
     stosb
     lea rsi,[r15+CODE]
-    mov rcx,[r15+256]
+    mov rcx,[r15+0x260]
     lea rdx,[rip+hex]
 .he:
     lodsb
@@ -180,10 +209,17 @@ load_obj:
     je .next
     cmp eax,1
     jne fail
+    cmp rcx,2
+    je .ro
     cmp rcx,6
     jne fail
-    cmp qword ptr [r10+48],1
-    jne fail
+    mov rax,[r10+48]
+    dec rax
+    cmp rax,15
+    ja fail
+    test rax,[r10+48]
+    jnz fail
+    mov [r13+120],rax
     cmp qword ptr [r13+8],0
     jne fail
     mov [r13+72],rbp
@@ -192,6 +228,24 @@ load_obj:
     call extent
     mov [r13+8],rax
     mov [r13+16],rdx
+    jmp .next
+.ro:
+    // Aligned, read-only PROGBITS; packed after both code sections.
+    mov rax,[r10+48]
+    dec rax
+    cmp rax,15
+    ja fail
+    test rax,[r10+48]
+    jnz fail
+    mov [r13+0x1820],rax
+    cmp qword ptr [r13+0x1800],0
+    jne fail
+    mov [r13+0x1818],rbp
+    mov rax,[r10+24]
+    mov rdx,[r10+32]
+    call extent
+    mov [r13+0x1800],rax
+    mov [r13+0x1808],rdx
     jmp .next
 .nonalloc:
     cmp eax,2
@@ -299,7 +353,12 @@ resolve:
     jne .nextsi
     movzx eax,word ptr [rbp+6]
     cmp rax,[r13+72]
+    je .candidate
+    cmp rax,[r13+0x1818]
     jne .nextsi
+    test eax,eax
+    jz .nextsi
+.candidate:
     mov eax,[rbp]
     add rax,[r13+40]
     cmp rax,[r13+48]
@@ -320,18 +379,25 @@ resolve:
 .found:
     cmp r10,-1
     jne fail
+    movzx eax,word ptr [rbp+6]
     mov r10,[rbp+8]
+    cmp rax,[r13+72]
+    jne .found_ro
     cmp r10,[r13+16]
     jae fail
     add r10,[r13+80]
+    jmp .nextsi
+.found_ro:
+    cmp r10,[r13+0x1808]
+    jae fail
+    add r10,[r13+0x1810]
 .nextsi:
     add rbp,24
     dec r14
     jmp .si
 .nextob:
     add r13,128
-    lea rax,[r15+256]
-    cmp r13,rax
+    cmp r13,[r15+0x270]
     jb .ob
     cmp r10,-1
     je fail
@@ -374,14 +440,25 @@ patch:
     test ecx,ecx
     jz .named
     cmp rcx,[r13+72]
+    je .local_check
+    cmp rcx,[r13+0x1818]
     jne fail
+.local_check:
     movzx ecx,byte ptr [rax+4]
     test cl,0xf0
     jnz .named
+    movzx ecx,word ptr [rax+6]
     mov rax,[rax+8]
+    cmp rcx,[r13+72]
+    jne .local_ro
     cmp rax,[r13+16]
     jae fail
     add rax,[r13+80]
+    jmp .target
+.local_ro:
+    cmp rax,[r13+0x1808]
+    jae fail
+    add rax,[r13+0x1810]
     jmp .target
 .named:
     cmp byte ptr [rax+4],0x10
@@ -405,6 +482,12 @@ patch:
 .lookup:
     call resolve
 .target:
+    cmp dword ptr [r14+8],4
+    jne .addend
+    // PLT32 remains a code reference; PC32 can read packed constants.
+    cmp rax,[r15+0x1810]
+    jae fail
+.addend:
     movsxd rdx,dword ptr [r14+16]
     cmp rdx,[r14+16]
     jne fail
@@ -413,16 +496,16 @@ patch:
     movsxd rdx,eax
     cmp rax,rdx
     jne fail
-    bts qword ptr [r15+0x28000],rbx
+    bts qword ptr [r15+0x36000],rbx
     jc fail
     lea rcx,[rbx+1]
-    bts qword ptr [r15+0x28000],rcx
+    bts qword ptr [r15+0x36000],rcx
     jc fail
     inc rcx
-    bts qword ptr [r15+0x28000],rcx
+    bts qword ptr [r15+0x36000],rcx
     jc fail
     inc rcx
-    bts qword ptr [r15+0x28000],rcx
+    bts qword ptr [r15+0x36000],rcx
     jc fail
     mov [r15+rbx+CODE],eax
     add r14,24
@@ -438,11 +521,22 @@ quit:
 hex: .ascii "0123456789abcdef"
 // Authoritative locked path: process the exact snapshots that are verified.
 locked_init:
-    cmp qword ptr [r12],12
-    jne fail
-    mov rsi,[r12+16]
+    lea rax,[r15+256]
+    mov rdx,[r12+96]
     lea rdi,[rip+lock_arg]
     mov ecx,9
+    cmp qword ptr [r12],12
+    je .args_ok
+    cmp qword ptr [r12],14
+    jne fail
+    add rax,128
+    mov rdx,[r12+112]
+    lea rdi,[rip+lock_three_arg]
+    mov ecx,15
+.args_ok:
+    mov [r15+0x270],rax
+    mov [r15+0x570],rdx
+    mov rsi,[r12+16]
     repe cmpsb
     jne fail
     mov rsi,[r12+24]
@@ -510,7 +604,7 @@ locked_init:
     cmp edx,3
     jne .key
     mov [r15+0x560],ecx
-    mov rsi,[r12+96]
+    mov rsi,[r15+0x570]
     mov ecx,64
 .entry_eq:
     lodsb
@@ -556,8 +650,15 @@ locked_init:
     call load_obj
     mov rdi,[r12+88]
     call verify_object_lock
-    mov rax,[r12+96]
-    mov [r15+0x570],rax
+    cmp qword ptr [r12],14
+    jne .done
+    mov rdi,[r12+96]
+    lea r14,[r15+OBJ+2*CAP]
+    lea r13,[r15+256]
+    call load_obj
+    mov rdi,[r12+104]
+    call verify_object_lock
+.done:
     ret
 sdk_path:
     mov ecx,3900
@@ -772,6 +873,7 @@ memfd:
     jae fail
     ret
 lock_arg: .asciz "--locked"
+lock_three_arg: .asciz "--locked-three"
 sha_suffix: .asciz "/native-toolchain/experimental/linux-x64/cao-sha256"
 tools_suffix: .asciz "/native-toolchain/linux-x64"
 source_prefix: .ascii "CAO-SOURCE-BIND 1 "

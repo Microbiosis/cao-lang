@@ -1,0 +1,35 @@
+Windows AMD64 COFF provider ingress, stage 1 only
+Source: source/runtime/win64-coff-provider.cao
+Readable instruction reference: source/runtime/win64-coff-provider.reference.S
+
+The previous Cao compiler can build the source as a byte-emitter. Invoke
+that emitted program with stdout redirected to a new file to reproduce
+native-toolchain/experimental/win64/cao-coff-provider.exe.
+The Linux Cao bootstrap built the emitter at an empty PATH. The
+Cao Windows bootstrap also rebuilt a Windows emitter in a Linux PE
+harness implementing the Microsoft x64 calling convention. Both emit
+this exact SHA-256:
+2d534d148329945a98b2030e96aae0c2a4174c975133d5c49ea18e153d962aa3
+
+Use native binary I/O, e.g. from repository root in cmd.exe:
+  native-toolchain\experimental\win64\cao-coff-provider.exe < verification\fixtures\win64-coff-provider\provider.obj > provider.cwp
+  fc /b provider.cwp verification\fixtures\win64-coff-provider\provider.cwp
+
+Ingress deliberately accepts only canonical AMD64 COFF: one bounded
+read-only executable .text, one external cao_pfn function, no other
+sections, no external or internal relocations, and no auxiliary or
+trailing records. Input is a regular file redirected to standard input.
+It does not load or execute the provider. The CWP1 output is four ASCII
+magic bytes, then little-endian u32 entry offset, u32 payload length,
+and the exact code bytes. Malformed input returns 1 and writes nothing.
+This is not a general COFF reader and is not yet connected to a linker.
+
+The fixture exercises a function at a nonzero entry offset. The actual
+PE instructions in the Linux Win64 ABI harness returned the expected
+CWP1 bytes; 108 malformed/truncated/oversized inputs exited 1 without
+output. The independently assembled Linux adapter for the shared
+parser passed the same inputs. No Windows OS was used for this test.
+
+Still missing: lock and ABI receipt integration, supported COFF
+relocation processing, library call routing, bound PE writer, complete
+SDK self-rebuild, and Windows OS acceptance of the combined entry.

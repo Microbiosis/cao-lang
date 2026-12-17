@@ -1,0 +1,7 @@
+Same native-target PREL32 composer rebuilt from independently compiled Cao
+source fragments on ARM64 and RISC-V64 under QEMU user-mode 10.0.13.
+ARM64 used 14 shards and RISC-V64 16; each was produced by a target G0
+invocation in empty PATH and checked against the final expected SHA.
+The harness stitched their raw outputs; this is not an unsplit or full
+SDK reconstruction. The native-rebuilt composers generated the ABI
+fixtures that executed with status 42 under matching QEMU. See logs.

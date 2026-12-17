@@ -1,0 +1,13 @@
+Windows x64 bounded COFF provider: multiple read-only targets.
+The .text -> .rdata REL32 path accepts up to eight explicitly numbered
+data symbols (cao_ro followed by cao_r2 ... cao_r8), preserves legacy
+single-target input, and checks every referenced symbol index, section,
+and offset. It does not provide arbitrary symbols, bidirectional relocation,
+multiple objects, an independent NX data segment, or a full SDK.
+
+The included positive fixture uses two read-only symbols and three REL32
+records (one reused symbol), with target Win64 ABI result 55. Run
+python3 verification/fixtures/win64-coff-provider/verify-ro.py from the
+package root. The verifier also rebuilds the parser from Cao in empty PATH,
+and loads the genuine PE parser and output via a Linux-hosted Win64 ABI
+harness. This is not Windows OS execution.

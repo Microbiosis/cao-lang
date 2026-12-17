@@ -1,0 +1,2 @@
+riscv64 negative signed displacement and explicit +4 RELA addend verified; exit 23 967acfedd17353d0bbb2f808d77c0e4ff6728ab2317e9e593d328ac8566de08a
+riscv64 composer f6adbafb8eaaac3a357929c379a0c434215f13a5b85b5d94266714a03b4650ba fixture 65a515b3a62608a15db5d396bae660abfe6eede985ea4e44bb2627ef886c15e6 executable b030b44730583621e1c23d1ef4834ff6557a359fc3ea86c7e62757bfd1273474 receipt A8, exit 23, 7 malformed rejected without output

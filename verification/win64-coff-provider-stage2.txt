@@ -1,0 +1,41 @@
+Windows AMD64 COFF fixed-call native PE link, stage 2 only
+Inputs: trusted provider.obj from verification/fixtures/win64-coff-provider.
+The two Windows executables are built from the Cao source emitters
+source/runtime/win64-coff-provider.cao and
+source/runtime/win64-coff-pe-link.cao, using the preceding Cao compiler.
+Both the Linux and Win64 bootstrap compilers reproduced the link writer
+byte for byte at empty PATH. Win64 was exercised in a development PE
+harness with the Microsoft x64 ABI, not a Windows OS during this run.
+
+From repository root using cmd.exe (these paths must not already exist):
+  native-toolchain\experimental\win64\cao-coff-provider.exe < verification\fixtures\win64-coff-provider\provider.obj > provider.cwp
+  native-toolchain\experimental\win64\cao-coff-pe-link.exe < provider.cwp > bound.exe
+  bound.exe
+  echo %ERRORLEVEL%
+
+Expected process status is 42, not text printed to console. The link
+writer produces an ordinary Win64 PE32+ with RX .text. It embeds the
+actual provided bytes, adjusts section/image sizes, and routes a fixed
+Win64 ABI call (19 and 23) at the validated CWP1 entry offset. The
+provider's result is passed to Windows ExitProcess. No external
+assembler, compiler or linker runs to produce the bound executable.
+The CWP1 input must use regular-file stdin. Use only trusted provider
+objects: this stage does not verify an ABI or cryptographic lock,
+and the generated program executes the provider without a sandbox.
+
+The linked result from the existing COFF fixture exited 42 when executed
+in the ABI harness. The same two-tool flow with a changed COFF provider
+body and symbol entry offset produced a distinct executable exiting 7.
+The actual Windows-ABI writer matched the independent Linux-hosted
+development oracle and both rejected 24 malformed/truncated/oversized
+frames with exit 1 and no stdout. The PE binary for the linker is:
+b97ead12d3920a1583b956b71748d42a3469138f410cf7b6ba58c93181cf3e05
+The executable generated from the existing provider fixture is:
+1ab748745f0a4c8029c15e7f61097c24a1c77e107bdf3c15e686eb432eb0230f
+
+This is not Cao application compilation, a full ABI-aware linked
+application, or full hosted SDK bootstrap. Still needed: Cao caller
+lowering, validation against ABI/locks, COFF relocations and multiple
+sections, original Windows runtime integration, and real Windows
+acceptance of the combined entry point. The developer assembler and
+Linux verifier are not used by the user-facing runtime path.

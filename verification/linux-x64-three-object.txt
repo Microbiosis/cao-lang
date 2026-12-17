@@ -1,0 +1,17 @@
+Linux x86-64, three separately locked ELF64 objects of one provider ABI.
+In empty PATH, the native scheduler and caolib each generated the same
+executable; for input 01 it writes 0c 06 ff ff. Object calls form a
+Spark -> Helper -> Constants -> Spark graph, and Helper also reads the
+aligned readonly constant from Constants. SHA-256 of the application:
+f366f455d6c5b19ad44254cc0d836634f84eda364108c56ac7ca196964ee3b82.
+Swapped locks, missing symbols, duplicate strong definitions and an
+occupied destination caused failure; the occupied file stayed unchanged.
+Tests: bash verification/three-object/verify-entrypoints.sh
+The SDK does not call an external compiler, assembler or linker during
+these builds. The test assembler only makes independent input .o files.
+The library-manager binary itself is still built with Zig.
+Cao source rebuilds of all three affected SDK binaries matched byte for
+byte: native prelinker f4650c8b59a7284691e808fe4362b1bc94d96223065b7343a148df3738e0da5b,
+bound supervisor 9587f66eac4c7a36495592ab3853a5f1b1b1f4933bd0968e67ac766746357305,
+and scheduler e2c70db0ab1ed8ab247b26dcdefb355b4054036e7ebb9722da0b40da84fa2fad.
+This is not general ELF or linking independent provider ABIs. No promotion to main.

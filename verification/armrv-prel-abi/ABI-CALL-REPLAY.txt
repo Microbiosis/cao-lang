@@ -1,0 +1,33 @@
+ARM64 / RISC-V64: native function pointer reconstructed through PREL32
+
+The same single input object contains application code and a provider
+function in .text. The application reconstructs the function address from
+the patched signed 32-bit displacement and calls it with an integer 19,
+through BLR/JALR and the target platform argument/return registers.
+The provider adds 23 and returns. The observed Linux status is 42.
+This is not a cross-object, manifest, SDK supply-chain or whole bootstrapping test.
+
+Required: the surrounding SDK (or CAO_SDK_ROOT), QEMU user emulators,
+and Python 3 to direct verification. Optionally set QEMU_BIN_DIR to the
+directory containing qemu-aarch64 and qemu-riscv64.
+
+From this verification directory run the supplied cross-built composers with:
+  python3 verify-abi-call.py cross-reference cross-
+
+Source paths for the composer and target bootstrap are the Round2 Cao
+bootstrap and compiler seeds. To verify split target-native compilation
+of the byte emitter and exact binary reconstruction:
+  python3 replay-native.py arm64 sharded
+  python3 replay-native.py riscv64 sharded
+  python3 verify-abi-call.py fixtures linux-
+
+The partition is an acceptance accelerator only. It splits the existing
+Cao source after byte output operations and initializes each piece with
+the corresponding cell state. Each target Cao compiles and executes
+its pieces under matching QEMU with PATH unavailable. Concatenation
+and hash assertion are externally orchestrated; this is NOT a substitute
+for rebuilding as a single source or self-hosting a complete toolchain.
+Pass 'whole' instead of 'sharded' to verify the original unsplit source.
+The composer cannot handle undefined/absolute target symbols and the test
+verifies that they are rejected without output. Fixture object files were
+generated independently via a development assembler, not by the composer.

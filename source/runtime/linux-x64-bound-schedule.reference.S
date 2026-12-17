@@ -23,6 +23,11 @@ _start:
     repe cmpsb
     je .bound_two
     mov rdi,[r12+16]
+    lea rsi,[rip+bound_three_word]
+    mov ecx,21
+    repe cmpsb
+    je .bound_three
+    mov rdi,[r12+16]
     cmp word ptr [rdi],0x0072       # r: internal bounded receipts
     je receipts
     cmp qword ptr [r12],3
@@ -38,6 +43,11 @@ _start:
 .bound_two:
     cmp qword ptr [r12],13
     jne fail
+    jmp .bound_root
+.bound_three:
+    cmp qword ptr [r12],15
+    jne fail
+.bound_root:
     mov rsi,[r12+24]
     cmp byte ptr [rsi],'/'
     jne fail
@@ -62,6 +72,7 @@ _start:
     syscall
     jmp fail
 bound_two_word: .asciz "--native-bound-two"
+bound_three_word: .asciz "--native-bound-three"
 bound_two_path: .asciz "/native-toolchain/experimental/linux-x64/cao-bound-two"
 bound_two_path_end:
 .allocate:

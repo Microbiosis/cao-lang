@@ -1,0 +1,22 @@
+Windows AMD64 COFF: narrow cross-section .text -> .rdata REL32
+Base is Round 2 / Stage 3 (parser SHA 3e7638e3db058ab90f163259a1fd94f1214cb2661df2dc8e64b91a8564086128).
+The new two-section mode accepts one byte-aligned .text and .rdata each,
+one entry and a single defined data target, with canonical contiguous raw
+layout and sorted non-overlapping REL32 records pointing from code to data.
+Signed addends are bounded to the original data section. No writable sections,
+data-origin relocations, external symbols, general COFF, ABI locks or SDK
+driver self-rebuild are claimed. CWP1 packs read-only data with RX code; there
+is no separate NX segment. The prior one-section modes remain supported.
+
+Run Linux x86-64 verification from the repository root:
+ python3 verification/fixtures/win64-coff-provider/verify-ro.py
+
+The script uses a Linux-hosted Microsoft x64 ABI test harness, not the
+Windows OS. The parser PE was reproduced byte-for-byte using the pinned
+Cao source compiler under an empty PATH. Parser SHA-256:
+3e12084c55ca6ac45f72992a98571b701db523f5b015826ec6830f9a534e62c3.
+The unmodified linker PE generated a program of SHA-256:
+0a348a51d568225d8c374606a0f47d16ff4504bff2ec5294fccee07437e31def.
+The generated test app called provider with 19 and 23; the provider read
++7 from .rdata and returned 49. The two previous provider programs still
+returned 42. The harness builder is a development-only tool.

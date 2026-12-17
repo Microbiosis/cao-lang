@@ -1,0 +1,9 @@
+Linux x86-64: the two-object linker accepts ELF PROGBITS alignments
+1, 2, 4, 8 and 16 for the existing single code and optional RO section
+of each provider object. It computes power-of-two padding and enforces
+the same 255-byte combined bound including padding. It does not widen
+the relocation types, object count, or provider ABI. RO remains RX.
+The previous byte-aligned objects produce exactly the old executable.
+The official native command and caolib both use this same prelinker.
+The fixture executes traps if either code or its relocated constant
+appears at a wrongly aligned final image address.

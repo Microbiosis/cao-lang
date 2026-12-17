@@ -1,0 +1,2 @@
+arm64 negative signed displacement and explicit +4 RELA addend verified; exit 23 88545f23c8440e85e94049d888fa4874e0d92b9a01e849ecf141316837ad94f5
+arm64 composer 8cf82bef488c3700a39cc8cd0bc0c932e2e0e032d497afd1f230e2402c76c861 fixture 65b8ad69df9ebd1af534ed7ddc652a61ff05c78e0e15c62ef92ca9e591ba34b1 executable 2fe84071feb871d0d446c0799ccda5254962227bc9af1c749bfc82028a7c1189 receipt A8, exit 23, 7 malformed rejected without output

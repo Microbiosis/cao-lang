@@ -1,0 +1,193 @@
+/* SPDX-License-Identifier: MIT
+ * CWP1 to a freestanding single-provider Windows PE. Windows PE production path;
+ * Linux syscall adapter is an independent test entry for the shared parser.
+ */
+.intel_syntax noprefix
+.text
+.global _start
+.equ LIMIT, 1048576
+_start:
+#ifdef WIN64
+    and rsp,-16
+    sub rsp,80
+    mov ecx,-10
+    call qword ptr [0x401080]
+    mov r14,rax
+    mov ecx,-11
+    call qword ptr [0x401080]
+    mov r15,rax
+    xor ecx,ecx
+    mov edx,LIMIT+8192
+    mov r8d,0x3000
+    mov r9d,4
+    call qword ptr [0x401098]
+    test rax,rax
+    jz fail
+#else
+    xor edi,edi
+    mov esi,LIMIT+8192
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    mov eax,9
+    syscall
+    cmp rax,-4095
+    jae fail
+    sub rsp,16
+#endif
+    mov r12,rax
+    xor ebx,ebx
+.read:
+#ifdef WIN64
+    mov rcx,r14
+    lea rdx,[r12+rbx]
+    mov r8d,LIMIT+1
+    sub r8d,ebx
+    lea r9,[rsp+48]
+    mov qword ptr [rsp+32],0
+    call qword ptr [0x401088]
+    test eax,eax
+    jz fail
+    mov eax,[rsp+48]
+#else
+    xor edi,edi
+    lea rsi,[r12+rbx]
+    mov edx,LIMIT+1
+    sub edx,ebx
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .read
+    test rax,rax
+    js fail
+#endif
+    test eax,eax
+    jz parse
+    add ebx,eax
+    cmp ebx,LIMIT
+    jbe .read
+    jmp fail
+parse:
+    /* Reject all malformed frames before publishing any bytes. */
+    cmp ebx,13
+    jb fail
+    cmp dword ptr [r12],0x31505743
+    jne fail
+    mov ebp,[r12+8]
+    lea eax,[rbx-12]
+    cmp eax,ebp
+    jne fail
+    mov r11d,[r12+4]
+    cmp r11d,ebp
+    jae fail
+
+    /* Writable output metadata and caller prefix. The incoming file and
+     * copied executable template never overlap, including maximum input.
+     */
+    lea rdi,[r12+LIMIT+4096]
+    lea rsi,[rip+pe_header]
+    mov ecx,0x600
+    cld
+    rep movsb
+    lea rsi,[rip+app_stub]
+    mov ecx,app_provider-app_stub
+    rep movsb
+    lea r13,[r12+LIMIT+4096]
+    mov [r13+0x600+app_entry-app_stub],r11d
+    lea eax,[rbp+app_provider-app_stub]
+    mov [r13+0x1b8],eax   /* .text virtual size */
+    lea edx,[rax+511]
+    and edx,-512
+    mov [r13+0x9c],edx    /* SizeOfCode */
+    mov [r13+0x1c0],edx   /* .text raw size */
+    sub edx,eax
+    mov [r13+0x700],edx   /* padding count, outside emitted prefix */
+    add eax,4095
+    and eax,-4096
+    add eax,0x2000
+    mov [r13+0xd0],eax    /* SizeOfImage */
+    mov edx,0x600+app_provider-app_stub
+    call write_all
+    lea r13,[r12+12]
+    mov edx,ebp
+    call write_all
+    mov edx,[r12+LIMIT+4096+0x700]
+    test edx,edx
+    jz .done
+    lea r13,[r12+LIMIT+4096+0x800]
+    call write_all
+.done:
+    xor ecx,ecx
+    jmp terminate
+write_all:
+    mov ebx,edx
+.next:
+#ifdef WIN64
+    /* Return address leaves rsp at 8 mod 16. Reserve 40 plus locals. */
+    sub rsp,56
+    mov rcx,r15
+    mov rdx,r13
+    mov r8d,ebx
+    lea r9,[rsp+40]
+    mov qword ptr [rsp+32],0
+    call qword ptr [0x401090]
+    test eax,eax
+    jz fail
+    mov eax,[rsp+40]
+    add rsp,56
+#else
+    mov edi,1
+    mov rsi,r13
+    mov edx,ebx
+    mov eax,1
+    syscall
+    cmp rax,-4
+    je .next
+    test rax,rax
+    jle fail
+#endif
+    test eax,eax
+    jz fail
+    cmp eax,ebx
+    ja fail
+    add r13,rax
+    sub ebx,eax
+    jnz .next
+    ret
+fail:
+    mov ecx,1
+terminate:
+#ifdef WIN64
+    and rsp,-16
+    sub rsp,32
+    call qword ptr [0x4010a8]
+    ud2
+#else
+    mov edi,ecx
+    mov eax,60
+    syscall
+#endif
+
+.balign 16
+pe_header:
+    .incbin "examples/vm/bin/win64/cao-assemble.exe",0,0x600
+/* Copied at RVA 0x2000. Small, fixed call-site fixture (not Cao app code).
+ * Calls incoming Win64 function with ecx=19 edx=23 and returns the
+ * provider's eax as Windows process status. Argument space is ABI-correct.
+ */
+app_stub:
+    and rsp,-16
+    sub rsp,32
+    mov ecx,19
+    mov edx,23
+    lea rax,[rip+app_provider]
+    mov r8d,[rip+app_entry]
+    add rax,r8
+    call rax
+    mov ecx,eax
+    call qword ptr [0x4010a8]
+    ud2
+.balign 4
+app_entry: .long 0
+app_provider:
