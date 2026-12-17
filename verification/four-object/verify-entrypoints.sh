@@ -16,7 +16,11 @@ run "$n/cao-abi-envelope" "$t" "$w/abi" "$w/id" >"$w/carrier"
 run "$n/cao-sha256" "$t" "$w/abi" --emit-lock "$w/id" >"$w/abi.lock"
 lock() { run "$n/cao-sha256" "$t" "$1" --emit-object-lock "$w/id" "$w/digest" >"$1.lock"; }
 for f in spark helper constants return; do
-  as --64 verification/four-object/"$f.S" -o "$w/$f.o"
+  src_for_obj="verification/four-object/$f.S"
+  if [[ ${CAO_TEST_PC64:-0} == 1 && $f == helper ]]; then
+    src_for_obj="verification/four-object/helper-pc64.S"
+  fi
+  as --64 "$src_for_obj" -o "$w/$f.o"
   lock "$w/$f.o"
 done
 inputs=("$w/bind" "$w/abi" "$w/abi.lock" "$w/spark.o" "$w/spark.o.lock" "$w/helper.o" "$w/helper.o.lock" "$w/constants.o" "$w/constants.o.lock")
@@ -48,3 +52,27 @@ cp "$w/direct" "$w/existing"
 if manager "$w/existing"; then exit 1; fi
 cmp "$w/existing" "$w/direct"
 sha256sum "$w/direct"
+
+if [[ ${CAO_TEST_PC64:-0} == 1 ]]; then
+  # Build rejection fixtures from valid, independently re-locked ELF objects.
+  pc64="verification/four-object/helper-pc64.S"
+  sed 's/cao_ro_bias - \. + 1/cao_ro_bias - . + 0x7fffffffffffffff/' "$pc64" >"$w/plus.S"
+  sed 's/cao_bias_core - \. - 1/cao_bias_core - . - 0x8000000000000000/' "$pc64" >"$w/minus.S"
+  cp "$pc64" "$w/overlap.S"
+  printf '
+.reloc .Lro+4, R_X86_64_PC32, cao_ro_bias
+' >>"$w/overlap.S"
+  cp "$pc64" "$w/past.S"
+  printf '
+.reloc .-4, R_X86_64_PC64, cao_ro_bias
+' >>"$w/past.S"
+  for bad in plus minus overlap past; do
+    as --64 "$w/$bad.S" -o "$w/$bad.o"
+    lock "$w/$bad.o"
+    cp "$w/$bad.o" "$w/helper.o"
+    cp "$w/$bad.o.lock" "$w/helper.o.lock"
+    reject formal "$w/refuse-$bad"
+    reject manager "$w/refuse-mgr-$bad"
+  done
+  echo "PC64: direct and managed forward and backward references ran; signed ±overflow, overlap and short extent rejected"
+fi

@@ -417,6 +417,8 @@ patch:
     cmp ebx,2
     je .kind
     cmp ebx,4
+    je .kind
+    cmp ebx,24
     jne fail
 .kind:
     mov rbx,[r14]
@@ -424,7 +426,12 @@ patch:
     ja fail
     mov rax,[r13+16]
     sub rax,rbx
-    cmp rax,4
+    mov edx,4
+    cmp dword ptr [r14+8],24
+    jne .check_patch_extent
+    mov edx,8
+.check_patch_extent:
+    cmp rax,rdx
     jb fail
     add rbx,[r13+80]
     mov eax,[r14+12]
@@ -488,26 +495,39 @@ patch:
     cmp rax,[r15+0x1810]
     jae fail
 .addend:
+    // S and P are bounded image offsets, so their subtraction cannot overflow.
+    sub rax,rbx
+    cmp dword ptr [r14+8],24
+    je .pc64
     movsxd rdx,dword ptr [r14+16]
     cmp rdx,[r14+16]
     jne fail
     add rax,rdx
-    sub rax,rbx
     movsxd rdx,eax
     cmp rax,rdx
     jne fail
-    bts qword ptr [r15+0x36000],rbx
-    jc fail
-    lea rcx,[rbx+1]
+    mov edx,4
+    jmp .claim_patch
+.pc64:
+    add rax,[r14+16]
+    jo fail
+    mov edx,8
+.claim_patch:
+    mov rcx,rbx
+    lea rsi,[rbx+rdx]
+.claim_byte:
     bts qword ptr [r15+0x36000],rcx
     jc fail
     inc rcx
-    bts qword ptr [r15+0x36000],rcx
-    jc fail
-    inc rcx
-    bts qword ptr [r15+0x36000],rcx
-    jc fail
+    cmp rcx,rsi
+    jb .claim_byte
+    cmp edx,8
+    je .store_wide
     mov [r15+rbx+CODE],eax
+    jmp .advance_reloc
+.store_wide:
+    mov [r15+rbx+CODE],rax
+.advance_reloc:
     add r14,24
     dec rbp
     jmp .rec

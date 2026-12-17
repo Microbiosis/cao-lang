@@ -1,0 +1,20 @@
+Linux x86-64 bounded locked multi-object prelinker: R_X86_64_PC64.
+The new 8-byte signed result is S - P + A; the addition must fit signed
+64 bits. PC32 and PLT32 still use exactly four bytes. The whole write
+must fit the initiating code section and not overlap another patch.
+The same provider ABI and 255-byte combined payload cap still apply.
+
+CAO_TEST_PC64=1 bash verification/four-object/verify-entrypoints.sh
+exercises the public native scheduler and caolib under empty PATH
+with independently locked ELF inputs. The program reads a forward
+cross-object read-only address and checks a backward code address;
+the two PC64 addends are +1 and -1. Both entrypoints produce the same
+program (e7dd0576240bd13089c01f6729f52a20ab243c1ca5def5c3d93d5f1339331401),
+with output 0c 06 ff ff. Independently locked positive and negative
+overflow, mixed-width overlap, and out-of-section writes are rejected.
+The original PC32/PLT32 four-object fixture produces unchanged bytes.
+
+The existing x86-64 Cao bootstrap compiled the updated Cao emitter;
+under empty PATH its output matched the distributed prelinker:
+ea16280e46a8fa4073faa7042b082dd34c82e27632be36afcf1345f63c4f762f.
+Assembly is a development reference and fixture generator only.

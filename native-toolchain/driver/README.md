@@ -53,7 +53,7 @@ export PATH=/nonexistent
 
 `cao-bound-schedule --native-bound-two ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A A_LOCK B B_LOCK ENTRY`
 
-本候选版允许每个对象带至多一个只读数据节，代码和只读数据支持 1、2、4、8、16 字节对齐。代码中的 PC32 可跨对象读取该节；PLT32 只可指向代码。数据暂置于现有 RX 段，不提供独立 NX 映射，不接受可写节、从数据节发起的重定位或任意 ELF。两个对象仍须属于同一 ABI，合计上限 255 字节。
+本候选版允许每个对象带至多一个只读数据节，代码和只读数据支持 1、2、4、8、16 字节对齐。代码中的 PC32 和 PC64 可跨对象引用该节；PLT32 只可指向代码。数据暂置于现有 RX 段，不提供独立 NX 映射，不接受可写节、从数据节发起的重定位或任意 ELF。两个对象仍须属于同一 ABI，合计上限 255 字节。
 新增 Linux x86-64 双对象构建。它在空 PATH 下包含原生验锁、跨对象链接、对象封装和最终 CBP8 构建。
 适用限制及例子见[第三方提供者](../../stdlib/link/STATIC-PROVIDER.md)；原 `--native-bound` 不变。
 
@@ -63,7 +63,7 @@ export PATH=/nonexistent
 cao-bound-schedule --native-bound-three ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A A_LOCK B B_LOCK C C_LOCK ENTRY
 ```
 
-三个对象须属于同一提供者 ABI，各自以独立的锁验证原始文件。预链接器一次布局并全局解析三个对象，支持跨对象 PC32、指向代码的 PLT32、1/2/4/8/16 字节节对齐和只读常量。缺失或重复的符号、错锁、不可接受的重定位会被拒绝。每个对象仍限一个 RX 节及至多一个 RO 节，代码、只读数据和填充合计最多 255 字节；RO 暂不单独映射 NX。没有通用 ELF、动态链接或多 ABI 支持。
+三个对象须属于同一提供者 ABI，各自以独立的锁验证原始文件。预链接器一次布局并全局解析三个对象，支持跨对象 PC32、PC64、指向代码的 PLT32、1/2/4/8/16 字节节对齐和只读常量。缺失或重复的符号、错锁、不可接受的重定位会被拒绝。每个对象仍限一个 RX 节及至多一个 RO 节，代码、只读数据和填充合计最多 255 字节；RO 暂不单独映射 NX。没有通用 ELF、动态链接或多 ABI 支持。
 
 ## 四个锁定对象直接构建
 
@@ -72,6 +72,11 @@ cao-bound-schedule --native-bound-four ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A
 ```
 
 四个对象须属于同一个提供者 ABI，每个对象有独立原始文件锁。
-原生预链接器统一布局及查找符号（不是逐对合并），支持跨对象 PC32/PLT32。
+原生预链接器统一布局及查找符号（不是逐对合并），支持跨对象 PC32/PC64 和只指向代码的 PLT32。
 每个对象仍限一个 RX 节及至多一个 RO 节，代码、只读数据和对齐填充合计
 不超过 255 字节。适用范围仍不包括多 ABI、动态链接或任意 ELF。
+
+PC64 只接受从代码节发起的 8 字节有符号相对重定位（S + A − P），
+目的地可以是代码或只读数据。拒绝超出有符号 64 位范围、越过代码节末尾，
+或与其他重定位写入重叠的记录。它不会扩大 255 字节的镜像上限。
+验收：CAO_TEST_PC64=1 bash verification/four-object/verify-entrypoints.sh。

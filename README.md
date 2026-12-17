@@ -23,4 +23,4 @@
 
 在 Windows x64 原生环境下，草语言编译器从源码连续重建三轮，G0 至 G3 的 EXE 逐字节一致，最后一代编出的示例实跑输出 `20`。CVM2 直接运行及完整嵌套均输出 `321`。详见 [Windows 实机验收记录](verification/windows-x64-native-acceptance.txt)。这验证的是编译器与虚拟机，不包括完整带库 SDK；后者仍只在 Linux x86-64 闭环。
 
-Linux x86-64 独立验锁的三对象构建见[原生驱动](native-toolchain/driver/README.md#三个锁定对象直接构建)；当前仍是同一提供者 ABI 的受限原生链接。
+Linux x86-64 支持最多四个分别验锁的 ELF 对象，见[原生驱动](native-toolchain/driver/README.md)；仍限同一提供者 ABI，代码和只读数据总计不超过 255 字节（含对齐填充）。
