@@ -77,6 +77,11 @@ parse:
     mov dword ptr [rsp+68],0x1713   /* legacy bytes 19, 23 */
     cmp ebx,12
     jb fail
+#ifdef CWB3_REQUIRED
+    cmp dword ptr [r12],0x33425743 /* CWB3 */
+    jne fail
+    jmp .checked_frame
+#else
     cmp dword ptr [r12],0x32425743 /* CWB2 */
     jne parse_coff
     mov eax,[r12+4]
@@ -94,6 +99,21 @@ parse:
     lea rdx,[r12+rcx]
     mov r12,rdx                  /* original COFF; do not copy or rewrite header */
     jmp parse_cao_pair
+#endif
+#ifdef CWB3_REQUIRED
+.checked_frame:
+    mov rdi,r12
+    mov esi,ebx
+    call check_cwb3
+    test eax,eax
+    jz fail
+    sub ebx,eax
+    lea rsi,[r12+24]
+    mov edx,[r12+4]
+    add rdx,rsi
+    add r12,rax
+    jmp parse_cao_pair
+#endif
 #endif
 parse_coff:
     cmp ebx,100
