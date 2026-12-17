@@ -17,7 +17,11 @@ _start:
     call qword ptr [0x401080]
     mov r15,rax
     xor ecx,ecx
+    #ifdef DIRECT_COFF_PE
+    mov edx,LIMIT+16384
+#else
     mov edx,LIMIT+1
+#endif
     mov r8d,0x3000
     mov r9d,4
     call qword ptr [0x401098]
@@ -69,6 +73,29 @@ _start:
     jbe .read
     jmp fail
 parse:
+#ifdef DIRECT_COFF_PE
+    mov dword ptr [rsp+68],0x1713   /* legacy bytes 19, 23 */
+    cmp ebx,12
+    jb fail
+    cmp dword ptr [r12],0x32425743 /* CWB2 */
+    jne parse_coff
+    mov eax,[r12+4]
+    test eax,eax
+    jz fail
+    cmp eax,4096
+    ja fail
+    cmp dword ptr [r12+8],1       /* bounded scalar-pair profile */
+    jne fail
+    lea ecx,[rax+12]
+    cmp ecx,ebx
+    jae fail
+    sub ebx,ecx
+    lea rsi,[r12+12]
+    lea rdx,[r12+rcx]
+    mov r12,rdx                  /* original COFF; do not copy or rewrite header */
+    jmp parse_cao_pair
+#endif
+parse_coff:
     cmp ebx,100
     jb .legacy
     cmp dword ptr [r12],0x00028664
@@ -316,6 +343,10 @@ parse:
     jnz .cross_reloc
     add ebp,esi
 .parsed:
+#ifdef DIRECT_COFF_PE
+    mov r11d,edi
+    jmp make_pe
+#else
     mov eax,edi
 #ifdef WIN64
     lea r13,[rsp+56]
@@ -332,6 +363,112 @@ parse:
     call write_all
     xor ecx,ecx
     jmp terminate
+#endif
+#ifdef DIRECT_COFF_PE
+/* Compile the static scalar-pair call subset of Cao. All four cells start
+ * zero; wrap at 8 bits. At p=0, p/p+1 are the status pair, and p+2 and
+ * p+3 are the source-computed arguments. This terminal call emits one
+ * native Win64 call, returning the low status byte from the provider.
+ */
+parse_cao_pair:
+    mov dword ptr [rsp+72],0
+    xor r10d,r10d               /* current cell index */
+    xor r11d,r11d               /* finished call marker */
+.cao_again:
+    cmp rsi,rdx
+    je .cao_done
+    mov al,[rsi]
+    cmp al,32
+    je .cao_space
+    cmp al,9
+    je .cao_space
+    cmp al,10
+    je .cao_space
+    cmp al,13
+    je .cao_space
+    test r11d,r11d
+    jnz fail
+    mov r13,rsi
+    lea r9,[rip+cao_tokens]
+.cao_match:
+    movzx ecx,byte ptr [r9]
+    test ecx,ecx
+    jz fail
+    lea rax,[r13+rcx]
+    cmp rax,rdx
+    ja .cao_next_tok
+    mov rsi,r13
+    lea rdi,[r9+2]
+    repe cmpsb
+    je .cao_op
+.cao_next_tok:
+    movzx eax,byte ptr [r9]
+    lea r9,[r9+rax+2]
+    jmp .cao_match
+.cao_space:
+    inc rsi
+    jmp .cao_again
+.cao_op:
+    mov al,[r9+1]
+    cmp al,0x80
+    je .cao_right
+    cmp al,0x81
+    je .cao_left
+    cmp al,0x82
+    je .cao_clear
+    cmp al,0x83
+    je .cao_call
+    add byte ptr [rsp+r10+72],al
+    jmp .cao_again
+.cao_right:
+    inc r10d
+    cmp r10d,3
+    ja fail
+    jmp .cao_again
+.cao_left:
+    test r10d,r10d
+    jz fail
+    dec r10d
+    jmp .cao_again
+.cao_clear:
+    mov byte ptr [rsp+r10+72],0
+    jmp .cao_again
+.cao_call:
+    test r10d,r10d
+    jnz fail
+    cmp word ptr [rsp+72],0
+    jne fail
+    inc r11d
+    jmp .cao_again
+.cao_done:
+    test r11d,r11d
+    jz fail
+    mov ax,[rsp+74]
+    mov [rsp+68],ax
+    jmp parse_coff
+cao_tokens:
+    .byte 5,1
+    .ascii "草·"
+    .byte 6,255
+    .ascii "草艹"
+    .byte 5,10
+    .ascii "曹·"
+    .byte 5,246
+    .ascii "操·"
+    .byte 6,16
+    .ascii "曹草"
+    .byte 6,240
+    .ascii "操草"
+    .byte 6,0x80
+    .ascii "艹草"
+    .byte 6,0x81
+    .ascii "艹艹"
+    .byte 4,0x82
+    .ascii "··"
+    .byte 6,0x83
+    .ascii "曹操"
+    .byte 0
+#endif
 write_all:
     mov ebx,edx
 .next:

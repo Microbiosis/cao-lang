@@ -1,0 +1,20 @@
+Windows x64: direct native COFF-to-provider-call PE slice.
+Input is a trusted AMD64 COFF provider on stdin; output is the PE on
+stdout. No CWP1 temporary file, shell wrapper, helper executable, or
+external assembler/linker is called by the program. For example on cmd.exe:
+  native-toolchain\experimental\win64\cao-coff-build.exe < verification\fixtures\win64-coff-provider\provider-multi-ro.obj > bounded-app.exe
+The positive fixture's generated program returns 55. The prior four
+fixtures and their expected statuses 42, 42, 49 and 55 were verified
+through the Linux-hosted Win64 ABI harness. The direct and staged paths
+produced identical PEs for all four. The direct path rejected all 218
+truncations of the newest object, ELF input and trailing bytes.
+Reproduce the harness on Linux: python3 verification/fixtures/win64-coff-provider/verify-direct.py
+The output PE still uses the bounded, fixed provider-call application
+stub. This is not a general Windows build command, arbitrary Cao
+application binding, native lock validation, or a complete self-hosted SDK.
+
+Native Windows x64 10.0.26300.0 (17 Dec 2026), empty PATH:
+the predecessor direct COFF-to-PE tool was built from saved Cao source.
+Its four output programs executed natively with statuses 42, 42, 49, 55.
+Wrong target, truncation, and trailing bytes each failed without output.
+Current source-driven build retains and re-tests all four raw COFF paths.

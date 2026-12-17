@@ -2,6 +2,7 @@
  * CWP1 to a freestanding single-provider Windows PE. Windows PE production path;
  * Linux syscall adapter is an independent test entry for the shared parser.
  */
+#ifndef DIRECT_COFF_PE
 .intel_syntax noprefix
 .text
 .global _start
@@ -81,7 +82,8 @@ parse:
     mov r11d,[r12+4]
     cmp r11d,ebp
     jae fail
-
+#endif
+make_pe:
     /* Writable output metadata and caller prefix. The incoming file and
      * copied executable template never overlap, including maximum input.
      */
@@ -95,6 +97,12 @@ parse:
     rep movsb
     lea r13,[r12+LIMIT+4096]
     mov [r13+0x600+app_entry-app_stub],r11d
+#ifdef DIRECT_COFF_PE
+    movzx eax,byte ptr [rsp+68]
+    mov [r13+0x600+app_arg0-app_stub],eax
+    movzx eax,byte ptr [rsp+69]
+    mov [r13+0x600+app_arg1-app_stub],eax
+#endif
     lea eax,[rbp+app_provider-app_stub]
     mov [r13+0x1b8],eax   /* .text virtual size */
     lea edx,[rax+511]
@@ -109,7 +117,11 @@ parse:
     mov [r13+0xd0],eax    /* SizeOfImage */
     mov edx,0x600+app_provider-app_stub
     call write_all
+#ifdef DIRECT_COFF_PE
+    mov r13,r14
+#else
     lea r13,[r12+12]
+#endif
     mov edx,ebp
     call write_all
     mov edx,[r12+LIMIT+4096+0x700]
@@ -120,6 +132,7 @@ parse:
 .done:
     xor ecx,ecx
     jmp terminate
+#ifndef DIRECT_COFF_PE
 write_all:
     mov ebx,edx
 .next:
@@ -169,6 +182,7 @@ terminate:
     syscall
 #endif
 
+#endif
 .balign 16
 pe_header:
     .incbin "examples/vm/bin/win64/cao-assemble.exe",0,0x600
@@ -179,8 +193,10 @@ pe_header:
 app_stub:
     and rsp,-16
     sub rsp,32
-    mov ecx,19
-    mov edx,23
+    .byte 0xb9                 /* mov ecx, imm32 */
+app_arg0: .long 19
+    .byte 0xba                 /* mov edx, imm32 */
+app_arg1: .long 23
     lea rax,[rip+app_provider]
     mov r8d,[rip+app_entry]
     add rax,r8

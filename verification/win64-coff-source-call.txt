@@ -1,0 +1,34 @@
+CWB2: Windows AMD64 source-driven scalar-pair calling fixture.
+The direct COFF-to-PE candidate accepts its previous raw COFF mode (fixed
+fixture) and the new CWB2 mode. Feed four magic bytes "CWB2", uint32
+little-endian Cao-source length (1..4096), uint32 little-endian profile
+number 1, exactly that many UTF-8 source bytes, then the entire COFF.
+The native tool consumes this in one pass over stdin. Verification
+fixtures create frames externally; no wrapper, child compiler, assembler
+or linker is called by the native tool.
+This intentionally restricted profile supports current-cell add/subtract,
+clear, cell moves, and one terminal Cao call instruction, within a
+four-cell paper tape. It honours the conventional status slots at p/p+1
+(zero required) and takes two byte arguments from p+2/p+3. At the terminal
+call p must be zero. The compile-time constant prefix becomes immediate
+Win64 register arguments. The native COFF provider executes at run time
+and its result is the generated application's process exit status.
+No general language execution, dynamic inputs, callable loops, full
+CAO-SOURCE-BIND validation, object/ABI locks, standard-library runtime,
+package manager, or full SDK self-host is claimed on this path.
+source-small.cao computes 8,11: fixture returns 32 (SHA-256
+7ae3399c51f532db23cbde940ca0f007a741be94c9bc0b22e2f7f9e11d463a6d).
+source-wide.cao computes 32,6: same object returns 51 (SHA-256
+7f6bee6b8a827008e5651b5e3493d0f400681279424d1b875cc303c2d49213cb).
+Both tools and outputs match the executable built from the saved Cao
+source. The development Win64 ABI harness rejects 12 bad cases without
+output. Run from the repo root: python3 verification/fixtures/win64-coff-provider/verify-source.py
+
+Native Windows acceptance, 17 Dec 2026: Windows x64 10.0.26300.0,
+empty PATH, installed runtime not used for reconstruction. The pinned
+bootstrap/win64/cao.exe compiled the saved Cao emitter; running that
+emitter produced exactly this tool SHA-256:
+f0075681fee301cb2923dc6f7de4b284ab10fe8a08f1ca259c4e6070e8e2ce95.
+The native tool built and ran both above .cao examples with identical
+hashes and observed exits 32 and 51. Invalid profile, split instruction,
+and truncated COFF failed without output. Isolated scratch was removed.
