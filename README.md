@@ -18,3 +18,7 @@
 发布包自带完整性工具。进入包根目录运行 `./linux-x64/cao verify-dist SHA256SUMS`，无需安装 `sha256sum` 或运行脚本；Windows 用 `.\win64\cao.exe`。还可用 `cao sha256 FILE` 对单个文件生成 SHA-256。
 
 发行目录的 `cao` 是独立校验工具，不是原生 SDK 的构建依赖。跨目标机器码后端不等于在各宿主完成自举；ARM64、RISC-V64、Windows 的完整带库 SDK 不在本轮自举范围内。库管理器另有自己的构建依赖。
+
+## Windows x64 实机验收
+
+在 Windows x64 原生环境下，草语言编译器从源码连续重建三轮，G0 至 G3 的 EXE 逐字节一致，最后一代编出的示例实跑输出 `20`。CVM2 直接运行及完整嵌套均输出 `321`。详见 [Windows 实机验收记录](verification/windows-x64-native-acceptance.txt)。这验证的是编译器与虚拟机，不包括完整带库 SDK；后者仍只在 Linux x86-64 闭环。

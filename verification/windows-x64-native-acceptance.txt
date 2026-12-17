@@ -1,0 +1,24 @@
+Cao Windows x64 native acceptance
+Date: 2026-12-17 (UTC+08:00)
+Tested revision: 2cfc1324df4bc1f00a4285b2b6aab4db4de8ab8d
+Host: native Windows x64, build 10.0.26300; no WSL or emulator.
+The processes under test ran with an empty PATH.
+
+Distribution: the native Windows verifier accepted all 496 entries in
+SHA256SUMS from the tested revision. The Windows compiler compiled
+examples/sixteen.cao to a new PE, which executed and printed 20.
+
+Compiler bootstrap: the shipped bootstrap/win64/cao.exe compiled
+source/compiler.cao for win64 to G1. G1 recompiled the same source to G2,
+then G2 recompiled it to G3. The four EXEs shared this SHA-256:
+95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07
+G3 compiled examples/sixteen.cao; the new executable printed 20.
+
+CVM2: the Windows-native assembler turned examples/vm/countdown.cao
+into bytecode, and the Windows-native VM printed 321. Running
+examples/vm/testdata/nested-countdown.cvm on the Windows VM also printed
+321. Both are observed executable outputs.
+
+Scope: Windows compiler and CVM2 only. This does not validate or port the
+full SDK with standard-library and third-party bindings. That SDK's
+source-rebuild and fresh-lock acceptance are Linux x86-64 only.
