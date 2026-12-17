@@ -1,0 +1,24 @@
+Linux x86-64 bounded, locked ELF prelinker: static address relaxation.
+The fixture uses a real GCC -fPIC object referencing a read-only global
+defined by a second object. It generates R_X86_64_REX_GOTPCRELX, then
+calls a third object which crosses a fourth object to the original
+provider. The symbol has an address fixed in the single static image.
+
+The linker recognizes a REX.W RIP-relative 64-bit MOV with zero encoded
+displacement and explicit addend -4, replaces MOV with LEA and applies
+the four-byte PC displacement. It claims prefix, opcode, ModRM and
+displacement bytes so no relocation can overwrite part of that change.
+No GOT is emitted. Other GOT forms and dynamic linking remain outside
+the supported profile.
+
+CAO_TEST_STATIC_PIC=1 bash verification/four-object/verify-entrypoints.sh
+checks both the real scheduler and caolib under empty PATH. Both emit
+the same ELF (4cdc4f7dc06e87b90c060d30c229ed1c5e59c4b3e24d4876f81755b2b7900571)
+which outputs 0c 06 ff ff. It rejects independently locked wrong opcode,
+prefix, addressing mode, addend, nonzero placeholder, section
+underflow and overlapping relocation. The test's C compiler, assembler,
+readelf and Python are fixture tools, not linker runtime dependencies.
+
+Pinned x86-64 Cao rebuilt the prelinker from source byte-for-byte:
+7701217cbccf121af8ba474af57cfbdc60f02cbb0cafafc5f6fe7a7ceedee771.
+Still limited to four same-ABI objects and 255 bytes combined.

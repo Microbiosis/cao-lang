@@ -20,7 +20,20 @@ for f in spark helper constants return; do
   if [[ ${CAO_TEST_PC64:-0} == 1 && $f == helper ]]; then
     src_for_obj="verification/four-object/helper-pc64.S"
   fi
-  as --64 "$src_for_obj" -o "$w/$f.o"
+  if [[ ${CAO_TEST_STATIC_PIC:-0} == 1 && $f == helper ]]; then
+    cc -c -O2 -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables \
+      -fno-unwind-tables -fcf-protection=none verification/four-object/helper-pic.c -o "$w/$f.o"
+    readelf -Wr "$w/$f.o" >"$w/pic-relocs"
+    grep -q R_X86_64_REX_GOTPCRELX "$w/pic-relocs"
+  elif [[ ${CAO_TEST_STATIC_PIC:-0} == 1 && $f == spark ]]; then
+    sed '/call cao_test_bias/i\    mov edi,eax' "$src_for_obj" >"$w/$f.S"
+    as --64 "$w/$f.S" -o "$w/$f.o"
+  elif [[ ${CAO_TEST_STATIC_PIC:-0} == 1 && $f == constants ]]; then
+    sed '/cao_post_bias:/a\    mov eax,edi' "$src_for_obj" >"$w/$f.S"
+    as --64 "$w/$f.S" -o "$w/$f.o"
+  else
+    as --64 "$src_for_obj" -o "$w/$f.o"
+  fi
   lock "$w/$f.o"
 done
 inputs=("$w/bind" "$w/abi" "$w/abi.lock" "$w/spark.o" "$w/spark.o.lock" "$w/helper.o" "$w/helper.o.lock" "$w/constants.o" "$w/constants.o.lock")
@@ -75,4 +88,16 @@ if [[ ${CAO_TEST_PC64:-0} == 1 ]]; then
     reject manager "$w/refuse-mgr-$bad"
   done
   echo "PC64: direct and managed forward and backward references ran; signed ±overflow, overlap and short extent rejected"
+fi
+
+if [[ ${CAO_TEST_STATIC_PIC:-0} == 1 ]]; then
+  python3 verification/four-object/pic-negatives.py "$w/helper.o" "$w"
+  for bad in pic-addend pic-opcode pic-rex pic-modrm pic-displacement pic-before-section pic-overlap; do
+    lock "$w/$bad.o"
+    cp "$w/$bad.o" "$w/helper.o"
+    cp "$w/$bad.o.lock" "$w/helper.o.lock"
+    reject formal "$w/refuse-$bad"
+    reject manager "$w/refuse-mgr-$bad"
+  done
+  echo "GCC PIC object: direct and managed output matched; seven re-locked malformed forms refused on both paths"
 fi

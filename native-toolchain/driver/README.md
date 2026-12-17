@@ -80,3 +80,9 @@ PC64 只接受从代码节发起的 8 字节有符号相对重定位（S + A −
 目的地可以是代码或只读数据。拒绝超出有符号 64 位范围、越过代码节末尾，
 或与其他重定位写入重叠的记录。它不会扩大 255 字节的镜像上限。
 验收：CAO_TEST_PC64=1 bash verification/four-object/verify-entrypoints.sh。
+
+静态 PIC（受限）：已绑定到同一镜像内的符号时，Linux x86-64 预链接器
+支持 GCC 产生的 `R_X86_64_REX_GOTPCRELX` 的 64 位 RIP 相对 MOV 取址形式。
+它把取址改为 LEA，不创建 GOT，也不提供动态链接。只接受带 −4 加数、
+零位移占位和规定指令字节的形式；整条 7 字节指令参加重叠检查。
+验收：`CAO_TEST_STATIC_PIC=1 bash verification/four-object/verify-entrypoints.sh`。

@@ -419,6 +419,8 @@ patch:
     cmp ebx,4
     je .kind
     cmp ebx,24
+    je .kind
+    cmp ebx,42
     jne fail
 .kind:
     mov rbx,[r14]
@@ -433,6 +435,27 @@ patch:
 .check_patch_extent:
     cmp rax,rdx
     jb fail
+    cmp dword ptr [r14+8],42
+    jne .addressed_patch
+    cmp rbx,3
+    jb fail
+    cmp qword ptr [r14+16],-4
+    jne fail
+    // Check the original instruction, not a copy modified by another relocation.
+    mov rax,[r13+8]
+    mov dl,[rax+rbx-3]
+    and dl,0xfb
+    cmp dl,0x48
+    jne fail
+    cmp byte ptr [rax+rbx-2],0x8b
+    jne fail
+    mov dl,[rax+rbx-1]
+    and dl,0xc7
+    cmp dl,5
+    jne fail
+    cmp dword ptr [rax+rbx],0
+    jne fail
+.addressed_patch:
     add rbx,[r13+80]
     mov eax,[r14+12]
     test eax,eax
@@ -515,6 +538,9 @@ patch:
 .claim_patch:
     mov rcx,rbx
     lea rsi,[rbx+rdx]
+    cmp dword ptr [r14+8],42
+    jne .claim_byte
+    sub rcx,3
 .claim_byte:
     bts qword ptr [r15+0x36000],rcx
     jc fail
@@ -524,6 +550,10 @@ patch:
     cmp edx,8
     je .store_wide
     mov [r15+rbx+CODE],eax
+    cmp dword ptr [r14+8],42
+    jne .advance_reloc
+    // This statically bound reference needs no GOT entry at runtime.
+    mov byte ptr [r15+rbx+CODE-2],0x8d
     jmp .advance_reloc
 .store_wide:
     mov [r15+rbx+CODE],rax
