@@ -397,10 +397,10 @@ fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void 
         try argv.appendSlice(c.a, &.{ exe, "linux-x64", source, output });
     } else {
         const exe = try std.fs.path.join(c.a, &.{ sdk, "native-toolchain/experimental/linux-x64/cao-bound-schedule" });
-        if (args.len == 16 or args.len == 18) {
+        if (args.len == 16 or args.len == 18 or args.len == 20) {
             // The native SDK reads and verifies each original object; the
             // resolver never reissues an object lock or rewrites provider input.
-            try argv.appendSlice(c.a, &.{ exe, if (args.len == 16) "--native-bound-two" else "--native-bound-three", sdk, output, source, args[7] });
+            try argv.appendSlice(c.a, &.{ exe, if (args.len == 16) "--native-bound-two" else if (args.len == 18) "--native-bound-three" else "--native-bound-four", sdk, output, source, args[7] });
             for (args[9..]) |arg| try argv.append(c.a, arg);
         } else {
             try argv.appendSlice(c.a, &.{ exe, "--native-bound" });
@@ -468,7 +468,8 @@ pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
         if (args.len != 7 and args.len != 8 and args.len != 12 and
             (args.len != 13 or !eq(args[8], "--provider-object")) and
             (args.len != 16 or !eq(args[8], "--provider-objects")) and
-            (args.len != 18 or !eq(args[8], "--provider-objects"))) return error.Usage;
+            (args.len != 18 or !eq(args[8], "--provider-objects")) and
+            (args.len != 20 or !eq(args[8], "--provider-objects"))) return error.Usage;
     } else if ((!tree and !create and !check and !compile and !copy) or args.len != @as(usize, if (tree) 4 else if (compile or copy) 6 else 5)) return error.Usage;
     const ws = try readWorkspace(c, args[3]);
     const candidates = try readRegistry(c, args[2], false);

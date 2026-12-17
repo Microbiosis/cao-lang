@@ -29,10 +29,10 @@ caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-object AB
 
 绑定首行需锁定**拼装后的整个源码**，第三方 ABI 与对象锁也须预先准备；命令不会为修改过的输入自动重签。绑定和第三方限制与[原生驱动](../../native-toolchain/driver/README.md)相同。普通程序与带库程序分别走原生编译器和原生带库驱动，两个子进程均以空 PATH 搜索环境运行。不支持此入口的平台不会回退。caolib 本身仍由 Zig 构建，不算作草语言 SDK 的自举产物。
 
-使用新版 Linux x86-64 SDK 时，也可让同一工作区一次构建带两个或三个第三方 ELF 对象的应用：
+使用新版 Linux x86-64 SDK 时，也可让同一工作区一次构建带两个、三个或四个第三方 ELF 对象的应用：
 
 ```text
-caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [C C_LOCK] ENTRY
+caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [C C_LOCK [D D_LOCK]] ENTRY
 ```
 
-依赖锁先由管理器校验，各份对象按数量交给 SDK 的 `--native-bound-two` 或 `--native-bound-three` 入口分别验锁并链接。各份对象属于同一个提供者 ABI，不是多个独立包；该命令不会自动重写锁。链接仍受 SDK 当前支持范围限制：每个对象支持一个 RX 代码节与至多一个只读数据节（各自对齐 1、2、4、8 或 16 字节），合计不超过 255 字节。PC32 可跨对象引用只读数据，PLT32 只允许指向代码。只读数据暂与代码同属 RX 段。管理器由 Zig 构建，执行此流程不需要 Zig，也不代表管理器已经自举。
+依赖锁先由管理器校验，各份对象按数量交给 SDK 的 `--native-bound-two` 、`--native-bound-three` 或 `--native-bound-four` 入口分别验锁并链接。各份对象属于同一个提供者 ABI，不是多个独立包；该命令不会自动重写锁。链接仍受 SDK 当前支持范围限制：每个对象支持一个 RX 代码节与至多一个只读数据节（各自对齐 1、2、4、8 或 16 字节），合计不超过 255 字节。PC32 可跨对象引用只读数据，PLT32 只允许指向代码。只读数据暂与代码同属 RX 段。管理器由 Zig 构建，执行此流程不需要 Zig，也不代表管理器已经自举。

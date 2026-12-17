@@ -64,3 +64,14 @@ cao-bound-schedule --native-bound-three ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK 
 ```
 
 三个对象须属于同一提供者 ABI，各自以独立的锁验证原始文件。预链接器一次布局并全局解析三个对象，支持跨对象 PC32、指向代码的 PLT32、1/2/4/8/16 字节节对齐和只读常量。缺失或重复的符号、错锁、不可接受的重定位会被拒绝。每个对象仍限一个 RX 节及至多一个 RO 节，代码、只读数据和填充合计最多 255 字节；RO 暂不单独映射 NX。没有通用 ELF、动态链接或多 ABI 支持。
+
+## 四个锁定对象直接构建
+
+```text
+cao-bound-schedule --native-bound-four ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A A_LOCK B B_LOCK C C_LOCK D D_LOCK ENTRY
+```
+
+四个对象须属于同一个提供者 ABI，每个对象有独立原始文件锁。
+原生预链接器统一布局及查找符号（不是逐对合并），支持跨对象 PC32/PLT32。
+每个对象仍限一个 RX 节及至多一个 RO 节，代码、只读数据和对齐填充合计
+不超过 255 字节。适用范围仍不包括多 ABI、动态链接或任意 ELF。

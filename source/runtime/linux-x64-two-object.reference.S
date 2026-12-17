@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Bounded two- or three-object ELF64 static prelinker, no libc.
+// Bounded two-, three-, or four-object ELF64 static prelinker, no libc.
 .intel_syntax noprefix
 .text
 .global _start
@@ -527,12 +527,18 @@ locked_init:
     mov ecx,9
     cmp qword ptr [r12],12
     je .args_ok
-    cmp qword ptr [r12],14
-    jne fail
     add rax,128
     mov rdx,[r12+112]
     lea rdi,[rip+lock_three_arg]
     mov ecx,15
+    cmp qword ptr [r12],14
+    je .args_ok
+    cmp qword ptr [r12],16
+    jne fail
+    add rax,128
+    mov rdx,[r12+128]
+    lea rdi,[rip+lock_four_arg]
+    mov ecx,14
 .args_ok:
     mov [r15+0x270],rax
     mov [r15+0x570],rdx
@@ -650,13 +656,21 @@ locked_init:
     call load_obj
     mov rdi,[r12+88]
     call verify_object_lock
-    cmp qword ptr [r12],14
-    jne .done
+    cmp qword ptr [r12],12
+    je .done
     mov rdi,[r12+96]
     lea r14,[r15+OBJ+2*CAP]
     lea r13,[r15+256]
     call load_obj
     mov rdi,[r12+104]
+    call verify_object_lock
+    cmp qword ptr [r12],16
+    jne .done
+    mov rdi,[r12+112]
+    lea r14,[r15+OBJ+3*CAP]
+    lea r13,[r15+384]
+    call load_obj
+    mov rdi,[r12+120]
     call verify_object_lock
 .done:
     ret
@@ -874,6 +888,7 @@ memfd:
     ret
 lock_arg: .asciz "--locked"
 lock_three_arg: .asciz "--locked-three"
+lock_four_arg: .asciz "--locked-four"
 sha_suffix: .asciz "/native-toolchain/experimental/linux-x64/cao-sha256"
 tools_suffix: .asciz "/native-toolchain/linux-x64"
 source_prefix: .ascii "CAO-SOURCE-BIND 1 "

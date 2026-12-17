@@ -1,0 +1,25 @@
+Windows x64 native lock authoring, bounded standard-library + COFF profile.
+Input: CWA1, two little-endian u32 lengths (source bytes, ABI bytes),
+then exact Cao source, exact ABI descriptor, and complete COFF object.
+Feed only independently trusted source, descriptor and object; authoring
+a hash does not prove who supplied the bytes. Output is a canonical CWB3
+frame including source binding, ABI lock and object lock. The app source
+and COFF are checked by the same parsers as the locked build; relocation
+runs on a private duplicate, so emitted object and digest retain the
+original bytes. Any failure emits no bytes. Existing tools are unchanged.
+
+Pass an authored frame to cao-coff-build-stdlib.exe using separate files
+and binary stdin/stdout redirection. The published locked tool checks the
+new frame independently. The development test reconstructs the author
+executable from Cao source, compares portable SHA-256 lock fields against
+an independent oracle, and runs the actual mixed-library PE. It also
+relocks a modified still-valid COFF object, producing a changed result
+(33 versus 32), and rejects six malformed/wrong-mode inputs. Run from
+the repository root:
+python3 verification/fixtures/win64-coff-provider/verify-author.py
+
+The supplied harness executes the Win64 ABI on Linux, not the Windows
+OS. Assembly and freestanding C are development references only; they
+are not dependencies of the shipping Cao-source rebuild or either PE.
+The profile is pinned to the existing number.uadd and winpair.sum
+binding, not arbitrary ABI authoring or a full Windows SDK.

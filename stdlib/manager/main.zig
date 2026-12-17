@@ -28,7 +28,7 @@ const usage =
     \\  caolib deps-check  <registry-dir> <workspace> <lock>
     \\  caolib deps-build  <registry-dir> <workspace> <lock> <new-output.cao>
     \\  caolib deps-exe    <registry-dir> <workspace> <lock> <trusted-sdk-dir> <new-exe> [binding [--provider-object] ABI ABI_LOCK PROVIDER OBJECT_LOCK]
-    \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [C C_LOCK] ENTRY
+    \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [C C_LOCK [D D_LOCK]] ENTRY
     \\  caolib deps-vendor <registry-dir> <workspace> <lock> <new-vendor-dir>
     \\  caolib set-union      <left-dir> <right-dir>
     \\  caolib set-intersect  <left-dir> <right-dir>

@@ -1,0 +1,12 @@
+Linux x86-64, four independently locked ELF objects of one provider ABI.
+In empty PATH the native scheduler and caolib generate identical executables:
+SHA-256 0c1ef2341cd53042c2ad9d4672e2b3416ca9f2050586895c8e3184cc9ebb8381,
+output 0c 06 ff ff for input 01. Actual calls traverse A->B->C->D->A,
+and B accesses C's aligned read-only data. Each input is placed in the same
+global layout and symbol search. Swapped and stale locks, missing or
+duplicate symbols and a destination collision are rejected without replacing
+the destination. Run bash verification/four-object/verify-entrypoints.sh.
+The test assembler only constructs fixture inputs; not a runtime dependency.
+The SDK scheduler, supervisor and prelinker rebuilt from Cao byte-identically.
+caolib remains Zig-built. Scope: 4 same-ABI objects, 255-byte merged image
+payload cap including alignment; no arbitrary ELF or independent ABIs.

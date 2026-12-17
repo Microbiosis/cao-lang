@@ -9,7 +9,11 @@
 _start:
 #ifdef WIN64
     and rsp,-16
+#ifdef CAO_WIN_AUTHOR
+    sub rsp,96
+#else
     sub rsp,80
+#endif
     mov ecx,-10
     call qword ptr [0x401080]
     mov r14,rax
@@ -17,7 +21,9 @@ _start:
     call qword ptr [0x401080]
     mov r15,rax
     xor ecx,ecx
-    #ifdef DIRECT_COFF_PE
+#if defined(CAO_WIN_AUTHOR)
+    mov edx,2*LIMIT+16384
+#elif defined(DIRECT_COFF_PE)
     mov edx,LIMIT+16384
 #else
     mov edx,LIMIT+1
@@ -73,6 +79,22 @@ _start:
     jbe .read
     jmp fail
 parse:
+#ifdef CAO_WIN_AUTHOR
+    lea rdx,[r12+LIMIT+16384]
+    mov [rsp+80],rdx
+    mov rdi,r12
+    mov esi,ebx
+    call author_cwa1
+    test eax,eax
+    jz fail
+    mov [rsp+88],eax
+    mov ebx,eax
+    mov ecx,eax
+    mov rsi,[rsp+80]
+    mov rdi,r12
+    cld
+    rep movsb
+#endif
 #ifdef DIRECT_COFF_PE
     mov dword ptr [rsp+68],0x1713   /* legacy bytes 19, 23 */
     cmp ebx,12
@@ -363,7 +385,13 @@ parse_coff:
     jnz .cross_reloc
     add ebp,esi
 .parsed:
-#ifdef DIRECT_COFF_PE
+#ifdef CAO_WIN_AUTHOR
+    mov r13,[rsp+80]
+    mov edx,[rsp+88]
+    call write_all
+    xor ecx,ecx
+    jmp terminate
+#elif defined(DIRECT_COFF_PE)
     mov r11d,edi
     jmp make_pe
 #else
