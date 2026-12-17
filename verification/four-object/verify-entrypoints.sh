@@ -8,6 +8,18 @@ n=$r/native-toolchain/experimental/linux-x64
 t=$r/native-toolchain/linux-x64
 m=$r/linux-x64/caolib
 s=$r/examples/native/static-provider.cao
+pic=${CAO_TEST_STATIC_PIC:-0}
+indirect=${CAO_TEST_NO_PLT:-}
+extra=()
+if [[ -n $indirect ]]; then
+  pic=1
+  extra+=(-fno-plt)
+  case "$indirect" in
+    call) extra+=(-fno-optimize-sibling-calls);;
+    jmp) ;;
+    *) exit 2;;
+  esac
+fi
 run() { env -i PATH=/nonexistent "$@"; }
 sed 's/cao-spark 1\.0\.0/cao-spark 1.0.12/' examples/native/static-provider.caobind >"$w/bind"
 sed 's/1\.0\.0/1.0.12/g' examples/native/provider/spark.tsv >"$w/abi"
@@ -20,15 +32,18 @@ for f in spark helper constants return; do
   if [[ ${CAO_TEST_PC64:-0} == 1 && $f == helper ]]; then
     src_for_obj="verification/four-object/helper-pc64.S"
   fi
-  if [[ ${CAO_TEST_STATIC_PIC:-0} == 1 && $f == helper ]]; then
-    cc -c -O2 -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables \
+  if [[ $pic == 1 && $f == helper ]]; then
+    cc -c -O2 -fPIC "${extra[@]}" -fno-stack-protector -fno-asynchronous-unwind-tables \
       -fno-unwind-tables -fcf-protection=none verification/four-object/helper-pic.c -o "$w/$f.o"
     readelf -Wr "$w/$f.o" >"$w/pic-relocs"
     grep -q R_X86_64_REX_GOTPCRELX "$w/pic-relocs"
-  elif [[ ${CAO_TEST_STATIC_PIC:-0} == 1 && $f == spark ]]; then
+    if [[ -n $indirect ]]; then
+      grep -wq R_X86_64_GOTPCRELX "$w/pic-relocs"
+    fi
+  elif [[ $pic == 1 && $f == spark ]]; then
     sed '/call cao_test_bias/i\    mov edi,eax' "$src_for_obj" >"$w/$f.S"
     as --64 "$w/$f.S" -o "$w/$f.o"
-  elif [[ ${CAO_TEST_STATIC_PIC:-0} == 1 && $f == constants ]]; then
+  elif [[ $pic == 1 && $f == constants ]]; then
     sed '/cao_post_bias:/a\    mov eax,edi' "$src_for_obj" >"$w/$f.S"
     as --64 "$w/$f.S" -o "$w/$f.o"
   else
@@ -90,7 +105,17 @@ if [[ ${CAO_TEST_PC64:-0} == 1 ]]; then
   echo "PC64: direct and managed forward and backward references ran; signed ±overflow, overlap and short extent rejected"
 fi
 
-if [[ ${CAO_TEST_STATIC_PIC:-0} == 1 ]]; then
+if [[ -n $indirect ]]; then
+  python3 verification/four-object/noplt-negatives.py "$w/helper.o" "$w" "$indirect"
+  for bad in noplt-addend noplt-opcode noplt-modrm noplt-place noplt-before noplt-after noplt-data noplt-overlap; do
+    lock "$w/$bad.o"
+    cp "$w/$bad.o" "$w/helper.o"
+    cp "$w/$bad.o.lock" "$w/helper.o.lock"
+    reject formal "$w/refuse-$bad"
+    reject manager "$w/refuse-mgr-$bad"
+  done
+  echo "GCC -fno-plt $indirect: both public paths executed; 8 freshly locked malformed forms refused on each"
+elif [[ $pic == 1 ]]; then
   python3 verification/four-object/pic-negatives.py "$w/helper.o" "$w"
   for bad in pic-addend pic-opcode pic-rex pic-modrm pic-displacement pic-before-section pic-overlap; do
     lock "$w/$bad.o"

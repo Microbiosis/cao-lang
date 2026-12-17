@@ -1,0 +1,21 @@
+Windows x64 bounded source/package-to-PE command.
+The production caolib driver consumes a pinned resolved package workspace,
+assembles selected Cao source, delegates CWA1 lock authoring and CWB3
+validation to the two distributed Cao tools, and atomically publishes a
+new PE. External ABI and COFF files are explicit trusted inputs. This
+is not arbitrary Win64 linking, SDK self-hosting, or object provenance.
+
+Test: python3 verification/fixtures/win64-coff-provider/verify-workspace.py
+On Linux x86-64 the test uses an explicit trusted ABI harness to run the
+author, linker and application. It compares PE bytes to the direct path
+and checks 32/19/6, a revised provider returning 33, refusal for damaged
+inputs, unresolved packages, and occupied destination. Windows build
+was cross-compiled; the test is runnable natively but not run on Windows.
+
+The strict --win64-locked path consumes the existing CWB3 without
+ever invoking the lock author. The test deliberately uses an SDK
+folder containing only the builder and confirms that the same locked
+source produces identical PE bytes. It also refuses an otherwise
+valid frame for a different application's source, a modified but valid
+COFF with a stale object digest, changed ABI, malformed frames, stale
+dependency resolution and an occupied output.

@@ -86,3 +86,9 @@ PC64 只接受从代码节发起的 8 字节有符号相对重定位（S + A −
 它把取址改为 LEA，不创建 GOT，也不提供动态链接。只接受带 −4 加数、
 零位移占位和规定指令字节的形式；整条 7 字节指令参加重叠检查。
 验收：`CAO_TEST_STATIC_PIC=1 bash verification/four-object/verify-entrypoints.sh`。
+
+使用 GCC `-fPIC -fno-plt` 编出来的直接符号调用也可以静态链接。对
+`R_X86_64_GOTPCRELX`，仅接受加数 -4、零位移占位符的 RIP 相对间接
+`call` 或 `jmp`，并要求目标落在代码中。预链接器等长改写为直接跳转，不生成
+GOT 或 PLT；指令和位移的全部字节都不能与别的重定位重叠。其他无 REX 的
+GOT 取址形式仍未支持。这没有改变 255 字节大小上限。

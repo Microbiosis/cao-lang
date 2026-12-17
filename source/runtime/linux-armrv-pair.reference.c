@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: MIT
+/* Development reference. The distributed executable is reconstructed by Cao. */
+#include "linux-armrv-bound-lock.reference.c"
+
+enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, LIMIT_SRC=65536, APP=1, PROVIDER=2,
+       REQUEST=0x32494243, RECORD=0x324c4243, REC_SIZE=216, LOAD_CODE=4096 };
+#if defined(__aarch64__)
+enum { MACHINE=183, RELOC=261, PAGE_ALIGN=65536 };
+#else
+enum { MACHINE=243, RELOC=57, PAGE_ALIGN=4096 };
+#endif
+
+typedef struct {const B *text; U len, align, entry, site;} Piece;
+static int named(const B *tab,Q n,U at,const B *key,U size){
+ return within(at,size,n)&&same(tab+at,key,size);
+}
+static int parse(const B *p,U n,U role,Piece *o){
+ if(!acceptable(p,n,MACHINE)||read32(p+48)||read16(p+52)!=64||read16(p+58)!=64||
+    read64(p+32)||read16(p+56))return 0;
+ Q base=read64(p+40);
+ U count=read16(p+60),tid=0,syid=0,rid=0;
+ if(count<3||count>256||!within(base,64ull*count,n))return 0;
+ for(U i=1;i<count;i++){
+  const B *s=section(p,base,count,i);
+  Q flags=read64(s+8),len=read64(s+32); U kind=read32(s+4);
+  if((flags&2)&&len){Q a=read64(s+48);
+   if(tid||kind!=1||flags!=6||len>LIMIT_TEXT||a<4||a>64||(a&(a-1))||
+      !within(read64(s+24),len,n))return 0;
+   tid=i;o->text=p+read64(s+24);o->len=(U)len;o->align=(U)a;
+  }
+  if(kind==2){if(syid)return 0;syid=i;}
+ }
+ if(!tid||!syid)return 0;
+ const B *sy=section(p,base,count,syid);
+ const B *strings=section(p,base,count,read32(sy+40));
+ Q so=read64(sy+24),sl=read64(sy+32);
+ if(!strings||read32(strings+4)!=3||sl%24||sl<48||read64(sy+56)!=24||
+    !within(so,sl,n))return 0;
+ Q no=read64(strings+24),nl=read64(strings+32);
+ if(!nl||!within(no,nl,n)||p[no]||p[no+nl-1])return 0;
+ U start=0, def=0, undef=0;
+ for(U i=1;i<sl/24;i++){
+  const B *s=p+so+24*i;
+  U key=read32(s),kind=s[4],idx=read16(s+6);
+  Q at=read64(s+8),sz=read64(s+16);
+  if(key>=nl)return 0;
+  int is_start=named(p+no,nl,key,(const B*)"_start",7);
+  int is_provider=named(p+no,nl,key,(const B*)"provider",9);
+  if(!is_start&&!is_provider){
+   if((kind>>4)!=0)return 0; /* only the known external names */
+   continue;
+  }
+  if(s[5])return 0;
+  if(!idx){
+   if(!is_provider||role!=APP||undef||at||sz||(kind!=0x10&&kind!=0x12))return 0;
+   undef=i;continue;
+  }
+  if(idx!=tid||kind!=0x12||!sz||(at&3)||!within(at,sz,o->len))return 0;
+  if(is_start){if(role!=APP||start)return 0;start=i;}
+  else{if(role!=PROVIDER||def)return 0;def=i;}
+  o->entry=(U)at;
+ }
+ if((role==APP&&(!start||!undef||def))||(role==PROVIDER&&(!def||start||undef)))return 0;
+ for(U i=1;i<count;i++){
+  const B *s=section(p,base,count,i); U kind=read32(s+4);
+  if((kind!=4&&kind!=9)||read32(s+44)!=tid||!read64(s+32))continue;
+  Q at=read64(s+24);
+  if(role!=APP||rid||kind!=4||read32(s+40)!=syid||read64(s+32)!=24||
+     read64(s+56)!=24||!within(at,24,n))return 0;
+  const B *r=p+at;
+  Q where=read64(r);
+  if((where&3)||!within(where,4,o->len)||read32(r+8)!=RELOC||
+     read32(r+12)!=undef||read64(r+16)||read32(o->text+where))return 0;
+  o->site=(U)where;rid=i;
+ }
+ return role==APP?rid!=0:rid==0;
+}
+static int packet(U role,int mint,Piece *piece){
+ B h[REC_SIZE],dig[192];
+ if(read_exact(h,mint?16:REC_SIZE))return 0;
+ if(read32(h)!=(mint?REQUEST:RECORD))return 0;
+ if(!mint&&(read32(h+4)!=MACHINE||read32(h+8)!=role))return 0;
+ U o=mint?4:12, a=read32(h+o), b=read32(h+o+4), c=read32(h+o+8);
+ if(!a||a>LIMIT_SRC||b!=sizeof contract-1||c<64||c>LIMIT_OBJ)return 0;
+ U n=a+b+c;long m=sc(222,0,n,3,0x22,-1,0);if(m<0)return 0;
+ B *buf=(B*)m,*abi=buf+a,*elf=abi+b; B tail;
+ if(read_exact(buf,n)||!same(abi,contract,b))return 0;
+ if(mint&&io(63,0,&tail,1)!=0)return 0;
+ hexsha(buf,a,dig);hexsha(abi,b,dig+64);hexsha(elf,c,dig+128);
+ if(!mint&&!same(h+24,dig,sizeof dig))return 0;
+ if(!parse(elf,c,role,piece))return 0;
+ if(!mint)return 1;
+ write32(h,RECORD);write32(h+4,MACHINE);write32(h+8,role);
+ write32(h+12,a);write32(h+16,b);write32(h+20,c);
+ return write_exact(h,24)||write_exact(dig,sizeof dig)||write_exact(buf,n)?-1:1;
+}
+static void put(B *p,Q x,U n){for(U i=0;i<n;i++)p[i]=(B)(x>>(8*i));}
+static int link_pair(const Piece *a,const Piece *b){
+ U off=(a->len+b->align-1)&~(b->align-1);
+ long disp=(long)off+b->entry-a->site;
+ if(disp < -2147483648l || disp > 2147483647l)return 1;
+ U size=LOAD_CODE+off+b->len;
+ long m=sc(222,0,size,3,0x22,-1,0);if(m<0)return 1;
+ B *p=(B*)m,*code=p+LOAD_CODE;
+ write32(p,0x464c457f);p[4]=2;p[5]=1;p[6]=1;
+ put(p+16,2,2);put(p+18,MACHINE,2);write32(p+20,1);
+ put(p+24,0x400000ull+LOAD_CODE+a->entry,8);put(p+32,64,8);
+ put(p+52,64,2);put(p+54,56,2);put(p+56,2,2);
+ write32(p+64,1);write32(p+68,5);
+ put(p+80,0x400000,8);put(p+88,0x400000,8);
+ put(p+96,size,8);put(p+104,size,8);put(p+112,PAGE_ALIGN,8);
+ write32(p+120,0x6474e551);write32(p+124,6);put(p+168,16,8);
+ for(U i=0;i<a->len;i++)code[i]=a->text[i];
+ for(U i=0;i<b->len;i++)code[off+i]=b->text[i];
+ write32(code+a->site,(U)disp);
+ return write_exact(p,size)?2:0;
+}
+long pair_main(const long *sp){
+ Piece a,b;
+ if(*sp==2){
+  const B *s=(const B*)sp[2];
+  const B *x=(const B*)"--author-app",*y=(const B*)"--author-provider";
+  U i=0;
+  while(s[i]&&x[i]&&s[i]==x[i])i++;
+  U role=0;
+  if(!s[i]&&!x[i])role=APP;
+  else{i=0;while(s[i]&&y[i]&&s[i]==y[i])i++;if(!s[i]&&!y[i])role=PROVIDER;}
+  if(!role)return 1;
+  int result=packet(role,1,&a);return result==1?0:result==0?1:2;
+ }
+ B tail;
+ if(*sp!=1||packet(APP,0,&a)!=1||packet(PROVIDER,0,&b)!=1||io(63,0,&tail,1)!=0)return 1;
+ return link_pair(&a,&b);
+}

@@ -36,3 +36,41 @@ caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects A
 ```
 
 依赖锁先由管理器校验，各份对象按数量交给 SDK 的 `--native-bound-two` 、`--native-bound-three` 或 `--native-bound-four` 入口分别验锁并链接。各份对象属于同一个提供者 ABI，不是多个独立包；该命令不会自动重写锁。链接仍受 SDK 当前支持范围限制：每个对象支持一个 RX 代码节与至多一个只读数据节（各自对齐 1、2、4、8 或 16 字节），合计不超过 255 字节。PC32 可跨对象引用只读数据，PLT32 只允许指向代码。只读数据暂与代码同属 RX 段。管理器由 Zig 构建，执行此流程不需要 Zig，也不代表管理器已经自举。
+
+## ARM64 / RISC-V64：锁定的三对象构建
+
+```text
+caolib deps-exe REGISTRY WORKSPACE RESOLVED SDK NEW_EXE --armrv-objects TARGET APP_LOCK STDLIB_LOCK PROVIDER_LOCK
+```
+
+`TARGET` 只接受 `linux-arm64` 或 `linux-riscv64`。工作区须按应用、标准库、第三方库的顺序列出三个来自不同包的 `use` 项。每项是一个可由草语言编译、运行并输出 ELF 目标文件的草语言源码。用目标 SDK 的 `cao-prel-link-trio --author-app`、`--author-stdlib`、`--author-provider` 分别为**实际工作区源码**、ABI 和它吐出的对象生成 CBL3 锁；不能拿原始汇编快照替代源码包内的 Cao 源码。见 [CBL3 格式和验收](../../verification/armrv-trio/README.md)。
+
+构建先验证工作区锁和包源，再调用 SDK 的草语言编译器及源码生成的对象写入器，核对生成的对象与锁一致，最后由目标链接器校验整份 CBL3 并生成 ELF。不自动重锁、不覆盖现有文件，也不调用外部汇编器或链接器。这条入口仍受三对象链接器的已知 ABI 和重定位限制，不是通用 ARM/RV SDK。
+
+匹配平台可直接执行命令；从 x86-64 交叉验收可显式追加 `--runner /可信的绝对路径/qemu-aarch64` 或 `--runner /可信的绝对路径/qemu-riscv64`。SDK 与执行器都必须可信。交叉模式使用发行包的 x86-64 草语言编译器生成目标对象写入器；其余目标程序经显式执行器运行。管理器自身仍由 Zig 构建，但运行时无需安装 Zig。
+
+### 从已锁定的工作区生成新对象锁并构建
+
+```text
+caolib deps-exe REGISTRY WORKSPACE RESOLVED SDK NEW_EXE --armrv-author TARGET ABI [--runner ABSOLUTE_PATH]
+```
+
+需要已有且有效的工作区 `.resolved`，无需预先生成三个 CBL3 对象锁。这个显式模式从校验过的源码包构建对象，由目标 SDK 在临时目录内生成并校验三份新锁，再链接应用。它不修改依赖锁、不覆盖输出，也不导出临时对象锁。要用外部提供的对象锁复现构建，仍用 `--armrv-objects`；该模式不会自动更新旧锁。ABI 声明格式及其他限制与三对象模式相同。
+
+## Windows x64：从锁定的工作区构建带库应用
+
+```text
+caolib.exe deps-exe REGISTRY WORKSPACE RESOLVED SDK NEW_EXE --win64-author ABI COFF
+```
+
+工作区里的草语言片段按 `use` 顺序拼成应用。由 Windows 草语言工具根据实际应用源码、可信 ABI 和 COFF 对象编制临时绑定与对象锁，再由原生构建器独立验锁并写出 PE。支持的应用仍限于 `number.uadd → winpair.sum` 的现有配置，不是通用 Windows 链接。应用依赖锁不会改写，已经存在的输出不会覆盖。ABI 和 COFF 是显式的新输入，不是依赖锁已认证的包，需自行确认来源。
+
+Linux x86-64 上的开发验收可显式传入可信的 `--runner ABSOLUTE_PATH`，否则不会尝试运行 PE。验收用的 Win64 ABI 启动器不等于 Windows 实机。
+
+锁定构建也有不重签的入口：
+
+```text
+caolib.exe deps-exe REGISTRY WORKSPACE RESOLVED SDK NEW_EXE --win64-locked CWB3
+```
+
+CWB3 是已由草语言锁生成工具制作好的包，含应用源码、绑定、ABI、ABI 锁、对象锁与 COFF。管理器先比较工作区拼出的源码与包内源码的原始字节，再由草语言构建器验锁并链接；不会调用锁生成工具。如果源码或对象变了而没有显式更新锁，构建失败，原文件不变。该入口的 ABI 范围不变。Linux 测试仍可显式追加可信的 `--runner ABSOLUTE_PATH`。

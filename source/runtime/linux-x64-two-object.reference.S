@@ -420,6 +420,8 @@ patch:
     je .kind
     cmp ebx,24
     je .kind
+    cmp ebx,41
+    je .kind
     cmp ebx,42
     jne fail
 .kind:
@@ -435,6 +437,8 @@ patch:
 .check_patch_extent:
     cmp rax,rdx
     jb fail
+    cmp dword ptr [r14+8],41
+    je .got_branch
     cmp dword ptr [r14+8],42
     jne .addressed_patch
     cmp rbx,3
@@ -453,6 +457,18 @@ patch:
     and dl,0xc7
     cmp dl,5
     jne fail
+    jmp .check_placeholder
+.got_branch:
+    cmp rbx,2
+    jb fail
+    cmp qword ptr [r14+16],-4
+    jne fail
+    mov rax,[r13+8]
+    cmp word ptr [rax+rbx-2],0x15ff
+    je .check_placeholder
+    cmp word ptr [rax+rbx-2],0x25ff
+    jne fail
+.check_placeholder:
     cmp dword ptr [rax+rbx],0
     jne fail
 .addressed_patch:
@@ -513,8 +529,11 @@ patch:
     call resolve
 .target:
     cmp dword ptr [r14+8],4
+    je .branch_target
+    cmp dword ptr [r14+8],41
     jne .addend
-    // PLT32 remains a code reference; PC32 can read packed constants.
+.branch_target:
+    // PLT32 and GOTPCRELX control transfers must target code.
     cmp rax,[r15+0x1810]
     jae fail
 .addend:
@@ -539,7 +558,12 @@ patch:
     mov rcx,rbx
     lea rsi,[rbx+rdx]
     cmp dword ptr [r14+8],42
+    je .claim_rex
+    cmp dword ptr [r14+8],41
     jne .claim_byte
+    sub rcx,2
+    jmp .claim_byte
+.claim_rex:
     sub rcx,3
 .claim_byte:
     bts qword ptr [r15+0x36000],rcx
@@ -550,10 +574,22 @@ patch:
     cmp edx,8
     je .store_wide
     mov [r15+rbx+CODE],eax
+    cmp dword ptr [r14+8],41
+    je .store_branch
     cmp dword ptr [r14+8],42
     jne .advance_reloc
     // This statically bound reference needs no GOT entry at runtime.
     mov byte ptr [r15+rbx+CODE-2],0x8d
+    jmp .advance_reloc
+.store_branch:
+    // Preserve the 6-byte extent and P with an address-size prefix.
+    mov dl,0xe8
+    cmp byte ptr [r15+rbx+CODE-1],0x15
+    je .direct_branch
+    mov dl,0xe9
+.direct_branch:
+    mov byte ptr [r15+rbx+CODE-2],0x67
+    mov byte ptr [r15+rbx+CODE-1],dl
     jmp .advance_reloc
 .store_wide:
     mov [r15+rbx+CODE],rax

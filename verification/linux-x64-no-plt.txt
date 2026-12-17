@@ -1,0 +1,20 @@
+Linux x86-64 bounded locked ELF: GCC -fPIC -fno-plt calls and tail jumps.
+The static linker relaxes R_X86_64_GOTPCRELX on the canonical six-byte
+RIP-relative indirect call or jump to a same-length direct branch. It
+requires addend -4, zero encoded displacement, complete instruction
+extent within code, and a code target. All six bytes are claimed for
+overlap checking. REX_GOTPCRELX MOV-to-LEA remains separately supported.
+No GOT, PLT, shared objects, extra ABI, or larger image is added.
+
+With CAO_TEST_NO_PLT=call and =jmp, run
+bash verification/four-object/verify-entrypoints.sh
+Both real compiler outputs include R_X86_64_GOTPCRELX (not PLT32). The
+program calls through four locked objects, outputs 0c 06 ff ff, and
+the native scheduler and caolib agree byte for byte with empty PATH.
+Eight independently re-locked invalid variants per form are refused
+at both entrypoints: bad addend/opcode/ModRM/placeholder, two extent
+violations, read-only data as a branch target, and overlapping patch.
+Assembly and GCC are development references, not build-time requirements
+of the released linker. Cao bootstrap replays the distributed prelinker
+from Cao source to SHA-256:
+f28dd5528ec2b6ec22fb527076c3991cb7a2383655ac3516d44a024a057cd258

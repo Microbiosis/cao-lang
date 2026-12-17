@@ -366,9 +366,247 @@ fn build(s: *Solver, ws: Workspace, dest: B) !void {
     }
     try c.save(dest, out.items);
 }
+// The existing dependency resolver authenticates each selected emitter.
+// The CBL3 record must also agree byte for byte with both its source and
+// the actual emitted ELF object. Never mint a replacement lock here.
+fn runSdk(c: *Ctx, env: *const std.process.Environ.Map, runner: ?B, exe: B, argv_tail: []const B, in: std.process.SpawnOptions.StdIo, out: std.process.SpawnOptions.StdIo) !void {
+    var argv: std.ArrayList(B) = .empty;
+    if (runner) |path| try argv.append(c.a, path);
+    try argv.append(c.a, exe);
+    try argv.appendSlice(c.a, argv_tail);
+    c.where = exe;
+    var child = try std.process.spawn(c.io, .{
+        .argv = argv.items,
+        .environ_map = env,
+        .stdin = in,
+        .stdout = out,
+    });
+    if (!(try child.wait(c.io)).success()) return error.NativeBuildFailed;
+}
+fn cbl3Match(record: B, machine: u32, role: u32, source: B, object: B) !void {
+    const header = 216;
+    if (record.len < header or !eq(record[0..4], "CBL3")) return error.BadObjectLock;
+    const read = std.mem.readInt;
+    if (read(u32, record[4..8], .little) != machine) return error.WrongNativeTarget;
+    if (read(u32, record[8..12], .little) != role) return error.WrongObjectRole;
+    const sl: usize = read(u32, record[12..16], .little);
+    const al: usize = read(u32, record[16..20], .little);
+    const ol: usize = read(u32, record[20..24], .little);
+    if (sl == 0 or al == 0 or sl > 65536 or al > 4096 or ol < 64 or ol > 65536 or
+        record.len != header + sl + al + ol) return error.BadObjectLock;
+    if (!eq(source, record[header..][0..sl])) return error.LockedEmitterMismatch;
+    if (!eq(object, record[header + sl + al ..])) return error.LockedObjectMismatch;
+}
+fn buildTrio(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
+    const host = @import("builtin");
+    if (host.os.tag != .linux) return error.NativeSdkUnavailable;
+    const target: B = args[8];
+    const arm = eq(target, "linux-arm64");
+    if (!arm and !eq(target, "linux-riscv64")) return error.WrongNativeTarget;
+    const machine: u32 = if (arm) 183 else 243;
+    const c = s.c;
+    const cwd = Dir.cwd();
+    const dest = args[6];
+    const base = std.fs.path.basename(dest);
+    c.where = dest;
+    if (base.len == 0 or eq(base, ".") or eq(base, "..")) return error.BadDestination;
+    if (cwd.access(c.io, dest, .{})) |_| return error.PathAlreadyExists else |err| {
+        if (err != error.FileNotFound) return err;
+    }
+    const author = eq(args[7], "--armrv-author");
+    const runner_index: usize = if (author) 11 else 13;
+    const runner: ?B = if (args.len == runner_index + 1) blk: {
+        if (!std.fs.path.isAbsolute(args[runner_index])) return error.TrustedRunnerMustBeAbsolute;
+        break :blk try cwd.realPathFileAlloc(c.io, args[runner_index], c.a);
+    } else null;
+    if (runner == null and (if (arm) host.cpu.arch != .aarch64 else host.cpu.arch != .riscv64)) return error.NativeSdkUnavailable;
+    if (ws.uses.len != 3) return error.ExpectedThreeBuildEntries;
+    for (ws.uses, 0..) |u, i| {
+        for (ws.uses[0..i]) |v| if (eq(v.name, u.name)) return error.ExpectedDistinctPackages;
+    }
+    const sdk = try cwd.realPathFileAlloc(c.io, args[5], c.a);
+    const cross_x64 = host.cpu.arch == .x86_64;
+    const compiler = try std.fs.path.join(c.a, &.{ sdk, "bootstrap", if (cross_x64) "linux-x64" else target, "cao" });
+    const linker = try std.fs.path.join(c.a, &.{ sdk, "native-toolchain/experimental", target, "cao-prel-link-trio" });
+    const parent = std.fs.path.dirname(dest) orelse ".";
+    var entropy: [16]u8 = undefined;
+    try c.io.randomSecure(&entropy);
+    const rand = std.fmt.bytesToHex(entropy, .lower);
+    const temp = try std.fs.path.join(c.a, &.{ parent, try fmt(c.a, ".caolib-trio-{s}", .{&rand}) });
+    try cwd.createDir(c.io, temp, .fromMode(0o700));
+    defer cwd.deleteTree(c.io, temp) catch {};
+    var env = std.process.Environ.Map.init(c.a);
+    defer env.deinit();
+    try env.put("PATH", "/nonexistent");
+    var packet: std.ArrayList(u8) = .empty;
+    var sources: [3]B = undefined;
+    var records: [3]B = undefined;
+    const abi = if (author) try c.read(args[9], 4096) else "";
+    if (author and abi.len == 0) return error.BadObjectLock;
+    const author_options = [_]B{ "--author-app", "--author-stdlib", "--author-provider" };
+    for (ws.uses, 0..) |u, i| {
+        const pkg = s.resolved(u.name).?;
+        const entry = M.find(pkg.pkg.?, u.kind, u.item).?;
+        const source = try M.load(c, try M.entryPath(c.*, pkg.root, entry), entry.hash);
+        sources[i] = source;
+        if (author) continue;
+        const record = try c.read(args[9 + i], 216 + 2 * 65536 + 4096);
+        // Check source and sizes before any executable is built.
+        if (record.len < 216 or !eq(record[0..4], "CBL3")) return error.BadObjectLock;
+        const sl: usize = std.mem.readInt(u32, record[12..16], .little);
+        const al: usize = std.mem.readInt(u32, record[16..20], .little);
+        const ol: usize = std.mem.readInt(u32, record[20..24], .little);
+        if (sl > 65536 or al > 4096 or ol > 65536 or record.len != 216 + sl + al + ol) return error.BadObjectLock;
+        try cbl3Match(record, machine, @intCast(i + 1), source, record[216 + sl + al ..]);
+        records[i] = record;
+    }
+    for (sources, 0..) |source, i| {
+        const src = try std.fs.path.join(c.a, &.{ temp, try fmt(c.a, "{d}.cao", .{i}) });
+        const writer = try std.fs.path.join(c.a, &.{ temp, try fmt(c.a, "{d}.emit", .{i}) });
+        const obj = try std.fs.path.join(c.a, &.{ temp, try fmt(c.a, "{d}.obj", .{i}) });
+        try c.save(src, source);
+        try runSdk(c, &env, if (cross_x64) null else runner, compiler, &.{ target, src, writer }, .ignore, .ignore);
+        {
+            const fd = try cwd.createFile(c.io, obj, .{ .exclusive = true });
+            defer fd.close(c.io);
+            try runSdk(c, &env, runner, writer, &.{}, .ignore, .{ .file = fd });
+        }
+        const bytes = try c.read(obj, 65536);
+        if (author) {
+            if (source.len == 0 or source.len > 65536 or bytes.len < 64) return error.BadObjectLock;
+            var header: [16]u8 = undefined;
+            @memcpy(header[0..4], "CBI3");
+            std.mem.writeInt(u32, header[4..8], @intCast(source.len), .little);
+            std.mem.writeInt(u32, header[8..12], @intCast(abi.len), .little);
+            std.mem.writeInt(u32, header[12..16], @intCast(bytes.len), .little);
+            var request: std.ArrayList(u8) = .empty;
+            try request.appendSlice(c.a, &header);
+            try request.appendSlice(c.a, source);
+            try request.appendSlice(c.a, abi);
+            try request.appendSlice(c.a, bytes);
+            const input = try std.fs.path.join(c.a, &.{ temp, try fmt(c.a, "{d}.cbi3", .{i}) });
+            const lock = try std.fs.path.join(c.a, &.{ temp, try fmt(c.a, "{d}.cbl3", .{i}) });
+            try c.save(input, request.items);
+            {
+                const in = try cwd.openFile(c.io, input, .{});
+                defer in.close(c.io);
+                const out = try cwd.createFile(c.io, lock, .{ .exclusive = true });
+                defer out.close(c.io);
+                try runSdk(c, &env, runner, linker, &.{author_options[i]}, .{ .file = in }, .{ .file = out });
+            }
+            records[i] = try c.read(lock, 216 + 2 * 65536 + 4096);
+        } else {
+            c.where = args[9 + i];
+        }
+        const record = records[i];
+        try cbl3Match(record, machine, @intCast(i + 1), source, bytes);
+        try packet.appendSlice(c.a, record);
+    }
+    const frame = try std.fs.path.join(c.a, &.{ temp, "locked" });
+    const output = try std.fs.path.join(c.a, &.{ temp, "app" });
+    try c.save(frame, packet.items);
+    {
+        const in = try cwd.openFile(c.io, frame, .{});
+        defer in.close(c.io);
+        const out = try cwd.createFile(c.io, output, .{ .exclusive = true, .permissions = .fromMode(0o700) });
+        defer out.close(c.io);
+        try runSdk(c, &env, runner, linker, &.{}, .{ .file = in }, .{ .file = out });
+    }
+    c.where = dest;
+    try cwd.renamePreserve(output, cwd, dest, c.io);
+}
+fn runWinStep(c: *Ctx, env: *const std.process.Environ.Map, runner: ?B, tool: B, from: B, to: B) !void {
+    const host = @import("builtin");
+    const cwd = Dir.cwd();
+    const in = try cwd.openFile(c.io, from, .{});
+    defer in.close(c.io);
+    const out = try cwd.createFile(c.io, to, .{ .exclusive = true, .permissions = if (host.os.tag == .windows) .default_file else .fromMode(0o700) });
+    defer out.close(c.io);
+    try runSdk(c, env, runner, tool, &.{}, .{ .file = in }, .{ .file = out });
+}
+const win_frame_limit = 24 + 5 * 4096 + 65536;
+fn checkWinFrame(frame: B, source: B) !void {
+    if (frame.len < 24 or frame.len > win_frame_limit or !eq(frame[0..4], "CWB3")) return error.BadNativeInput;
+    var end: usize = 24;
+    for (0..5) |i| {
+        const n = std.mem.readInt(u32, frame[4 + 4 * i ..][0..4], .little);
+        if (n == 0 or n > 4096 or n > frame.len - end) return error.BadNativeInput;
+        if (i == 0 and !eq(source, frame[end..][0..n])) return error.LockedSourceMismatch;
+        end += n;
+    }
+    if (frame.len - end < 20 or frame.len - end > 65536) return error.BadNativeInput;
+}
+// CWA1 authoring is explicit and accepts a trusted ABI and COFF, not a
+// promise about the provenance of those external inputs. The Cao builder
+// independently checks the CWB3 authored by the Cao executable.
+fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
+    const host = @import("builtin");
+    const c = s.c;
+    const cwd = Dir.cwd();
+    const fresh = eq(args[7], "--win64-author");
+    const runner_index: usize = if (fresh) 11 else 10;
+    const runner: ?B = if (args.len == runner_index + 1) blk: {
+        if (host.os.tag != .linux) return error.NativeSdkUnavailable;
+        if (!std.fs.path.isAbsolute(args[runner_index])) return error.TrustedRunnerMustBeAbsolute;
+        break :blk try cwd.realPathFileAlloc(c.io, args[runner_index], c.a);
+    } else null;
+    if (runner == null and (host.os.tag != .windows or host.cpu.arch != .x86_64)) return error.NativeSdkUnavailable;
+
+    const dest = args[6];
+    const base = std.fs.path.basename(dest);
+    c.where = dest;
+    if (base.len <= 4 or !std.ascii.endsWithIgnoreCase(base, ".exe")) return error.OutputMustBeExe;
+    if (cwd.access(c.io, dest, .{})) |_| return error.PathAlreadyExists else |err| {
+        if (err != error.FileNotFound) return err;
+    }
+    const sdk = try cwd.realPathFileAlloc(c.io, args[5], c.a);
+    const dir = try std.fs.path.join(c.a, &.{ sdk, "native-toolchain", "experimental", "win64" });
+    const author = try std.fs.path.join(c.a, &.{ dir, "cao-coff-lock-author.exe" });
+    const linker = try std.fs.path.join(c.a, &.{ dir, "cao-coff-build-stdlib.exe" });
+    const parent = std.fs.path.dirname(dest) orelse ".";
+    var entropy: [16]u8 = undefined;
+    try c.io.randomSecure(&entropy);
+    const rand = std.fmt.bytesToHex(entropy, .lower);
+    const temp = try std.fs.path.join(c.a, &.{ parent, try fmt(c.a, ".caolib-win-{s}", .{&rand}) });
+    try cwd.createDir(c.io, temp, if (host.os.tag == .windows) .default_dir else .fromMode(0o700));
+    defer cwd.deleteTree(c.io, temp) catch {};
+    const package_src = try std.fs.path.join(c.a, &.{ temp, "app.cao" });
+    try build(s, ws, package_src);
+    const source = try c.read(package_src, 4096);
+    if (source.len == 0 or source.len > 4096) return error.BadNativeInput;
+    const locked = try std.fs.path.join(c.a, &.{ temp, "locked" });
+    const output = try std.fs.path.join(c.a, &.{ temp, "app.exe" });
+    var env = std.process.Environ.Map.init(c.a);
+    defer env.deinit();
+    try env.put("PATH", "");
+    if (fresh) {
+        const abi = try c.read(args[8], 4096);
+        const obj = try c.read(args[9], 65536);
+        if (abi.len == 0 or abi.len > 4096 or obj.len < 20 or obj.len > 65536) return error.BadNativeInput;
+        var header: [12]u8 = undefined;
+        @memcpy(header[0..4], "CWA1");
+        std.mem.writeInt(u32, header[4..8], @intCast(source.len), .little);
+        std.mem.writeInt(u32, header[8..12], @intCast(abi.len), .little);
+        const request = try std.mem.concat(c.a, u8, &.{ &header, source, abi, obj });
+        const input = try std.fs.path.join(c.a, &.{ temp, "request" });
+        try c.save(input, request);
+        try runWinStep(c, &env, runner, author, input, locked);
+    } else {
+        const frame = try c.read(args[8], win_frame_limit);
+        try checkWinFrame(frame, source);
+        try c.save(locked, frame);
+    }
+    try runWinStep(c, &env, runner, linker, locked, output);
+    const pe = try c.read(output, M.output_limit);
+    if (pe.len < 64 or pe.len > M.output_limit or !eq(pe[0..2], "MZ")) return error.BadNativeOutput;
+    c.where = dest;
+    try cwd.renamePreserve(output, cwd, dest, c.io);
+}
 // Use the same checked resolver snapshot as deps-build. The trusted SDK
 // root supplies fixed executable paths, not a shell command or PATH lookup.
 fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
+    if (args.len >= 9 and (eq(args[7], "--win64-author") or eq(args[7], "--win64-locked"))) return buildWin(s, ws, args);
+    if (args.len >= 10 and (eq(args[7], "--armrv-objects") or eq(args[7], "--armrv-author"))) return buildTrio(s, ws, args);
     const target = @import("builtin");
     if (target.os.tag != .linux or target.cpu.arch != .x86_64) return error.NativeSdkUnavailable;
     const c = s.c;
@@ -465,7 +703,19 @@ pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
     const copy = eq(cmd, "deps-vendor");
     const exe = eq(cmd, "deps-exe");
     if (exe) {
-        if (args.len != 7 and args.len != 8 and args.len != 12 and
+        const trio = (args.len == 12 or args.len == 14) and eq(args[7], "--armrv-objects");
+        const win = (args.len == 10 or args.len == 12) and eq(args[7], "--win64-author");
+        if (win and args.len == 12 and !eq(args[10], "--runner")) return error.Usage;
+        const win_locked = (args.len == 9 or args.len == 11) and eq(args[7], "--win64-locked");
+        if (win_locked and args.len == 11 and !eq(args[9], "--runner")) return error.Usage;
+        if (!win and !win_locked and args.len >= 8 and
+            (eq(args[7], "--win64-author") or eq(args[7], "--win64-locked"))) return error.Usage;
+        const fresh = (args.len == 10 or args.len == 12) and eq(args[7], "--armrv-author");
+        if (fresh and args.len == 12 and !eq(args[10], "--runner")) return error.Usage;
+        if (!trio and !fresh and args.len >= 8 and
+            (eq(args[7], "--armrv-author") or eq(args[7], "--armrv-objects"))) return error.Usage;
+        if (trio and args.len == 14 and !eq(args[12], "--runner")) return error.Usage;
+        if (!trio and !fresh and !win and !win_locked and args.len != 7 and args.len != 8 and args.len != 12 and
             (args.len != 13 or !eq(args[8], "--provider-object")) and
             (args.len != 16 or !eq(args[8], "--provider-objects")) and
             (args.len != 18 or !eq(args[8], "--provider-objects")) and

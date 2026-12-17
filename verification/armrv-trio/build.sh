@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+cd -- "$(dirname -- "$0")/../.."
+s=$(mktemp -d)
+trap 'rm -rf -- "$s"' EXIT
+mode=${1:-}
+case "$mode" in
+  --reference) : "${CLANG:?Set path to Clang with LLD for developer-only regeneration}";;
+  --replay) :;;
+  *) echo 'usage: build.sh --replay | --reference' >&2; exit 2;;
+esac
+rebuild() {
+    local arch=$1 isa=$2 tag=$3 stem="$s/$1"
+    local src="source/runtime/linux-$arch-trio.cao"
+    local dst="native-toolchain/experimental/linux-$arch/cao-prel-link-trio"
+    if [[ $mode == --reference ]]; then
+        local flags=()
+        if [[ $arch == riscv64 ]]; then flags=(-march=rv64im -mabi=lp64); fi
+        for role in app provider; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c \
+                "verification/armrv-trio/fixtures/$role.S" \
+                -o "verification/armrv-trio/fixtures/$tag-$role.o"
+        done
+        "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c stdlib/native/armrv/number-uadd.S -o "verification/armrv-trio/fixtures/$tag-stdlib.o"
+        "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -fuse-ld=lld \
+            -Oz -ffreestanding -fno-builtin -fno-pic -fno-stack-protector \
+            -nostdlib -static -ffunction-sections -fdata-sections -Wl,--gc-sections,-s,-T,source/runtime/linux-armrv-pair.reference.ld \
+            source/runtime/linux-armrv-trio.reference.S source/runtime/linux-armrv-trio.reference.c -o "$stem.reference"
+        python3 verification/armrv-pair/emit.py "$stem.reference" "$src"
+    fi
+    env -i PATH=/nonexistent ./bootstrap/linux-x64/cao "linux-$arch" "$src" "$stem.emit"
+    env -i PATH=/nonexistent "${QEMU_BIN_DIR:-/usr/bin}/qemu-$isa" "$stem.emit" >"$stem.rebuilt"
+    if [[ $mode == --reference ]]; then
+        cmp "$stem.reference" "$stem.rebuilt"
+        install -m 755 "$stem.rebuilt" "$dst"
+    else
+        cmp "$dst" "$stem.rebuilt"
+    fi
+    for role in app stdlib provider; do
+        local obj="verification/armrv-trio/fixtures/$tag-$role.o"
+        local obj_src="verification/armrv-trio/fixtures/$tag-$role-object.cao"
+        if [[ $mode == --reference ]]; then
+            python3 verification/armrv-pair/emit.py "$obj" "$obj_src"
+        fi
+        env -i PATH=/nonexistent ./bootstrap/linux-x64/cao "linux-$arch" "$obj_src" "$stem.$role.emit"
+        env -i PATH=/nonexistent "${QEMU_BIN_DIR:-/usr/bin}/qemu-$isa" "$stem.$role.emit" >"$stem.$role.obj"
+        cmp "$obj" "$stem.$role.obj"
+    done
+    sha256sum "$dst"
+}
+rebuild arm64 aarch64 arm & a=$!
+rebuild riscv64 riscv64 rv & b=$!
+rc=0
+wait "$a" || rc=1
+wait "$b" || rc=1
+exit "$rc"

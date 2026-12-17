@@ -1,0 +1,68 @@
+# Three independently locked ELF objects, ARM64 and RISC-V64
+
+`cao-prel-link-trio` links an application, the target's native standard
+library `number.uadd` implementation (service 1/method 27), and an independently
+authored third-party provider. Both calls use actual ELF relocation records
+against undefined symbols in the application. The library adds two u16s,
+returns Cao status 6 on overflow, and preserves result register 0 on overflow
+at its own ABI boundary. The example application exits with status 6 without
+calling the third-party provider on overflow. Otherwise the third-party
+function transforms the result and the application writes its two-byte
+little-endian value. The RV64 example encodes local branches with fixed
+in-section displacements so the only text relocations are the two external
+PREL32 records; the verifier detects a broken branch by running both paths.
+
+There are three authoring options: `--author-app`, `--author-stdlib`, and
+`--author-provider`. CBI3 is the same layout as CBI2 with new magic.
+CBL3 is the CBL2 layout with new magic, roles 1 (application), 2 (standard
+library), 3 (third party), and the exact shared declaration:
+```text
+cao-abi-v2
+number.uadd(u16,u16)->u16;status=u16
+provider(u16)->u16
+```
+With no option, the native command accepts exactly three concatenated
+records in role order and outputs plain ELF. Each record binds the three
+snapshots (source, ABI, object) with independent SHA-256 digests. Hashes
+are not signatures or proof of source provenance. The two provider roles
+cannot be swapped, even if frames are independently re-locked.
+
+This is still an experimental bounded command, not an SDK: one code section
+per object, one specific ABI, and exactly two external PREL32 relocations
+(zero addend); no arbitrary object graph or writable-data sections.
+
+```sh
+# Set QEMU_BIN_DIR if the target runners aren't in /usr/bin.
+bash verification/armrv-trio/build.sh --replay
+python3 verification/armrv-trio/verify.py
+python3 verification/armrv-prel-lock/replay-native.py arm64 --trio --cache ./replay-cache
+python3 verification/armrv-prel-lock/replay-native.py riscv64 --trio --cache ./replay-cache
+python3 verification/armrv-trio/verify.py --rebuilt ./replay-cache
+```
+The replay from pinned Cao uses no C toolchain, assembler or external linker
+to reconstruct the distributed tool and three object files from checked-in
+Cao byte emitters. Development-only `--reference` uses Clang/LLD to regenerate
+the machine-code references, including the library's assembly implementation.
+It is not general high-level source compilation. Matching-target replay
+rebuilds the linker itself. Actual native programs are exercised in QEMU, not
+on physical hardware. Cases include carry, maximum u16, overflow, and
+returning different data after reauthoring the changed provider; stale locks,
+overlap and duplicate-provider relocations are refused.
+
+### Public package-manager path
+
+`python3 verification/armrv-trio/verify-workspace.py` creates an offline
+registry with three source packages, resolves the application's two
+dependencies, authors distinct CBL3 records for their Cao emitter source
+snapshots, then invokes `caolib deps-exe --armrv-objects`. The linked result
+must match the direct CBL3 route byte for byte. The test also checks correct
+output and overflow, rejects incompatible target, swapped locks, a changed
+resolved lock, changed package contents and a stale object, and leaves a
+pre-existing executable untouched. Use `--matching-manager` to run the
+matching caolib distribution under QEMU as well as the x86-64 cross path.
+
+The same test also exercises explicit `deps-exe --armrv-author TARGET ABI`:
+fresh package-authored objects yield the same ELF as pre-authored locks;
+a changed provider returns 43 instead of 42 only with fresh dependency
+resolution and freshly authored object locks. Wrong ABI, the stale
+resolution and stale provider lock all fail rather than silently falling back.

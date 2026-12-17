@@ -23,4 +23,12 @@
 
 在 Windows x64 原生环境下，草语言编译器从源码连续重建三轮，G0 至 G3 的 EXE 逐字节一致，最后一代编出的示例实跑输出 `20`。CVM2 直接运行及完整嵌套均输出 `321`。详见 [Windows 实机验收记录](verification/windows-x64-native-acceptance.txt)。这验证的是编译器与虚拟机，不包括完整带库 SDK；后者仍只在 Linux x86-64 闭环。
 
+受限的 [Windows 带库工作区构建](verification/win64-coff-workspace.txt) 也已接入 `caolib deps-exe`，从已锁工作区及显式提供的 ABI、COFF 生成 PE。这条新入口仅通过 Linux 上的 Win64 ABI 测试，Windows 版已交叉编译，未在 Windows 上实跑。
+
 Linux x86-64 支持最多四个分别验锁的 ELF 对象，见[原生驱动](native-toolchain/driver/README.md)；仍限同一提供者 ABI，代码和只读数据总计不超过 255 字节（含对齐填充）。
+
+ARM64 和 RISC-V64 的实验入口已能在各自架构的 QEMU 下生成并核验源码快照、ABI 和对象三项锁，再链接并运行同一对象内的调用。范围仅限一个 ABI 与一种 PREL32 重定位，见[绑定验收](verification/armrv-bound-lock/README.md)，不是完整 SDK。
+
+实验性的 [ARM64/RISC-V64 双对象链接](verification/armrv-pair/README.md) 让应用和提供者分别验锁，再解析跨对象 PREL32 引用并生成可执行文件；两种架构都在 QEMU 实跑。仍限单一 ABI 和一条跨对象重定位。
+
+[ARM64/RISC-V64 三对象链接](verification/armrv-trio/README.md) 另行验锁应用、原生标准库 `number.uadd` 和第三方提供者，处理两条真实的跨对象重定位。库管理器也可从已锁定工作区生成三个新对象锁并链接应用，见[一键构建](stdlib/manager/README.md)；仍不是完整 SDK。

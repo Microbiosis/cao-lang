@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: MIT
+"""Build locked registry packages through the public deps-exe command."""
+import argparse
+from hashlib import sha256
+import os
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+
+here=Path(__file__).resolve().parent
+sdk=here.parents[1]
+p=argparse.ArgumentParser(description=__doc__)
+p.add_argument('--target', choices=['arm64','riscv64'])
+p.add_argument('--matching-manager',action='store_true',help='also run target caolib with explicit host QEMU for child exec')
+args=p.parse_args()
+abi=b'cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16\nprovider(u16)->u16\n'
+env={'PATH':'/nonexistent'}
+roles=('app','stdlib','provider')
+def digest(b):
+    return sha256(b).hexdigest()
+def invoke(cmd,data=b'',ok=True):
+    result=subprocess.run(cmd,input=data,capture_output=True,env=env,timeout=600)
+    if ok:
+        assert result.returncode==0,(list(map(str,cmd)),result.returncode,result.stderr)
+    return result
+
+for arch,isa,tag in [('arm64','aarch64','arm'),('riscv64','riscv64','rv')]:
+    if args.target and args.target!=arch:
+        continue
+    q=Path(os.environ.get('QEMU_BIN_DIR','/usr/bin')).resolve()/f'qemu-{isa}'
+    tu=f'linux-{arch}'
+    x64=[sdk/'linux-x64/caolib']
+    linker=sdk/f'native-toolchain/experimental/{tu}/cao-prel-link-trio'
+    with tempfile.TemporaryDirectory() as d:
+        root=Path(d)
+        reg=root/'registry'
+        reg.mkdir()
+        listing='CAO-REGISTRY\t1\n'
+        ws='CAO-WORKSPACE\t1\n'
+        uses=''
+        lockfiles=[]
+        for role in roles:
+            name=f'trio-{role}'
+            pkg=reg/name;pkg.mkdir()
+            lic=(sdk/'LICENSE').read_bytes()
+            (pkg/'LICENSE').write_bytes(lic)
+            values=(here/'fixtures'/f'{tag}-{role}-object.cao').read_bytes()
+            (pkg/'fragments').mkdir(); (pkg/'fragments'/'emit.cao').write_bytes(values)
+            # Source package entry candidate and third-party dependency edge.
+            (pkg/'cao.package').write_text(
+                f'CAO-PACKAGE\t1\npackage\t{name}\t1.0.0\nlicense\t{digest(lic)}\nfile\tfragment\temit\t{digest(values)}\n')
+            if role=='app':
+                (pkg/'cao.deps').write_text('CAO-DEPS\t1\nrequire\ttrio-stdlib\t1.0.0\nrequire\ttrio-provider\t1.0.0\n')
+                ws+=f'require\t{name}\t1.0.0\n'
+            uses+=f'use\t{name}\tfragment\temit\n'
+            listing+=f'package\t{name}\t1.0.0\t{name}\n'
+            obj=(here/'fixtures'/f'{tag}-{role}.o').read_bytes()
+            request=struct.pack('<4sIII',b'CBI3',len(values),len(abi),len(obj))+values+abi+obj
+            record=invoke([q,linker,'--author-'+role],request).stdout
+            path=root/f'{role}.cbl3'
+            path.write_bytes(record)
+            lockfiles.append(path)
+        (reg/'cao.registry').write_text(listing)
+        work=root/'trio.workspace';work.write_text(ws+uses)
+        lock=root/'trio.resolved'
+        invoke([*x64,'deps-lock',reg,work,lock])
+        locked=lock.read_bytes()
+        def cmd(cli,out,rec=None,target=tu,runner=q):
+            extra=['--runner',runner] if runner is not None else []
+            return [*cli,'deps-exe',reg,work,lock,sdk,out,'--armrv-objects',target,*(rec or lockfiles),*extra]
+        def refuse(name,command,out):
+            result=invoke(command,ok=False)
+            assert result.returncode!=0 and not out.exists(),(name,result.returncode,result.stderr)
+            assert not list(root.glob('.caolib-trio-*')),(name,'leaked build directory')
+        bypass=root/'without-runner'
+        refuse('incompatible host without runner',cmd(x64,bypass,runner=None),bypass)
+        bad=root/'bad-target'
+        refuse('wrong target',cmd(x64,bad,target='linux-x64'),bad)
+        bad=root/'swap'
+        refuse('swapped provider and standard library',cmd(x64,bad,[lockfiles[0],lockfiles[2],lockfiles[1]]),bad)
+        out=root/'app'
+        invoke(cmd(x64,out))
+        direct=invoke([q,linker],b''.join(f.read_bytes() for f in lockfiles)).stdout
+        assert out.read_bytes()==direct
+        assert invoke([q,out],struct.pack('<HH',9,10)).stdout==struct.pack('<H',42)
+        assert invoke([q,out],struct.pack('<HH',255,1)).stdout==struct.pack('<H',279)
+        carry=invoke([q,out],struct.pack('<HH',65535,1),ok=False)
+        assert (carry.returncode,carry.stdout)==(6,b'')
+        saved=out.read_bytes()
+        occupied=invoke(cmd(x64,out),ok=False)
+        assert occupied.returncode and out.read_bytes()==saved
+        bad=root/'tampered-lock'
+        lock.write_bytes(locked+b'\n')
+        refuse('mutated workspace resolution',cmd(x64,bad),bad)
+        lock.write_bytes(locked)
+        assert lock.read_bytes()==locked
+        source=reg/'trio-provider'/'fragments'/'emit.cao'
+        source.write_bytes(source.read_bytes()+b'\n')
+        bad=root/'changed-package'
+        refuse('mutated source file',cmd(x64,bad),bad)
+        source.write_bytes(source.read_bytes()[:-1])
+        stale=root/'corrupt.cbl3'
+        blob=bytearray(lockfiles[2].read_bytes())
+        blob[-1]^=1
+        stale.write_bytes(blob)
+        bad=root/'changed-object'
+        refuse('stale linked object',cmd(x64,bad,[lockfiles[0],lockfiles[1],stale]),bad)
+        if args.matching_manager:
+            native=root/'native-manager'
+            invoke(cmd([q,sdk/tu/'caolib'],native))
+            assert native.read_bytes()==saved
+        abi_file=root/'trio.abi'
+        abi_file.write_bytes(abi)
+        def fresh(cli,out,contract=abi_file,runner=q):
+            return [*cli,'deps-exe',reg,work,lock,sdk,out,'--armrv-author',tu,contract,
+                    *(['--runner',runner] if runner is not None else [])]
+        new=root/'fresh-app'
+        invoke(fresh(x64,new))
+        assert new.read_bytes()==saved and lock.read_bytes()==locked
+        assert invoke(fresh(x64,new),ok=False).returncode and new.read_bytes()==saved
+        if args.matching_manager:
+            new=root/'fresh-native-manager'
+            invoke(fresh([q,sdk/tu/'caolib'],new))
+            assert new.read_bytes()==saved
+        bad=root/'fresh-without-runner'
+        refuse('author without runner',fresh(x64,bad,runner=None),bad)
+        incorrect=root/'incorrect.abi'
+        incorrect.write_bytes(abi.replace(b'provider(u16)',b'provider(u32)'))
+        bad=root/'wrong-abi'
+        refuse('foreign ABI contract',fresh(x64,bad,incorrect),bad)
+
+        # Publish a different provider to the test registry; its object and
+        # package supply chain must really change, not just the CBL3 metadata.
+        before=source.read_bytes()
+        data=bytearray((here/'fixtures'/f'{tag}-provider.o').read_bytes())
+        shoff=struct.unpack_from('<Q',data,40)[0]
+        nsec=struct.unpack_from('<H',data,60)[0]
+        sections=[struct.unpack_from('<IIQQQQIIQQ',data,shoff+64*i) for i in range(nsec)]
+        text_sections=[sec for sec in sections if sec[1]==1 and sec[2]&4 and sec[5]]
+        assert len(text_sections)==1
+        at=text_sections[0][4]
+        inst=struct.unpack_from('<I',data,at)[0]
+        struct.pack_into('<I',data,at,inst+(1<<(10 if arch=='arm64' else 20)))
+        obj=root/'provider-new.o'
+        obj.write_bytes(data)
+        subprocess.run([os.sys.executable,here.parent/'armrv-pair'/'emit.py',obj,source],check=True)
+        manifest=source.parent.parent/'cao.package'
+        manifest.write_text(manifest.read_text().replace(digest(before),digest(source.read_bytes())))
+        bad=root/'old-resolution'
+        refuse('old dependency lock for new package',fresh(x64,bad),bad)
+        lock.unlink()
+        invoke([*x64,'deps-lock',reg,work,lock])
+        bad=root/'old-object-lock'
+        refuse('old object lock for new package',cmd(x64,bad),bad)
+        new=root/'fresh-updated-provider'
+        invoke(fresh(x64,new))
+        assert new.read_bytes()!=saved
+        assert invoke([q,new],struct.pack('<HH',9,10)).stdout==struct.pack('<H',43)
+        carry=invoke([q,new],struct.pack('<HH',65535,1),ok=False)
+        assert (carry.returncode,carry.stdout)==(6,b'')
+        assert not list(root.glob('.caolib-trio-*'))
+        print(arch,'fresh lock authoring passes; revised provider returns 43; both stale locks refused',flush=True)
+        print(arch,'public locked deps-exe passes, refusal checks 7, ELF sha256',digest(saved),flush=True)

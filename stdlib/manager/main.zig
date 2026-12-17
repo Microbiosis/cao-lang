@@ -29,6 +29,10 @@ const usage =
     \\  caolib deps-build  <registry-dir> <workspace> <lock> <new-output.cao>
     \\  caolib deps-exe    <registry-dir> <workspace> <lock> <trusted-sdk-dir> <new-exe> [binding [--provider-object] ABI ABI_LOCK PROVIDER OBJECT_LOCK]
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [C C_LOCK [D D_LOCK]] ENTRY
+    \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --armrv-objects TARGET APP_LOCK STDLIB_LOCK PROVIDER_LOCK [--runner ABSOLUTE_PATH]
+    \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --armrv-author TARGET ABI [--runner ABSOLUTE_PATH]
+    \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --win64-author ABI COFF [--runner ABSOLUTE_PATH]
+    \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --win64-locked CWB3 [--runner ABSOLUTE_PATH]
     \\  caolib deps-vendor <registry-dir> <workspace> <lock> <new-vendor-dir>
     \\  caolib set-union      <left-dir> <right-dir>
     \\  caolib set-intersect  <left-dir> <right-dir>
