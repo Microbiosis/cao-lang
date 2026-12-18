@@ -10,6 +10,7 @@ m=$r/linux-x64/caolib
 s=$r/examples/native/static-provider.cao
 pic=${CAO_TEST_STATIC_PIC:-0}
 indirect=${CAO_TEST_NO_PLT:-}
+large=${CAO_TEST_LARGE_PROVIDER:-0}
 extra=()
 if [[ -n $indirect ]]; then
   pic=1
@@ -21,6 +22,11 @@ if [[ -n $indirect ]]; then
   esac
 fi
 run() { env -i PATH=/nonexistent "$@"; }
+large_constants() {
+  local padding=$1 source=$2
+  sed "/^cao_ro_bias:/i\\    .space $((padding & ~15)), 0" "$source"
+  printf '\n.space %d, 0\n' "$((padding & 15))"
+}
 sed 's/cao-spark 1\.0\.0/cao-spark 1.0.12/' examples/native/static-provider.caobind >"$w/bind"
 sed 's/1\.0\.0/1.0.12/g' examples/native/provider/spark.tsv >"$w/abi"
 run "$n/cao-sha256" "$t" "$w/abi" >"$w/digest"
@@ -46,11 +52,34 @@ for f in spark helper constants return; do
   elif [[ $pic == 1 && $f == constants ]]; then
     sed '/cao_post_bias:/a\    mov eax,edi' "$src_for_obj" >"$w/$f.S"
     as --64 "$w/$f.S" -o "$w/$f.o"
+  elif [[ $large != 0 && $f == spark ]]; then
+    sed '/^cao_spark_provider:/i\    .space 320, 0x90' "$src_for_obj" | as --64 -o "$w/$f.o"
+  elif [[ $large != 0 && $f == constants ]]; then
+    large_constants "$large" "$src_for_obj" | as --64 -o "$w/$f.o"
   else
     as --64 "$src_for_obj" -o "$w/$f.o"
   fi
   lock "$w/$f.o"
 done
+if [[ $large != 0 ]]; then
+  run "$n/cao-two-object" --locked-rel-four "$r" "$s" "$w/bind" "$w/abi" "$w/abi.lock" \
+    "$w/spark.o" "$w/spark.o.lock" "$w/helper.o" "$w/helper.o.lock" \
+    "$w/constants.o" "$w/constants.o.lock" "$w/return.o" "$w/return.o.lock" cao_spark_provider >"$w/merged.o"
+  python3 - "$w/merged.o" "$large" <<'PYMETA'
+from pathlib import Path
+import struct,sys
+p=Path(sys.argv[1]).read_bytes()
+assert struct.unpack_from('<Q', p, 64+64+32)[0] == 516+int(sys.argv[2])
+assert struct.unpack_from('<Q', p, 64+128+24)[0] > 0
+assert struct.unpack_from('<Q', p, struct.unpack_from('<Q', p, 64+128+24)[0]+24+8)[0]==320
+PYMETA
+  mkdir "$w/without-text"
+  cp -a "$r/native-toolchain" "$w/without-text/"
+  mkdir "$w/without-text/stdlib"
+  cp -a "$r/stdlib/native" "$w/without-text/stdlib/"
+  rm "$w/without-text/native-toolchain/linux-x64/"{provider-hex,elf-object-pack}
+  r=$w/without-text
+fi
 inputs=("$w/bind" "$w/abi" "$w/abi.lock" "$w/spark.o" "$w/spark.o.lock" "$w/helper.o" "$w/helper.o.lock" "$w/constants.o" "$w/constants.o.lock")
 formal() { run "$n/cao-bound-schedule" --native-bound-four "$r" "$1" "$s" "${inputs[@]}" "${2:-$w/return.o}" "${3:-$w/return.o.lock}" cao_spark_provider; }
 formal "$w/direct"
@@ -80,6 +109,15 @@ cp "$w/direct" "$w/existing"
 if manager "$w/existing"; then exit 1; fi
 cmp "$w/existing" "$w/direct"
 sha256sum "$w/direct"
+if [[ $large != 0 ]]; then
+  large_constants 3581 verification/four-object/constants.S | as --64 -o "$w/over.o"
+  lock "$w/over.o"
+  cp "$w/over.o" "$w/constants.o"
+  cp "$w/over.o.lock" "$w/constants.o.lock"
+  reject formal "$w/over-limit"
+  reject manager "$w/over-limit-mgr"
+  echo "Native app + standard library + four-object provider: $((516+large)) bytes; unchanged direct/managed output and no text tools."
+fi
 
 if [[ ${CAO_TEST_PC64:-0} == 1 ]]; then
   # Build rejection fixtures from valid, independently re-locked ELF objects.

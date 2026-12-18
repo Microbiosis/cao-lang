@@ -57,12 +57,16 @@ static int temp(void){
 static int build(const char* const*v,int count){
  const char * const pr[]={exe[0],"--locked",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],0};
  const char * const pr3[]={exe[0],"--locked-three",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],v[13],v[14],0};
- const char * const pr4[]={exe[0],"--locked-four",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],v[13],v[14],v[15],v[16],0};
+ const char * const pr4[]={exe[0],"--locked-rel-four",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],v[13],v[14],v[15],v[16],0};
  const char * const hex[]={exe[1],0},* const pack[]={exe[2],0};
  const char * const abi[]={exe[3],exe[6],t[2],t[6],0};
  const char * const digest[]={exe[4],exe[6],t[2],0};
  // Discard the binary ABI carrier after the identity receipt is produced.
- if(run(exe[0],count==4?pr4:count==3?pr3:pr,0,t[4])||run(exe[1],hex,t[4],t[7])||run(exe[2],pack,t[7],t[5]))return 1;
+ if (count==4) {
+  // A full-width, locked ET_REL goes straight into the native object reader.
+  // Do not serialise it through the old 8-bit hex carrier or retry on failure.
+  if(run(exe[0],pr4,0,t[5]))return 1;
+ } else if(run(exe[0],count==3?pr3:pr,0,t[4])||run(exe[1],hex,t[4],t[7])||run(exe[2],pack,t[7],t[5]))return 1;
  sc(87,(long)t[7],0,0);
  if(run(exe[3],abi,0,t[7]))return 1;
  sc(87,(long)t[7],0,0);

@@ -1,6 +1,6 @@
 903141ce5a0a5db3fd2f39729b36e6fe485bfbdd62b15989c155850663f755e7  ./.gitattributes
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./LICENSE
-d3a307439399747aa5b9b155d3c73c4c96d35a8775c30d5fa4d33847b465cd9e  ./README.md
+f1e10ae59c1e408af3b52e60df6fa0162fbd32eb44ed2075652a44c2f87ecc77  ./README.md
 ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8  ./bootstrap/linux-arm64/cao
 544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9  ./bootstrap/linux-riscv64/cao
 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990  ./bootstrap/linux-x64/cao
@@ -104,7 +104,7 @@ f742b965f156c10374bc23aea96e3a8aff8facd6fc079defeaa30219ad86f211  ./examples/vm/
 8c5b84143a18b779b74c2bbc863cac0c56a49b9b7b5e5845ecf3c974b4e1de03  ./linux-riscv64/caolib
 b763214616e8b0a54b4e2f9b1785a2692b5548b23d52bcb12c3dc2c370edf111  ./linux-x64/cao
 f33a5392389e41859b08aebc691908ddbca4f4a0a867b778c3d926e73a65ef58  ./linux-x64/caolib
-47b7b8b5fbc626159bf11b6664fa3b097a97a7cd0bbcc19b248021d69b152cdb  ./native-toolchain/driver/README.md
+e853e17dbdd17a3a42d503e254dc2ed38ebd8d52af88b2fa4e1cff1f559fbee8  ./native-toolchain/driver/README.md
 cf092208d165e97c344a9c2a362d7d494533f8b185fdaac97bbf01f8637c86ba  ./native-toolchain/experimental/linux-arm64/cao-prel-compose-bound
 1fa7c2d4de0d3b9811aa0e193558ae50b7e1f6c73149568e454312dc743cb4bb  ./native-toolchain/experimental/linux-arm64/cao-prel-compose-locked
 6a0481cdd41b3dff49be166b8230b284796e267f5748785fbb4661c38ebe9975  ./native-toolchain/experimental/linux-arm64/cao-prel-link-pair
@@ -120,7 +120,7 @@ fff3992f23c7491f3c2fcb1a619ae7861188f058867b733b0c7cec141ade7894  ./native-toolc
 0dee419974222cd6b73166916a55b141c2da6b913294dc01c9f8d1abc1f1bad0  ./native-toolchain/experimental/linux-x64/cao-bound-schedule
 9c6eb1833e0a36ba444191a5c92536b72835161b30ab1ea7b5a4135080a8c2a9  ./native-toolchain/experimental/linux-x64/cao-bound-seed
 f338b33f71cde684b1401f37cd9755e94b683ffa35f0a16cc5e38c9278ef91d8  ./native-toolchain/experimental/linux-x64/cao-bound-seed.lock
-9ee056ec58a9d9e1a3450b18f7115e0583e16e1f3617297318dd8cd673ad9f06  ./native-toolchain/experimental/linux-x64/cao-bound-two
+c509447e13bc9e579f4a9df16daa24385ad89678006e35df27dd68737edef913  ./native-toolchain/experimental/linux-x64/cao-bound-two
 544bd1e451d5f05544465cc5386f577ab85249005802f9dba6d81ec6d51fb9e7  ./native-toolchain/experimental/linux-x64/cao-cli-seed
 310f34f729ecde53a205af090f9ce636bf3ec0a439184477caf00fdec2876db1  ./native-toolchain/experimental/linux-x64/cao-cli-seed.lock
 bfc54574fdd6938ebfee8644b6698775421206496211744d5525b7e65aa71e0b  ./native-toolchain/experimental/linux-x64/cao-file-compiler
@@ -143,7 +143,7 @@ f74aabe8946f2b497ab48ccec130e69f73f4a22060fdee86afd0e4e0e41a4408  ./native-toolc
 036e33d8ef490c342c0dace6180cdc0b97dea5879d827bf12e7e7a8d95373fa9  ./native-toolchain/experimental/linux-x64/cao-sha256
 aadf8ba32c346e519393290f80f551eacc2e885a5f0e4ea40f500ef71299e903  ./native-toolchain/experimental/linux-x64/cao-tape-seed
 1b624804c193b3cb9a8dfac62ae3c984f698e4f2508a3937bbfeb1eef6a203b6  ./native-toolchain/experimental/linux-x64/cao-tape-seed.lock
-f28dd5528ec2b6ec22fb527076c3991cb7a2383655ac3516d44a024a057cd258  ./native-toolchain/experimental/linux-x64/cao-two-object
+b7320d5f585cf02265912a02fb984bc3beebe8c799e41ddf1c8c7e215e7051e9  ./native-toolchain/experimental/linux-x64/cao-two-object
 45a95d1d8c89ca3bf6d7b2b363b8dcbacd3fd282c200c0427ed80be1030c1e10  ./native-toolchain/experimental/win64/cao-coff-build-locked.exe
 0b6fc0fd109395ae340969e5f1bd7f70efb68d54ddfafdf3c3a8ec6d51df45b8  ./native-toolchain/experimental/win64/cao-coff-build-stdlib.exe
 f0075681fee301cb2923dc6f7de4b284ab10fe8a08f1ca259c4e6070e8e2ce95  ./native-toolchain/experimental/win64/cao-coff-build.exe
@@ -259,8 +259,8 @@ b390103e2f597016785c178373713f839b3bf976019bdd83d00b48c3031e88fc  ./source/runti
 6185adfa5d562c948de98f5deaff02e3709b348dea049447efa0f20849ddd51a  ./source/runtime/linux-x64-bound-schedule.cao
 65ff915c6ace89a2bbc66f9ae9a6ad4971ff064223e3d3cf2c61d463eac27995  ./source/runtime/linux-x64-bound-schedule.reference.S
 fdfbeef2069c0187294d04b3a5967341e344db4911e497ebcd5324b564c1e7f7  ./source/runtime/linux-x64-bound-seed.cao
-0f44c888ed6e7d0571a87ce5cff070374b2f862c218d740f8b9eb9598224805d  ./source/runtime/linux-x64-bound-two.cao
-a169cd08cd28d6b43c61848e01a9835cb8ef97b61b1702acfe5d143f2a2a2ec0  ./source/runtime/linux-x64-bound-two.reference.c
+c35dd2066ded7a43d2e987ed48f82c0880e78d1b618c1751aef2deee9e74209c  ./source/runtime/linux-x64-bound-two.cao
+581ce3b90145dbff57c88179feeadd6e2733598788afac9df3e452fa0f7d6144  ./source/runtime/linux-x64-bound-two.reference.c
 a8fc7b1d7d185fbff37b92a0b04888642a6cb9ec746ea9ed63063435cba73c57  ./source/runtime/linux-x64-bound.reference.S
 006f0bceb51b829d7546f922041081bdf5e94958dbb54a9a81740f12dafa0b29  ./source/runtime/linux-x64-cli-seed.cao
 fd8f1f0830ee20ba2178cd140d311b4747aa1f56662833ce2019a9651f021717  ./source/runtime/linux-x64-cli.reference.S
@@ -296,8 +296,8 @@ c51152f6d68828308be6728dc9632ef13a09aa092e1bc07059b87a135acd2cb8  ./source/runti
 f73b4c35cb513a6f73e9abbf65273ab5fc7f8476c804509c756b8168892b6ddb  ./source/runtime/linux-x64-sha-driver.reference.S
 eb1cbfd11fdd6f6896517af7e6f0d1119cb8d4fabff533b83fd84a8e663943ce  ./source/runtime/linux-x64-tape-seed.cao
 d08c9ee0d6d5ea1ec470ba1a0219294678348cd324f7f2906d436659957a4e09  ./source/runtime/linux-x64-tape.reference.S
-395311f7d5ad2d8cc5b140949e600b4593facc78a73b4a2f5816c25d8994ba3f  ./source/runtime/linux-x64-two-object.cao
-afe9d89592bf8bed7fe306a253092503eb65831d0e9319ae18f6839163dec8df  ./source/runtime/linux-x64-two-object.reference.S
+4f0af546e77cd269d325fa55c5122fe6fc61be2195bdc0cdfe513a0a4af4689d  ./source/runtime/linux-x64-two-object.cao
+177eb377a6f19fdeed39ddc608e855fbe1fc084f8fecf6bc93e03f8574ba8cd2  ./source/runtime/linux-x64-two-object.reference.S
 053f16faa19b823104aa8230c1729ef7eab2ffd5829650157351f74088fab5d8  ./source/runtime/win64-coff-build-locked.cao
 ae654d001027a5fbec8c1b7d6dec8db940f0aa9bc467e2a121a3d2bb6c793e91  ./source/runtime/win64-coff-build-locked.reference.S
 237f0b7ab74acf097a1248b862c68576e39c94501293aff62627bcfbc49c200d  ./source/runtime/win64-coff-build-stdlib.cao
@@ -390,7 +390,7 @@ a5e352de32fb7aa019c0f4ed5f82819f2c4479a16876c5e29fbd4d0ef6fff8f2  ./source/tools
 923531f2244aafcd9545f399c74c3ebbf159e34733f09a249494290fdc93afe6  ./stdlib/link/src/cao-provider-layout.h
 1f581ec3440b141b9dfa09133a3ca70f9284c0ecc976e235f27e4ab1c7236432  ./stdlib/link/src/cao-sha.c
 51751fc9ce245f908bb3577f0b3ddbeaf2f020c6ced546f99d77b716d3bf0214  ./stdlib/link/src/cao-sha.h
-b4b1f312ca50310e5e5d9cfcaec9c64a8880e0de3299a7272d90c6572b95ed59  ./stdlib/manager/README.md
+8575a97f10618e47ee0a34bfbb1d39043b71d49dc845ffe82da8d2cb38ffc32b  ./stdlib/manager/README.md
 1a4d0881521b31dcb88645e8f9d28fec52a63945fca63f737b5ce53b2eec5a07  ./stdlib/manager/REGISTRY-DEDUP.md
 e8a719622d9f8145899b322cc9a108308f175e5d5d51547a3c38db9a8e698b37  ./stdlib/manager/SET-OPERATIONS.md
 efbc1fec826701caeef8338962f2d31dfc8c6e0d44333f00a2e142076a0fe2b8  ./stdlib/manager/main.zig
@@ -583,6 +583,8 @@ abcbd106dd88ae5c86c066ec187c366ee6818e3ec12cca53be6c95dbcf0ca074  ./verification
 034bf745d21f96b9069efc7b22339dee2ca7cb4841c418694fcf970cdf3f4040  ./verification/fixtures/win64-coff-provider/verify-source.py
 3b9893b3b7be7851a4475e1a5e8c0e25d5ceed45b4f77b3fe9f384a2ecb01275  ./verification/fixtures/win64-coff-provider/verify-stdlib.py
 65fa461067f61f06fa25b2df165f7968c51e1ccd5de25056ab92207c2d9f186c  ./verification/fixtures/win64-coff-provider/verify-workspace.py
+7d42acac0b26b6699dea6f346bb577838b51791d399aabea85813c29bcc2c0ea  ./verification/four-object-large/README.md
+07cbbe9c6284b98dff89866ea6045c4eb5a862e8d01e3bc6b6def29f2fdf615a  ./verification/four-object-large/verify.sh
 1995647b6dac5bdff22d01e5af6fe050d932fbc6a9e89a810dc54341a6b60f43  ./verification/four-object/constants.S
 1f6163443e6f57b9d6cf65161aa1a72c877c92950fe0db3b514e7fcf1cf87149  ./verification/four-object/helper-pc64.S
 956e409378f2a1516b82264146042668625e803612d9d4fce80823fb3261d162  ./verification/four-object/helper-pic.c
@@ -591,7 +593,7 @@ abcbd106dd88ae5c86c066ec187c366ee6818e3ec12cca53be6c95dbcf0ca074  ./verification
 4bb75013e2d7d7ca88e5c703cb8324d065197aabc1642ba4100dd740e0e2bde3  ./verification/four-object/pic-negatives.py
 24bf066c4e07b1787a8869ecf6c815bc53bee24aaac6ec8bda94fc7a1ff4a9b6  ./verification/four-object/return.S
 95594a0d5e6ce221ab85fc5b29b64e536983159405cb2646b602a25204e1be4a  ./verification/four-object/spark.S
-925834c83688b67d8fba02387d22b8f960ee8afb98084da86af6678aa228495d  ./verification/four-object/verify-entrypoints.sh
+4714f811e11dfe95db4e6d1f832c4e9af18c07af73f20dcb4e34823a160b7d8a  ./verification/four-object/verify-entrypoints.sh
 3ec2b80e42a753e597d6cc934940ee9518400caf55285965a454d3254c3c98e0  ./verification/geometry-differential.txt
 78b14efbd2afb7566f801bfd3147382add20bb1f7f3b7f1ac2933a8d4db584ac  ./verification/geometry-expansion.txt
 ca69437dd2c7ff7528501df30d16c662c164650f47f91177cc0225a0e4081bc3  ./verification/linux-x64-bound-two-public.txt

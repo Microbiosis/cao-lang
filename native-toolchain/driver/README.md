@@ -74,11 +74,13 @@ cao-bound-schedule --native-bound-four ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A
 四个对象须属于同一个提供者 ABI，每个对象有独立原始文件锁。
 原生预链接器统一布局及查找符号（不是逐对合并），支持跨对象 PC32/PC64 和只指向代码的 PLT32。
 每个对象仍限一个 RX 节及至多一个 RO 节，代码、只读数据和对齐填充合计
-不超过 255 字节。适用范围仍不包括多 ABI、动态链接或任意 ELF。
+不超过 4096 字节。正式入口先分别验锁并预链接，再把二进制 ELF 对象和新内部锁交给原生提供者加载流程，不需要 `provider-hex` 或 `elf-object-pack`。二、三对象入口仍限 255 字节；适用范围仍不包括多 ABI、动态链接或任意 ELF。
+
+端到端验收：`CAO_TEST_LARGE_PROVIDER=3580 bash verification/four-object/verify-entrypoints.sh`。验收夹具含 3580 字节填充，总载荷恰为 4096 字节；在移除了两个文本转换工具的 SDK 中，从普通草语言源码同时调用标准库和四对象提供者，直接入口与 `caolib deps-exe` 输出相同。4097 字节拒绝发布。
 
 PC64 只接受从代码节发起的 8 字节有符号相对重定位（S + A − P），
 目的地可以是代码或只读数据。拒绝超出有符号 64 位范围、越过代码节末尾，
-或与其他重定位写入重叠的记录。它不会扩大 255 字节的镜像上限。
+或与其他重定位写入重叠的记录。
 验收：CAO_TEST_PC64=1 bash verification/four-object/verify-entrypoints.sh。
 
 静态 PIC（受限）：已绑定到同一镜像内的符号时，Linux x86-64 预链接器
@@ -91,4 +93,17 @@ PC64 只接受从代码节发起的 8 字节有符号相对重定位（S + A −
 `R_X86_64_GOTPCRELX`，仅接受加数 -4、零位移占位符的 RIP 相对间接
 `call` 或 `jmp`，并要求目标落在代码中。预链接器等长改写为直接跳转，不生成
 GOT 或 PLT；指令和位移的全部字节都不能与别的重定位重叠。其他无 REX 的
-GOT 取址形式仍未支持。这没有改变 255 字节大小上限。
+GOT 取址形式仍未支持。
+
+### 4 KiB 原生预链接对象（实验入口）
+
+```text
+cao-two-object --locked-rel-four SDK SOURCE BINDING ABI ABI_LOCK A A_LOCK B B_LOCK C C_LOCK D D_LOCK ENTRY > merged.o
+```
+
+四份原始对象逐份验锁，统一解析跨对象引用并修正重定位。产物直接是
+ELF64 可重定位对象，不经单字节长度的十六进制中间格式；代码、只读常量与
+填充合计上限为 4096 字节。只导出 ABI 指定的一个代码入口，无待处理重定位。
+只读字节暂与代码放在同一个段，依然是同一 ABI，且不支持可写节和动态链接。
+此诊断入口与正式四对象构建共用同一预链接器。
+测试见 `verification/four-object-large/verify.sh`。

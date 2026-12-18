@@ -45,8 +45,15 @@ _start:
     add r13,128
     cmp r13,[r15+0x270]
     jb .layout_data
+    cmp byte ptr [r15+0x268],0
+    jne .large_bound
     cmp rax,255
     ja fail
+    jmp .bound_ok
+.large_bound:
+    cmp rax,4096
+    ja fail
+.bound_ok:
     mov [r15+0x260],rax
     mov r13,r15
 .copy_all:
@@ -80,14 +87,28 @@ _start:
     cmp ecx,64
     je fail
     call resolve
+    cmp byte ptr [r15+0x268],0
+    je .legacy_entry
+    cmp rax,[r15+0x1810]
+    jae fail
+    mov [r15+0x278],rax
+    mov rdx,[r15+0x288]
+    mov [r15+0x280],rdx
+    jmp .entry_ok
+.legacy_entry:
     test eax,eax
     jne fail
+.entry_ok:
     mov r13,r15
 .patch_all:
     call patch
     add r13,128
     cmp r13,[r15+0x270]
     jb .patch_all
+    cmp byte ptr [r15+0x268],1
+    je emit_rel
+    cmp byte ptr [r15+0x268],2
+    je emit_exec
     lea rdi,[r15+OUTPUT]
     movzx eax,byte ptr [r15+0x260]
     lea rdx,[rip+hex]
@@ -385,6 +406,16 @@ resolve:
     jne .found_ro
     cmp r10,[r13+16]
     jae fail
+    mov rdx,[r13+16]
+    sub rdx,r10
+    mov rcx,[rbp+16]
+    test rcx,rcx
+    jz .infer_extent
+    cmp rcx,rdx
+    ja fail
+    mov rdx,rcx
+.infer_extent:
+    mov [r15+0x288],rdx
     add r10,[r13+80]
     jmp .nextsi
 .found_ro:
@@ -625,12 +656,37 @@ locked_init:
     mov rdx,[r12+128]
     lea rdi,[rip+lock_four_arg]
     mov ecx,14
+    push rdi
+    push rcx
+    lea rdi,[rip+lock_exec_four_arg]
+    mov ecx,19
+    mov rsi,[r12+16]
+    repe cmpsb
+    pop rcx
+    pop rdi
+    jne .try_rel
+    mov byte ptr [r15+0x268],2
+    jmp .arg_verified
+.try_rel:
+    // Save the ordinary argv comparison when the explicit ELF mode differs.
+    push rdi
+    push rcx
+    lea rdi,[rip+lock_rel_four_arg]
+    mov ecx,18
+    mov rsi,[r12+16]
+    repe cmpsb
+    pop rcx
+    pop rdi
+    jne .args_ok
+    mov byte ptr [r15+0x268],1
+    jmp .arg_verified
 .args_ok:
-    mov [r15+0x270],rax
-    mov [r15+0x570],rdx
     mov rsi,[r12+16]
     repe cmpsb
     jne fail
+.arg_verified:
+    mov [r15+0x270],rax
+    mov [r15+0x570],rdx
     mov rsi,[r12+24]
     cmp byte ptr [rsi],47
     jne fail
@@ -975,6 +1031,8 @@ memfd:
 lock_arg: .asciz "--locked"
 lock_three_arg: .asciz "--locked-three"
 lock_four_arg: .asciz "--locked-four"
+lock_rel_four_arg: .asciz "--locked-rel-four"
+lock_exec_four_arg: .asciz "--locked-exec-four"
 sha_suffix: .asciz "/native-toolchain/experimental/linux-x64/cao-sha256"
 tools_suffix: .asciz "/native-toolchain/linux-x64"
 source_prefix: .ascii "CAO-SOURCE-BIND 1 "
@@ -983,3 +1041,118 @@ abi_prefix: .ascii "CAO-NATIVE-LOCK\t1\t"
 obj_prefix: .ascii "CAO-STATIC-OBJECT\t1\t"
 dash: .asciz "-"
 memname: .asciz "cao-lock-snapshot"
+
+
+// A standalone ET_REL product, with one exported entry and no unresolved
+// relocations. The old 8-bit text carrier is not used in this mode.
+emit_rel:
+    lea rdi,[r15+OUTPUT]
+    lea rsi,[rip+rel_header]
+    mov ecx,rel_header_end-rel_header
+    rep movsb
+    mov rax,[r15+0x260]
+    mov [r15+OUTPUT+rel_text_size-rel_header],rax
+    mov rax,[r15+0x278]
+    mov [r15+OUTPUT+rel_symbol_value-rel_header],rax
+    mov rax,[r15+0x280]
+    mov [r15+OUTPUT+rel_symbol_value-rel_header+8],rax
+    lea rdi,[r15+OUTPUT+rel_name-rel_header+1]
+    mov rsi,[r15+0x570]
+    mov ecx,64
+.rel_name_copy:
+    lodsb
+    stosb
+    test al,al
+    jnz .rel_name_copy
+    lea rdi,[r15+OUTPUT+rel_header_end-rel_header]
+    lea rsi,[r15+CODE]
+    mov rcx,[r15+0x260]
+    rep movsb
+    lea rsi,[r15+OUTPUT]
+    mov rdx,rdi
+    sub rdx,rsi
+    jmp .write
+
+rel_header:
+    .byte 0x7f,'E','L','F',2,1,1,0
+    .quad 0
+    .short 1,62
+    .long 1
+    .quad 0,0,64
+    .long 0
+    .short 64,0,0,64,5,4
+    .zero 64
+    // .text
+    .long 1,1
+    .quad 6,0,rel_header_end-rel_header
+rel_text_size:
+    .quad 0
+    .long 0,0
+    .quad 16,0
+    // .symtab
+    .long 7,2
+    .quad 0,0,rel_sym-rel_header,48
+    .long 3,1
+    .quad 8,24
+    // .strtab
+    .long 15,3
+    .quad 0,0,rel_name-rel_header,64
+    .long 0,0
+    .quad 1,0
+    // .shstrtab
+    .long 23,3
+    .quad 0,0,rel_sections-rel_header,rel_sections_end-rel_sections
+    .long 0,0
+    .quad 1,0
+rel_sym:
+    .zero 24
+    .long 1
+    .byte 0x12,0
+    .short 1
+rel_symbol_value:
+    .quad 0,0
+rel_name:
+    .zero 64
+rel_sections:
+    .ascii "\0.text\0.symtab\0.strtab\0.shstrtab\0"
+rel_sections_end:
+    .zero 48-(rel_sections_end-rel_sections)
+rel_header_end:
+
+// Freestanding ET_EXEC: the explicitly selected ABI export is the Linux
+// process entry, not a SysV library call. No interpreter or writable segment.
+emit_exec:
+    lea rdi,[r15+OUTPUT]
+    lea rsi,[rip+exe_header]
+    mov ecx,exe_header_end-exe_header
+    rep movsb
+    mov rax,[r15+0x278]
+    add rax,0x401000
+    mov [r15+OUTPUT+24],rax
+    mov rax,[r15+0x260]
+    add rax,4096
+    mov [r15+OUTPUT+96],rax
+    mov [r15+OUTPUT+104],rax
+    lea rdi,[r15+OUTPUT+4096]
+    lea rsi,[r15+CODE]
+    mov rcx,[r15+0x260]
+    rep movsb
+    lea rsi,[r15+OUTPUT]
+    mov rdx,rdi
+    sub rdx,rsi
+    jmp .write
+exe_header:
+    .byte 0x7f,'E','L','F',2,1,1,0
+    .quad 0
+    .short 2,62
+    .long 1
+    .quad 0,64,0
+    .long 0
+    .short 64,56,2,0,0,0
+    // PT_LOAD: headers + merged code/read-only data, RX, one page alignment.
+    .long 1,5
+    .quad 0,0x400000,0x400000,0,0,4096
+    // PT_GNU_STACK: nonexecutable stack.
+    .long 0x6474e551,6
+    .quad 0,0,0,0,0,16
+exe_header_end:
