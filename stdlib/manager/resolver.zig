@@ -2,6 +2,7 @@ const std = @import("std");
 const M = @import("main.zig");
 const B = M.Bytes;
 const Ctx = M.Context;
+const Effects = @import("effects.zig");
 const V = std.SemanticVersion;
 const eq = struct {
     fn f(a: B, b: B) bool {
@@ -43,7 +44,7 @@ const Constraint = struct {
 };
 const Req = struct { name: B, con: Constraint, from: B };
 const Use = struct { name: B, kind: M.Kind, item: B };
-const Workspace = struct { raw: B, req: []Req, uses: []Use };
+const Workspace = struct { raw: B, req: []Req, uses: []Use, effect_budget: ?Effects.Mask };
 const Candidate = struct {
     name: B,
     ver_raw: B,
@@ -53,6 +54,7 @@ const Candidate = struct {
     pkg: ?M.Package = null,
     deps_raw: ?B = null,
     deps: []Req = &.{},
+    effects: []Effects.Rule = &.{},
 };
 const Pin = struct { name: B, version: B, manifest: B, deps: B };
 
@@ -72,7 +74,14 @@ fn reqRow(row: [3]B, from: B) !Req {
 }
 fn readWorkspace(c: *Ctx, path: B) !Workspace {
     const raw = try c.read(path, M.manifest_limit);
-    var it = try M.records(raw, "CAO-WORKSPACE\t1");
+    const strict = std.mem.startsWith(u8, raw, "CAO-WORKSPACE\t2\n");
+    var it = try M.records(raw, if (strict) "CAO-WORKSPACE\t2" else "CAO-WORKSPACE\t1");
+    const budget: ?Effects.Mask = if (strict) blk: {
+        const line = it.next() orelse return error.MissingEffectBudget;
+        if (!std.mem.startsWith(u8, line, "allow\t")) return error.MissingEffectBudget;
+        const row = try M.columns(2, line);
+        break :blk try Effects.parse(row[1]);
+    } else null;
     var req: std.ArrayList(Req) = .empty;
     var uses: std.ArrayList(Use) = .empty;
     var n: usize = 0;
@@ -88,7 +97,7 @@ fn readWorkspace(c: *Ctx, path: B) !Workspace {
         }
     }
     if (req.items.len == 0) return error.NoRootRequirements;
-    return .{ .raw = raw, .req = req.items, .uses = uses.items };
+    return .{ .raw = raw, .req = req.items, .uses = uses.items, .effect_budget = budget };
 }
 fn before(_: void, a: Candidate, b: Candidate) bool {
     const name_order = std.mem.order(u8, a.name, b.name);
@@ -125,17 +134,28 @@ fn materialize(c: *Ctx, p: *Candidate) !void {
     const path = try std.fs.path.join(c.a, &.{ p.root, "cao.deps" });
     const raw: ?B = c.read(path, M.manifest_limit) catch |e| if (e == error.FileNotFound) null else return e;
     var deps: std.ArrayList(Req) = .empty;
+    var effects: std.ArrayList(Effects.Rule) = .empty;
     if (raw) |text| {
-        var it = try M.records(text, "CAO-DEPS\t1");
+        const declared = std.mem.startsWith(u8, text, "CAO-DEPS\t2\n");
+        var it = try M.records(text, if (declared) "CAO-DEPS\t2" else "CAO-DEPS\t1");
         const from = try fmt(c.a, "{s}@{s}", .{ p.name, p.ver_raw });
         while (it.next()) |line| {
-            if (deps.items.len == limit) return error.TooManyDependencyRows;
-            try deps.append(c.a, try reqRow(try M.columns(3, line), from));
+            if (deps.items.len + effects.items.len == limit) return error.TooManyDependencyRows;
+            if (declared and std.mem.startsWith(u8, line, "effect\t")) {
+                const row = try M.columns(4, line);
+                const kind = std.meta.stringToEnum(M.Kind, row[1]) orelse return error.UnknownKind;
+                if (M.find(pkg, kind, row[2]) == null) return error.UnknownEffectEntry;
+                for (effects.items) |rule| {
+                    if (rule.kind == kind and eq(rule.entry, row[2])) return error.DuplicateEffectEntry;
+                }
+                try effects.append(c.a, .{ .kind = kind, .entry = row[2], .mask = try Effects.parse(row[3]) });
+            } else try deps.append(c.a, try reqRow(try M.columns(3, line), from));
         }
     }
     p.pkg = pkg;
     p.deps_raw = raw;
     p.deps = deps.items;
+    p.effects = effects.items;
 }
 
 const Why = struct {
@@ -709,6 +729,24 @@ fn vendor(s: *Solver, ws: Workspace, locked: B, dest: B) !void {
     c.where = dest;
     try cwd.renamePreserve(temp, cwd, dest, c.io);
 }
+fn checkEffects(s: *Solver, ws: Workspace) !void {
+    const budget = ws.effect_budget orelse return;
+    const c = s.c;
+    for (ws.uses) |u| {
+        const pkg = s.resolved(u.name).?;
+        const mask = for (pkg.effects) |rule| {
+            if (rule.kind == u.kind and eq(rule.entry, u.item)) break rule.mask;
+        } else {
+            c.where = try fmt(c.a, "{s}@{s}/{s}/{s}", .{ pkg.name, pkg.ver_raw, @tagName(u.kind), u.item });
+            return error.MissingEffectDeclaration;
+        };
+        if (Effects.missing(mask, budget)) |name| {
+            c.where = try fmt(c.a, "{s}@{s}/{s}/{s} requires {s}", .{ pkg.name, pkg.ver_raw, @tagName(u.kind), u.item, name });
+            return error.EffectNotAllowed;
+        }
+    }
+}
+
 pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
     const cmd = args[1];
     const tree = eq(cmd, "deps-tree");
@@ -737,6 +775,9 @@ pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
             (args.len != 20 or !eq(args[8], "--provider-objects"))) return error.Usage;
     } else if ((!tree and !create and !check and !compile and !copy) or args.len != @as(usize, if (tree) 4 else if (compile or copy) 6 else 5)) return error.Usage;
     const ws = try readWorkspace(c, args[3]);
+    // Extra native inputs are not governed by package export declarations.
+    // A strict workspace must not silently let such inputs bypass its policy.
+    if (ws.effect_budget != null and exe and args.len != 7) return error.UncheckedNativeEffects;
     const candidates = try readRegistry(c, args[2], false);
     var s: Solver = .{ .c = c, .reg = candidates, .uses = ws.uses };
     const pinned: ?B = if (check or compile or copy or exe) try c.read(args[4], M.manifest_limit) else null;
@@ -745,6 +786,7 @@ pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
         try verifyPins(c, candidates, s.pins.?);
     }
     try s.solve(ws);
+    try checkEffects(&s, ws);
     if (tree) return show(&s, ws);
     const result = try lockBytes(&s, ws);
     if (pinned) |text| {

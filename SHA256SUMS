@@ -99,11 +99,11 @@ f742b965f156c10374bc23aea96e3a8aff8facd6fc079defeaa30219ad86f211  ./examples/vm/
 c604c62a276141f89a3e9178ea9f2b415743319661712db9866ff07428da1d1e  ./examples/vm/testdata/nested-echo.cvm
 f742b965f156c10374bc23aea96e3a8aff8facd6fc079defeaa30219ad86f211  ./examples/vm/testdata/nested-echo.out
 62b54acbf701b29c55e9335905690308909a77cee17d48f627bc22c9bc6a1e77  ./linux-arm64/cao
-690d45f9ca0fd71b26a1d42e976afa661f1d4afc7772f67cc87a79c38cda4f6e  ./linux-arm64/caolib
+6a3fc7f1af3ff2992a126b4716e9daa17bd54f770b173d743efa9f85776fb06e  ./linux-arm64/caolib
 787bbc0c7e1021a27fe6496da21494489d907216b0810c54412d64216a45d305  ./linux-riscv64/cao
-8c5b84143a18b779b74c2bbc863cac0c56a49b9b7b5e5845ecf3c974b4e1de03  ./linux-riscv64/caolib
+724a068326bf845fdfb6dda16bafea011c96da999615e71e61c2b66f98e7683e  ./linux-riscv64/caolib
 b763214616e8b0a54b4e2f9b1785a2692b5548b23d52bcb12c3dc2c370edf111  ./linux-x64/cao
-972418dee70241914a84ae72167606f3906042ce76ae9f496bc126080fb8ea06  ./linux-x64/caolib
+1ff24ae1d47ecbf78714f1333643581db069c6af1aad9c253496eadc7fe604d3  ./linux-x64/caolib
 218bc2ea8c45736476a5b272798d675ca60f66c7c220c327aa3fc2c5a0532a5f  ./native-toolchain/driver/README.md
 765528c401dc37f77a0fb55a4c58f99235337f481fcbf395a4f8cdaabbc6a326  ./native-toolchain/dynamic/linux-x64/cao-dyn-bound
 0111c7a968ae13af3de64fa30b1ad4fa2c2470edf5fe2d2c628da74a4765ef63  ./native-toolchain/dynamic/linux-x64/cao-dyn-call
@@ -396,11 +396,12 @@ a5e352de32fb7aa019c0f4ed5f82819f2c4479a16876c5e29fbd4d0ef6fff8f2  ./source/tools
 923531f2244aafcd9545f399c74c3ebbf159e34733f09a249494290fdc93afe6  ./stdlib/link/src/cao-provider-layout.h
 1f581ec3440b141b9dfa09133a3ca70f9284c0ecc976e235f27e4ab1c7236432  ./stdlib/link/src/cao-sha.c
 51751fc9ce245f908bb3577f0b3ddbeaf2f020c6ced546f99d77b716d3bf0214  ./stdlib/link/src/cao-sha.h
-e0233e507eea532c7ca1d965a2f2bb674deb23fc1e88873e7473fb4eb370a4bc  ./stdlib/manager/README.md
+07074ac42e726ee4cfe253a66cf4a4d4c49b912618dd2c4a6ba53cbc871cdfd1  ./stdlib/manager/README.md
 1a4d0881521b31dcb88645e8f9d28fec52a63945fca63f737b5ce53b2eec5a07  ./stdlib/manager/REGISTRY-DEDUP.md
 e8a719622d9f8145899b322cc9a108308f175e5d5d51547a3c38db9a8e698b37  ./stdlib/manager/SET-OPERATIONS.md
+4fbf76161c9a40ca64f7bcfd84d9fdc17b777b21bb91430e9a652ed7cda5db10  ./stdlib/manager/effects.zig
 d09b8f7d2cab7d29000a7569bf8413cc82fb9e087e341487d2e932f151d68279  ./stdlib/manager/main.zig
-b1537d17e560bc43c6a71e51acf06f32f23426676bcadb1c71eadebbc5f52cb7  ./stdlib/manager/resolver.zig
+9ad33e1cde0e0a571e2e6ba90029729f98a183af377b270bdc192f0afc2bb69d  ./stdlib/manager/resolver.zig
 70de014a1ae5da3a853e91de3659203c806d75255088d64f2982e0f7600504d8  ./stdlib/manager/sets.zig
 135c5bef40de304b5984a8f731ad22359a5e995e7057eb7a76f0d8ea9c496f39  ./stdlib/native/PROVIDER.md
 b2bf681bb22f033385e965d3806e3c199f0533a9c84ed08b34e21d8b19f00729  ./stdlib/native/SPATIAL.md
@@ -642,6 +643,7 @@ abcbd106dd88ae5c86c066ec187c366ee6818e3ec12cca53be6c95dbcf0ca074  ./verification
 1ff4381e503ecce1d0d0ec4c3ade8a6e4b97b6a9015af315bfacdf72f8686aa0  ./verification/four-object/verify-entrypoints.sh
 3ec2b80e42a753e597d6cc934940ee9518400caf55285965a454d3254c3c98e0  ./verification/geometry-differential.txt
 78b14efbd2afb7566f801bfd3147382add20bb1f7f3b7f1ac2933a8d4db584ac  ./verification/geometry-expansion.txt
+0b6ae34b9128fdf7a5fff7288fab3e5f87037a9a71f5351b3e8b015cc1e424ef  ./verification/library-effects/verify.sh
 ca69437dd2c7ff7528501df30d16c662c164650f47f91177cc0225a0e4081bc3  ./verification/linux-x64-bound-two-public.txt
 eacc3b1108a03af73dac74579f057b9ecb3bb2d18f5444544bd8b71c2541bc36  ./verification/linux-x64-bound-writable/README.md
 8654320f1d28acb764b4d3b0ae1b79af537733796ec34606c1e98ea612f6d4b9  ./verification/linux-x64-bound-writable/check.inc
@@ -744,4 +746,4 @@ c748cc5b74c6cc3a3b7f608ab7102d29c31f33e7d6d1289c4e4eb72e46bc9ea5  ./verification
 76a208ade7d9470c2e1d931d9028a63614edac3f8276ed2aa694ff04a1392e53  ./verification/win64-coff-workspace.txt
 38911ee4f82c42460f1ddef7baae82bf3e006cc96ca3a85c8a5b3ed4534dc4ea  ./verification/windows-x64-native-acceptance.txt
 f5cf792bf10046ae6f026b39a5162c9fc3988f4ed33e0074778a1d982965e12e  ./win64/cao.exe
-98d75990a2a4827779dd68751fe1fe3404e9216e8b129f716bba4546fb0aafbd  ./win64/caolib.exe
+bd5449e689334c794b586127f0bcf5057b032c4aa93370a868b6539b1c4a4da2  ./win64/caolib.exe

@@ -74,3 +74,28 @@ caolib.exe deps-exe REGISTRY WORKSPACE RESOLVED SDK NEW_EXE --win64-locked CWB3
 ```
 
 CWB3 是已由草语言锁生成工具制作好的包，含应用源码、绑定、ABI、ABI 锁、对象锁与 COFF。管理器先比较工作区拼出的源码与包内源码的原始字节，再由草语言构建器验锁并链接；不会调用锁生成工具。如果源码或对象变了而没有显式更新锁，构建失败，原文件不变。该入口的 ABI 范围不变。Linux 测试仍可显式追加可信的 `--runner ABSOLUTE_PATH`。
+
+### 库导出的效果声明（工作区格式 2）
+
+这是构建期接口检查。每个实际拼入程序的 `use` 条目都需要一条效果声明；工作区声明允许的效果集合。示例中的列以 Tab 分隔：
+
+```text
+CAO-WORKSPACE	2
+allow	write
+require	my-lib	1.0.0
+use	my-lib	fragment	emit
+```
+
+库在 `cao.deps` 中写（`require` 行仍可照常使用）：
+
+```text
+CAO-DEPS	2
+effect	fragment	emit	write
+```
+
+- 名称是 `read`、`write`、`spawn`；多项用逗号拼接。`pure` 表示空集合，只能单独使用。
+- 每个导出独立声明。组合多个导出时，每一项所声明的效果都必须落在 `allow` 集合中。缺声明、未知效果、重复声明或超出允许集合，均在写出锁或产物之前拒绝。
+- `deps-lock` 将工作区和包的 `cao.deps` 内容摘要锁定；`deps-check`、`deps-build`、`deps-exe`、`deps-vendor` 重放同一检查。声明或策略改变后必须显式重锁；格式 1 工作区保持原行为。
+- 这是对可信库作者声明的检查，不推断源码实际效果，也不是运行时沙箱。格式 2 下的 `deps-exe` 暂只接受普通源码构建；额外原生对象、动态库和其他外部绑定尚无对等的锁定效果声明，因而明确拒绝。没有引入效果处理器，也不改变草语言语法或机器码后端。
+
+Linux x86-64 可用 `bash verification/library-effects/verify.sh` 构建和实跑样例。
