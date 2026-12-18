@@ -156,14 +156,17 @@ static int publish_rw(const char*dest){
  return publish_bytes(dest,n);
 }
 static int equal(const char*a,const char*b);
-static int build(const char* const*v,int count,int dynamic){
- const char * const pr[]={exe[0],"--locked-bound-two",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],0};
- const char * const pr3[]={exe[0],"--locked-bound-three",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],v[13],v[14],0};
- const char * const pr4[]={exe[0],"--locked-bound-four",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],v[13],v[14],v[15],v[16],0};
+static int build(const char* const*v,int count,int dynamic,const char **pnames,const char **imports,int shared){
+ U last=9+2*(U)count;
+ const char *pr[26]={exe[0],count==4?"--locked-bound-four":count==3?"--locked-bound-three":"--locked-bound-two",
+                     v[2],t[0],t[1],t[2],t[3]};
+ for(U x=8;x<last;x++)pr[x-1]=v[x];
+ for(int x=0;x<dynamic;x++)pr[last-1+x]=pnames[x];
+ pr[last-1+dynamic]=0;
  const char * const abi[]={exe[1],exe[4],t[2],t[6],0};
  const char * const digest[]={exe[2],exe[4],t[2],0};
  // For all arities, use exactly the verified binary object; no text fallback.
- if(run(exe[0],count==4?pr4:count==3?pr3:pr,0,t[5])||trim_trailer())return 1;
+ if(run(exe[0],pr,0,t[5])||trim_trailer())return 1;
  sc(87,(long)t[7],0,0);
  if(run(abi[0],abi,0,t[7]))return 1;
  sc(87,(long)t[7],0,0);
@@ -174,8 +177,16 @@ static int build(const char* const*v,int count,int dynamic){
  if(run(end[0],end,0,0))return 1;
  if(!dynamic)return split[1]&&publish_rw(v[3]);
  if(split[1]&&publish_rw(t[9]))return 1;
- U last=9+2*(U)count;
- const char * const dyn[]={exe[5],split[1]?t[9]:t[8],v[last+1],v[last+2],0};
+ const char *dyn[36]={exe[5],split[1]?t[9]:t[8]};
+ if(!shared&&dynamic<=2){
+  for(int x=0;x<dynamic;x++){
+   dyn[2+2*x]=imports[4*x];
+   dyn[3+2*x]=imports[4*x+1];
+  }
+ }else{
+  dyn[2]="--imports";
+  for(int x=0;x<4*dynamic;x++)dyn[3+x]=imports[x];
+ }
  if(run(dyn[0],dyn,0,t[10]))return 1;
  U size=read_image(t[10]);return !size||publish_bytes(v[3],size);
 }
@@ -183,16 +194,39 @@ static int equal(const char*a,const char*b) {
  while(*a&&*a==*b){a++;b++;}
  return *a==*b;
 }
+#include "linux-x64-dso-discovery.reference.h"
 __attribute__((used)) void start(U* sp) {
  const char * const *v=(const char* const*)(sp+1);
  int fail=1;int made=0;
  const U argc=*sp;
- const int dynamic=(argc==16||argc==18||argc==20)&&equal(v[argc-3],"--dynamic");
- const U argc_static=argc-(dynamic?3:0);
- const int count=(argc_static==17&&equal(v[1],"--native-bound-four"))?4:(argc_static==15&&equal(v[1],"--native-bound-three"))?3:(argc_static==13&&equal(v[1],"--native-bound-two"))?2:0;
- if(count&&v[2][0]=='/'){
+ int count=argc>=13&&equal(v[1],"--native-bound-two")?2:
+           argc>=15&&equal(v[1],"--native-bound-three")?3:
+           argc>=17&&equal(v[1],"--native-bound-four")?4:0;
+ U base=9+2*(U)count;
+ const U extra=argc>=base?argc-base:99;
+ const char *pnames[8]={0},*imports[32]={0};
+ int dynamic=-1, shared=0;
+ if(count&&extra<=24){
+  if(!extra)dynamic=0;
+  else if(!(extra%3)&&equal(v[base],"--dynamic")){
+   dynamic=(int)(extra/3);
+   for(int i=0;i<dynamic;i++){
+    if(!equal(v[base+3*i],"--dynamic")){dynamic=-1;break;}
+    pnames[i]=v[base+3*i+2];
+    if(!*pnames[i]||pnames[i][0]=='+'){dynamic=-1;break;}
+    imports[4*i]=v[base+3*i+1];
+    imports[4*i+1]=pnames[i];
+    imports[4*i+2]="func";imports[4*i+3]="-";
+   }
+  }else if(!(extra%2)&&extra<=16&&equal(v[base],"--shared")){
+   shared=1;
+   for(U i=0;i<extra;i+=2)if(!equal(v[base+i],"--shared")){shared=0;break;}
+   if(shared)dynamic=discover(v,base,count,(int)(extra/2),pnames,imports);
+  }
+ }
+ if(count&&dynamic>=0&&v[2][0]=='/'){
   U need=dynamic?6:5;U i=0;for(;i<need;i++)if(join(exe[i],sizeof exe[i],v[2],tools[i]))break;
-  if(i==need&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(copy(v[i+4],t[i])){fail=1;break;}if(!fail)fail=build(v,count,dynamic);}
+  if(i==need&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(copy(v[i+4],t[i])){fail=1;break;}if(!fail)fail=build(v,count,dynamic,pnames,imports,shared);}
  }
  if(made){for(U i=0;i<11;i++)sc(87,(long)t[i],0,0);sc(84,(long)dir,0,0);}
  if(fail){static const char msg[]="cao-bound-two: locked multi-object build rejected\n";(void)write_all(2,msg,sizeof msg-1);}

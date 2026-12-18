@@ -47,21 +47,21 @@ _start:
     jmp .allocate
 .bound_two:
     cmp qword ptr [r12],13
-    je .bound_root
-    cmp qword ptr [r12],16
-    jne fail
+    jb fail
+    cmp qword ptr [r12],37
+    ja fail
     jmp .bound_root
 .bound_three:
     cmp qword ptr [r12],15
-    je .bound_root
-    cmp qword ptr [r12],18
-    jne fail
+    jb fail
+    cmp qword ptr [r12],39
+    ja fail
     jmp .bound_root
 .bound_four:
     cmp qword ptr [r12],17
-    je .bound_root
-    cmp qword ptr [r12],20
-    jne fail
+    jb fail
+    cmp qword ptr [r12],41
+    ja fail
 .bound_root:
     mov rsi,[r12+24]
     cmp byte ptr [rsi],'/'

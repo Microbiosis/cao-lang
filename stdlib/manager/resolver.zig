@@ -604,9 +604,19 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
 }
 // Use the same checked resolver snapshot as deps-build. The trusted SDK
 // root supplies fixed executable paths, not a shell command or PATH lookup.
-fn dynamicBoundOptions(args: []const [:0]const u8) bool {
-    return (args.len == 19 or args.len == 21 or args.len == 23) and
-        eq(args[8], "--provider-objects") and eq(args[args.len - 3], "--dynamic");
+fn dynamicBoundSuffix(args: []const [:0]const u8) usize {
+    if (args.len < 18 or !eq(args[8], "--provider-objects")) return 0;
+    for ([_]usize{ 16, 18, 20 }) |n| {
+        if (args.len <= n) continue;
+        const tail = args[n..];
+        const shared = eq(tail[0], "--shared");
+        const step: usize = if (shared) 2 else if (eq(tail[0], "--dynamic")) 3 else continue;
+        if (tail.len % step != 0 or tail.len > step * 8) continue;
+        var i: usize = 0;
+        while (i < tail.len and eq(tail[i], tail[0])) : (i += step) {}
+        if (i == tail.len) return tail.len;
+    }
+    return 0;
 }
 fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
     if (args.len >= 9 and (eq(args[7], "--win64-author") or eq(args[7], "--win64-locked"))) return buildWin(s, ws, args);
@@ -639,7 +649,7 @@ fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void 
         try argv.appendSlice(c.a, &.{ exe, "linux-x64", source, output });
     } else {
         const exe = try std.fs.path.join(c.a, &.{ sdk, "native-toolchain/experimental/linux-x64/cao-bound-schedule" });
-        const n = args.len - @as(usize, if (dynamicBoundOptions(args)) 3 else 0);
+        const n = args.len - dynamicBoundSuffix(args);
         if (n == 16 or n == 18 or n == 20) {
             // The native SDK reads and verifies each original object; the
             // resolver never reissues an object lock or rewrites provider input.
@@ -720,7 +730,7 @@ pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
         if (!trio and !fresh and args.len >= 8 and
             (eq(args[7], "--armrv-author") or eq(args[7], "--armrv-objects"))) return error.Usage;
         if (trio and args.len == 14 and !eq(args[12], "--runner")) return error.Usage;
-        if (!trio and !fresh and !win and !win_locked and !dynamicBoundOptions(args) and args.len != 7 and args.len != 8 and args.len != 12 and
+        if (!trio and !fresh and !win and !win_locked and dynamicBoundSuffix(args) == 0 and args.len != 7 and args.len != 8 and args.len != 12 and
             (args.len != 13 or !eq(args[8], "--provider-object")) and
             (args.len != 16 or !eq(args[8], "--provider-objects")) and
             (args.len != 18 or !eq(args[8], "--provider-objects")) and

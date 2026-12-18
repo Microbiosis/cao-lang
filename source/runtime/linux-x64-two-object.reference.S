@@ -42,6 +42,22 @@ _start:
     add r13,128
     cmp r13,[r15+0x270]
     jb .layout_code
+    // Reserve link-generated import stubs with the code. Legacy explicit
+    // thunks continue to work if the corresponding ELF import is not used.
+    xor ecx,ecx
+.layout_import:
+    cmp rcx,[r15+0x2c8]
+    jae .imports_laid_out
+    mov [r15+rcx*8+0x340],rax
+    mov rdx,[r15+rcx*8+0x300]
+    add rax,18
+    cmp byte ptr [rdx],'+'
+    jne .next_import
+    add rax,130
+.next_import:
+    inc ecx
+    jmp .layout_import
+.imports_laid_out:
     // Track the original packed layout for the payload cap.
     mov r9,rax
     cmp byte ptr [r15+0x268],2
@@ -612,7 +628,10 @@ resolve:
     cmp r13,[r15+0x270]
     jb .ob
     cmp r10,-1
-    je fail
+    jne .resolved
+    cmp byte ptr [r15+0x2b8],1
+    jne fail
+.resolved:
     mov rax,r10
     pop rbx
     pop rbp
@@ -644,6 +663,7 @@ patch:
     cmp ebx,42
     jne fail
 .kind:
+    mov byte ptr [r15+0x2d0],0
     mov rbx,[r14]
     mov rax,[r13+16]
     cmp byte ptr [r15+0x298],0
@@ -773,7 +793,94 @@ patch:
     loop .terminated
     jmp fail
 .lookup:
+    mov byte ptr [r15+0x2b8],1
     call resolve
+    mov byte ptr [r15+0x2b8],0
+    cmp rax,-1
+    jne .target
+    cmp byte ptr [r15+0x298],0
+    jne fail
+    cmp qword ptr [r14+16],-4
+    jne fail
+    mov eax,[r14+12]
+    imul rax,rax,24
+    add rax,[r13+24]
+    cmp word ptr [rax+6],0
+    jne fail
+    mov dl,[rax+4]
+    xor r10d,r10d
+.dyn_match:
+    cmp r10,[r15+0x2c8]
+    jae fail
+    mov rsi,r11
+    mov rdi,[r15+r10*8+0x300]
+    cmp byte ptr [rdi],'+'
+    sete r8b
+    movzx r8d,r8b
+    add rdi,r8
+    call same_import
+    test eax,eax
+    jnz .dyn_found
+    inc r10
+    jmp .dyn_match
+.dyn_found:
+    test r8d,r8d
+    jnz .dyn_object
+    cmp dl,0x10
+    je .dyn_function
+    cmp dl,0x12
+    jne fail
+.dyn_function:
+    cmp dword ptr [r14+8],41
+    je .dyn_function_marker
+    cmp dword ptr [r14+8],4
+    je .dyn_opcode
+    cmp dword ptr [r14+8],2
+    jne fail
+.dyn_opcode:
+    mov rdx,[r14]
+    cmp rdx,1
+    jb fail
+    add rdx,[r13+8]
+    cmp byte ptr [rdx-1],0xe8
+    je .dyn_placeholder
+    cmp byte ptr [rdx-1],0xe9
+    jne fail
+.dyn_placeholder:
+    cmp dword ptr [rdx],0
+    jne fail
+.dyn_function_marker:
+    lea rsi,[rip+dyn_stub_one]
+    jmp .dyn_emit
+.dyn_object:
+    cmp dl,0x10
+    je .dyn_object_kind
+    cmp dl,0x11
+    jne fail
+.dyn_object_kind:
+    // The canonical RIP-relative MOV was validated above. Preserve it
+    // for the final dynamic GOT fixup (do not relax it to LEA).
+    cmp dword ptr [r14+8],42
+    jne fail
+    mov byte ptr [r15+0x2d0],1
+    mov rax,[r15+r10*8+0x340]
+    lea rdi,[r15+CODE]
+    add rdi,rax
+    movzx ecx,word ptr [rdi+18]
+    cmp ecx,32
+    jae fail
+    mov rdx,rbx
+    sub rdx,rax
+    mov [rdi+20+rcx*4],edx
+    inc word ptr [rdi+18]
+    lea rsi,[rip+dyn_data_one]
+.dyn_emit:
+    mov rax,[r15+r10*8+0x340]
+    lea rdi,[r15+CODE]
+    add rdi,rax
+    mov ecx,18
+    rep movsb
+    add byte ptr [rdi-1],r10b
 .target:
     cmp dword ptr [r14+8],4
     je .branch_target
@@ -825,6 +932,8 @@ patch:
     je .store_branch
     cmp dword ptr [r14+8],42
     jne .advance_reloc
+    cmp byte ptr [r15+0x2d0],0
+    jne .advance_reloc
     // This statically bound reference needs no GOT entry at runtime.
     mov byte ptr [r15+rbx+CODE-2],0x8d
     jmp .advance_reloc
@@ -846,6 +955,25 @@ patch:
     jmp .rec
 .patched:
     ret
+same_import:
+    mov ecx,64
+.same_byte:
+    lodsb
+    scasb
+    jne .different
+    test al,al
+    jz .same
+    loop .same_byte
+.different:
+    xor eax,eax
+    ret
+.same:
+    mov eax,1
+    ret
+dyn_stub_one: .byte 15,11
+    .ascii "CAO-DYN-IMPORT-1"
+dyn_data_one: .byte 15,11
+    .ascii "CAO-DYN-DATA---1"
 fail:
     mov edi,1
 quit:
@@ -854,19 +982,62 @@ quit:
 hex: .ascii "0123456789abcdef"
 // Authoritative locked path: process the exact snapshots that are verified.
 locked_init:
+    mov rax,[r12]
+    mov [r15+0x2c0],rax
+    cmp rax,12
+    jb fail
+    mov rdx,[r12+16]
+    lea rsi,[rip+lock_bound_two_arg]
+    mov ecx,19
+    mov rdi,rdx
+    repe cmpsb
+    jne .private_three
+    mov edx,12
+    jmp .private_argc
+.private_three:
+    lea rsi,[rip+lock_bound_three_arg]
+    mov ecx,21
+    mov rdi,rdx
+    repe cmpsb
+    jne .private_four
+    mov edx,14
+    jmp .private_argc
+.private_four:
+    lea rsi,[rip+lock_bound_four_arg]
+    mov ecx,20
+    mov rdi,rdx
+    repe cmpsb
+    jne .static_count
+    mov edx,16
+.private_argc:
+    mov [r15+0x2c0],rdx
+    sub rax,rdx
+    cmp rax,8
+    ja fail
+    mov [r15+0x2c8],rax
+    xor ecx,ecx
+    lea r8,[r12+8*rdx+8]
+.copy_import:
+    cmp rcx,rax
+    jae .static_count
+    mov rsi,[r8+8*rcx]
+    mov [r15+0x300+8*rcx],rsi
+    inc ecx
+    jmp .copy_import
+.static_count:
     lea rax,[r15+256]
     mov rdx,[r12+96]
     lea rdi,[rip+lock_arg]
     mov ecx,9
-    cmp qword ptr [r12],12
+    cmp qword ptr [r15+0x2c0],12
     je .rel_two
     add rax,128
     mov rdx,[r12+112]
     lea rdi,[rip+lock_three_arg]
     mov ecx,15
-    cmp qword ptr [r12],14
+    cmp qword ptr [r15+0x2c0],14
     je .rel_three
-    cmp qword ptr [r12],16
+    cmp qword ptr [r15+0x2c0],16
     jne fail
     add rax,128
     mov rdx,[r12+128]
@@ -900,11 +1071,11 @@ locked_init:
     push rcx
     lea rdi,[rip+lock_bound_two_arg]
     mov ecx,19
-    cmp qword ptr [r12],12
+    cmp qword ptr [r15+0x2c0],12
     je .compare_bound
     lea rdi,[rip+lock_bound_three_arg]
     mov ecx,21
-    cmp qword ptr [r12],14
+    cmp qword ptr [r15+0x2c0],14
     je .compare_bound
     lea rdi,[rip+lock_bound_four_arg]
     mov ecx,20
@@ -1047,7 +1218,7 @@ locked_init:
     call load_obj
     mov rdi,[r12+88]
     call verify_object_lock
-    cmp qword ptr [r12],12
+    cmp qword ptr [r15+0x2c0],12
     je .done
     mov rdi,[r12+96]
     lea r14,[r15+OBJ+2*CAP]
@@ -1055,7 +1226,7 @@ locked_init:
     call load_obj
     mov rdi,[r12+104]
     call verify_object_lock
-    cmp qword ptr [r12],16
+    cmp qword ptr [r15+0x2c0],16
     jne .done
     mov rdi,[r12+112]
     lea r14,[r15+OBJ+3*CAP]

@@ -1,0 +1,14 @@
+The automatic-call stage accepts declared dynamic imports found as
+real GCC-produced R_X86_64_PLT32 references. None of the original locked
+input objects contains an explicit dynamic marker. An empty-PATH Cao
+build generated the two imported call targets and the ELF loader resolved
+both. With the executable unchanged, replacing the first library changed
+stdout from 8f06ffff to 8e06ffff, then replacing the second changed it to
+8d06ffff. With both functions in one library, there was one DT_NEEDED.
+Original initialized writable data and >4 KiB zero-fill storage were
+exercised alongside the read-only standard library and external calls.
+Missing/undeclared imports and addresses of imported data were refused.
+
+Source replay by the prior reconstructed Cao compiler matched every
+updated native program byte for byte: cao-two-object, cao-bound-two,
+cao-bound-schedule, and the separate cao-dyn-bound writer.

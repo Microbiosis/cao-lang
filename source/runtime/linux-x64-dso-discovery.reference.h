@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: MIT
+// Development reference, encoded in the Cao bound-driver emitter.
+#include <elf.h>
+#define DSO_LIMIT (16UL*1024*1024)
+static _Alignas(8) unsigned char elf[DSO_LIMIT+1];
+static U elf_size;
+static const Elf64_Shdr *sections;
+static U sh_count;
+static const unsigned char *span(U off,U n) {
+ return off<=elf_size && n<=elf_size-off ? elf+off : 0;
+}
+static const unsigned char *section(const Elf64_Shdr *s){
+ return s->sh_type!=SHT_NOBITS ? span(s->sh_offset,s->sh_size) : 0;
+}
+static int open_elf(const char *path,int kind){
+ long f=sc(2,(long)path,0xa0800,0); if(f<0)return 1;
+ long end=sc(8,f,0,2);
+ if(end<64||(U)end>DSO_LIMIT||sc(8,f,0,0)){sc(3,f,0,0);return 1;}
+ elf_size=0;long n;
+ while(elf_size<(U)end){
+  n=sc(0,f,(long)elf+elf_size,(U)end-elf_size);
+  if(n==-4)continue;
+  if(n<=0)break;
+  elf_size+=(U)n;
+ }
+ sc(3,f,0,0);
+ if(elf_size!=(U)end)return 1;
+ const Elf64_Ehdr *e=(const void*)elf;
+ if(g(elf,7)!=0x010102464c457fUL||e->e_type!=kind||e->e_machine!=EM_X86_64||
+    e->e_version!=EV_CURRENT||e->e_ehsize!=64)return 1;
+ if(kind==ET_DYN)return 0; // Loader view; section headers are not used.
+ if(e->e_shentsize!=64||!e->e_shnum||e->e_shnum>4096||(e->e_shoff&7))return 1;
+ sh_count=e->e_shnum;sections=(const void*)span(e->e_shoff,sh_count*64);
+ return !sections;
+}
+static const Elf64_Shdr *one(U type){
+ const Elf64_Shdr *r=0;
+ for(U i=0;i<sh_count;i++)if(sections[i].sh_type==type){
+  if(r)return 0;r=sections+i;
+ }
+ return r;
+}
+static const char *str_at(const Elf64_Shdr *s,U off){
+ if(!s||off>=s->sh_size)return 0;
+ const unsigned char *p=section(s);if(!p)return 0;
+ for(U i=off;i<s->sh_size;i++)if(!p[i])return (const char*)p+off;
+ return 0;
+}
+static const Elf64_Shdr *strings(const Elf64_Shdr *s){
+ return s&&s->sh_link<sh_count&&sections[s->sh_link].sh_type==SHT_STRTAB?sections+s->sh_link:0;
+}
+static const unsigned char *records(const Elf64_Shdr *s,U size){
+ return s&&s->sh_size&&s->sh_entsize==size&&!(s->sh_size%size)?section(s):0;
+}
+static char imports[64][128],soname[8][128], versions[64][64];
+static unsigned defined[64],needed[64],match[64],types[64];
+static U nimports;
+static int symbol_id(const char *name){
+ for(U i=0;i<nimports;i++)if(equal(imports[i],name))return (int)i;
+ if(nimports==64||!*name||join(imports[nimports],128,name,""))return -1;
+ return (int)nimports++;
+}
+static int object_names(const char *path,int gather){
+ if(open_elf(path,ET_REL))return 1;
+ const Elf64_Shdr *s=one(SHT_SYMTAB),*names=strings(s);
+ const unsigned char *p=records(s,24);
+ if(!p||!names||s->sh_size>4096*24)return 1;
+ unsigned char referenced[4096]={0};
+ if(gather)for(U j=0;j<sh_count;j++){
+  const Elf64_Shdr *r=sections+j;
+  if(r->sh_type!=SHT_RELA||r->sh_link!=(U)(s-sections)||!r->sh_size)continue;
+  const unsigned char *rel=records(r,24);
+  if(!rel||r->sh_size>65536*24||r->sh_info>=sh_count)return 1;
+  if(!(sections[r->sh_info].sh_flags&SHF_ALLOC))continue;
+  for(U k=0;k<r->sh_size;k+=24){
+   U sym=g(rel+k+12,4);
+   if(sym>=s->sh_size/24)return 1;
+   if(g(rel+k+8,4)!=R_X86_64_NONE)referenced[sym]=1;
+  }
+ }
+ for(U k=24;k<s->sh_size;k+=24){
+  U kind=p[k+4]&15,binding=p[k+4]>>4,sect=g(p+k+6,2);
+  if(binding!=STB_GLOBAL&&binding!=STB_WEAK)continue;
+  if(gather!=(sect==SHN_UNDEF))continue;
+  const char *name=str_at(names,g(p+k,4));if(!name)return 1;
+  if(gather){
+   if(!referenced[k/24])continue;
+   if(kind!=STT_FUNC&&kind!=STT_OBJECT&&kind!=STT_NOTYPE)return 1;
+   if(binding!=STB_GLOBAL)return 1;
+   int i=symbol_id(name);if(i<0)return 1;needed[i]=1;
+   if(kind!=STT_NOTYPE){
+    if(types[i]&&types[i]!=kind)return 1;
+    types[i]=(unsigned)kind;
+   }
+  }else for(U i=0;i<nimports;i++)if(equal(imports[i],name))defined[i]=1;
+ }
+ return 0;
+}
+static const char *version_name(const Elf64_Shdr *vd,const Elf64_Shdr *names,U want){
+ const unsigned char *data=vd&&strings(vd)==names?section(vd):0;
+ if(!data||vd->sh_info>2048)return 0;
+ const char *result=0;
+ U off=0;
+ for(U i=0;i<vd->sh_info;i++){
+  if(off>vd->sh_size||vd->sh_size-off<20)return 0;
+  const unsigned char *p=data+off;
+  U aux=g(p+12,4),next=g(p+16,4);
+  if(g(p,2)!=1||!g(p+6,2)||aux<20||aux>vd->sh_size-off||vd->sh_size-off-aux<8)return 0;
+  if(g(p+4,2)==want){
+   if(result)return 0;
+   result=str_at(names,g(p+aux,4));
+   if(!result||!*result)return 0;
+  }
+  if(i+1==vd->sh_info){if(next)return 0;break;}
+  if(next<20||next>vd->sh_size-off)return 0;
+  off+=next;
+ }
+ return result;
+}
+static int base_eq(const char *sym,const char *request){
+ while(*sym&&*sym==*request){sym++;request++;}
+ return !*sym&&(!*request||*request=='@');
+}
+static const char *requested_version(const char *s){
+ while(*s&&*s!='@')s++;
+ return *s?s+1:0;
+}
+static const Elf64_Phdr *phdr;
+static U phnum;
+static Elf64_Shdr view[6];
+// Return a unique file-backed interpretation of a dynamic virtual address.
+static U map_va(U va,U need,U *avail){
+ U result=~0UL;
+ for(U i=0;i<phnum;i++){
+  const Elf64_Phdr *p=phdr+i;
+  if(p->p_type!=PT_LOAD||va<p->p_vaddr)continue;
+  U delta=va-p->p_vaddr;
+  if(delta>=p->p_filesz||need>p->p_filesz-delta)continue;
+  if(result!=~0UL)return ~0UL;
+  result=p->p_offset+delta;
+  if(avail)*avail=p->p_filesz-delta;
+ }
+ return result;
+}
+static U gnu_symbols(U addr){
+ U len=0,off=map_va(addr,16,&len);
+ if(off==~0UL)return 0;
+ const unsigned char *p=elf+off;
+ U buckets=g(p,4),first=g(p+4,4),bloom=g(p+8,4);
+ if(!buckets||buckets>65536||!first||first>65536||!bloom||bloom>65536||
+    (bloom&(bloom-1))||g(p+12,4)>=64)return 0;
+ U bo=16+8*bloom,co=bo+4*buckets;
+ if(co>len)return 0;
+ U last=0;
+ for(U i=0;i<buckets;i++){
+  U b=g(p+bo+i*4,4);
+  if(b&&(b<first||b>=65536||(b-first)>=(len-co)/4))return 0;
+  if(b>last)last=b;
+ }
+ if(!last)return first;
+ for(U i=last;i<65536&&(i-first)<(len-co)/4;i++)
+  if(g(p+co+4*(i-first),4)&1)return i+1;
+ return 0;
+}
+static void row(U index,U type,U off,U size,U entsize,U link,U info){
+ Elf64_Shdr *p=view+index;
+ p->sh_type=(Elf64_Word)type;p->sh_offset=off;p->sh_size=size;
+ p->sh_entsize=entsize;p->sh_link=(Elf64_Word)link;p->sh_info=(Elf64_Word)info;
+}
+static int loader_view(void){
+ const Elf64_Ehdr *e=(const void*)elf;
+ phnum=e->e_phnum;
+ if(!phnum||phnum>256||e->e_phentsize!=56||(e->e_phoff&7))return 1;
+ phdr=(const void*)span(e->e_phoff,phnum*56);
+ if(!phdr)return 1;
+ const Elf64_Phdr *dy=0;
+ for(U i=0;i<phnum;i++){
+  const Elf64_Phdr *p=phdr+i;
+  if(p->p_type==PT_DYNAMIC){if(dy)return 1;dy=p;}
+  if(p->p_type==PT_LOAD&&(!span(p->p_offset,p->p_filesz)||
+      p->p_filesz>p->p_memsz||p->p_memsz>~0UL-p->p_vaddr))return 1;
+ }
+ if(!dy||!dy->p_filesz||dy->p_filesz>65536||(dy->p_filesz%16)||
+    map_va(dy->p_vaddr,dy->p_filesz,0)!=dy->p_offset||dy->p_offset==~0UL)return 1;
+ U tags[]={DT_STRTAB,DT_STRSZ,DT_SYMTAB,DT_SYMENT,DT_HASH,DT_GNU_HASH,DT_VERSYM,DT_VERDEF,DT_VERDEFNUM};
+ U values[9]={0},seen=0;int terminated=0;
+ for(U i=0;i<dy->p_filesz;i+=16){
+  const unsigned char *p=elf+dy->p_offset+i;
+  U tag=g(p,8);
+  if(tag==DT_NULL){terminated=1;break;}
+  for(U j=0;j<9;j++)if(tag==tags[j]){
+   if(seen&(1UL<<j))return 1;
+   seen|=1UL<<j;values[j]=g(p+8,8);
+  }
+ }
+ if(!terminated||(seen&15)!=15||!values[1]||values[3]!=24||!(seen&48))return 1;
+ U n=0;
+ if(seen&16){
+  U off=map_va(values[4],8,0);if(off==~0UL)return 1;
+  U nb=g(elf+off,4);n=g(elf+off+4,4);
+  if(!nb||nb>65536||!n||n>65536||map_va(values[4],8+4*(nb+n),0)==~0UL)return 1;
+ }
+ if(seen&32){
+  U m=gnu_symbols(values[5]);
+  if(!m||(n&&m!=n))return 1;
+  n=m;
+ }
+ U st=map_va(values[0],values[1],0),sy=map_va(values[2],24*n,0);
+ if(st==~0UL||sy==~0UL)return 1;
+ row(1,SHT_STRTAB,st,values[1],0,0,0);
+ row(2,SHT_DYNSYM,sy,24*n,24,1,0);
+ row(3,SHT_DYNAMIC,dy->p_offset,dy->p_filesz,16,1,0);
+ row(4,SHT_NULL,0,0,0,0,0);row(5,SHT_NULL,0,0,0,0,0);
+ if(seen&64){
+  U vs=map_va(values[6],2*n,0);if(vs==~0UL)return 1;
+  row(4,SHT_GNU_versym,vs,2*n,2,2,0);
+ }
+ if(seen&384){
+  if((seen&384)!=384||!(seen&64)||!values[8]||values[8]>2048)return 1;
+  U len=0,vd=map_va(values[7],20,&len);if(vd==~0UL)return 1;
+  row(5,SHT_GNU_verdef,vd,len,0,1,values[8]);
+ }
+ sections=view;sh_count=6;return 0;
+}
+static int dso_exports(const char *path,U lib){
+ if(open_elf(path,ET_DYN)||loader_view())return 1;
+ const Elf64_Shdr *s=one(SHT_DYNSYM),*d=one(SHT_DYNAMIC),*names=strings(s);
+ const unsigned char *p=records(s,24),*entries=records(d,16);
+ if(!p||!entries||!names||strings(d)!=names||s->sh_size>65536*24||d->sh_size>65536)return 1;
+ const char *name=0; int terminated=0;
+ for(U i=0;i<d->sh_size;i+=16){
+  U tag=g(entries+i,8);
+  if(tag==DT_NULL){terminated=1;break;}
+  if(tag==DT_SONAME){if(name)return 1;name=str_at(names,g(entries+i+8,8));if(!name)return 1;}
+ }
+ if(!name||!*name||!terminated||join(soname[lib],128,name,""))return 1;
+ for(const char *c=name;*c;c++)
+  if(!((*c>='a'&&*c<='z')||(*c>='A'&&*c<='Z')||(*c>='0'&&*c<='9')||*c=='.'||*c=='_'||*c=='-'))return 1;
+ for(U j=0;j<lib;j++)if(equal(soname[lib],soname[j]))return 1;
+ const unsigned char *ver=0;
+ for(U j=0;j<sh_count;j++)if(sections[j].sh_type==SHT_GNU_versym){
+  const Elf64_Shdr *x=sections+j;
+  if(ver||x->sh_link!=(U)(s-sections)||x->sh_size!=s->sh_size/12||!(ver=records(x,2)))return 1;
+ }
+ const Elf64_Shdr *vd=one(SHT_GNU_verdef);
+ for(U k=24;k<s->sh_size;k+=24){
+  U bind=p[k+4]>>4,kind=p[k+4]&15,vis=p[k+5]&3;
+  if(!g(p+k+6,2)||(bind!=STB_GLOBAL&&bind!=STB_WEAK)||(vis!=STV_DEFAULT&&vis!=STV_PROTECTED))continue;
+  const char *sym=str_at(names,g(p+k,4));if(!sym)return 1;
+  for(U i=0;i<nimports;i++)if(needed[i]&&!defined[i]&&base_eq(sym,imports[i])){
+   U vindex=ver?g(ver+2*(k/24),2):VER_NDX_GLOBAL;
+   const char *wanted=requested_version(imports[i]);
+   if(!vindex||(!wanted&&(vindex&0x8000)))continue;
+   U actual=vindex&0x7fff;
+   const char *version=actual>1?version_name(vd,names,actual):"-";
+   if(!version)return 1;
+   if(wanted&&(actual<=1||!equal(wanted,version)))continue;
+   if(match[i]||bind!=STB_GLOBAL||(kind!=STT_FUNC&&kind!=STT_OBJECT)||
+      (types[i]&&types[i]!=kind)||join(versions[i],64,version,""))return 1;
+   match[i]=(unsigned)lib+1; types[i]=(unsigned)kind;
+  }
+ }
+ return 0;
+}
+static char link_name[8][129], elf_name[8][128];
+static int discover(const char*const *v,U base,int count,int libs,
+                    const char **pnames,const char **dynamic){
+ for(int phase=1;phase>=0;phase--)for(int i=0;i<count;i++)if(object_names(v[8+2*i],phase))return -1;
+ for(int i=0;i<libs;i++)if(dso_exports(v[base+2*i+1],i))return -1;
+ int dyn=0;unsigned used=0;
+ for(U i=0;i<nimports;i++)if(needed[i]&&!defined[i]){
+  if(!match[i]||dyn==8)return -1;
+  used|=1U<<(match[i]-1);
+  const int object=types[i]==STT_OBJECT;
+  if(join(link_name[dyn],129,object?"+":"",imports[i]))return -1;
+  U end=0;
+  for(;imports[i][end]&&imports[i][end]!='@';end++)elf_name[dyn][end]=imports[i][end];
+  elf_name[dyn][end]=0;
+  pnames[dyn]=link_name[dyn];
+  dynamic[4*dyn]=soname[match[i]-1];
+  dynamic[4*dyn+1]=elf_name[dyn];
+  dynamic[4*dyn+2]=object?"object":"func";
+  dynamic[4*dyn+3]=versions[i];
+  dyn++;
+ }
+ if(used!=(1U<<libs)-1)return -1;
+ return dyn;
+}

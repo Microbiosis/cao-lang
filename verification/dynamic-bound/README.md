@@ -1,8 +1,9 @@
 # Dynamic imports in an ordinary locked Cao build (Linux x86-64)
 
 Use the ordinary native bound builder with an independently locked provider
-object containing the import thunk in `thunk.S`. No change to the application's
-Cao source or ABI binding is needed. Add `--dynamic SONAME SYMBOL` after
+object containing an undefined external call, or the older explicit thunk
+in `thunk.S`. The linker can [generate the thunk automatically](../dynamic-auto/README.md).
+No change to the application's Cao source or ABI binding is needed. Add `--dynamic SONAME SYMBOL` after
 the entry name, for example:
 
 ```sh
@@ -13,13 +14,14 @@ caolib deps-exe REGISTRY WORKSPACE LOCK SDK OUTPUT BIND --provider-objects   ABI
 
 The native builder verifies all locks, builds an ordinary Cao executable,
 inserts the dynamic import, and publishes only the final executable.
-The three- and four-object variants accept the same suffix. The separate
+The three- and four-object variants accept the same suffix. Repeat it
+once for [two explicit imports](../dynamic-two/README.md). The separate
 `cao-dyn-bound` command remains available for explicit postlink of a trusted
 locked build that already contains the unique thunk.
 
-The narrow native postlinker accepts exactly one explicit, 18-byte import
-marker in the executable segment of the supported Cao ELF layout. It
-adds the Glibc interpreter and one DT_NEEDED/GLOB_DAT import, redirects the
+The narrow native postlinker accepts one or two explicit, 18-byte numbered import
+markers in the executable segment of the supported Cao ELF layout. It
+adds the Glibc interpreter and up to two DT_NEEDED/GLOB_DAT imports, redirects the
 thunk to an appended writable, non-executable GOT, and preserves the original
 app and its other relocations. Names are bounded ASCII without directories.
 The resulting executable has no built-in library search directory; for local
@@ -34,7 +36,7 @@ exercise library swaps as well as missing library and symbol cases. C and
 the system linker are only development reference tools; the test assembler
 and linker make independent fixtures. The released postlinker uses only
 Linux system calls. This is not yet arbitrary DSO linking, PIE, TLS,
-versioned imports, multiple imports, or a source-language import syntax.
+versioned imports, arbitrary-size import lists, or a source-language import syntax.
 
 Optional single-command facade (uses Bash and same-filesystem hard links
 only for staging and publication; both product stages are native):

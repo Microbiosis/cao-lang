@@ -28,7 +28,7 @@
 
 Linux x86-64 支持最多四个分别验锁的 ELF 对象，见[原生驱动](native-toolchain/driver/README.md)。二、三、四对象入口和 `caolib deps-exe` 都可处理同一提供者 ABI 下合计 16384 字节的代码、只读数据和对齐填充，不经旧文本转换。只读数据节支持 [PC32／PC64 相对地址表](verification/ro-relocations/README.md)。[独立 ELF 可执行入口](verification/four-object-large/README.md)可分开映射代码 RX、只读数据 R--，并支持[独立可写数据和零填充 BSS](verification/linux-x64-writable/README.md)。普通带库构建也可使用[跨对象可写数据](verification/linux-x64-bound-writable/README.md)。
 
-Linux x86-64 的[单函数动态调用入口](verification/dynamic-elf/README.md)可按库名和符号名生成 ELF，运行时由系统装载共享库。普通带库构建可用 [`--dynamic SONAME SYMBOL`](verification/dynamic-bound/README.md) 绑定一个显式的共享库函数。
+Linux x86-64 的[普通带库构建](verification/dynamic-versioned/README.md)可追加 `--shared PATH.so`，从共享库运行时元数据自动匹配最多 8 个动态导入（函数和数据合计，不依赖 ELF 节表）。支持 ELF PIC 代码直接读写 DSO 导出的数据，以及 GNU 符号版本（例如 `name@VER`）；运行时仍由系统加载器装载共享库。
 
 ARM64 和 RISC-V64 的实验入口已能在各自架构的 QEMU 下生成并核验源码快照、ABI 和对象三项锁，再链接并运行同一对象内的调用。范围仅限一个 ABI 与一种 PREL32 重定位，见[绑定验收](verification/armrv-bound-lock/README.md)，不是完整 SDK。
 

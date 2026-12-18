@@ -4,94 +4,140 @@ typedef unsigned long U;
 typedef unsigned int W;
 typedef unsigned short H;
 typedef unsigned char B;
-typedef struct {W type, flags; U off, va, pa, fs, ms, align;} P;
+typedef struct {W type,flags; U off,va,pa,fs,ms,align;} P;
+typedef struct { const char *lib,*sym,*ver; W d,so,vo; int data; } I;
 static long call(long n,long a,long b,long c,long d,long e,long f){
-  register long r10 __asm__("r10")=d,r8 __asm__("r8")=e,r9 __asm__("r9")=f;
-  long ret;
-  __asm__ volatile("syscall":"=a"(ret):"a"(n),"D"(a),"S"(b),"d"(c),"r"(r10),"r"(r8),"r"(r9):"rcx","r11","memory");
-  return ret;
+ register long r10 __asm__("r10")=d,r8 __asm__("r8")=e,r9 __asm__("r9")=f;
+ long ret; __asm__ volatile("syscall":"=a"(ret):"a"(n),"D"(a),"S"(b),"d"(c),"r"(r10),"r"(r8),"r"(r9):"rcx","r11","memory"); return ret;
 }
 static const char interp[]="/lib64/ld-linux-x86-64.so.2";
-static const B mark[]={15,11,67,65,79,45,68,89,78,45,73,77,80,79,82,84,45,49};
-static void bytes(B*d,const B*s,U len){while(len--)*d++=*s++;}
-static int match(const B*a,const B*b,U len){while(len--) if(*a++!=*b++) return 0;return 1;}
+static const B mark[]={15,11,67,65,79,45,68,89,78,45,73,77,80,79,82,84,45};
+static const B data_mark[]="\017\013CAO-DYN-DATA---";
+static void bytes(B*d,const B*s,U n){while(n--)*d++=*s++;}
+static int match(const B*a,const B*b,U n){while(n--)if(*a++!=*b++)return 0;return 1;}
+static int eq(const char*a,const char*b){while(*a&&*a==*b){a++;b++;}return *a==*b;}
 static int name(const char*s){
-  U i=0;
-  while(s[i]) {
-    unsigned c=(B)s[i];
-    if(i>=63||!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||(i&&(c=='.'||c=='-'))))return 0;
-    ++i;
-  }
-  return (int)i;
+ U i=0;while(s[i]){unsigned c=(B)s[i];if(i>=63||!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||(i&&(c=='.'||c=='-'))))return 0;++i;}
+ return (int)i;
 }
 static U page(U x){return (x+4095)&~4095UL;}
 static void ph(P*p,W t,W f,U off,U va,U sz,U al){*p=(P){t,f,off,va,va,sz,sz,al};}
-static int emit(const char *src,const char *lib,const char *sym){
-  const U lim=0x400000;
-  int ll=name(lib),sl=name(sym); if(!ll||!sl)return 1;
-  long p=call(9,0,lim+0x4000,3,34,-1,0);
-  if(p<0)return 1;
-  B*b=(B*)p; long fd=call(2,(long)src,0x80800,0,0,0,0);
-  if(fd<0)return 1;
-  U size=0;
-  while(size<lim){
-    long n=call(0,fd,(long)(b+size),lim-size,0,0,0);
-    if(n==-4)continue;
-    if(n<0)return 1;
-    if(!n)break;
-    size+=(U)n;
+static W addstr(B*str,W*end,const char*s){
+ W off=*end,len=(W)name(s);bytes(str+off,(const B*)s,len);*end=off+len+1;return off;
+}
+static W elfhash(const char*s){
+ W h=0;while(*s){h=(h<<4)+(B)*s++;W g=h&0xf0000000;if(g)h^=g>>24;h&=~g;}return h;
+}
+static void tag(U*dyn,W*k,U t,U v){dyn[2*(*k)]=t;dyn[2*(*k)+1]=v;(*k)++;}
+static int emit(const char*src,I*imp,W ni){
+ const U lim=0x400000;
+ const char*libs[8];W libcount=0,liboff[8],stri=1,versioned=0;
+ for(W i=0;i<ni;i++){
+  if(!name(imp[i].lib)||!name(imp[i].sym)||(imp[i].ver&&!name(imp[i].ver)))return 1;
+  W j=0;while(j<libcount&&!eq(libs[j],imp[i].lib))j++;
+  if(j==libcount)libs[libcount++]=imp[i].lib;
+  imp[i].d=j;
+  versioned+=(imp[i].ver!=0);
+ }
+ long p=call(9,0,lim+0x4000,3,34,-1,0);if(p<0)return 1;
+ B*b=(B*)p;long fd=call(2,(long)src,0x80800,0,0,0,0);if(fd<0)return 1;
+ U size=0;while(size<lim){long n=call(0,fd,(long)(b+size),lim-size,0,0,0);if(n==-4)continue;if(n<0)return 1;if(!n)break;size+=(U)n;}
+ call(3,fd,0,0,0,0,0);
+ if(size<4096||size==lim||!match(b,(const B*)"\177ELF\002\001\001",7)||*(W*)(b+16)!=0x003e0002||*(U*)(b+32)!=64||*(U*)(b+40)||*(H*)(b+52)!=64||*(H*)(b+54)!=56)return 1;
+ H count=*(H*)(b+56);if(count<2||count>5)return 1;
+ P*tab=(P*)(b+64);U rx=0,maxva=0;
+ for(U i=0;i<count;i++){
+  P k=tab[i];if(k.type==0x6474e551){if(k.flags!=6)return 1;continue;}
+  if(k.type!=1||k.flags<4||k.flags>6||k.align!=4096||k.off>size||k.fs>size-k.off||k.ms<k.fs||k.va<0x400000||k.va>=0x400000+lim||k.ms>lim||k.va>0x400000+lim-k.ms||(k.va&4095)!=(k.off&4095))return 1;
+  if(k.flags==5){if(i||k.va!=0x400000||k.off||k.fs<4096)return 1;rx=k.fs;}
+  if(k.va+k.ms>maxva)maxva=k.va+k.ms;
+ }
+ if(!rx||*(U*)(b+24)<0x401000||*(U*)(b+24)>=0x400000+rx)return 1;
+ for(U i=64+count*56;i<64+(count+5)*56;i++)if(b[i])return 1;
+ U where[8];for(W i=0;i<8;i++)where[i]=0;
+ for(U i=4096;i+18<=rx;i++){
+  int object=match(b+i,data_mark,17);
+  if(!object&&!match(b+i,mark,sizeof mark))continue;
+  unsigned n=(unsigned)b[i+17]-'1';
+  if(n>=ni||where[n]||object!=(imp[n].data==2))return 1;
+  U width=object?148:18;
+  if(width>rx-i)return 1;
+  where[n]=i;i+=width-1;
+ }
+ for(W i=0;i<ni;i++)if(!where[i])return 1;
+ U claims[256];W nc=0;
+ for(W i=0;i<ni;i++)if(imp[i].data==2){
+  U at=where[i];W n=*(H*)(b+at+18);
+  if(!n||n>32)return 1;
+  for(W j=0;j<32;j++){
+   long off=*(int*)(b+at+20+4*j);
+   if(j>=n){if(off)return 1;continue;}
+   long f=(long)at+off;
+   if(f<4099||(U)f>rx-4||(b[f-3]&0xf8)!=0x48||b[f-2]!=0x8b||(b[f-1]&0xc7)!=5||*(int*)(b+f)!=(long)at-f-4)return 1;
+   for(W k=0;k<ni;k++)if((U)f+4>where[k]&&(U)f-3<where[k]+(imp[k].data==2?148:18))return 1;
+   for(W k=0;k<nc;k++)if((U)f+4>claims[k]-3&&(U)f-3<claims[k]+4)return 1;
+   claims[nc++]=(U)f;
   }
-  call(3,fd,0,0,0,0,0);
-  if(size<4096||size==lim||!match(b,(const B*)"\177ELF\002\001\001",7)||*(W*)(b+16)!=0x003e0002||*(U*)(b+32)!=64||*(U*)(b+40)||*(H*)(b+52)!=64||*(H*)(b+54)!=56)return 1;
-  H count=*(H*)(b+56);
-  if(count<2||count>5)return 1;
-  P*tab=(P*)(b+64);
-  U rx=0,maxva=0;
-  for(U i=0;i<count;i++){
-    P k=tab[i];
-    if(k.type==0x6474e551){if(k.flags!=6) return 1;continue;}
-    if(k.type!=1||k.flags<4||k.flags>6||k.align!=4096||k.off>size||k.fs>size-k.off||k.ms<k.fs||k.va<0x400000||k.va>=0x400000+lim||k.ms>lim||k.va>0x400000+lim-k.ms||(k.va&4095)!=(k.off&4095))return 1;
-    if(k.flags==5){if(i||k.va!=0x400000||k.off||k.fs<4096)return 1;rx=k.fs;}
-    if(k.va+k.ms>maxva)maxva=k.va+k.ms;
+ }
+ U ro=page(size),rw=ro+4096,rva=page(maxva),wva=rva+4096;
+ if(rw+4096>lim+0x4000)return 1;
+ B*r=b+ro;B*str=r+0x100;U*dyn=(U*)(b+rw);W nt=0;
+ bytes(r,(const B*)interp,sizeof interp);
+ for(W i=0;i<libcount;i++){liboff[i]=addstr(str,&stri,libs[i]);tag(dyn,&nt,1,liboff[i]);}
+ W*hash=(W*)(r+0x900);hash[0]=1;hash[1]=ni+1;hash[2]=1;
+ for(W i=0;i+1<ni;i++)hash[4+i]=i+2; // chain[0] and last remain zero
+ H*vs=(H*)(r+0xa20);U*rela=(U*)(r+0x950);
+ for(W i=0;i<ni;i++){
+  I *a=&imp[i];a->so=addstr(str,&stri,a->sym);
+  if(a->ver)a->vo=addstr(str,&stri,a->ver);
+  B*sy=r+0x800+24*(i+1);*(W*)sy=a->so;sy[4]=(B)(a->data?0x11:0x12);
+  U slot=wva+0x300+i*8;rela[i*3]=slot;rela[i*3+1]=((U)(i+1)<<32)|6;
+  vs[i+1]=(H)(a->ver?i+2:1);U at=where[i];
+  if(a->data==2){
+   W n=*(H*)(b+at+18);
+   for(W j=0;j<n;j++){U f=(U)((long)at+*(int*)(b+at+20+4*j));*(W*)(b+f)=(W)(slot-(0x400000+f+4));}
+   for(W j=0;j<148;j++)b[at+j]=0;
   }
-  if(!rx||*(U*)(b+24)<0x401000||*(U*)(b+24)>=0x400000+rx)return 1;
-  for(U i=64+count*56;i<64+(count+5)*56;i++)if(b[i])return 1;
-  U where=0;
-  for(U i=4096;i+sizeof mark<=rx;i++){
-    if(!match(b+i,mark,sizeof mark))continue;
-    if(where)return 1;
-    where=i;
+  else if(a->data){b[at]=0x48;b[at+1]=0x8b;b[at+2]=0x05;*(W*)(b+at+3)=(W)(slot-(0x400000+at+7));b[at+7]=0xc3;}
+  else{b[at]=0xff;b[at+1]=0x25;*(W*)(b+at+2)=(W)(slot-(0x400000+at+6));}
+ }
+ tag(dyn,&nt,5,rva+0x100);tag(dyn,&nt,10,stri);tag(dyn,&nt,6,rva+0x800);
+ tag(dyn,&nt,11,24);tag(dyn,&nt,4,rva+0x900);tag(dyn,&nt,7,rva+0x950);
+ tag(dyn,&nt,8,ni*24);tag(dyn,&nt,9,24);
+ if(versioned){
+  B*vn=r+0xa40,*prev=0;W nneed=0;
+  for(W d=0;d<libcount;d++){
+   W cnt=0;for(W i=0;i<ni;i++)if(imp[i].d==d&&imp[i].ver)cnt++;
+   if(!cnt)continue;
+   if(prev)*(W*)(prev+12)=(W)(vn-prev);
+   *(H*)vn=1;*(H*)(vn+2)=(H)cnt;*(W*)(vn+4)=liboff[d];*(W*)(vn+8)=16;
+   prev=vn;vn+=16;
+   for(W i=0;i<ni;i++)if(imp[i].d==d&&imp[i].ver){
+    *(W*)vn=elfhash(imp[i].ver);*(H*)(vn+6)=(H)(i+2);*(W*)(vn+8)=imp[i].vo;
+    *(W*)(vn+12)=--cnt?16:0;vn+=16;
+   }
+   nneed++;
   }
-  if(!where)return 1;
-  U ro=page(size), rw=ro+4096, rva=page(maxva), wva=rva+4096;
-  if(rw+4096>lim+0x4000)return 1;
-  // PHDR must precede LOAD in the table.
-  for(U i=count;i>0;i--)tab[i+1]=tab[i-1];
-  ph(&tab[0],6,4,64,0x400040,(count+5)*56,8);
-  ph(&tab[1],3,4,ro,rva,sizeof interp,1);
-  ph(&tab[count+2],1,4,ro,rva,0x136,4096);
-  ph(&tab[count+3],1,6,rw,wva,0xc8,4096);
-  ph(&tab[count+4],2,6,rw,wva,160,8);
-  *(H*)(b+56)=count+5;
-  bytes(b+ro,(const B*)interp,sizeof interp);
-  bytes(b+ro+0x41,(const B*)lib,ll);
-  bytes(b+ro+0x81,(const B*)sym,sl);
-  W *hash=(W*)(b+ro+0xc0);
-  hash[0]=hash[1]=hash[2]=1;hash[1]=2;
-  *(W*)(b+ro+0xf8)=65;b[ro+0xfc]=0x12;
-  U*rela=(U*)(b+ro+0x110);rela[0]=wva+0xc0;rela[1]=(1UL<<32)|6;
-  U *dyn=(U*)(b+rw);
-  U fields[]={1,1,5,rva+0x40,10,129,6,rva+0xe0,11,24,4,rva+0xc0,7,rva+0x110,8,24,9,24,0,0};
-  for(U i=0;i<sizeof fields/8;i++)dyn[i]=fields[i];
-  b[where]=0xff;b[where+1]=0x25;
-  *(W*)(b+where+2)=(W)(wva+0xc0-(0x400000+where+6));
-  U len=rw+0xc8;
-  while(len){long n=call(1,1,(long)b,len,0,0,0);if(n==-4)continue;if(n<=0)return 1;len-=(U)n;b+=n;}
-  return 0;
+  tag(dyn,&nt,0x6ffffff0,rva+0xa20);tag(dyn,&nt,0x6ffffffe,rva+0xa40);tag(dyn,&nt,0x6fffffff,nneed);
+ }
+ tag(dyn,&nt,0,0);
+ for(U i=count;i>0;i--)tab[i+1]=tab[i-1];
+ ph(&tab[0],6,4,64,0x400040,(count+5)*56,8);ph(&tab[1],3,4,ro,rva,sizeof interp,1);
+ ph(&tab[count+2],1,4,ro,rva,0xb40,4096);ph(&tab[count+3],1,6,rw,wva,0x300+8*ni,4096);
+ ph(&tab[count+4],2,6,rw,wva,nt*16,8);*(H*)(b+56)=count+5;
+ U len=rw+0x300+8*ni;while(len){long n=call(1,1,(long)b,len,0,0,0);if(n==-4)continue;if(n<=0)return 1;len-=(U)n;b+=n;}
+ return 0;
 }
 __attribute__((used)) void start(U*sp){
-  const char*const*v=(const char*const*)(sp+1);
-  long status=*sp==4?emit(v[1],v[2],v[3]):1;
-  call(60,status,0,0,0,0,0);__builtin_unreachable();
+ const char*const*v=(const char*const*)(sp+1);I imp[8];W n=0;U argc=*sp;
+ if((argc==4||argc==6)&&!eq(v[2],"--imports")){
+  imp[0]=(I){v[2],v[3],0,0,0,0,0};n=1;
+  if(argc==6){imp[1]=(I){v[4],v[5],0,0,0,0,0};n=eq(v[3],v[5])?0:2;}
+ }
+ else if(argc>=7&&argc<=35&&(argc-3)%4==0&&eq(v[2],"--imports")){
+  n=(W)(argc-3)/4;
+  for(W i=0;i<n;i++){const char*const*a=v+3+4*i;int data=eq(a[2],"object")?2:eq(a[2],"data");if(!data&&!eq(a[2],"func")){n=0;break;}imp[i]=(I){a[0],a[1],eq(a[3],"-")?0:a[3],0,0,0,data};}
+ }
+ call(60,n?emit(v[1],imp,n):1,0,0,0,0,0);__builtin_unreachable();
 }
 __asm__(".global _start\n_start:\n mov %rsp,%rdi\n and $-16,%rsp\n call start\n ud2\n");
