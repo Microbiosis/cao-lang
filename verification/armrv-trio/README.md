@@ -39,8 +39,15 @@ object symbol, patch site and zero addend, then maps that constant in a
 separate non-writable, non-executable load segment. This does not affect
 objects without the read-only word.
 
+A third-party provider may itself import and directly call the independently
+locked standard-library function. The linker checks that the branch lives
+in that provider's function, patches a backward displacement to the
+standard library, and rejects other provider imports. The dependency
+fixture keeps the read-only constant and checks that relocking a deliberately
+different standard library changes the result twice, once per caller.
+
 This remains a bounded experiment, not an SDK: one code section per object,
-one shared ABI, two external relocations plus the optional provider constant
+one shared ABI, two application relocations, an optional provider call and the optional provider constant
 reference, all with zero addends. No writable data or arbitrary object graph.
 
 ```sh
@@ -76,7 +83,11 @@ matching caolib distribution under QEMU as well as the x86-64 cross path.
 Pass `--direct-app` to test fresh and replayed locks with the direct-call
 application instead of the PREL32 fixture. Add `--readonly-provider` to
 exercise a separately mapped provider constant, including a changed constant
-that may only be used with freshly authored locks.
+that may only be used with freshly authored locks. Or use
+`--provider-dependency` to exercise both features with a provider whose
+package manifest also requires the standard library. For isolated
+instruction, image and runtime checks, run
+`python3 verification/armrv-trio/verify-ro.py --provider-dependency`.
 
 The same test also exercises explicit `deps-exe --armrv-author TARGET ABI`:
 fresh package-authored objects yield the same ELF as pre-authored locks;

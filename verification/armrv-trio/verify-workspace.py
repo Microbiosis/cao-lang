@@ -15,7 +15,11 @@ p.add_argument('--target', choices=['arm64','riscv64'])
 p.add_argument('--matching-manager',action='store_true',help='also run target caolib with explicit host QEMU for child exec')
 p.add_argument('--direct-app',action='store_true',help='use native direct-call ELF relocations')
 p.add_argument('--readonly-provider',action='store_true',help='use a separately mapped provider constant')
+p.add_argument('--provider-dependency',action='store_true',help='third-party provider imports the standard library')
 args=p.parse_args()
+if args.provider_dependency:
+    args.readonly_provider=True
+    args.direct_app=True
 abi=b'cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16\nprovider(u16)->u16\n'
 env={'PATH':'/nonexistent'}
 roles=('app','stdlib','provider')
@@ -34,6 +38,7 @@ for arch,isa,tag in [('arm64','aarch64','arm'),('riscv64','riscv64','rv')]:
     tu=f'linux-{arch}'
     x64=[sdk/'linux-x64/caolib']
     linker=sdk/f'native-toolchain/experimental/{tu}/cao-prel-link-trio'
+    provider='provider-stdlib' if args.provider_dependency else ('provider-ro' if args.readonly_provider else 'provider')
     with tempfile.TemporaryDirectory() as d:
         root=Path(d)
         reg=root/'registry'
@@ -48,7 +53,7 @@ for arch,isa,tag in [('arm64','aarch64','arm'),('riscv64','riscv64','rv')]:
             lic=(sdk/'LICENSE').read_bytes()
             (pkg/'LICENSE').write_bytes(lic)
             fixture_role='app-direct' if args.direct_app and role=='app' else (
-                'provider-ro' if args.readonly_provider and role=='provider' else role)
+                provider if role=='provider' else role)
             values=(here/'fixtures'/f'{tag}-{fixture_role}-object.cao').read_bytes()
             (pkg/'fragments').mkdir(); (pkg/'fragments'/'emit.cao').write_bytes(values)
             # Source package entry candidate and third-party dependency edge.
@@ -57,6 +62,8 @@ for arch,isa,tag in [('arm64','aarch64','arm'),('riscv64','riscv64','rv')]:
             if role=='app':
                 (pkg/'cao.deps').write_text('CAO-DEPS\t1\nrequire\ttrio-stdlib\t1.0.0\nrequire\ttrio-provider\t1.0.0\n')
                 ws+=f'require\t{name}\t1.0.0\n'
+            if args.provider_dependency and role=='provider':
+                (pkg/'cao.deps').write_text('CAO-DEPS\t1\nrequire\ttrio-stdlib\t1.0.0\n')
             uses+=f'use\t{name}\tfragment\temit\n'
             listing+=f'package\t{name}\t1.0.0\t{name}\n'
             obj=(here/'fixtures'/f'{tag}-{fixture_role}.o').read_bytes()
@@ -137,8 +144,7 @@ for arch,isa,tag in [('arm64','aarch64','arm'),('riscv64','riscv64','rv')]:
         # Publish a different provider to the test registry; its object and
         # package supply chain must really change, not just the CBL3 metadata.
         before=source.read_bytes()
-        variant='provider-ro' if args.readonly_provider else 'provider'
-        data=bytearray((here/'fixtures'/f'{tag}-{variant}.o').read_bytes())
+        data=bytearray((here/'fixtures'/f'{tag}-{provider}.o').read_bytes())
         shoff=struct.unpack_from('<Q',data,40)[0]
         nsec=struct.unpack_from('<H',data,60)[0]
         sections=[struct.unpack_from('<IIQQQQIIQQ',data,shoff+64*i) for i in range(nsec)]

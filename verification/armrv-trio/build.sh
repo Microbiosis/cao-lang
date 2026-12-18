@@ -17,7 +17,7 @@ rebuild() {
     if [[ $mode == --reference ]]; then
         local flags=()
         if [[ $arch == riscv64 ]]; then flags=(-march=rv64im -mabi=lp64); fi
-        for role in app app-direct provider provider-ro; do
+        for role in app app-direct provider provider-ro provider-stdlib; do
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c \
                 "verification/armrv-trio/fixtures/$role.S" \
                 -o "verification/armrv-trio/fixtures/$tag-$role.o"
@@ -37,7 +37,7 @@ rebuild() {
     else
         cmp "$dst" "$stem.rebuilt"
     fi
-    for role in app app-direct stdlib provider provider-ro; do
+    for role in app app-direct stdlib provider provider-ro provider-stdlib; do
         local obj="verification/armrv-trio/fixtures/$tag-$role.o"
         local obj_src="verification/armrv-trio/fixtures/$tag-$role-object.cao"
         if [[ $mode == --reference ]]; then
