@@ -1,4 +1,4 @@
-# Linux x86-64: four individually locked objects, up to 4 KiB
+# Linux x86-64: four individually locked objects, up to 16 KiB
 
 `verification/four-object-large/verify.sh` verifies both native emission modes.
 Their common arguments are:
@@ -17,15 +17,19 @@ cao-two-object MODE ABSOLUTE_SDK SOURCE SOURCE_BIND ABI ABI_LOCK \
   This mode is not the normal compiler's application/library entry point and
   does not call a library provider as a function. No interpreter, external
   linker or previous text carrier is involved. Its writable stack is
-  nonexecutable; code and read-only data share a single RX mapping.
+  nonexecutable. Code maps RX; read-only data maps R-- on its own page.
+  Without read-only data, only the RX load segment is emitted.
 
 Both modes check the source binding, the ABI lock, each individual object
-lock, and symbol/relocation constraints before writing output. The 4096-byte
-limit counts the merged code, read-only data, and padding, not ELF overhead.
-The formal four-object application driver and package manager consume the
-ET_REL output directly. Two- and three-object paths retain the 255-byte cap.
+lock, and symbol/relocation constraints before writing output. The 16384-byte
+limit counts the code, read-only data, and section-alignment padding, not
+ELF overhead or the extra page padding for the freestanding R-- segment.
+The formal two-, three-, and four-object application driver and package manager
+consume binary ET_REL directly, with the same 16384-byte cap. The separate
+multi-object-large suite verifies two and three objects through both public entries.
 Neither mode supports arbitrary ELF,
-writable data, or dynamic linking.
+writable data, or dynamic linking. The normal application build still
+uses merged RX provider storage; the split is only for freestanding ET_EXEC.
 
 The verification uses GNU as only to make independent test objects and GNU ld
 only as an oracle for ET_REL. The ET_EXEC path runs under an empty effective

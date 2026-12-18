@@ -110,7 +110,7 @@ if manager "$w/existing"; then exit 1; fi
 cmp "$w/existing" "$w/direct"
 sha256sum "$w/direct"
 if [[ $large != 0 ]]; then
-  large_constants 3581 verification/four-object/constants.S | as --64 -o "$w/over.o"
+  large_constants 15869 verification/four-object/constants.S | as --64 -o "$w/over.o"
   lock "$w/over.o"
   cp "$w/over.o" "$w/constants.o"
   cp "$w/over.o.lock" "$w/constants.o.lock"

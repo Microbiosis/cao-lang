@@ -5,14 +5,22 @@
 .global _start
 .equ OBJ, 0x10000
 .equ CODE, 0x30000
+.equ CLAIMS, 0x37000
 .equ OUTPUT, 0x38000
 .equ CAP, 0x8000
+.equ ARENA_SIZE,0x42000
+.equ BINARY_LIMIT,0x4000
+.equ IMAGE_LIMIT,BINARY_LIMIT+4095
+// Keep the code, one-bit-per-byte relocation map, and ELF output disjoint.
+.if CODE+IMAGE_LIMIT > CLAIMS || CLAIMS+(IMAGE_LIMIT+7)/8 > OUTPUT || OUTPUT+4096+IMAGE_LIMIT > ARENA_SIZE
+    .error "insufficient native prelink arena"
+.endif
 _start:
     cld
     mov r12,rsp
     mov eax,9
     xor edi,edi
-    mov esi,0x40000
+    mov esi,ARENA_SIZE
     mov edx,3
     mov r10d,34
     mov r8,-1
@@ -34,14 +42,34 @@ _start:
     add r13,128
     cmp r13,[r15+0x270]
     jb .layout_code
+    // Track the original packed layout for the payload cap.
+    mov r9,rax
+    cmp byte ptr [r15+0x268],2
+    jne .data_ready
+    mov r13,r15
+.find_ro:
+    cmp qword ptr [r13+0x1808],0
+    jne .align_ro
+    add r13,128
+    cmp r13,[r15+0x270]
+    jb .find_ro
+    jmp .data_ready
+.align_ro:
+    add rax,4095
+    and rax,-4096
+    mov [r15+0x290],rax
+.data_ready:
     mov r13,r15
 .layout_data:
     add rax,[r13+0x1820]
+    add r9,[r13+0x1820]
     mov rdx,[r13+0x1820]
     not rdx
     and rax,rdx
     mov [r13+0x1810],rax
     add rax,[r13+0x1808]
+    and r9,rdx
+    add r9,[r13+0x1808]
     add r13,128
     cmp r13,[r15+0x270]
     jb .layout_data
@@ -51,7 +79,9 @@ _start:
     ja fail
     jmp .bound_ok
 .large_bound:
-    cmp rax,4096
+    cmp r9,BINARY_LIMIT
+    ja fail
+    cmp rax,IMAGE_LIMIT
     ja fail
 .bound_ok:
     mov [r15+0x260],rax
@@ -597,7 +627,7 @@ patch:
 .claim_rex:
     sub rcx,3
 .claim_byte:
-    bts qword ptr [r15+0x36000],rcx
+    bts qword ptr [r15+CLAIMS],rcx
     jc fail
     inc rcx
     cmp rcx,rsi
@@ -643,13 +673,13 @@ locked_init:
     lea rdi,[rip+lock_arg]
     mov ecx,9
     cmp qword ptr [r12],12
-    je .args_ok
+    je .rel_two
     add rax,128
     mov rdx,[r12+112]
     lea rdi,[rip+lock_three_arg]
     mov ecx,15
     cmp qword ptr [r12],14
-    je .args_ok
+    je .rel_three
     cmp qword ptr [r12],16
     jne fail
     add rax,128
@@ -668,11 +698,22 @@ locked_init:
     mov byte ptr [r15+0x268],2
     jmp .arg_verified
 .try_rel:
+    lea r8,[rip+lock_rel_four_arg]
+    mov r9d,18
+    jmp .test_rel
+.rel_two:
+    lea r8,[rip+lock_rel_two_arg]
+    mov r9d,17
+    jmp .test_rel
+.rel_three:
+    lea r8,[rip+lock_rel_three_arg]
+    mov r9d,19
+.test_rel:
     // Save the ordinary argv comparison when the explicit ELF mode differs.
     push rdi
     push rcx
-    lea rdi,[rip+lock_rel_four_arg]
-    mov ecx,18
+    mov rdi,r8
+    mov ecx,r9d
     mov rsi,[r12+16]
     repe cmpsb
     pop rcx
@@ -1031,6 +1072,8 @@ memfd:
 lock_arg: .asciz "--locked"
 lock_three_arg: .asciz "--locked-three"
 lock_four_arg: .asciz "--locked-four"
+lock_rel_two_arg: .asciz "--locked-rel-two"
+lock_rel_three_arg: .asciz "--locked-rel-three"
 lock_rel_four_arg: .asciz "--locked-rel-four"
 lock_exec_four_arg: .asciz "--locked-exec-four"
 sha_suffix: .asciz "/native-toolchain/experimental/linux-x64/cao-sha256"
@@ -1129,7 +1172,27 @@ emit_exec:
     mov rax,[r15+0x278]
     add rax,0x401000
     mov [r15+OUTPUT+24],rax
+    mov rax,[r15+0x290]
+    test rax,rax
+    jnz .split_load
+    lea rdi,[r15+OUTPUT+176]
+    xor eax,eax
+    mov ecx,7
+    rep stosq
     mov rax,[r15+0x260]
+    jmp .rx_size
+.split_load:
+    mov word ptr [r15+OUTPUT+56],3
+    lea rdx,[rax+4096]
+    mov [r15+OUTPUT+184],rdx
+    add rdx,0x400000
+    mov [r15+OUTPUT+192],rdx
+    mov [r15+OUTPUT+200],rdx
+    mov rdx,[r15+0x260]
+    sub rdx,rax
+    mov [r15+OUTPUT+208],rdx
+    mov [r15+OUTPUT+216],rdx
+.rx_size:
     add rax,4096
     mov [r15+OUTPUT+96],rax
     mov [r15+OUTPUT+104],rax
@@ -1149,10 +1212,13 @@ exe_header:
     .quad 0,64,0
     .long 0
     .short 64,56,2,0,0,0
-    // PT_LOAD: headers + merged code/read-only data, RX, one page alignment.
+    // PT_LOAD: headers and code; any read-only data has its own page.
     .long 1,5
     .quad 0,0x400000,0x400000,0,0,4096
     // PT_GNU_STACK: nonexecutable stack.
     .long 0x6474e551,6
     .quad 0,0,0,0,0,16
+    // Optional PT_LOAD of read-only data: neither writable nor executable.
+    .long 1,4
+    .quad 0,0,0,0,0,4096
 exe_header_end:

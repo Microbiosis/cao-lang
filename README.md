@@ -10,6 +10,7 @@
 ## Linux x86-64 原生工具链
 
 [原生入口](native-toolchain/driver/README.md) 从草语言源码构建标准库应用，也支持锁定的 Linux x86-64 ELF 提供者或草语言机器码文本提供者。锁生成、ABI 与对象校验、符号和重定位、应用镜像写出均可走草语言工具，不需要 C 构建桥或系统链接器。没有旧入口自动回退。
+独立验收可按[原生 SDK 双代重建](verification/linux-x64-sdk-replay/README.md)从源码复查 81 个 Linux x86-64 构建产物。
 
 - [编译器源码和自举范围](source/README.md) · [脱离外部依赖的验收标准](docs/BOOTSTRAP-DEPENDENCIES.md)
 - [算术、张量与几何标准库](stdlib/native/SPATIAL.md) · [绑定和显式链接](stdlib/link/README.md) · [提供者 ABI](stdlib/native/PROVIDER.md) · [标准库契约](stdlib/native/SPEC.md)
@@ -25,7 +26,7 @@
 
 受限的 [Windows 带库工作区构建](verification/win64-coff-workspace.txt) 也已接入 `caolib deps-exe`，从已锁工作区及显式提供的 ABI、COFF 生成 PE。这条新入口仅通过 Linux 上的 Win64 ABI 测试，Windows 版已交叉编译，未在 Windows 上实跑。
 
-Linux x86-64 支持最多四个分别验锁的 ELF 对象，见[原生驱动](native-toolchain/driver/README.md)。四对象入口和 `caolib deps-exe` 的四对象路径可处理同一提供者 ABI 下合计 4096 字节的代码、只读数据和对齐填充；二、三对象入口仍限 255 字节。
+Linux x86-64 支持最多四个分别验锁的 ELF 对象，见[原生驱动](native-toolchain/driver/README.md)。二、三、四对象入口和 `caolib deps-exe` 都可处理同一提供者 ABI 下合计 16384 字节的代码、只读数据和对齐填充，不经旧文本转换。 [独立 ELF 可执行入口](verification/four-object-large/README.md)将代码和只读数据映射为 RX 与 R-- 两个段；普通带库应用入口目前不变。
 
 ARM64 和 RISC-V64 的实验入口已能在各自架构的 QEMU 下生成并核验源码快照、ABI 和对象三项锁，再链接并运行同一对象内的调用。范围仅限一个 ABI 与一种 PREL32 重定位，见[绑定验收](verification/armrv-bound-lock/README.md)，不是完整 SDK。
 
