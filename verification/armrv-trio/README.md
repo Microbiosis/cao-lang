@@ -94,3 +94,26 @@ fresh package-authored objects yield the same ELF as pre-authored locks;
 a changed provider returns 43 instead of 42 only with fresh dependency
 resolution and freshly authored object locks. Wrong ABI, the stale
 resolution and stale provider lock all fail rather than silently falling back.
+
+### Isolated, matching-target package acceptance
+
+After rebuilding both trio linkers with the two matching-target
+`replay-native.py ... --trio --cache ./replay-cache` commands above, run:
+
+```sh
+python3 verification/armrv-trio/verify-workspace.py \
+  --provider-dependency --target-only-rebuilt ./replay-cache
+```
+
+This stages a clean SDK with only the matching target's distributed package
+manager and compiler plus the newly rebuilt trio linker. Both dependency
+resolution and build run under the matching QEMU with an empty PATH. The
+same program is built from existing object locks and by authoring fresh
+object locks, and the test reruns after changing a provider and resolving a
+new dependency lock. A subsequent standard-library update invalidates that
+lock and affects both callers once the library is relocked. Removing the target compiler or rebuilt linker makes
+the build fail without publishing a partial output. No x86-64 Cao tool,
+host C toolchain, assembler or linker participates in those product steps.
+Python stages test data; QEMU runs guest tools. The compiler and package
+manager themselves are not rebuilt by this check, so this does not establish
+full SDK self-hosting or physical-device acceptance.

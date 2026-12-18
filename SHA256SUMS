@@ -484,7 +484,7 @@ ab439a40058bc693743726abffeba97e63e0c50bb8f9ba9f5527e0e37cb5e1be  ./verification
 125283998e2f5a62a94cdb5baef5c6f4dcf5c94ef61f4e9d617c8235fb884077  ./verification/armrv-prel-lock/replay-native.py
 b8bd6e6021d1dabe6bc504469feffc5829db3332d11fc8f0c2004700943af225  ./verification/armrv-prel-lock/target-replay.txt
 f43a9eeb22d418e47aeb0f6e9f480ffe9406713a6db88c9bb80aae5aee5a9a5d  ./verification/armrv-prel-lock/verify.py
-9770991fd515d08af4d4f6e3991f4c44163f01a0f042a6782b920c0f20c88b9d  ./verification/armrv-trio/README.md
+eb1c95aeda4b7219c303f5b9e1261dbcfd9caec38fd12aafc94bf6d7ce8a43c8  ./verification/armrv-trio/README.md
 498643e54c32da01ce7262db5bbbe381e3fbcc476422510b7efeb12c24cf6d97  ./verification/armrv-trio/build.sh
 1f26d70af93e8473135840716a140422f500d2b549cb9992fb53fdf4c9445cf3  ./verification/armrv-trio/fixtures/app-direct.S
 1d55f65432c502168105a0d240b973e67a65d14886c359e6e58dac258bb62374  ./verification/armrv-trio/fixtures/app.S
@@ -515,8 +515,9 @@ e0d99c3afc94b764ad2391a52d717dde3eef20d2718c0f453675d4284469d3b8  ./verification
 8c128b00bd8639c337e9e5058a10d3ed00de5cc6a238dc4e2e5a2a2efed970a5  ./verification/armrv-trio/fixtures/rv-provider.o
 5adfc873e9da6b3352ec64f14bec1edd70b63f24dfab06e3f1d9521ae7763065  ./verification/armrv-trio/fixtures/rv-stdlib-object.cao
 9eb5cc6059961dda72ddd6a088233dcb2a9de67ff0afbe94b18b782de332eb1e  ./verification/armrv-trio/fixtures/rv-stdlib.o
+61dbd2764ed73277e1a0728e926529931c2d9e49bad037b16514bcb0d317c072  ./verification/armrv-trio/target-workspace-acceptance.txt
 673de88ebcb2deb909680fc32a5eb1220d5828016f7edfc49bd4e8ae1ca6bef9  ./verification/armrv-trio/verify-ro.py
-71719213dd2eb9c9bf5b9068629382cfb035300bb4a1124d52504c3b1dbb9912  ./verification/armrv-trio/verify-workspace.py
+14cc97f6276f53d4b4bdc0eddf96fb6293d8a4e8351f8f72746a69354ee577b3  ./verification/armrv-trio/verify-workspace.py
 ccbeb0b88da1374212bf4f9e604392824079566d683275ae2e5abc771638a489  ./verification/armrv-trio/verify.py
 0db6a87824fe8df8b1669349f1546383488092cb5f37cfd367a318cbfea5a807  ./verification/async-differential.txt
 10eff7ac46a05466b37e9c8e68abdc4602ca081090c381f09166b812a4fab647  ./verification/big-integer-differential.txt

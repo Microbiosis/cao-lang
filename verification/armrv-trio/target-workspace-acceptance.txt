@@ -1,0 +1,20 @@
+Matching-target QEMU workspace acceptance
+Baseline: f68d85758cac3e7047d53169517e0a4da53f225d
+
+QEMU environment: PATH=/nonexistent. Replay used each target Cao seed.
+arm64 target-compiler replay exact: 0314bb412d8c42eb25872b3092d81c6589015fe51ca87a01e1770afab7a2b717
+arm64 both callers see the re-locked standard library: 43 -> 45
+arm64 fresh lock authoring passes; revised provider returns 43; both stale locks refused
+arm64 target-only deps-lock and deps-exe pass with replayed linker; missing compiler and linker refused
+arm64 public locked deps-exe passes; ELF sha256 505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b
+riscv64 target-compiler replay exact: 23b933c033745a6a8bc9185b957dd5f019472ae816e626226017aefd03e8e8d4
+riscv64 both callers see the re-locked standard library: 43 -> 45
+riscv64 fresh lock authoring passes; revised provider returns 43; both stale locks refused
+riscv64 target-only deps-lock and deps-exe pass with replayed linker; missing compiler and linker refused
+riscv64 public locked deps-exe passes; ELF sha256 a243e8296ffafde8862afa7c904bb09107144eec4fd527fd0c363a84e62db4ee
+
+Host x86-64 caolib cross-build regression (ARM64 target):
+arm64 fresh lock authoring passes; revised provider returns 43; both stale locks refused
+arm64 public locked deps-exe passes; ELF sha256 505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b
+
+Not full SDK self-hosting: caolib and the Cao compiler seed were distributed binaries. No physical-device tests.
