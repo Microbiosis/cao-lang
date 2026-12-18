@@ -135,4 +135,60 @@ for arch,isa,tag,machine in [('arm64','aarch64','arm',183),('riscv64','riscv64',
     for i,bad in enumerate(wrong):
         rejected=run(tool,bad)
         assert (rejected.returncode,rejected.stdout)==(1,b''),(arch,'link-negative',i,rejected.returncode)
+    # Direct-call application from independent assembly, accepted only with a
+    # canonical call placeholder and the locked defined target.
+    direct_parts=((here/'fixtures'/'app-direct.S').read_bytes(),abi,
+                  (here/'fixtures'/f'{tag}-app-direct.o').read_bytes())
+    direct=direct_parts[2]
+    dr=author(0,direct_parts)
+    dt,ds,rr=info(direct)
+    std0=align(dt[5],stdt[8])
+    ext0=align(std0+stdt[5],ext[8])
+    direct_targets={b'cao_number_uadd':std0,b'provider':ext0}
+    rela=rr[4]
+    assert rr[5]==48
+    link=run(tool,dr+b+c)
+    assert link.returncode==0,(arch,'direct link',link.returncode,link.stderr)
+    image_bytes=link.stdout
+    assert len(image_bytes)==4096+ext0+ext[5]
+    patched=bytearray(image_bytes[4096:4096+dt[5]])
+    expected_type=283 if machine==183 else 17
+    for j in range(2):
+        ri=rela+24*j
+        site=read(direct,ri,'Q')
+        assert read(direct,ri+8,'I')==expected_type
+        target=direct_targets[ds[read(direct,ri+12,'I')][0]]
+        ins=read(patched,site,'I')
+        if machine==183:
+            assert ins>>26==0b100101
+            x=ins&0x3ffffff
+            delta=(x-(1<<26) if x&(1<<25) else x)*4
+        else:
+            assert ins&0xfff==0xef
+            x=((ins>>31)<<20)|(((ins>>21)&0x3ff)<<1)|(((ins>>20)&1)<<11)|(ins&0xff000)
+            delta=x-(1<<21) if x&(1<<20) else x
+        assert site+delta==target,(arch,site,delta,target)
+        struct.pack_into('<I',patched,site,0x94000000 if machine==183 else 0xef)
+    assert bytes(patched)==direct[dt[4]:dt[4]+dt[5]]
+    with tempfile.TemporaryDirectory() as d:
+        exe=Path(d)/'direct';exe.write_bytes(image_bytes);exe.chmod(0o700)
+        for x,y in [(0,0),(9,10),(256,0),(65534,1),(1,65535),(65535,65535)]:
+            got=run(exe,struct.pack('<HH',x,y))
+            want=(0,struct.pack('<H',(x+y+23)&65535)) if x+y<65536 else (6,b'')
+            assert (got.returncode,got.stdout)==want,(arch,'direct run',x,y,got)
+        assert run(exe,b'').returncode==1
+    site=read(direct,rela,'Q')
+    defects_direct=[
+       put(direct,dt[4]+site,'I',0x14000000 if machine==183 else 0x6f), # not a call
+       flip(direct,dt[4]+site+(0 if machine==183 else 3)), # nonzero embedded immediate
+       put(direct,rela+16,'q',4), # addend not part of this contract
+       put(direct,rela,'Q',dt[5]), # outside application code
+       put(direct,rela+8,'I',expected_type+1), # unknown relocation
+    ]
+    for defect in defects_direct:
+        parts=direct_parts[:2]+(defect,)
+        for data, opt in [(req(*parts),('--author-app',)),(lock(machine,1,*parts)+b+c,())]:
+            result=run(tool,data,*opt)
+            assert (result.returncode,result.stdout)==(1,b''),(arch,'direct reject',result)
+    print(arch,'direct calls / 7 runs / 10 refusals;',sha256(image_bytes).hexdigest())
     print(arch,'3 object locks / 2 relocations /',24,'runs /',len(wrong)+len(defects),'refusals;',base,revised)

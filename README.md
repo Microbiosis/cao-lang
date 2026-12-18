@@ -32,4 +32,4 @@ ARM64 和 RISC-V64 的实验入口已能在各自架构的 QEMU 下生成并核�
 
 实验性的 [ARM64/RISC-V64 双对象链接](verification/armrv-pair/README.md) 让应用和提供者分别验锁，再解析跨对象 PREL32 引用并生成可执行文件；两种架构都在 QEMU 实跑。仍限单一 ABI 和一条跨对象重定位。
 
-[ARM64/RISC-V64 三对象链接](verification/armrv-trio/README.md) 另行验锁应用、原生标准库 `number.uadd` 和第三方提供者，处理两条真实的跨对象重定位。库管理器也可从已锁定工作区生成三个新对象锁并链接应用，见[一键构建](stdlib/manager/README.md)；仍不是完整 SDK。
+[ARM64/RISC-V64 三对象链接](verification/armrv-trio/README.md) 另行验锁应用、原生标准库 `number.uadd` 和第三方提供者，处理两条真实的跨对象重定位。库管理器也可从已锁定工作区生成三个新对象锁并链接应用，见[一键构建](stdlib/manager/README.md)。实验入口也支持 ARM64 CALL26、RISC-V64 JAL 直接调用及单个提供者常量的只读分段；仍不是完整 SDK。

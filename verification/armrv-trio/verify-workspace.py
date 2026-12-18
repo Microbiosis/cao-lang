@@ -13,6 +13,8 @@ sdk=here.parents[1]
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--target', choices=['arm64','riscv64'])
 p.add_argument('--matching-manager',action='store_true',help='also run target caolib with explicit host QEMU for child exec')
+p.add_argument('--direct-app',action='store_true',help='use native direct-call ELF relocations')
+p.add_argument('--readonly-provider',action='store_true',help='use a separately mapped provider constant')
 args=p.parse_args()
 abi=b'cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16\nprovider(u16)->u16\n'
 env={'PATH':'/nonexistent'}
@@ -45,7 +47,9 @@ for arch,isa,tag in [('arm64','aarch64','arm'),('riscv64','riscv64','rv')]:
             pkg=reg/name;pkg.mkdir()
             lic=(sdk/'LICENSE').read_bytes()
             (pkg/'LICENSE').write_bytes(lic)
-            values=(here/'fixtures'/f'{tag}-{role}-object.cao').read_bytes()
+            fixture_role='app-direct' if args.direct_app and role=='app' else (
+                'provider-ro' if args.readonly_provider and role=='provider' else role)
+            values=(here/'fixtures'/f'{tag}-{fixture_role}-object.cao').read_bytes()
             (pkg/'fragments').mkdir(); (pkg/'fragments'/'emit.cao').write_bytes(values)
             # Source package entry candidate and third-party dependency edge.
             (pkg/'cao.package').write_text(
@@ -55,7 +59,7 @@ for arch,isa,tag in [('arm64','aarch64','arm'),('riscv64','riscv64','rv')]:
                 ws+=f'require\t{name}\t1.0.0\n'
             uses+=f'use\t{name}\tfragment\temit\n'
             listing+=f'package\t{name}\t1.0.0\t{name}\n'
-            obj=(here/'fixtures'/f'{tag}-{role}.o').read_bytes()
+            obj=(here/'fixtures'/f'{tag}-{fixture_role}.o').read_bytes()
             request=struct.pack('<4sIII',b'CBI3',len(values),len(abi),len(obj))+values+abi+obj
             record=invoke([q,linker,'--author-'+role],request).stdout
             path=root/f'{role}.cbl3'
@@ -133,15 +137,21 @@ for arch,isa,tag in [('arm64','aarch64','arm'),('riscv64','riscv64','rv')]:
         # Publish a different provider to the test registry; its object and
         # package supply chain must really change, not just the CBL3 metadata.
         before=source.read_bytes()
-        data=bytearray((here/'fixtures'/f'{tag}-provider.o').read_bytes())
+        variant='provider-ro' if args.readonly_provider else 'provider'
+        data=bytearray((here/'fixtures'/f'{tag}-{variant}.o').read_bytes())
         shoff=struct.unpack_from('<Q',data,40)[0]
         nsec=struct.unpack_from('<H',data,60)[0]
         sections=[struct.unpack_from('<IIQQQQIIQQ',data,shoff+64*i) for i in range(nsec)]
         text_sections=[sec for sec in sections if sec[1]==1 and sec[2]&4 and sec[5]]
         assert len(text_sections)==1
-        at=text_sections[0][4]
+        if args.readonly_provider:
+            readonly=[sec for sec in sections if sec[1:3]==(1,2) and sec[5]==4]
+            assert len(readonly)==1
+            at,change=readonly[0][4],1
+        else:
+            at,change=text_sections[0][4],1<<(10 if arch=='arm64' else 20)
         inst=struct.unpack_from('<I',data,at)[0]
-        struct.pack_into('<I',data,at,inst+(1<<(10 if arch=='arm64' else 20)))
+        struct.pack_into('<I',data,at,inst+change)
         obj=root/'provider-new.o'
         obj.write_bytes(data)
         subprocess.run([os.sys.executable,here.parent/'armrv-pair'/'emit.py',obj,source],check=True)

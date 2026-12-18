@@ -27,14 +27,27 @@ snapshots (source, ABI, object) with independent SHA-256 digests. Hashes
 are not signatures or proof of source provenance. The two provider roles
 cannot be swapped, even if frames are independently re-locked.
 
-This is still an experimental bounded command, not an SDK: one code section
-per object, one specific ABI, and exactly two external PREL32 relocations
-(zero addend); no arbitrary object graph or writable-data sections.
+The native command also accepts direct calls: AArch64 `R_AARCH64_CALL26`
+on a canonical BL instruction and RV64 `R_RISCV_JAL` on a canonical JAL to
+`ra`. It checks the instruction, relocation location and destination before
+encoding the displacement. The direct-call fixture contains no PREL32
+trampoline slots. The existing PREL32 type remains supported.
+
+A third-party object may also contain one aligned 32-bit read-only
+constant and a local PREL32 reference in its text. The linker checks the
+object symbol, patch site and zero addend, then maps that constant in a
+separate non-writable, non-executable load segment. This does not affect
+objects without the read-only word.
+
+This remains a bounded experiment, not an SDK: one code section per object,
+one shared ABI, two external relocations plus the optional provider constant
+reference, all with zero addends. No writable data or arbitrary object graph.
 
 ```sh
 # Set QEMU_BIN_DIR if the target runners aren't in /usr/bin.
 bash verification/armrv-trio/build.sh --replay
 python3 verification/armrv-trio/verify.py
+python3 verification/armrv-trio/verify-ro.py
 python3 verification/armrv-prel-lock/replay-native.py arm64 --trio --cache ./replay-cache
 python3 verification/armrv-prel-lock/replay-native.py riscv64 --trio --cache ./replay-cache
 python3 verification/armrv-trio/verify.py --rebuilt ./replay-cache
@@ -60,6 +73,10 @@ output and overflow, rejects incompatible target, swapped locks, a changed
 resolved lock, changed package contents and a stale object, and leaves a
 pre-existing executable untouched. Use `--matching-manager` to run the
 matching caolib distribution under QEMU as well as the x86-64 cross path.
+Pass `--direct-app` to test fresh and replayed locks with the direct-call
+application instead of the PREL32 fixture. Add `--readonly-provider` to
+exercise a separately mapped provider constant, including a changed constant
+that may only be used with freshly authored locks.
 
 The same test also exercises explicit `deps-exe --armrv-author TARGET ABI`:
 fresh package-authored objects yield the same ELF as pre-authored locks;

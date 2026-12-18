@@ -5,13 +5,13 @@
 enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, LIMIT_SRC=65536, APP=1, STANDARD=2, PROVIDER=3,
        REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096 };
 #if defined(__aarch64__)
-enum { MACHINE=183, RELOC=261, PAGE_ALIGN=65536 };
+enum { MACHINE=183, RELOC=261, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
 #else
-enum { MACHINE=243, RELOC=57, PAGE_ALIGN=4096 };
+enum { MACHINE=243, RELOC=57, DIRECT=17, CALL=0x000000ef, PAGE_ALIGN=4096 };
 #endif
 
 static const B trio_contract[]="cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16\nprovider(u16)->u16\n";
-typedef struct {const B *text; U len, align, entry, sites[2];} Piece;
+typedef struct {const B *text,*ro; U rolen, rosite, len, align, entry, span, sites[2], types[2];} Piece;
 static int named(const B *tab,Q n,U at,const B *key,U size){
  return within(at,size,n)&&same(tab+at,key,size);
 }
@@ -19,12 +19,17 @@ static int parse(const B *p,U n,U role,Piece *o){
  if(!acceptable(p,n,MACHINE)||read32(p+48)||read16(p+52)!=64||read16(p+58)!=64||
     read64(p+32)||read16(p+56))return 0;
  Q base=read64(p+40);
- U count=read16(p+60),tid=0,syid=0,rid=0;
+ U count=read16(p+60),tid=0,ro_id=0,syid=0,rid=0;
+ o->rolen=0;
  if(count<3||count>256||!within(base,64ull*count,n))return 0;
  for(U i=1;i<count;i++){
   const B *s=section(p,base,count,i);
   Q flags=read64(s+8),len=read64(s+32); U kind=read32(s+4);
   if((flags&2)&&len){Q a=read64(s+48);
+   if(role==PROVIDER&&kind==1&&flags==2){
+    if(ro_id||len!=4||a!=4||!within(read64(s+24),len,n))return 0;
+    ro_id=i;o->ro=p+read64(s+24);o->rolen=(U)len;continue;
+   }
    if(tid||kind!=1||flags!=6||len>LIMIT_TEXT||a<4||a>64||(a&(a-1))||
       !within(read64(s+24),len,n))return 0;
    tid=i;o->text=p+read64(s+24);o->len=(U)len;o->align=(U)a;
@@ -39,7 +44,7 @@ static int parse(const B *p,U n,U role,Piece *o){
     !within(so,sl,n))return 0;
  Q no=read64(strings+24),nl=read64(strings+32);
  if(!nl||!within(no,nl,n)||p[no]||p[no+nl-1])return 0;
- U start=0, def=0, undef[2]={0,0};
+ U start=0, def=0, bias=0, undef[2]={0,0};
  for(U i=1;i<sl/24;i++){
   const B *s=p+so+24*i;
   U key=read32(s),kind=s[4],idx=read16(s+6);
@@ -48,6 +53,10 @@ static int parse(const B *p,U n,U role,Piece *o){
   int is_start=named(p+no,nl,key,(const B*)"_start",7);
   int is_provider=named(p+no,nl,key,(const B*)"provider",9);
   int is_std=named(p+no,nl,key,(const B*)"cao_number_uadd",16);
+  if(named(p+no,nl,key,(const B*)"cao_provider_bias",18)){
+   if(!ro_id||bias||idx!=ro_id||kind!=0x11||s[5]||at||sz!=4)return 0;
+   bias=i;continue;
+  }
   U ext=is_std?0:1;
   if(!is_start&&!is_provider&&!is_std){
    if((kind>>4)!=0)return 0; /* only the known external names */
@@ -61,26 +70,38 @@ static int parse(const B *p,U n,U role,Piece *o){
   if(idx!=tid||kind!=0x12||!sz||(at&3)||!within(at,sz,o->len))return 0;
   if(is_start){if(role!=APP||start)return 0;start=i;}
   else{if(role!=(is_std?STANDARD:PROVIDER)||def)return 0;def=i;}
-  o->entry=(U)at;
+  o->entry=(U)at;o->span=(U)sz;
  }
  if((role==APP&&(!start||!undef[0]||!undef[1]||def))||(role!=APP&&(!def||start||undef[0]||undef[1])))return 0;
+ if(ro_id&&!bias)return 0;
  for(U i=1;i<count;i++){
   const B *s=section(p,base,count,i); U kind=read32(s+4);
-  if((kind!=4&&kind!=9)||read32(s+44)!=tid||!read64(s+32))continue;
+  if((kind!=4&&kind!=9)||!read64(s+32))continue;
+  if(read32(s+44)!=tid)return 0;
   Q at=read64(s+24);
+  if(role==PROVIDER&&ro_id){
+   if(rid||kind!=4||read32(s+40)!=syid||read64(s+32)!=24||
+      read64(s+56)!=24||!within(at,24,n))return 0;
+   const B *r=p+at;
+   Q where=read64(r);
+   if((where&3)||!within(where,4,o->len)||read32(r+8)!=RELOC||
+      read32(r+12)!=bias||read64(r+16)||read32(o->text+where))return 0;
+   o->rosite=(U)where;rid=1;continue;
+  }
   if(role!=APP||rid||kind!=4||read32(s+40)!=syid||read64(s+32)!=48||
      read64(s+56)!=24||!within(at,48,n))return 0;
   for(U j=0;j<2;j++){
    const B *r=p+at+24*j;
    Q where=read64(r);
-   U id=read32(r+12), k=id==undef[0]?0:1;
-   if((where&3)||!within(where,4,o->len)||read32(r+8)!=RELOC||
-      id!=undef[k]||read64(r+16)||read32(o->text+where)||
+   U id=read32(r+12), k=id==undef[0]?0:1, type=read32(r+8);
+   if((where&3)||!within(where,4,o->len)||(type!=RELOC&&type!=DIRECT)||
+      id!=undef[k]||read64(r+16)||read32(o->text+where)!=(type==DIRECT?CALL:0)||
+      (type==DIRECT&&(where<o->entry||!within(where-o->entry,4,o->span)))||
       (rid&(1u<<k))||(j&&where==o->sites[1-k]))return 0;
-   o->sites[k]=(U)where;rid|=1u<<k;
+   o->sites[k]=(U)where;o->types[k]=type;rid|=1u<<k;
   }
  }
- return role==APP?rid==3:rid==0;
+ return role==APP?rid==3:rid==(ro_id?1u:0u);
 }
 static int packet(U role,int mint,Piece *piece){
  B h[REC_SIZE],dig[192];
@@ -102,26 +123,49 @@ static int packet(U role,int mint,Piece *piece){
  return write_exact(h,24)||write_exact(dig,sizeof dig)||write_exact(buf,n)?-1:1;
 }
 static void put(B *p,Q x,U n){for(U i=0;i<n;i++)p[i]=(B)(x>>(8*i));}
+static int howto(U type,long delta,U *word){
+ if(type==RELOC){if(delta < -2147483648l||delta > 2147483647l)return 0;*word=(U)delta;return 1;}
+ if(type!=DIRECT||(delta&3))return 0;
+ U off=(U)delta;
+#if defined(__aarch64__)
+ if(delta<-(1l<<27)||delta>=(1l<<27))return 0;
+ *word=CALL|((off>>2)&0x03ffffff);
+#else
+ if(delta<-(1l<<20)||delta>=(1l<<20))return 0;
+ *word=CALL|((off&0x100000)<<11)|((off&0x7fe)<<20)|((off&0x800)<<9)|((off&0xff000));
+#endif
+ return 1;
+}
 static int link_trio(const Piece *a,const Piece *b,const Piece *c){
  U std=(a->len+b->align-1)&~(b->align-1);
  U off=(std+b->len+c->align-1)&~(c->align-1);
  long dstd=(long)std+b->entry-a->sites[0], disp=(long)off+c->entry-a->sites[1];
- if(dstd < -2147483648l || dstd > 2147483647l || disp < -2147483648l || disp > 2147483647l)return 1; U size=LOAD_CODE+off+c->len;
+ U sw,pw;if(!howto(a->types[0],dstd,&sw)||!howto(a->types[1],disp,&pw))return 1;
+ U codeend=LOAD_CODE+off+c->len;
+ U robase=(codeend+PAGE_ALIGN-1)&~(PAGE_ALIGN-1);
+ U size=c->rolen?robase+c->rolen:codeend;
  long m=sc(222,0,size,3,0x22,-1,0);if(m<0)return 1;
  B *p=(B*)m,*code=p+LOAD_CODE;
  write32(p,0x464c457f);p[4]=2;p[5]=1;p[6]=1;
  put(p+16,2,2);put(p+18,MACHINE,2);write32(p+20,1);
  put(p+24,0x400000ull+LOAD_CODE+a->entry,8);put(p+32,64,8);
- put(p+52,64,2);put(p+54,56,2);put(p+56,2,2);
+ put(p+52,64,2);put(p+54,56,2);put(p+56,c->rolen?3:2,2);
  write32(p+64,1);write32(p+68,5);
  put(p+80,0x400000,8);put(p+88,0x400000,8);
- put(p+96,size,8);put(p+104,size,8);put(p+112,PAGE_ALIGN,8);
+ put(p+96,c->rolen?robase:size,8);put(p+104,c->rolen?robase:size,8);put(p+112,PAGE_ALIGN,8);
  write32(p+120,0x6474e551);write32(p+124,6);put(p+168,16,8);
  for(U i=0;i<a->len;i++)code[i]=a->text[i];
  for(U i=0;i<b->len;i++)code[std+i]=b->text[i];
  for(U i=0;i<c->len;i++)code[off+i]=c->text[i];
- write32(code+a->sites[0],(U)dstd);
- write32(code+a->sites[1],(U)disp);
+ write32(code+a->sites[0],sw);
+ write32(code+a->sites[1],pw);
+ if(c->rolen){
+  write32(p+176,1);write32(p+180,4);put(p+184,robase,8);
+  put(p+192,0x400000ull+robase,8);put(p+200,0x400000ull+robase,8);
+  put(p+208,c->rolen,8);put(p+216,c->rolen,8);put(p+224,PAGE_ALIGN,8);
+  write32(code+off+c->rosite,robase-(LOAD_CODE+off+c->rosite));
+  for(U i=0;i<c->rolen;i++)p[robase+i]=c->ro[i];
+ }
  return write_exact(p,size)?2:0;
 }
 long trio_main(const long *sp){
