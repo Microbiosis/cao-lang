@@ -7,14 +7,15 @@ static long sc(long n,long a,long b,long c) {
     __asm__ volatile("syscall":"=a"(out):"a"(n),"D"(a),"S"(b),"d"(c),"r"(d):"rcx","r11","memory");
     return out;
 }
-static char t[8][96], dir[64], exe[5][4096], buf[8192];
-static const char * const names[]={ "source.cao","source.bind","abi.tsv","abi.lock","provider.objlock","provider.o","identity","digest" };
+static char t[11][96], dir[64], exe[6][4096], buf[8192];
+static const char * const names[]={ "source.cao","source.bind","abi.tsv","abi.lock","provider.objlock","provider.o","identity","digest","app","rw-app","dynamic-app" };
 static const char * const tools[] = {
  "/native-toolchain/experimental/linux-x64/cao-two-object",
  "/native-toolchain/experimental/linux-x64/cao-abi-envelope",
  "/native-toolchain/experimental/linux-x64/cao-sha256",
  "/native-toolchain/experimental/linux-x64/cao-bound-schedule",
- "/native-toolchain/linux-x64"
+ "/native-toolchain/linux-x64",
+ "/native-toolchain/dynamic/linux-x64/cao-dyn-bound"
 };
 static int join(char*d,U n,const char*a,const char*b) {
  U i=0; for(;a[i];i++){ if(i+1>=n)return 1;d[i]=a[i]; }
@@ -49,25 +50,134 @@ static int temp(void){
  if(sc(318,(long)random,sizeof random,0)!=sizeof random)return 1;
  for(U i=0;i<sizeof random;i++){*p++=hex[random[i]>>4];*p++=hex[random[i]&15];}
  *p=0;if(sc(83,(long)dir,0700,0))return 1;
- for(U i=0;i<8;i++){char suffix[48];if(join(suffix,sizeof suffix,"/",names[i])||join(t[i],sizeof t[i],dir,suffix))return 1;}
+ for(U i=0;i<11;i++){char suffix[48];if(join(suffix,sizeof suffix,"/",names[i])||join(t[i],sizeof t[i],dir,suffix))return 1;}
  return 0;
 }
-static int build(const char* const*v,int count){
- const char * const pr[]={exe[0],"--locked-rel-two",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],0};
- const char * const pr3[]={exe[0],"--locked-rel-three",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],v[13],v[14],0};
- const char * const pr4[]={exe[0],"--locked-rel-four",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],v[13],v[14],v[15],v[16],0};
+// The trailer comes only from the native lock-verifying prelinker. It is
+// removed before the synthetic object is independently locked by the ABI gate.
+static U g(const unsigned char *p,U n) {
+ U r=0; for(U i=0;i<n;i++)r|=(U)p[i]<<(8*i);return r;
+}
+static void put(unsigned char *p,U n,U v) {
+ for(U i=0;i<n;i++)p[i]=(unsigned char)(v>>(8*i));
+}
+static U split[4];
+static int trim_trailer(void) {
+ long f=sc(2,(long)t[5],0x80002,0);if(f<0)return 1;
+ long n=sc(8,f,-40,2);int bad=1;unsigned char m[40];
+ if(n>=544 && n<30000 && sc(0,f,(long)m,40)==40 && g(m,8)==0x315752444e554f42UL){
+  U ro=g(m+8,8),rw=g(m+16,8),file=g(m+24,8),mem=g(m+32,8);
+  // 544 bytes is the fixed native merged ET_REL prefix.
+  if(mem==(U)n-544 && file<=mem && mem<=24574 &&
+     ((!rw&&!ro&&file==mem) || (rw&&!(rw&4095)&&rw<=file&&rw<mem&&
+         (!ro||(!(ro&4095)&&ro<rw)))) && !sc(77,f,n,0)){
+   split[0]=ro;split[1]=rw;split[2]=file;split[3]=mem;bad=0;
+  }
+ }
+ sc(3,f,0,0);return bad;
+}
+static unsigned char image[0x120001];
+static char publication[4096];
+static U page(U n){return (n+4095)&~4095UL;}
+static void load(unsigned char*p,U flags,U off,U f,U m){
+ put(p,4,1);put(p+4,4,flags);put(p+8,8,off);
+ put(p+16,8,0x400000+off);put(p+24,8,0x400000+off);
+ put(p+32,8,f);put(p+40,8,m);put(p+48,8,4096);
+}
+static U read_image(const char*path){
+ long f=sc(2,(long)path,0xa0800,0);if(f<0)return 0;
+ U n=0;long k;
+ do { k=sc(0,f,(long)image+n,sizeof image-n);if(k>0)n+=(U)k; }
+ while((k>0||k==-4)&&n<sizeof image);
+ sc(3,f,0,0);
+ return k==0&&n<sizeof image?n:0;
+}
+static int publish_bytes(const char*dest,U n){
+ U base=0,len=0;
+ for(;dest[len];len++){if(len>=sizeof publication-1)return 1;if(dest[len]=='/')base=len+1;}
+ if(base==len||base+64>=sizeof publication)return 1;
+ for(U i=0;i<base;i++)publication[i]=dest[i];
+ publication[base]='.';
+ if(join(publication+base+1,sizeof publication-base-1,dir+5,""))return 1;
+ long fd=sc(2,(long)publication,0xa00c1,0700);if(fd<0)return 1;
+ int failed=write_all(fd,(const char*)image,n)||sc(91,fd,0755,0);
+ if(sc(3,fd,0,0))failed=1;
+ if(!failed&&sc(86,(long)publication,(long)dest,0))failed=1;
+ sc(87,(long)publication,0,0);return failed;
+}
+static int publish_rw(const char*dest){
+ U n=read_image(t[8]);
+ if(n<0x100000||n>=sizeof image||g(image,8)!=0x00010102464c457fUL||
+    g(image+16,4)!=0x003e0002||g(image+32,8)!=64||g(image+54,4)!=0x00020038||
+    g(image+64,8)!=0x0000000500000001UL||g(image+72,8)!=0||
+    g(image+80,8)!=0x400000||g(image+96,8)!=n||g(image+104,8)!=n||
+    g(image+120,8)!=0x000000066474e551UL)return 1;
+ U slot=0;
+ for(U i=4096;i<65536;i+=16)if(g(image+i,8)==0x584c474d494f4143UL&&
+                               g(image+i+8,8)==0x3a3a3a3a34563436UL){
+  if(slot)return 1;slot=i;
+ }
+ if(!slot||n-slot!=1048576)return 1;
+ U used=g(image+slot+16,4),table=g(image+slot+20,4)+32;
+ U bindings=g(image+slot+24,4),packages=g(image+slot+28,4);
+ if(!bindings||bindings>512||!packages||packages>32||table>1048576||
+    used!=table+108*packages+202*bindings||used>1048576)return 1;
+ U row=0,old=0;
+ for(U i=0;i<packages;i++){
+  U p=slot+table+108*i,x=g(image+p+96,4),entry=g(image+p+100,4);
+  if(!x){if(entry)return 1;continue;}
+  if(row||x<48||x%16||x>=table||table-x!=split[3]||
+     entry<x||entry-x>=(split[0]?split[0]:split[1]))return 1;
+  row=p;old=x;
+ }
+ if(!row)return 1;
+ U start=page(slot+old);
+ U after=page(start+split[3]); // BSS covers only its declared virtual extent.
+ U tail=used-table,oldabs=slot+old;
+ if(after+tail>n||start<oldabs||after<start+split[3])return 1;
+ U entry=g(image+row+100,4)-old;
+ for(U i=tail;i;i--)image[after+i-1]=image[slot+table+i-1];
+ for(U i=split[2];i;i--)image[start+i-1]=image[oldabs+i-1];
+ for(U i=oldabs;i<start;i++)image[i]=0;
+ for(U i=start+split[2];i<after;i++)image[i]=0;
+ U new_row=after+row-(slot+table);
+ put(image+new_row+96,4,start-slot);put(image+new_row+100,4,start-slot+entry);
+ put(image+slot+16,4,after-slot+tail);put(image+slot+20,4,after-slot-32);
+ U rxend=start+(split[0]?split[0]:split[1]);
+ U rw=start+split[1];
+ U ph=176;
+ load(image+64,5,0,rxend,rxend);
+ if(split[0]){
+  load(image+ph,4,rxend,rw-rxend,rw-rxend);ph+=56;
+ }
+ load(image+ph,6,rw,split[2]-split[1],split[3]-split[1]);ph+=56;
+ load(image+ph,4,after,n-after,n-after);ph+=56;
+ put(image+56,2,(ph-64)/56);
+ return publish_bytes(dest,n);
+}
+static int equal(const char*a,const char*b);
+static int build(const char* const*v,int count,int dynamic){
+ const char * const pr[]={exe[0],"--locked-bound-two",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],0};
+ const char * const pr3[]={exe[0],"--locked-bound-three",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],v[13],v[14],0};
+ const char * const pr4[]={exe[0],"--locked-bound-four",v[2],t[0],t[1],t[2],t[3],v[8],v[9],v[10],v[11],v[12],v[13],v[14],v[15],v[16],0};
  const char * const abi[]={exe[1],exe[4],t[2],t[6],0};
  const char * const digest[]={exe[2],exe[4],t[2],0};
  // For all arities, use exactly the verified binary object; no text fallback.
- if(run(exe[0],count==4?pr4:count==3?pr3:pr,0,t[5]))return 1;
+ if(run(exe[0],count==4?pr4:count==3?pr3:pr,0,t[5])||trim_trailer())return 1;
  sc(87,(long)t[7],0,0);
  if(run(abi[0],abi,0,t[7]))return 1;
  sc(87,(long)t[7],0,0);
  if(run(digest[0],digest,0,t[7]))return 1;
  const char * const lock[]={exe[2],exe[4],t[5],"--emit-object-lock",t[6],t[7],0};
  if(run(lock[0],lock,0,t[4]))return 1;
- const char * const end[]={exe[3],"--native-bound","--provider-object",v[2],v[3],t[0],t[1],t[2],t[3],t[5],t[4],0};
- return run(end[0],end,0,0);
+ const char * const end[]={exe[3],"--native-bound","--provider-object",v[2],(split[1]||dynamic)?t[8]:v[3],t[0],t[1],t[2],t[3],t[5],t[4],0};
+ if(run(end[0],end,0,0))return 1;
+ if(!dynamic)return split[1]&&publish_rw(v[3]);
+ if(split[1]&&publish_rw(t[9]))return 1;
+ U last=9+2*(U)count;
+ const char * const dyn[]={exe[5],split[1]?t[9]:t[8],v[last+1],v[last+2],0};
+ if(run(dyn[0],dyn,0,t[10]))return 1;
+ U size=read_image(t[10]);return !size||publish_bytes(v[3],size);
 }
 static int equal(const char*a,const char*b) {
  while(*a&&*a==*b){a++;b++;}
@@ -76,12 +186,15 @@ static int equal(const char*a,const char*b) {
 __attribute__((used)) void start(U* sp) {
  const char * const *v=(const char* const*)(sp+1);
  int fail=1;int made=0;
- const int count=(*sp==17&&equal(v[1],"--native-bound-four"))?4:(*sp==15&&equal(v[1],"--native-bound-three"))?3:(*sp==13&&equal(v[1],"--native-bound-two"))?2:0;
+ const U argc=*sp;
+ const int dynamic=(argc==16||argc==18||argc==20)&&equal(v[argc-3],"--dynamic");
+ const U argc_static=argc-(dynamic?3:0);
+ const int count=(argc_static==17&&equal(v[1],"--native-bound-four"))?4:(argc_static==15&&equal(v[1],"--native-bound-three"))?3:(argc_static==13&&equal(v[1],"--native-bound-two"))?2:0;
  if(count&&v[2][0]=='/'){
-  U i=0;for(;i<5;i++)if(join(exe[i],sizeof exe[i],v[2],tools[i]))break;
-  if(i==5&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(copy(v[i+4],t[i])){fail=1;break;}if(!fail)fail=build(v,count);}
+  U need=dynamic?6:5;U i=0;for(;i<need;i++)if(join(exe[i],sizeof exe[i],v[2],tools[i]))break;
+  if(i==need&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(copy(v[i+4],t[i])){fail=1;break;}if(!fail)fail=build(v,count,dynamic);}
  }
- if(made){for(U i=0;i<8;i++)sc(87,(long)t[i],0,0);sc(84,(long)dir,0,0);}
+ if(made){for(U i=0;i<11;i++)sc(87,(long)t[i],0,0);sc(84,(long)dir,0,0);}
  if(fail){static const char msg[]="cao-bound-two: locked multi-object build rejected\n";(void)write_all(2,msg,sizeof msg-1);}
  sc(60,fail,0,0);__builtin_unreachable();
 }

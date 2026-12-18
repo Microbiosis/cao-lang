@@ -52,3 +52,7 @@ CAO_TEST_LARGE_PROVIDER=15868 bash "$sdk/verification/four-object/verify-entrypo
 bash "$sdk/verification/four-object-large/verify.sh"
 
 bash "$sdk/verification/ro-relocations/verify.sh"
+bash "$sdk/verification/linux-x64-writable/verify.sh"
+bash "$root/verification/dynamic-elf/verify.sh" "$g2/cao"
+bash "$sdk/verification/linux-x64-bound-writable/verify.sh"
+CAO_TEST_DYNAMIC_WRITABLE=1 bash "$root/verification/dynamic-bound/verify.sh" "$g2/cao"

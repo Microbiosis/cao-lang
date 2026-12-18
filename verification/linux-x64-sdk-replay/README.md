@@ -11,7 +11,10 @@ Both builds use an empty effective PATH. The harness compares both generation
 trees, writes file hashes, and stages rebuilt tools to validate app, standard
 library and four independently locked third-party objects on the same build.
 It also checks the direct executable path with separate RX and R-- load
-segments and the ordinary locked path with PC32/PC64 read-only tables. Earlier builds may be compared by passing two extra absolute
+segments, the ordinary locked path with PC32/PC64 read-only tables,
+and independently mapped writable storage in the freestanding path.
+A separate check uses the rebuilt G2 compiler to reproduce the single-import
+dynamic ELF writer and run two different shared-library configurations. Earlier builds may be compared by passing two extra absolute
 generation paths; that mode verifies products without recreating them.
 
 GNU as is only used to prepare fixture objects, and GNU ld is only used in
@@ -22,4 +25,4 @@ verification, not Windows, ARM64 or RISC-V64 SDK acceptance.
 Reference run: these exact sources rebuilt 81 regular outputs in both
 generations, with a byte-for-byte match. The reference catalogue is
 `linux-x64-g2.sha256`. The rebuilt freestanding prelinker's SHA-256 is
-`d1b473d8b35bd3d618d66e7881ac340792482d1901662f6439d253ab250640e1`.
+`308936ccede2b0db9737e47a4a875020b436c3469f39cd4bd2a4c3e8d30aede8`.

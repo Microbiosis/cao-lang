@@ -10,9 +10,9 @@
 .equ CAP, 0x8000
 .equ ARENA_SIZE,0x42000
 .equ BINARY_LIMIT,0x4000
-.equ IMAGE_LIMIT,BINARY_LIMIT+4095
+.equ IMAGE_LIMIT,BINARY_LIMIT+8190
 // Keep the code, one-bit-per-byte relocation map, and ELF output disjoint.
-.if CODE+IMAGE_LIMIT > CLAIMS || CLAIMS+(IMAGE_LIMIT+7)/8 > OUTPUT || OUTPUT+4096+IMAGE_LIMIT > ARENA_SIZE
+.if CODE+IMAGE_LIMIT > CLAIMS || CLAIMS+(IMAGE_LIMIT+7)/8 > OUTPUT || OUTPUT+4096+IMAGE_LIMIT+40 > ARENA_SIZE
     .error "insufficient native prelink arena"
 .endif
 _start:
@@ -45,7 +45,19 @@ _start:
     // Track the original packed layout for the payload cap.
     mov r9,rax
     cmp byte ptr [r15+0x268],2
+    je .find_readonly_begin
+    cmp byte ptr [r15+0x268],3
     jne .data_ready
+    mov r13,r15
+.find_writable_before_ro:
+    mov rdx,[r13+0x1848]
+    or rdx,[r13+0x1868]
+    jnz .find_readonly_begin
+    add r13,128
+    cmp r13,[r15+0x270]
+    jb .find_writable_before_ro
+    jmp .data_ready
+.find_readonly_begin:
     mov r13,r15
 .find_ro:
     cmp qword ptr [r13+0x1808],0
@@ -73,6 +85,52 @@ _start:
     add r13,128
     cmp r13,[r15+0x270]
     jb .layout_data
+    // Layout nonempty writable sections only in the freestanding image.
+    // Track packed bytes independently of segment-alignment gaps.
+    mov r13,r15
+.find_rw:
+    mov rdx,[r13+0x1848]
+    or rdx,[r13+0x1868]
+    jnz .align_rw
+    add r13,128
+    cmp r13,[r15+0x270]
+    jb .find_rw
+    mov [r15+0x2a8],rax
+    jmp .bounds
+.align_rw:
+    add rax,4095
+    and rax,-4096
+    mov [r15+0x2a0],rax
+    mov r13,r15
+.layout_rw_file:
+    add rax,[r13+0x1860]
+    add r9,[r13+0x1860]
+    mov rdx,[r13+0x1860]
+    not rdx
+    and rax,rdx
+    and r9,rdx
+    mov [r13+0x1850],rax
+    add rax,[r13+0x1848]
+    add r9,[r13+0x1848]
+    add r13,128
+    cmp r13,[r15+0x270]
+    jb .layout_rw_file
+    mov [r15+0x2a8],rax
+    mov r13,r15
+.layout_bss:
+    add rax,[r13+0x1a00]
+    add r9,[r13+0x1a00]
+    mov rdx,[r13+0x1a00]
+    not rdx
+    and rax,rdx
+    and r9,rdx
+    mov [r13+0x1870],rax
+    add rax,[r13+0x1868]
+    add r9,[r13+0x1868]
+    add r13,128
+    cmp r13,[r15+0x270]
+    jb .layout_bss
+.bounds:
     cmp byte ptr [r15+0x268],0
     jne .large_bound
     cmp rax,255
@@ -96,6 +154,11 @@ _start:
     add rdi,[r13+0x1810]
     mov rsi,[r13+0x1800]
     mov rcx,[r13+0x1808]
+    rep movsb
+    lea rdi,[r15+CODE]
+    add rdi,[r13+0x1850]
+    mov rsi,[r13+0x1840]
+    mov rcx,[r13+0x1848]
     rep movsb
     add r13,128
     cmp r13,[r15+0x270]
@@ -135,6 +198,8 @@ _start:
     add r13,128
     cmp r13,[r15+0x270]
     jb .patch_all
+    cmp byte ptr [r15+0x268],3
+    je emit_rel
     cmp byte ptr [r15+0x268],1
     je emit_rel
     cmp byte ptr [r15+0x268],2
@@ -258,6 +323,8 @@ load_obj:
     jz .nonalloc
     cmp qword ptr [r10+32],0
     je .next
+    cmp rcx,3
+    je .rw
     cmp eax,1
     jne fail
     cmp rcx,2
@@ -297,6 +364,39 @@ load_obj:
     call extent
     mov [r13+0x1800],rax
     mov [r13+0x1808],rdx
+    jmp .next
+.rw:
+    cmp byte ptr [r15+0x268],2
+    jb fail
+    cmp qword ptr [r10+32],BINARY_LIMIT
+    ja fail
+    mov rax,[r10+48]
+    dec rax
+    cmp rax,15
+    ja fail
+    test rax,[r10+48]
+    jnz fail
+    cmp dword ptr [r10+4],8
+    je .rw_bss
+    cmp dword ptr [r10+4],1
+    jne fail
+    cmp qword ptr [r13+0x1858],0
+    jne fail
+    mov [r13+0x1860],rax
+    mov [r13+0x1858],rbp
+    mov rax,[r10+24]
+    mov rdx,[r10+32]
+    call extent
+    mov [r13+0x1840],rax
+    mov [r13+0x1848],rdx
+    jmp .next
+.rw_bss:
+    cmp qword ptr [r13+0x1878],0
+    jne fail
+    mov [r13+0x1a00],rax
+    mov [r13+0x1878],rbp
+    mov rax,[r10+32]
+    mov [r13+0x1868],rax
     jmp .next
 .nonalloc:
     cmp eax,2
@@ -438,10 +538,14 @@ resolve:
     movzx eax,word ptr [rbp+6]
     cmp rax,[r13+72]
     je .candidate
-    cmp rax,[r13+0x1818]
-    jne .nextsi
     test eax,eax
     jz .nextsi
+    cmp rax,[r13+0x1818]
+    je .candidate
+    cmp rax,[r13+0x1858]
+    je .candidate
+    cmp rax,[r13+0x1878]
+    jne .nextsi
 .candidate:
     mov eax,[rbp]
     add rax,[r13+40]
@@ -482,9 +586,23 @@ resolve:
     add r10,[r13+80]
     jmp .nextsi
 .found_ro:
+    cmp rax,[r13+0x1818]
+    jne .found_rw
     cmp r10,[r13+0x1808]
     jae fail
     add r10,[r13+0x1810]
+    jmp .nextsi
+.found_rw:
+    cmp rax,[r13+0x1858]
+    jne .found_bss
+    cmp r10,[r13+0x1848]
+    jae fail
+    add r10,[r13+0x1850]
+    jmp .nextsi
+.found_bss:
+    cmp r10,[r13+0x1868]
+    jae fail
+    add r10,[r13+0x1870]
 .nextsi:
     add rbp,24
     dec r14
@@ -599,6 +717,10 @@ patch:
     cmp rcx,[r13+72]
     je .local_check
     cmp rcx,[r13+0x1818]
+    je .local_check
+    cmp rcx,[r13+0x1858]
+    je .local_check
+    cmp rcx,[r13+0x1878]
     jne fail
 .local_check:
     movzx ecx,byte ptr [rax+4]
@@ -613,9 +735,23 @@ patch:
     add rax,[r13+80]
     jmp .target
 .local_ro:
+    cmp rcx,[r13+0x1818]
+    jne .local_rw
     cmp rax,[r13+0x1808]
     jae fail
     add rax,[r13+0x1810]
+    jmp .target
+.local_rw:
+    cmp rcx,[r13+0x1858]
+    jne .local_bss
+    cmp rax,[r13+0x1848]
+    jae fail
+    add rax,[r13+0x1850]
+    jmp .target
+.local_bss:
+    cmp rax,[r13+0x1868]
+    jae fail
+    add rax,[r13+0x1870]
     jmp .target
 .named:
     cmp byte ptr [rax+4],0x10
@@ -759,6 +895,28 @@ locked_init:
     lea r8,[rip+lock_rel_three_arg]
     mov r9d,19
 .test_rel:
+    // Private bound modes append a format trailer outside ET_REL.
+    push rdi
+    push rcx
+    lea rdi,[rip+lock_bound_two_arg]
+    mov ecx,19
+    cmp qword ptr [r12],12
+    je .compare_bound
+    lea rdi,[rip+lock_bound_three_arg]
+    mov ecx,21
+    cmp qword ptr [r12],14
+    je .compare_bound
+    lea rdi,[rip+lock_bound_four_arg]
+    mov ecx,20
+.compare_bound:
+    mov rsi,[r12+16]
+    repe cmpsb
+    pop rcx
+    pop rdi
+    jne .ordinary_rel
+    mov byte ptr [r15+0x268],3
+    jmp .arg_verified
+.ordinary_rel:
     // Save the ordinary argv comparison when the explicit ELF mode differs.
     push rdi
     push rcx
@@ -1122,6 +1280,9 @@ memfd:
 lock_arg: .asciz "--locked"
 lock_three_arg: .asciz "--locked-three"
 lock_four_arg: .asciz "--locked-four"
+lock_bound_two_arg: .asciz "--locked-bound-two"
+lock_bound_three_arg: .asciz "--locked-bound-three"
+lock_bound_four_arg: .asciz "--locked-bound-four"
 lock_rel_two_arg: .asciz "--locked-rel-two"
 lock_rel_three_arg: .asciz "--locked-rel-three"
 lock_rel_four_arg: .asciz "--locked-rel-four"
@@ -1161,6 +1322,19 @@ emit_rel:
     lea rsi,[r15+CODE]
     mov rcx,[r15+0x260]
     rep movsb
+    cmp byte ptr [r15+0x268],3
+    jne .rel_written
+    movabs rax,0x315752444e554f42  # BOUNDRW1
+    stosq
+    mov rax,[r15+0x290]
+    stosq
+    mov rax,[r15+0x2a0]
+    stosq
+    mov rax,[r15+0x2a8]
+    stosq
+    mov rax,[r15+0x260]
+    stosq
+.rel_written:
     lea rsi,[r15+OUTPUT]
     mov rdx,rdi
     sub rdx,rsi
@@ -1222,38 +1396,65 @@ emit_exec:
     mov rax,[r15+0x278]
     add rax,0x401000
     mov [r15+OUTPUT+24],rax
-    mov rax,[r15+0x290]
-    test rax,rax
-    jnz .split_load
     lea rdi,[r15+OUTPUT+176]
+    mov ecx,14
     xor eax,eax
-    mov ecx,7
     rep stosq
-    mov rax,[r15+0x260]
-    jmp .rx_size
-.split_load:
-    mov word ptr [r15+OUTPUT+56],3
-    lea rdx,[rax+4096]
-    mov [r15+OUTPUT+184],rdx
-    add rdx,0x400000
-    mov [r15+OUTPUT+192],rdx
-    mov [r15+OUTPUT+200],rdx
+    lea rdi,[r15+OUTPUT+176]
+    mov rax,[r15+0x2a8]
+    mov rbx,[r15+0x290]
+    test rbx,rbx
+    jz .maybe_rw
+    mov eax,4
+    mov rcx,[r15+0x2a8]
+    mov rdx,[r15+0x2a0]
+    test rdx,rdx
+    cmovnz rcx,rdx
+    sub rcx,rbx
+    mov rdx,rcx
+    call .load_header
+    add rdi,56
+    inc word ptr [r15+OUTPUT+56]
+    mov rax,rbx
+.maybe_rw:
+    mov rbx,[r15+0x2a0]
+    test rbx,rbx
+    jz .rx_size
+    push rax
+    mov eax,6
+    mov rcx,[r15+0x2a8]
     mov rdx,[r15+0x260]
-    sub rdx,rax
-    mov [r15+OUTPUT+208],rdx
-    mov [r15+OUTPUT+216],rdx
+    sub rcx,rbx
+    sub rdx,rbx
+    call .load_header
+    inc word ptr [r15+OUTPUT+56]
+    pop rax
+    cmp qword ptr [r15+0x290],0
+    cmovz rax,rbx
 .rx_size:
     add rax,4096
     mov [r15+OUTPUT+96],rax
     mov [r15+OUTPUT+104],rax
     lea rdi,[r15+OUTPUT+4096]
     lea rsi,[r15+CODE]
-    mov rcx,[r15+0x260]
+    mov rcx,[r15+0x2a8]
     rep movsb
     lea rsi,[r15+OUTPUT]
     mov rdx,rdi
     sub rdx,rsi
     jmp .write
+.load_header:
+    mov dword ptr [rdi],1
+    mov dword ptr [rdi+4],eax
+    lea r8,[rbx+4096]
+    mov [rdi+8],r8
+    add r8,0x400000
+    mov [rdi+16],r8
+    mov [rdi+24],r8
+    mov [rdi+32],rcx
+    mov [rdi+40],rdx
+    mov qword ptr [rdi+48],4096
+    ret
 exe_header:
     .byte 0x7f,'E','L','F',2,1,1,0
     .quad 0
@@ -1268,7 +1469,6 @@ exe_header:
     // PT_GNU_STACK: nonexecutable stack.
     .long 0x6474e551,6
     .quad 0,0,0,0,0,16
-    // Optional PT_LOAD of read-only data: neither writable nor executable.
-    .long 1,4
-    .quad 0,0,0,0,0,4096
+    // Up to two additional PT_LOADs (R-- and RW-, never RWX).
+    .zero 112
 exe_header_end:

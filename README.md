@@ -26,7 +26,9 @@
 
 受限的 [Windows 带库工作区构建](verification/win64-coff-workspace.txt) 也已接入 `caolib deps-exe`，从已锁工作区及显式提供的 ABI、COFF 生成 PE。这条新入口仅通过 Linux 上的 Win64 ABI 测试，Windows 版已交叉编译，未在 Windows 上实跑。
 
-Linux x86-64 支持最多四个分别验锁的 ELF 对象，见[原生驱动](native-toolchain/driver/README.md)。二、三、四对象入口和 `caolib deps-exe` 都可处理同一提供者 ABI 下合计 16384 字节的代码、只读数据和对齐填充，不经旧文本转换。只读数据节支持 [PC32／PC64 相对地址表](verification/ro-relocations/README.md)。[独立 ELF 可执行入口](verification/four-object-large/README.md)将代码和只读数据映射为 RX 与 R-- 两个段；普通带库应用入口目前不变。
+Linux x86-64 支持最多四个分别验锁的 ELF 对象，见[原生驱动](native-toolchain/driver/README.md)。二、三、四对象入口和 `caolib deps-exe` 都可处理同一提供者 ABI 下合计 16384 字节的代码、只读数据和对齐填充，不经旧文本转换。只读数据节支持 [PC32／PC64 相对地址表](verification/ro-relocations/README.md)。[独立 ELF 可执行入口](verification/four-object-large/README.md)可分开映射代码 RX、只读数据 R--，并支持[独立可写数据和零填充 BSS](verification/linux-x64-writable/README.md)。普通带库构建也可使用[跨对象可写数据](verification/linux-x64-bound-writable/README.md)。
+
+Linux x86-64 的[单函数动态调用入口](verification/dynamic-elf/README.md)可按库名和符号名生成 ELF，运行时由系统装载共享库。普通带库构建可用 [`--dynamic SONAME SYMBOL`](verification/dynamic-bound/README.md) 绑定一个显式的共享库函数。
 
 ARM64 和 RISC-V64 的实验入口已能在各自架构的 QEMU 下生成并核验源码快照、ABI 和对象三项锁，再链接并运行同一对象内的调用。范围仅限一个 ABI 与一种 PREL32 重定位，见[绑定验收](verification/armrv-bound-lock/README.md)，不是完整 SDK。
 

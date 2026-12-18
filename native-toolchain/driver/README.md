@@ -53,7 +53,7 @@ export PATH=/nonexistent
 
 `cao-bound-schedule --native-bound-two ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A A_LOCK B B_LOCK ENTRY`
 
-本候选版允许每个对象带至多一个只读数据节，代码和只读数据支持 1、2、4、8、16 字节对齐。代码节和只读数据节中的 PC32、PC64 均可跨对象引用代码或常量；PLT32 只可从代码指向代码。数据暂置于现有 RX 段，不提供独立 NX 映射，不接受可写节或任意 ELF。两个对象仍须属于同一 ABI，含填充合计上限 16384 字节。
+本候选版允许每个对象带至多一个只读数据节，代码和只读数据支持 1、2、4、8、16 字节对齐。代码节和只读数据节中的 PC32、PC64 均可跨对象引用代码或常量；PLT32 只可从代码指向代码。普通纯代码／只读数据的旧输出不变；使用可写数据时会单独映射 RW- 段，并把只读常量放在 R-- 段。两个对象仍须属于同一 ABI，含填充合计上限 16384 字节。
 新增 Linux x86-64 双对象构建。它在空 PATH 下包含原生验锁、跨对象链接、对象封装和最终 CBP8 构建。
 适用限制及例子见[第三方提供者](../../stdlib/link/STATIC-PROVIDER.md)；原 `--native-bound` 不变。
 
@@ -63,7 +63,7 @@ export PATH=/nonexistent
 cao-bound-schedule --native-bound-three ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A A_LOCK B B_LOCK C C_LOCK ENTRY
 ```
 
-三个对象须属于同一提供者 ABI，各自以独立的锁验证原始文件。预链接器一次布局并全局解析三个对象，支持跨对象 PC32、PC64、指向代码的 PLT32、1/2/4/8/16 字节节对齐和只读常量。缺失或重复的符号、错锁、不可接受的重定位会被拒绝。每个对象仍限一个 RX 节及至多一个 RO 节，代码、只读数据和填充合计最多 16384 字节；RO 暂不单独映射 NX。没有通用 ELF、动态链接或多 ABI 支持。
+三个对象须属于同一提供者 ABI，各自以独立的锁验证原始文件。预链接器一次布局并全局解析三个对象，支持跨对象 PC32、PC64、指向代码的 PLT32、1/2/4/8/16 字节节对齐和只读常量。缺失或重复的符号、错锁、不可接受的重定位会被拒绝。每个对象限一个代码节及各一个只读节、可写初始化节、BSS。代码、数据、BSS 和节对齐填充合计最多 16384 字节；不支持通用 ELF 或多 ABI。
 
 ## 四个锁定对象直接构建
 
@@ -74,7 +74,7 @@ cao-bound-schedule --native-bound-four ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A
 四个对象须属于同一个提供者 ABI，每个对象有独立原始文件锁。
 原生预链接器统一布局及查找符号（不是逐对合并），支持跨对象 PC32/PC64 和只指向代码的 PLT32。
 每个对象仍限一个 RX 节及至多一个 RO 节，代码、只读数据和对齐填充合计
-不超过 16384 字节。二、三、四对象正式入口均先分别验锁并预链接，再把二进制 ELF 对象和新内部锁交给原生提供者加载流程，不需要 `provider-hex` 或 `elf-object-pack`。适用范围仍不包括多 ABI、动态链接或任意 ELF。
+不超过 16384 字节。二、三、四对象正式入口均先分别验锁并预链接，再把二进制 ELF 对象和新内部锁交给原生提供者加载流程，不需要 `provider-hex` 或 `elf-object-pack`。默认路径为静态链接，仍不包括多 ABI 或任意 ELF；显式动态导入见下文。
 
 端到端验收：`CAO_TEST_LARGE_PROVIDER=15868 bash verification/four-object/verify-entrypoints.sh`。验收夹具含 15868 字节填充，总载荷恰为 16384 字节；在移除了两个文本转换工具的 SDK 中，从普通草语言源码同时调用标准库和四对象提供者，直接入口与 `caolib deps-exe` 输出相同。16385 字节拒绝发布。二、三对象等价覆盖见 `bash verification/multi-object-large/verify.sh`，同样在没有文本转换工具的 SDK 中运行。
 
@@ -108,3 +108,15 @@ ELF64 可重定位对象，不经单字节长度的十六进制中间格式；�
 只读字节暂与代码放在同一个段，依然是同一 ABI，且不支持可写节和动态链接。
 这些入口与正式构建共用同一预链接器。独立文本输出接口不用于正式多对象构建。
 测试见 `verification/four-object-large/verify.sh`。
+
+### 普通应用的可写数据与动态导入
+
+上述二、三、四对象命令和 `caolib deps-exe --provider-objects` 可链接含
+一个初始化可写节和一个零填充 BSS 节的每个提供者对象。可从代码或只读数据
+跨对象使用相对引用；可写节自身的初始化重定位与 TLS 仍不支持。
+有可写数据时，应用与提供者代码为 RX，只读数据及绑定表为 R--，可写存储为 RW-。
+
+命令末尾追加 `--dynamic SONAME SYMBOL` 可启用一个显式动态函数导入。
+需要一个已验锁的提供者入口跳板，并依赖宿主的 glibc ELF 装载器；动态库文件
+由可信运行环境提供，原对象锁不包含它。用法与测试见
+[动态带库构建](../../verification/dynamic-bound/README.md)。

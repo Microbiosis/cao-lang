@@ -1,0 +1,9 @@
+Linux x86-64, empty PATH, four independently verified object locks.
+The same executable writes initialized .data, reads it back, and increments
+a .bss counter. Its two calls yield 43 and 44; a second process starts
+from the same initial state. The BSS spans over two pages; it is not
+stored in the output file. Verified separate RX/R--/RW- loads and genuine
+BSS-only load (p_filesz=0). The invalid/stale, out-of-budget, unsupported
+alignment, W+X, branch-to-data and old relocatable-path tests emitted no
+program. No C toolchain ran in image generation; as was exclusively an
+object-fixture tool.

@@ -1,0 +1,8 @@
+Linux x86-64 with the real Glibc dynamic loader. Two different SONAME
+and function pairs each ran at exit 42, then at exit 73 after changing
+only the shared library. The generated program was unchanged.
+Empty PATH Cao rebuild reproduced the shipped native writer. Output has
+PT_INTERP, PT_DYNAMIC and DT_NEEDED without RPATH or RUNPATH. The loader
+refused missing libraries and missing function symbols; the writer
+refused malformed names and wrong argument count with no output. The
+test compiler/linker generated only the independent shared-library fixtures.

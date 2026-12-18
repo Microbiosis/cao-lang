@@ -604,6 +604,10 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
 }
 // Use the same checked resolver snapshot as deps-build. The trusted SDK
 // root supplies fixed executable paths, not a shell command or PATH lookup.
+fn dynamicBoundOptions(args: []const [:0]const u8) bool {
+    return (args.len == 19 or args.len == 21 or args.len == 23) and
+        eq(args[8], "--provider-objects") and eq(args[args.len - 3], "--dynamic");
+}
 fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
     if (args.len >= 9 and (eq(args[7], "--win64-author") or eq(args[7], "--win64-locked"))) return buildWin(s, ws, args);
     if (args.len >= 10 and (eq(args[7], "--armrv-objects") or eq(args[7], "--armrv-author"))) return buildTrio(s, ws, args);
@@ -635,10 +639,11 @@ fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void 
         try argv.appendSlice(c.a, &.{ exe, "linux-x64", source, output });
     } else {
         const exe = try std.fs.path.join(c.a, &.{ sdk, "native-toolchain/experimental/linux-x64/cao-bound-schedule" });
-        if (args.len == 16 or args.len == 18 or args.len == 20) {
+        const n = args.len - @as(usize, if (dynamicBoundOptions(args)) 3 else 0);
+        if (n == 16 or n == 18 or n == 20) {
             // The native SDK reads and verifies each original object; the
             // resolver never reissues an object lock or rewrites provider input.
-            try argv.appendSlice(c.a, &.{ exe, if (args.len == 16) "--native-bound-two" else if (args.len == 18) "--native-bound-three" else "--native-bound-four", sdk, output, source, args[7] });
+            try argv.appendSlice(c.a, &.{ exe, if (n == 16) "--native-bound-two" else if (n == 18) "--native-bound-three" else "--native-bound-four", sdk, output, source, args[7] });
             for (args[9..]) |arg| try argv.append(c.a, arg);
         } else {
             try argv.appendSlice(c.a, &.{ exe, "--native-bound" });
@@ -715,7 +720,7 @@ pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
         if (!trio and !fresh and args.len >= 8 and
             (eq(args[7], "--armrv-author") or eq(args[7], "--armrv-objects"))) return error.Usage;
         if (trio and args.len == 14 and !eq(args[12], "--runner")) return error.Usage;
-        if (!trio and !fresh and !win and !win_locked and args.len != 7 and args.len != 8 and args.len != 12 and
+        if (!trio and !fresh and !win and !win_locked and !dynamicBoundOptions(args) and args.len != 7 and args.len != 8 and args.len != 12 and
             (args.len != 13 or !eq(args[8], "--provider-object")) and
             (args.len != 16 or !eq(args[8], "--provider-objects")) and
             (args.len != 18 or !eq(args[8], "--provider-objects")) and
