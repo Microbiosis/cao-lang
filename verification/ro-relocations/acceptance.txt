@@ -1,0 +1,21 @@
+Linux x86-64 / independently assembled ELF64 ET_REL test fixtures.
+The prior Cao compiled the native linker emitter, which reproduced the
+distribution linker with empty PATH. Full SDK generations G1 and G2
+matched byte-for-byte (81 outputs); the changed emitter and its resulting
+linker are both in verification/linux-x64-sdk-replay/linux-x64-g2.sha256.
+The rebuilt linker SHA-256 is
+d1b473d8b35bd3d618d66e7881ac340792482d1901662f6439d253ab250640e1.
+
+In the two-, three- and four-object paths the app called the standard
+library and a provider that used PC32 data and PC64 jump-table entries
+from .rodata. Direct SDK and locked caolib outputs matched exactly;
+input 01 returned 0c06ffff. There were 54 refusals across both paths:
+nine negative cases per arity per path, including out-of-section and
+overlapping writes, invalid table/symbol metadata, signed overflow,
+forbidden branch relocation in .rodata, and a stale lock. None was
+published as an output file.
+Freestanding four-object ELF used the same offsets in a separate R--
+segment after page alignment, verified permissions and ran with exit 14.
+
+Prior 16 KiB boundaries, PC64 text, GCC static PIC and -fno-plt call
+and tail jump were also exercised. caolib itself was not rebuilt.

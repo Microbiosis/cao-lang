@@ -310,7 +310,17 @@ load_obj:
     lea r8,[r13+24]
     jmp .rows
 .rela:
-    lea r8,[r13+56]
+    // Section indices may be forward references. Classify after all
+    // allocatable sections and the symbol table have been validated.
+    cmp qword ptr [r13+112],0
+    je .save_first_rela
+    cmp qword ptr [r13+0x1828],0
+    jne fail
+    mov [r13+0x1828],r10
+    jmp .next
+.save_first_rela:
+    mov [r13+112],r10
+    jmp .next
 .rows:
     cmp qword ptr [r8],0
     jne fail
@@ -329,9 +339,6 @@ load_obj:
     cmp eax,256
     ja fail
     mov [r8+8],rax
-    lea rax,[r13+24]
-    cmp r8,rax
-    jne .save_rela
     mov [r13+104],rbp
     mov eax,[r10+40]
     test eax,eax
@@ -351,8 +358,6 @@ load_obj:
     add rax,rdx
     mov [r13+48],rax
     jmp .next
-.save_rela:
-    mov [r13+112],r10
 .next:
     inc ebp
     cmp ebp,ebx
@@ -361,15 +366,43 @@ load_obj:
     je fail
     cmp qword ptr [r13+32],1
     jb fail
-    mov rax,[r13+112]
-    test rax,rax
+    mov r10,[r13+112]
+    call load_rela
+    mov r10,[r13+0x1828]
+    jmp load_rela
+load_rela:
+    test r10,r10
     jz .loaded
-    mov ecx,[rax+40]
+    cmp qword ptr [r10+56],24
+    jne fail
+    mov ecx,[r10+40]
     cmp rcx,[r13+104]
     jne fail
-    mov ecx,[rax+44]
+    mov ecx,[r10+44]
+    lea r8,[r13+56]
     cmp rcx,[r13+72]
+    je .load_rela_rows
+    cmp qword ptr [r13+0x1808],0
+    je fail
+    cmp rcx,[r13+0x1818]
     jne fail
+    lea r8,[r13+0x1830]
+.load_rela_rows:
+    cmp qword ptr [r8],0
+    jne fail
+    mov rax,[r10+24]
+    mov rdx,[r10+32]
+    call extent
+    mov [r8],rax
+    mov rax,rdx
+    xor edx,edx
+    mov ecx,24
+    div rcx
+    test edx,edx
+    jnz fail
+    cmp eax,256
+    ja fail
+    mov [r8+8],rax
 .loaded:
     ret
 extent:
@@ -469,17 +502,24 @@ resolve:
     pop r13
     ret
 patch:
+    mov byte ptr [r15+0x298],0
     mov r14,[r13+56]
     mov rbp,[r13+64]
+    call .rec
+    mov byte ptr [r15+0x298],1
+    mov r14,[r13+0x1830]
+    mov rbp,[r13+0x1838]
 .rec:
     test rbp,rbp
     jz .patched
     mov ebx,[r14+8]
     cmp ebx,2
     je .kind
-    cmp ebx,4
-    je .kind
     cmp ebx,24
+    je .kind
+    cmp byte ptr [r15+0x298],0
+    jne fail
+    cmp ebx,4
     je .kind
     cmp ebx,41
     je .kind
@@ -487,9 +527,13 @@ patch:
     jne fail
 .kind:
     mov rbx,[r14]
-    cmp rbx,[r13+16]
-    ja fail
     mov rax,[r13+16]
+    cmp byte ptr [r15+0x298],0
+    je .place_size
+    mov rax,[r13+0x1808]
+.place_size:
+    cmp rbx,rax
+    ja fail
     sub rax,rbx
     mov edx,4
     cmp dword ptr [r14+8],24
@@ -533,7 +577,13 @@ patch:
     cmp dword ptr [rax+rbx],0
     jne fail
 .addressed_patch:
+    cmp byte ptr [r15+0x298],0
+    jne .ro_place
     add rbx,[r13+80]
+    jmp .patch_symbol
+.ro_place:
+    add rbx,[r13+0x1810]
+.patch_symbol:
     mov eax,[r14+12]
     test eax,eax
     jz fail

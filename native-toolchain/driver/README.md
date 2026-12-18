@@ -53,7 +53,7 @@ export PATH=/nonexistent
 
 `cao-bound-schedule --native-bound-two ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A A_LOCK B B_LOCK ENTRY`
 
-本候选版允许每个对象带至多一个只读数据节，代码和只读数据支持 1、2、4、8、16 字节对齐。代码中的 PC32 和 PC64 可跨对象引用该节；PLT32 只可指向代码。数据暂置于现有 RX 段，不提供独立 NX 映射，不接受可写节、从数据节发起的重定位或任意 ELF。两个对象仍须属于同一 ABI，含填充合计上限 16384 字节。
+本候选版允许每个对象带至多一个只读数据节，代码和只读数据支持 1、2、4、8、16 字节对齐。代码节和只读数据节中的 PC32、PC64 均可跨对象引用代码或常量；PLT32 只可从代码指向代码。数据暂置于现有 RX 段，不提供独立 NX 映射，不接受可写节或任意 ELF。两个对象仍须属于同一 ABI，含填充合计上限 16384 字节。
 新增 Linux x86-64 双对象构建。它在空 PATH 下包含原生验锁、跨对象链接、对象封装和最终 CBP8 构建。
 适用限制及例子见[第三方提供者](../../stdlib/link/STATIC-PROVIDER.md)；原 `--native-bound` 不变。
 
@@ -78,9 +78,10 @@ cao-bound-schedule --native-bound-four ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A
 
 端到端验收：`CAO_TEST_LARGE_PROVIDER=15868 bash verification/four-object/verify-entrypoints.sh`。验收夹具含 15868 字节填充，总载荷恰为 16384 字节；在移除了两个文本转换工具的 SDK 中，从普通草语言源码同时调用标准库和四对象提供者，直接入口与 `caolib deps-exe` 输出相同。16385 字节拒绝发布。二、三对象等价覆盖见 `bash verification/multi-object-large/verify.sh`，同样在没有文本转换工具的 SDK 中运行。
 
-PC64 只接受从代码节发起的 8 字节有符号相对重定位（S + A − P），
-目的地可以是代码或只读数据。拒绝超出有符号 64 位范围、越过代码节末尾，
-或与其他重定位写入重叠的记录。
+PC64 是 8 字节有符号相对重定位（S + A − P），源位置和目的地均可在代码或只读数据中。
+只读节的重定位表仅允许 PC32 和 PC64。各个表必须指向正确的节和符号表，拒绝重复表、
+溢出、越过节末尾或相互覆盖的写入。只读数据偏移表及函数分发实跑见
+[只读节重定位验收](../../verification/ro-relocations/README.md)。
 验收：CAO_TEST_PC64=1 bash verification/four-object/verify-entrypoints.sh。
 
 静态 PIC（受限）：已绑定到同一镜像内的符号时，Linux x86-64 预链接器

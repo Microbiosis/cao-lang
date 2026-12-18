@@ -26,7 +26,7 @@
 
 受限的 [Windows 带库工作区构建](verification/win64-coff-workspace.txt) 也已接入 `caolib deps-exe`，从已锁工作区及显式提供的 ABI、COFF 生成 PE。这条新入口仅通过 Linux 上的 Win64 ABI 测试，Windows 版已交叉编译，未在 Windows 上实跑。
 
-Linux x86-64 支持最多四个分别验锁的 ELF 对象，见[原生驱动](native-toolchain/driver/README.md)。二、三、四对象入口和 `caolib deps-exe` 都可处理同一提供者 ABI 下合计 16384 字节的代码、只读数据和对齐填充，不经旧文本转换。 [独立 ELF 可执行入口](verification/four-object-large/README.md)将代码和只读数据映射为 RX 与 R-- 两个段；普通带库应用入口目前不变。
+Linux x86-64 支持最多四个分别验锁的 ELF 对象，见[原生驱动](native-toolchain/driver/README.md)。二、三、四对象入口和 `caolib deps-exe` 都可处理同一提供者 ABI 下合计 16384 字节的代码、只读数据和对齐填充，不经旧文本转换。只读数据节支持 [PC32／PC64 相对地址表](verification/ro-relocations/README.md)。[独立 ELF 可执行入口](verification/four-object-large/README.md)将代码和只读数据映射为 RX 与 R-- 两个段；普通带库应用入口目前不变。
 
 ARM64 和 RISC-V64 的实验入口已能在各自架构的 QEMU 下生成并核验源码快照、ABI 和对象三项锁，再链接并运行同一对象内的调用。范围仅限一个 ABI 与一种 PREL32 重定位，见[绑定验收](verification/armrv-bound-lock/README.md)，不是完整 SDK。
 

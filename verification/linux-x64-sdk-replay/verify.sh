@@ -50,3 +50,5 @@ done
 # resulting processes run in empty PATH. caolib itself is not rebuilt here.
 CAO_TEST_LARGE_PROVIDER=15868 bash "$sdk/verification/four-object/verify-entrypoints.sh" "$sdk"
 bash "$sdk/verification/four-object-large/verify.sh"
+
+bash "$sdk/verification/ro-relocations/verify.sh"
