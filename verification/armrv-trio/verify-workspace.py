@@ -31,6 +31,19 @@ roles=('app','stdlib','provider')
 def digest(b):
     return sha256(b).hexdigest()
 def invoke(cmd,data=b'',ok=True):
+    manager = next((Path(t) for t in cmd[:2] if Path(t).name == 'caolib'), None)
+    if manager is not None and 'NATIVE_LOCK_WRITER_DIR' in os.environ:
+        i = list(cmd).index(manager)
+        if cmd[i+1] in ('deps-lock','deps-check','deps-build','deps-exe','deps-vendor'):
+            arch = manager.parent.name
+            helper = Path(os.environ['NATIVE_LOCK_WRITER_DIR']) / ('v2-' + arch)
+            cmd = list(cmd)
+            if cmd[i+1] != 'deps-lock' and 'NATIVE_LOCK_COMPARE_DIR' in os.environ:
+                cmd += ['--native-lock-compare', Path(os.environ['NATIVE_LOCK_COMPARE_DIR']) / ('compare-' + arch)]
+            cmd += ['--native-lock-writer', helper]
+            if arch != 'linux-x64':
+                isa = 'aarch64' if arch == 'linux-arm64' else 'riscv64'
+                cmd += ['--native-lock-runner', Path(os.environ['QEMU_BIN_DIR']) / ('qemu-' + isa)]
     result=subprocess.run(cmd,input=data,capture_output=True,env=env,timeout=600)
     if ok:
         assert result.returncode==0,(list(map(str,cmd)),result.returncode,result.stderr)

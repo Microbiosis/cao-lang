@@ -28,12 +28,22 @@ const usage =
     \\  caolib deps-check  <registry-dir> <workspace> <lock>
     \\  caolib deps-build  <registry-dir> <workspace> <lock> <new-output.cao>
     \\  caolib deps-exe    <registry-dir> <workspace> <lock> <trusted-sdk-dir> <new-exe> [binding [--provider-object] ABI ABI_LOCK PROVIDER OBJECT_LOCK]
+    \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE.exe (Windows x64)
+    \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE.exe --target win64 (cross-build from Linux x64)
+    \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE [--runner ABSOLUTE_PATH] (Linux, matching architecture)
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [C C_LOCK [D D_LOCK]] ENTRY [--shared LIB.so ... | --dynamic SONAME SYMBOL ...]
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --armrv-objects TARGET APP_LOCK STDLIB_LOCK PROVIDER_LOCK [--runner ABSOLUTE_PATH]
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --armrv-author TARGET ABI [--runner ABSOLUTE_PATH]
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --win64-author ABI COFF [--runner ABSOLUTE_PATH]
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --win64-locked CWB3 [--runner ABSOLUTE_PATH]
     \\  caolib deps-vendor <registry-dir> <workspace> <lock> <new-vendor-dir>
+    \\  deps-lock/check/build/exe/vendor: --native-workspace ABS [--native-lock-runner ABS]
+    \\  deps-build/exe: put --native-compose ABS first among --native-* options
+    \\  put --native-graph-gate ABS before other --native-* options
+    \\  put --native-version-gate ABS before --native-effects and lock options
+    \\  put --native-effects ABS before --native-lock-compare and --native-lock-writer
+    \\  deps-check/build/exe/vendor: put --native-lock-compare ABS before --native-lock-writer
+    \\  deps-lock/check/build/exe/vendor accept trailing --native-lock-writer ABS [--native-lock-runner ABS]
     \\  caolib set-union      <left-dir> <right-dir>
     \\  caolib set-intersect  <left-dir> <right-dir>
     \\  caolib set-diff       <left-dir> <right-dir>

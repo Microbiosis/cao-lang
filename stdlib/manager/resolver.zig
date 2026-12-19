@@ -108,26 +108,129 @@ fn before(_: void, a: Candidate, b: Candidate) bool {
     if (raw_order != .eq) return raw_order == .lt;
     return std.mem.order(u8, a.rel, b.rel) == .lt;
 }
-fn readRegistry(c: *Ctx, root: B, inspect_duplicates: bool) ![]Candidate {
+const RegistryGate = struct { exe: B, parent: B };
+
+fn scanRegistry(c: *Ctx, tool: RegistryGate, raw: B) !B {
+    const host = @import("builtin");
+    if (host.os.tag != .linux or host.cpu.arch != .x86_64)
+        return error.UnsupportedNativeRegistryHost;
+    c.where = tool.exe;
+    if (!std.fs.path.isAbsolute(tool.exe)) return error.TrustedRegistryMustBeAbsolute;
+    const cwd = Dir.cwd();
+    const exe = try cwd.realPathFileAlloc(c.io, tool.exe, c.a);
+    try checkExecutableTarget(c, exe, 62);
+    var entropy: [16]u8 = undefined;
+    try c.io.randomSecure(&entropy);
+    const id = std.fmt.bytesToHex(entropy, .lower);
+    const stage = try std.fs.path.join(c.a, &.{ tool.parent, try fmt(c.a, ".caolib-registry-{s}", .{&id}) });
+    try cwd.createDir(c.io, stage, .fromMode(0o700));
+    defer cwd.deleteTree(c.io, stage) catch {};
+    const input = try std.fs.path.join(c.a, &.{ stage, "input" });
+    const output = try std.fs.path.join(c.a, &.{ stage, "output" });
+    try c.save(input, raw);
+    var env = std.process.Environ.Map.init(c.a);
+    defer env.deinit();
+    try env.put("PATH", "/nonexistent");
+    c.where = exe;
+    try runWinStep(c, &env, null, exe, input, output);
+    const data = try c.read(output, raw.len + limit * 26);
+    if (data.len == 0 or data[data.len - 1] != 0xa9) return error.BadNativeRegistryReceipt;
+    return data[0 .. data.len - 1];
+}
+
+fn nativeRegistryVersion(raw: B, fields: *B) !V {
+    if (fields.len < 26) return error.BadNativeRegistryReceipt;
+    const row = fields.*[0..26];
+    fields.* = fields.*[26..];
+    const pre: usize = row[24];
+    const build_off: usize = row[25];
+    if (pre != 0 and (pre >= raw.len or raw[pre - 1] != '-')) return error.BadNativeRegistryReceipt;
+    if (build_off != 0 and (build_off >= raw.len or raw[build_off - 1] != '+')) return error.BadNativeRegistryReceipt;
+    if (pre != 0 and build_off != 0 and build_off <= pre + 1) return error.BadNativeRegistryReceipt;
+    const max = std.math.maxInt(usize);
+    const major = std.mem.readInt(u64, row[0..8], .little);
+    const minor = std.mem.readInt(u64, row[8..16], .little);
+    const patch = std.mem.readInt(u64, row[16..24], .little);
+    if (major > max or minor > max or patch > max) return error.BadNativeRegistryReceipt;
+    return .{ .major = @intCast(major), .minor = @intCast(minor), .patch = @intCast(patch), .pre = if (pre == 0) null else raw[pre..if (build_off != 0) build_off - 1 else raw.len], .build = if (build_off == 0) null else raw[build_off..] };
+}
+
+fn readRegistry(c: *Ctx, root: B, inspect_duplicates: bool, gate: ?RegistryGate) ![]Candidate {
     const path = try std.fs.path.join(c.a, &.{ root, "cao.registry" });
-    var lines = try M.records(try c.read(path, M.manifest_limit), "CAO-REGISTRY\t1");
+    const raw = try c.read(path, M.manifest_limit);
+    var fields: B = if (gate) |tool| try scanRegistry(c, tool, raw) else "";
+    c.where = path;
+    var lines = if (gate == null) try M.records(raw, "CAO-REGISTRY\t1") else null;
     var reg: std.ArrayList(Candidate) = .empty;
-    while (lines.next()) |line| {
+    while (true) {
+        const r: [4]B = if (lines) |*it|
+            try M.columns(4, it.next() orelse break)
+        else blk: {
+            if (fields.len == 0) break;
+            break :blk .{ "package", try nextScanField(&fields), try nextScanField(&fields), try nextScanField(&fields) };
+        };
         if (reg.items.len == limit) return error.TooManyRegistryEntries;
-        const r = try M.columns(4, line);
         if (!eq(r[0], "package") or !component(r[1]) or !safeRel(r[3]) or r[2].len > 64) return error.BadRegistryEntry;
-        const v = V.parse(r[2]) catch return error.BadRegistryVersion;
-        for (reg.items) |e| {
+        const v = if (gate != null) try nativeRegistryVersion(r[2], &fields) else V.parse(r[2]) catch return error.BadRegistryVersion;
+        if (gate == null) for (reg.items) |e| {
             const same = eq(e.name, r[1]) and eq(e.ver_raw, r[2]);
             if (!inspect_duplicates and (same or eq(e.rel, r[3]))) return error.DuplicateRegistryEntry;
             if (inspect_duplicates and !same and eq(e.rel, r[3])) return error.RegistryPathConflict;
-        }
+        };
         try reg.append(c.a, .{ .name = r[1], .ver_raw = r[2], .ver = v, .rel = r[3], .root = try std.fs.path.join(c.a, &.{ root, r[3] }) });
     }
     std.mem.sort(Candidate, reg.items, {}, before);
     return reg.items;
 }
-fn materialize(c: *Ctx, p: *Candidate) !void {
+const DepsScan = struct {
+    exe: B,
+    runner: ?B,
+    parent: B,
+};
+
+fn scanDeps(c: *Ctx, gate: DepsScan, path: B, text: B) !B {
+    c.where = path;
+    if (text.len > M.manifest_limit or std.mem.indexOfAny(u8, text, "\x00\xff") != null)
+        return error.BadDependencyManifest;
+    const cwd = Dir.cwd();
+    var entropy: [16]u8 = undefined;
+    try c.io.randomSecure(&entropy);
+    const id = std.fmt.bytesToHex(entropy, .lower);
+    const stage = try std.fs.path.join(c.a, &.{ gate.parent, try fmt(c.a, ".caolib-deps-scan-{s}", .{&id}) });
+    try cwd.createDir(c.io, stage, if (@import("builtin").os.tag == .windows) .default_dir else .fromMode(0o700));
+    defer cwd.deleteTree(c.io, stage) catch {};
+    const input = try std.fs.path.join(c.a, &.{ stage, "manifest" });
+    const output = try std.fs.path.join(c.a, &.{ stage, "rows" });
+    const frame = try std.mem.concat(c.a, u8, &.{ "CDS1", text, "\xff\xa5" });
+    defer c.a.free(frame);
+    try c.save(input, frame);
+    var env = std.process.Environ.Map.init(c.a);
+    defer env.deinit();
+    try env.put("PATH", if (@import("builtin").os.tag == .windows) "C:\\nonexistent" else "/nonexistent");
+    try runWinStep(c, &env, gate.runner, gate.exe, input, output);
+    const raw = try c.read(output, text.len + 1);
+    c.where = path;
+    if (raw.len == 0 or raw.len > text.len + 1 or raw[raw.len - 1] != 0xa7)
+        return error.BadDependencyManifest;
+    return raw[0 .. raw.len - 1];
+}
+
+fn nextScanField(scan: *B) !B {
+    const end = std.mem.indexOfScalar(u8, scan.*, 0) orelse return error.BadNativeDepsReceipt;
+    if (end == 0) return error.BadNativeDepsReceipt;
+    const value = scan.*[0..end];
+    scan.* = scan.*[end + 1 ..];
+    return value;
+}
+fn addEffect(c: *Ctx, pkg: M.Package, effects: *std.ArrayList(Effects.Rule), row: [4]B) !void {
+    const kind = std.meta.stringToEnum(M.Kind, row[1]) orelse return error.UnknownKind;
+    if (M.find(pkg, kind, row[2]) == null) return error.UnknownEffectEntry;
+    for (effects.items) |rule| {
+        if (rule.kind == kind and eq(rule.entry, row[2])) return error.DuplicateEffectEntry;
+    }
+    try effects.append(c.a, .{ .kind = kind, .entry = row[2], .mask = try Effects.parse(row[3]) });
+}
+fn materialize(c: *Ctx, p: *Candidate, scanner: ?DepsScan) !void {
     if (p.pkg != null) return;
     const pkg = try M.package(c, p.root);
     if (!eq(pkg.name, p.name) or !eq(pkg.version, p.ver_raw)) return error.RegistryManifestMismatch;
@@ -135,21 +238,29 @@ fn materialize(c: *Ctx, p: *Candidate) !void {
     const raw: ?B = c.read(path, M.manifest_limit) catch |e| if (e == error.FileNotFound) null else return e;
     var deps: std.ArrayList(Req) = .empty;
     var effects: std.ArrayList(Effects.Rule) = .empty;
-    if (raw) |text| {
-        const declared = std.mem.startsWith(u8, text, "CAO-DEPS\t2\n");
-        var it = try M.records(text, if (declared) "CAO-DEPS\t2" else "CAO-DEPS\t1");
+    if (raw) |source| {
         const from = try fmt(c.a, "{s}@{s}", .{ p.name, p.ver_raw });
-        while (it.next()) |line| {
-            if (deps.items.len + effects.items.len == limit) return error.TooManyDependencyRows;
-            if (declared and std.mem.startsWith(u8, line, "effect\t")) {
-                const row = try M.columns(4, line);
-                const kind = std.meta.stringToEnum(M.Kind, row[1]) orelse return error.UnknownKind;
-                if (M.find(pkg, kind, row[2]) == null) return error.UnknownEffectEntry;
-                for (effects.items) |rule| {
-                    if (rule.kind == kind and eq(rule.entry, row[2])) return error.DuplicateEffectEntry;
+        if (scanner) |gate| {
+            var rows = try scanDeps(c, gate, path, source);
+            while (rows.len != 0) {
+                if (deps.items.len + effects.items.len == limit) return error.TooManyDependencyRows;
+                const kind = rows[0];
+                rows = rows[1..];
+                switch (kind) {
+                    1 => try deps.append(c.a, try reqRow(.{ "require", try nextScanField(&rows), try nextScanField(&rows) }, from)),
+                    2 => try addEffect(c, pkg, &effects, .{ "effect", try nextScanField(&rows), try nextScanField(&rows), try nextScanField(&rows) }),
+                    else => return error.BadNativeDepsReceipt,
                 }
-                try effects.append(c.a, .{ .kind = kind, .entry = row[2], .mask = try Effects.parse(row[3]) });
-            } else try deps.append(c.a, try reqRow(try M.columns(3, line), from));
+            }
+        } else {
+            const declared = std.mem.startsWith(u8, source, "CAO-DEPS\t2\n");
+            var it = try M.records(source, if (declared) "CAO-DEPS\t2" else "CAO-DEPS\t1");
+            while (it.next()) |line| {
+                if (deps.items.len + effects.items.len == limit) return error.TooManyDependencyRows;
+                if (declared and std.mem.startsWith(u8, line, "effect\t")) {
+                    try addEffect(c, pkg, &effects, try M.columns(4, line));
+                } else try deps.append(c.a, try reqRow(try M.columns(3, line), from));
+            }
         }
     }
     p.pkg = pkg;
@@ -158,6 +269,79 @@ fn materialize(c: *Ctx, p: *Candidate) !void {
     p.effects = effects.items;
 }
 
+const VersionGate = struct {
+    exe: B,
+    runner: ?B,
+    parent: B,
+    memo: std.AutoHashMapUnmanaged(Key, bool) = .empty,
+
+    const Key = [131]u8;
+    const max_batch = 64;
+
+    fn encode(con: Constraint, candidate: *const Candidate) ?Key {
+        if (con.mode == .exact) {
+            var raw: Key = @splat(1);
+            raw[0] = 4;
+            for (con.raw, 0..) |ch, j| raw[1 + 2 * j] = ch;
+            for (candidate.ver_raw, 0..) |ch, j| raw[2 + 2 * j] = ch;
+            return raw;
+        }
+        if (candidate.ver.pre != null) return null;
+        const prefix: u8 = if (con.mode == .tilde) 2 else if (con.ver.major != 0) 1 else if (con.ver.minor != 0) 2 else 3;
+        var frame: Key = @splat(0);
+        frame[0] = prefix;
+        var i: usize = 1;
+        for ([_]u64{ candidate.ver.major, candidate.ver.minor, candidate.ver.patch }, [_]u64{ con.ver.major, con.ver.minor, con.ver.patch }) |a, b| {
+            for (0..16) |j| {
+                const shift: u6 = @intCast(60 - j * 4);
+                frame[i] = @as(u8, @intCast((a >> shift) & 15)) + 1;
+                frame[i + 1] = @as(u8, @intCast((b >> shift) & 15)) + 1;
+                i += 2;
+            }
+        }
+        return frame;
+    }
+    fn match(g: *VersionGate, c: *Ctx, con: Constraint, candidate: *const Candidate) !bool {
+        const query = encode(con, candidate) orelse return false;
+        if (g.memo.get(query)) |fits| return fits;
+        try g.submit(c, &.{query});
+        return g.memo.get(query).?;
+    }
+    fn submit(g: *VersionGate, c: *Ctx, keys: []const Key) !void {
+        if (keys.len == 0) return;
+        if (keys.len > max_batch or g.memo.count() + keys.len > search_limit) return error.DependencySearchLimit;
+        var frame: [6 + max_batch * @sizeOf(Key)]u8 = undefined;
+        @memcpy(frame[0..4], "CVR3");
+        frame[4] = @intCast(keys.len);
+        var pos: usize = 5;
+        for (keys) |*key| {
+            const len: usize = if (key[0] == 4) 131 else 97;
+            @memcpy(frame[pos..][0..len], key[0..len]);
+            pos += len;
+        }
+        frame[pos] = 0xa5;
+        const cwd = Dir.cwd();
+        var entropy: [16]u8 = undefined;
+        try c.io.randomSecure(&entropy);
+        const id = std.fmt.bytesToHex(entropy, .lower);
+        const stage = try std.fs.path.join(c.a, &.{ g.parent, try fmt(c.a, ".caolib-version-{s}", .{&id}) });
+        try cwd.createDir(c.io, stage, if (@import("builtin").os.tag == .windows) .default_dir else .fromMode(0o700));
+        defer cwd.deleteTree(c.io, stage) catch {};
+        const in_path = try std.fs.path.join(c.a, &.{ stage, "input" });
+        const out_path = try std.fs.path.join(c.a, &.{ stage, "output" });
+        try c.save(in_path, frame[0 .. pos + 1]);
+        var env = std.process.Environ.Map.init(c.a);
+        defer env.deinit();
+        try env.put("PATH", "/nonexistent");
+        try runWinStep(c, &env, g.runner, g.exe, in_path, out_path);
+        const raw = try c.read(out_path, keys.len + 1);
+        c.where = g.exe;
+        if (raw.len != keys.len + 1 or raw[keys.len] != 0xa7) return error.BadNativeVersionReceipt;
+        for (raw[0..keys.len]) |v| if (v != 0xa8 and v != 0xd0) return error.BadNativeVersionReceipt;
+        // Publish no entries until the whole batch has been verified.
+        for (keys, raw[0..keys.len]) |key, v| try g.memo.put(c.a, key, v == 0xa8);
+    }
+};
 const Why = struct {
     err: anyerror,
     need: Req,
@@ -173,6 +357,12 @@ const Solver = struct {
     steps: usize = 0,
     why: ?Why = null,
     pins: ?[]Pin = null,
+    version_gate: ?*VersionGate = null,
+    graph_gate: ?struct { exe: B, runner: ?B, parent: B } = null,
+    graph_steps: usize = 0,
+    compose_gate: ?struct { exe: B, runner: ?B } = null,
+    workspace_runner: ?B = null,
+    deps_scan: ?DepsScan = null,
 
     fn resolved(s: *const Solver, name: B) ?*Candidate {
         for (s.selected.items) |p| if (eq(p.name, name)) return p;
@@ -204,13 +394,100 @@ const Solver = struct {
         state[index] = 2;
         return null;
     }
-    fn finish(s: *Solver) bool {
+    fn graphFinish(s: *Solver) !bool {
+        const gate = s.graph_gate.?;
+        const c = s.c;
+        const packages = s.selected.items;
+        const n = packages.len;
+        if (n == 0 or n > package_limit) return error.BadNativeGraphInput;
+        var edges: [package_limit][package_limit]bool = @splat(@splat(false));
+        for (packages, 0..) |pkg, i| {
+            for (pkg.deps) |dep| {
+                for (packages, 0..) |other, j| {
+                    if (eq(dep.name, other.name)) {
+                        edges[i][j] = true;
+                        break;
+                    }
+                } else return error.BadNativeGraphInput;
+            }
+        }
+        const dir = Dir.cwd();
+        var entropy: [16]u8 = undefined;
+        try c.io.randomSecure(&entropy);
+        const id = std.fmt.bytesToHex(entropy, .lower);
+        const stage = try std.fs.path.join(c.a, &.{ gate.parent, try fmt(c.a, ".caolib-graph-{s}", .{&id}) });
+        try dir.createDir(c.io, stage, if (@import("builtin").os.tag == .windows) .default_dir else .fromMode(0o700));
+        defer dir.deleteTree(c.io, stage) catch {};
+        const in_path = try std.fs.path.join(c.a, &.{ stage, "input" });
+        const out_path = try std.fs.path.join(c.a, &.{ stage, "output" });
+        var env = std.process.Environ.Map.init(c.a);
+        defer env.deinit();
+        try env.put("PATH", "/nonexistent");
+        s.graph_steps += 1;
+        if (s.graph_steps > search_limit) return error.DependencySearchLimit;
+        var frame: [5 + package_limit * package_limit]u8 = undefined;
+        @memcpy(frame[0..4], "CDG2");
+        for (edges, 0..) |row, i| for (row, 0..) |edge, j| {
+            frame[4 + i * package_limit + j] = if (edge) 2 else 1;
+        };
+        frame[frame.len - 1] = 0xa5;
+        try c.save(in_path, &frame);
+        try runWinStep(c, &env, gate.runner, gate.exe, in_path, out_path);
+        const result = try c.read(out_path, package_limit + 1);
+        c.where = gate.exe;
+        if (result.len != package_limit + 1 or result[package_limit] != 0xa7)
+            return error.BadNativeGraphReceipt;
+        for (result[0..package_limit], 0..) |code, i| {
+            if (code != 1 and (code != 2 or i >= n)) return error.BadNativeGraphReceipt;
+        }
+        for (packages, 0..) |pkg, i| {
+            if (result[i] != 2) continue;
+            for (pkg.deps) |dep| {
+                for (packages, 0..) |other, j| {
+                    if (result[j] == 2 and eq(dep.name, other.name))
+                        return s.note(.{ .err = error.DependencyCycle, .need = dep });
+                }
+            }
+            return error.BadNativeGraphReceipt;
+        }
+        return true;
+    }
+    fn finish(s: *Solver) !bool {
         for (s.uses) |u| {
             if (s.resolved(u.name) == null) return s.note(.{ .err = error.UndeclaredUse, .need = .{ .name = u.name, .con = .{ .raw = u.item, .ver = .{ .major = 0, .minor = 0, .patch = 0 }, .mode = .exact }, .from = "workspace use" } });
         }
+        if (s.graph_gate != null) return s.graphFinish();
         var state: [package_limit]u2 = @splat(0);
         for (0..s.selected.items.len) |index| if (s.visit(index, &state)) |bad| return s.note(.{ .err = error.DependencyCycle, .need = bad });
         return true;
+    }
+    fn matches(s: *Solver, con: Constraint, p: *const Candidate) !bool {
+        if (s.version_gate) |gate| return gate.match(s.c, con, p);
+        return con.matches(p.ver_raw, p.ver);
+    }
+    fn prefetch(s: *Solver, name: B) !void {
+        const gate = s.version_gate orelse return;
+        var batch: [VersionGate.max_batch]VersionGate.Key = undefined;
+        var n: usize = 0;
+        for (s.reg) |*candidate| {
+            if (!eq(candidate.name, name) or !s.allowedPin(candidate)) continue;
+            for (s.pending.items) |req| {
+                if (!eq(req.name, name)) continue;
+                const key = VersionGate.encode(req.con, candidate) orelse continue;
+                if (gate.memo.contains(key)) continue;
+                for (batch[0..n]) |prev| {
+                    if (eq(&prev, &key)) break;
+                } else {
+                    batch[n] = key;
+                    n += 1;
+                    if (n == batch.len) {
+                        try gate.submit(s.c, batch[0..n]);
+                        n = 0;
+                    }
+                }
+            }
+        }
+        try gate.submit(s.c, batch[0..n]);
     }
     fn one(s: *Solver) !bool {
         s.steps += 1;
@@ -218,9 +495,9 @@ const Solver = struct {
         var first: ?Req = null;
         for (s.pending.items) |req| {
             if (s.resolved(req.name)) |p| {
-                if (!req.con.matches(p.ver_raw, p.ver)) {
+                if (!try s.matches(req.con, p)) {
                     var other: ?Req = null;
-                    for (s.pending.items) |prev| if (eq(req.name, prev.name) and prev.con.matches(p.ver_raw, p.ver)) {
+                    for (s.pending.items) |prev| if (eq(req.name, prev.name) and (try s.matches(prev.con, p))) {
                         other = prev;
                         break;
                     };
@@ -230,6 +507,7 @@ const Solver = struct {
         }
         const need = first orelse return s.finish();
         if (s.selected.items.len == package_limit) return error.TooManyResolvedPackages;
+        try s.prefetch(need.name);
         var present = false;
         var eligible = false;
         var exports_miss = false;
@@ -237,17 +515,17 @@ const Solver = struct {
         for (s.reg) |*p| {
             if (!eq(p.name, need.name) or !s.allowedPin(p)) continue;
             present = true;
-            if (!need.con.matches(p.ver_raw, p.ver)) continue;
+            if (!try s.matches(need.con, p)) continue;
             var fits = true;
             for (s.pending.items) |r| {
-                if (eq(r.name, p.name) and !r.con.matches(p.ver_raw, p.ver)) {
+                if (eq(r.name, p.name) and !try s.matches(r.con, p)) {
                     fits = false;
                     other = r;
                     break;
                 }
             }
             if (!fits) continue;
-            try materialize(s.c, p);
+            try materialize(s.c, p, s.deps_scan);
             for (s.uses) |u| if (eq(u.name, p.name) and M.find(p.pkg.?, u.kind, u.item) == null) {
                 fits = false;
                 exports_miss = true;
@@ -281,6 +559,122 @@ const Solver = struct {
     }
 };
 
+const NativePlan = struct {
+    const slots = 16;
+    const choices = 32;
+    names: [slots]B = undefined,
+    candidates: [choices]*Candidate = undefined,
+    owners: [choices]u8 = undefined,
+    n: usize = 0,
+    m: usize = 0,
+
+    fn slot(p: *const NativePlan, name: B) ?usize {
+        for (p.names[0..p.n], 0..) |n, i| if (eq(n, name)) return i;
+        return null;
+    }
+    fn bit(i: usize) u16 {
+        return @as(u16, 1) << @as(u4, @intCast(i));
+    }
+};
+
+fn solveNative(s: *Solver, ws: Workspace, tool: B, parent: B) !void {
+    const host = @import("builtin");
+    if (host.os.tag != .linux or host.cpu.arch != .x86_64 or s.workspace_runner != null)
+        return error.UnsupportedNativeSolverHost;
+    var plan: NativePlan = .{};
+    // Candidate ordering is the existing canonical registry ordering.
+    candidates: for (s.reg) |*p| {
+        if (!s.allowedPin(p)) continue;
+        for (ws.req) |req| if (eq(req.name, p.name) and !try s.matches(req.con, p)) continue :candidates;
+        try materialize(s.c, p, s.deps_scan);
+        for (s.uses) |u| if (eq(u.name, p.name) and M.find(p.pkg.?, u.kind, u.item) == null) continue :candidates;
+        const owner = plan.slot(p.name) orelse blk: {
+            if (plan.n == NativePlan.slots) return error.NativeSolverSlotLimit;
+            plan.names[plan.n] = p.name;
+            plan.n += 1;
+            break :blk plan.n - 1;
+        };
+        if (plan.m == NativePlan.choices) return error.NativeSolverCandidateLimit;
+        plan.candidates[plan.m] = p;
+        plan.owners[plan.m] = @intCast(owner);
+        plan.m += 1;
+    }
+    var roots: u16 = 0;
+    var required: u16 = 0;
+    for (ws.req) |req| roots |= NativePlan.bit(plan.slot(req.name) orelse return error.UnresolvedDependencies);
+    for (s.uses) |u| required |= NativePlan.bit(plan.slot(u.name) orelse return error.UnresolvedDependencies);
+    var frame: [10 + NativePlan.choices * (3 + 4 * NativePlan.slots)]u8 = @splat(0);
+    @memcpy(frame[0..4], "CDP1");
+    frame[4] = @intCast(plan.n);
+    frame[5] = @intCast(plan.m);
+    std.mem.writeInt(u16, frame[6..8], roots, .little);
+    std.mem.writeInt(u16, frame[8..10], required, .little);
+    var pos: usize = 10;
+    for (plan.candidates[0..plan.m], plan.owners[0..plan.m]) |p, owner| {
+        frame[pos] = owner;
+        var needed: u16 = 0;
+        var masks: [NativePlan.slots]u32 = @splat(0);
+        for (p.deps) |req| {
+            const j = plan.slot(req.name) orelse {
+                needed |= NativePlan.bit(owner);
+                masks[owner] = 0;
+                break;
+            };
+            var allowed: u32 = 0;
+            for (plan.candidates[0..plan.m], plan.owners[0..plan.m], 0..) |alt, alt_owner, i| {
+                if (alt_owner == j and try s.matches(req.con, alt))
+                    allowed |= @as(u32, 1) << @as(u5, @intCast(i));
+            }
+            if (needed & NativePlan.bit(j) == 0) masks[j] = allowed else masks[j] &= allowed;
+            needed |= NativePlan.bit(j);
+        }
+        std.mem.writeInt(u16, frame[pos + 1 ..][0..2], needed, .little);
+        for (masks[0..plan.n], 0..) |mask, j| std.mem.writeInt(u32, frame[pos + 3 + 4 * j ..][0..4], mask, .little);
+        pos += 3 + 4 * plan.n;
+    }
+    const c = s.c;
+    c.where = tool;
+    if (!std.fs.path.isAbsolute(tool)) return error.TrustedSolverMustBeAbsolute;
+    const cwd = Dir.cwd();
+    const path = try cwd.realPathFileAlloc(c.io, tool, c.a);
+    var entropy: [16]u8 = undefined;
+    try c.io.randomSecure(&entropy);
+    const id = std.fmt.bytesToHex(entropy, .lower);
+    const stage = try std.fs.path.join(c.a, &.{ parent, try fmt(c.a, ".caolib-solve-{s}", .{&id}) });
+    try cwd.createDir(c.io, stage, .fromMode(0o700));
+    defer cwd.deleteTree(c.io, stage) catch {};
+    const input = try std.fs.path.join(c.a, &.{ stage, "input" });
+    const output = try std.fs.path.join(c.a, &.{ stage, "output" });
+    try c.save(input, frame[0..pos]);
+    var env = std.process.Environ.Map.init(c.a);
+    defer env.deinit();
+    try env.put("PATH", "/nonexistent");
+    c.where = path;
+    try runWinStep(c, &env, null, path, input, output);
+    const result = try c.read(output, plan.n + 1);
+    if (result.len != plan.n + 1 or result[0] != 0xa7) return error.BadNativeSolverReceipt;
+    var active = roots;
+    var chosen: u16 = 0;
+    for (result[1..], 0..) |index, owner| {
+        if (index == 255) continue;
+        if (index >= plan.m or plan.owners[index] != owner) return error.BadNativeSolverReceipt;
+        chosen |= NativePlan.bit(owner);
+        try s.selected.append(c.a, plan.candidates[index]);
+    }
+    // Check exactly the dependency closure of the roots, excluding extras.
+    for (0..plan.n) |_| {
+        for (s.selected.items) |p| {
+            if (active & NativePlan.bit(plan.slot(p.name).?) == 0) continue;
+            for (p.deps) |req| {
+                const dep = s.resolved(req.name) orelse return error.BadNativeSolverReceipt;
+                if (!try s.matches(req.con, dep)) return error.BadNativeSolverReceipt;
+                active |= NativePlan.bit(plan.slot(req.name).?);
+            }
+        }
+    }
+    if (active != chosen or required & chosen != required or !try s.finish()) return error.BadNativeSolverReceipt;
+}
+
 fn pinRows(c: *Ctx, raw: B, workspace: B) ![]Pin {
     var it = try M.records(raw, "CAO-DEPS-LOCK\t1");
     const ws = try M.columns(2, it.next() orelse return error.BadDepsLock);
@@ -310,7 +704,7 @@ fn pinRows(c: *Ctx, raw: B, workspace: B) ![]Pin {
     if (pins.items.len == 0) return error.BadDepsLock;
     return pins.items;
 }
-fn verifyPins(c: *Ctx, candidates: []Candidate, pins: []Pin) !void {
+fn verifyPins(c: *Ctx, candidates: []Candidate, pins: []Pin, scanner: ?DepsScan) !void {
     for (pins) |pin| {
         const p = for (candidates) |*v| {
             if (eq(v.name, pin.name) and eq(v.ver_raw, pin.version)) break v;
@@ -318,7 +712,7 @@ fn verifyPins(c: *Ctx, candidates: []Candidate, pins: []Pin) !void {
             c.where = try fmt(c.a, "{s}@{s}", .{ pin.name, pin.version });
             return error.LockedVersionMissing;
         };
-        try materialize(c, p);
+        try materialize(c, p, scanner);
         const actual_manifest = M.hash(p.pkg.?.raw);
         c.where = try fmt(c.a, "{s}@{s}", .{ p.name, p.ver_raw });
         if (!eq(pin.manifest, &actual_manifest)) return error.LockedManifestMismatch;
@@ -351,6 +745,123 @@ fn lockBytes(s: *Solver, ws: Workspace) !B {
     }
     return out.items;
 }
+// The stage receives only resolved structured rows, never Zig-rendered TSV.
+const WorkspaceLockWriter = struct { exe: B, runner: ?B, compare: ?B = null, effects: ?B = null, version: ?B = null, graph: ?B = null, compose: ?B = null, deps_scan: ?B = null };
+const frame_limit = 3 * M.manifest_limit;
+
+fn frameColumn(c: *Ctx, frame: *std.ArrayList(u8), field: B) !void {
+    if (field.len == 0 or field.len > 255) return error.BadNativeLockField;
+    for (field) |ch| if (ch < 33 or ch > 126) return error.BadNativeLockField;
+    try append(c, frame, &.{@intCast(field.len)}, frame_limit);
+    try append(c, frame, field, frame_limit);
+}
+fn frameHash(c: *Ctx, frame: *std.ArrayList(u8), hex: B) !void {
+    if (!M.isHash(hex)) return error.BadNativeLockField;
+    var encoded: [64]u8 = undefined;
+    for (hex, &encoded) |ch, *n| n.* = if (ch <= '9') ch - '0' + 1 else ch - 'a' + 11;
+    try append(c, frame, &encoded, frame_limit);
+}
+// Validate the native output as canonical rows, checking each field against
+// the resolved input without formatting another lock or using it as fallback.
+fn matchLine(comptime n: usize, line: B, expected: [n]B) !void {
+    const cols = M.columns(n, line) catch return error.BadNativeLockOutput;
+    for (cols, expected) |col, value| if (!eq(col, value)) return error.BadNativeLockOutput;
+}
+fn nativeLockBytes(s: *Solver, ws: Workspace, spec: WorkspaceLockWriter, lock_path: B, pinned: ?B) !B {
+    const c = s.c;
+    const cwd = Dir.cwd();
+    if (s.selected.items.len == 0 or s.selected.items.len > package_limit or ws.uses.len > limit)
+        return error.BadNativeLockField;
+    const ws_hash = M.hash(ws.raw);
+    var frame: std.ArrayList(u8) = .empty;
+    try frame.appendSlice(c.a, "CDL1");
+    try frame.appendSlice(c.a, &.{ @intCast(s.selected.items.len), @intCast(ws.uses.len) });
+    try frameHash(c, &frame, &ws_hash);
+    std.mem.sort(*Candidate, s.selected.items, {}, packageBefore);
+    var pkgs: std.ArrayList([5]B) = .empty;
+    for (s.selected.items) |p| {
+        const pkg_hash = try c.a.dupe(u8, &M.hash(p.pkg.?.raw));
+        const dep_hash = if (p.deps_raw) |raw| try c.a.dupe(u8, &M.hash(raw)) else "-";
+        try pkgs.append(c.a, .{ "package", p.name, p.ver_raw, pkg_hash, dep_hash });
+        try frameColumn(c, &frame, p.name);
+        try frameColumn(c, &frame, p.ver_raw);
+        try frameHash(c, &frame, pkg_hash);
+        try frame.append(c.a, if (p.deps_raw == null) 1 else 2);
+        if (p.deps_raw != null) try frameHash(c, &frame, dep_hash);
+    }
+    var uses: std.ArrayList([6]B) = .empty;
+    for (ws.uses) |u| {
+        const p = s.resolved(u.name).?;
+        const e = M.find(p.pkg.?, u.kind, u.item).?;
+        const fields = [_]B{ p.name, p.ver_raw, @tagName(u.kind), u.item };
+        try uses.append(c.a, .{ "use", fields[0], fields[1], fields[2], fields[3], e.hash });
+        for (fields) |field| try frameColumn(c, &frame, field);
+        try frameHash(c, &frame, e.hash);
+    }
+    try frame.append(c.a, 0xa5);
+    c.where = spec.exe;
+    if (!std.fs.path.isAbsolute(spec.exe)) return error.TrustedLockWriterMustBeAbsolute;
+    const writer = try cwd.realPathFileAlloc(c.io, spec.exe, c.a);
+    const runner: ?B = if (spec.runner) |path| blk: {
+        c.where = path;
+        if (!std.fs.path.isAbsolute(path)) return error.TrustedRunnerMustBeAbsolute;
+        break :blk try cwd.realPathFileAlloc(c.io, path, c.a);
+    } else null;
+    const parent = std.fs.path.dirname(lock_path) orelse ".";
+    var entropy: [16]u8 = undefined;
+    try c.io.randomSecure(&entropy);
+    const rand = std.fmt.bytesToHex(entropy, .lower);
+    const stage = try std.fs.path.join(c.a, &.{ parent, try fmt(c.a, ".caolib-lock-writer-{s}", .{&rand}) });
+    try cwd.createDir(c.io, stage, if (@import("builtin").os.tag == .windows) .default_dir else .fromMode(0o700));
+    defer cwd.deleteTree(c.io, stage) catch {};
+    const in_path = try std.fs.path.join(c.a, &.{ stage, "input" });
+    const out_path = try std.fs.path.join(c.a, &.{ stage, "output" });
+    try c.save(in_path, frame.items);
+    var env = std.process.Environ.Map.init(c.a);
+    defer env.deinit();
+    try env.put("PATH", "/nonexistent");
+    if (spec.effects) |tool| try nativeEffectCheck(s, ws, tool, runner, &env, stage);
+    try runWinStep(c, &env, runner, writer, in_path, out_path);
+    const raw = try c.read(out_path, M.manifest_limit);
+    c.where = spec.exe;
+    if (raw.len < 2 or raw.len > M.manifest_limit + 1 or raw[raw.len - 1] != 0xa8)
+        return error.BadNativeLockOutput;
+    const result = raw[0 .. raw.len - 1];
+    var lines = M.records(result, "CAO-DEPS-LOCK\t1") catch return error.BadNativeLockOutput;
+    try matchLine(2, lines.next() orelse return error.BadNativeLockOutput, .{ "workspace", &ws_hash });
+    for (pkgs.items) |expected| try matchLine(5, lines.next() orelse return error.BadNativeLockOutput, expected);
+    for (uses.items) |expected| try matchLine(6, lines.next() orelse return error.BadNativeLockOutput, expected);
+    if (lines.next() != null) return error.BadNativeLockOutput;
+    if (spec.compare) |path| {
+        // Use the same immutable lock snapshot used for pin verification.
+        const stored = pinned orelse return error.Usage;
+        c.where = lock_path;
+        if (stored.len != result.len or std.mem.indexOfScalar(u8, stored, 0) != null)
+            return error.DependencyLockMismatch;
+        c.where = path;
+        if (!std.fs.path.isAbsolute(path)) return error.TrustedLockComparatorMustBeAbsolute;
+        const comparator = try cwd.realPathFileAlloc(c.io, path, c.a);
+        var check_frame: std.ArrayList(u8) = .empty;
+        try append(c, &check_frame, "CLC1", frame_limit);
+        var off: usize = 0;
+        while (off < stored.len) {
+            const n = @min(255, stored.len - off);
+            try append(c, &check_frame, &.{@intCast(n)}, frame_limit);
+            for (stored[off .. off + n], result[off .. off + n]) |actual, expected|
+                try append(c, &check_frame, &.{ actual, expected }, frame_limit);
+            off += n;
+        }
+        try append(c, &check_frame, &.{ 0, 0xa5 }, frame_limit);
+        const check_in = try std.fs.path.join(c.a, &.{ stage, "compare-input" });
+        const check_out = try std.fs.path.join(c.a, &.{ stage, "compare-output" });
+        try c.save(check_in, check_frame.items);
+        try runWinStep(c, &env, runner, comparator, check_in, check_out);
+        const reply = try c.read(check_out, 1);
+        c.where = lock_path;
+        if (!eq(reply, &.{0xa8})) return error.DependencyLockMismatch;
+    }
+    return result;
+}
 fn verifyAll(s: *Solver) !void {
     for (s.selected.items) |p| {
         var a = std.heap.ArenaAllocator.init(std.heap.page_allocator);
@@ -372,11 +883,53 @@ fn show(s: *Solver, ws: Workspace) !void {
     for (ws.req) |req| try c.print(try fmt(c.a, "workspace -> {s}@{s} ({s})\n", .{ req.name, s.resolved(req.name).?.ver_raw, req.con.raw }));
     for (s.selected.items) |p| for (p.deps) |req| try c.print(try fmt(c.a, "{s}@{s} -> {s}@{s} ({s})\n", .{ p.name, p.ver_raw, req.name, s.resolved(req.name).?.ver_raw, req.con.raw }));
 }
+fn composeNative(s: *Solver, ws: Workspace, dest: B) !void {
+    const c = s.c;
+    const tool = s.compose_gate.?;
+    const cwd = Dir.cwd();
+    var entropy: [16]u8 = undefined;
+    try c.io.randomSecure(&entropy);
+    const id = std.fmt.bytesToHex(entropy, .lower);
+    const stage = try std.fs.path.join(c.a, &.{ std.fs.path.dirname(dest) orelse ".", try fmt(c.a, ".caolib-compose-{s}", .{&id}) });
+    try cwd.createDir(c.io, stage, if (@import("builtin").os.tag == .windows) .default_dir else .fromMode(0o700));
+    defer cwd.deleteTree(c.io, stage) catch {};
+    var frame: std.ArrayList(u8) = .empty;
+    defer frame.deinit(c.a);
+    try frame.appendSlice(c.a, "CCB1");
+    var total: usize = 0;
+    for (ws.uses) |u| {
+        const p = s.resolved(u.name).?;
+        const e = M.find(p.pkg.?, u.kind, u.item).?;
+        const data = try M.load(c, try M.entryPath(c.*, p.root, e), e.hash);
+        if (data.len > M.output_limit - total) return error.OutputTooLarge;
+        total += data.len;
+        var rest = data;
+        while (rest.len != 0) {
+            const n = @min(rest.len, 255);
+            try frame.append(c.a, @intCast(n));
+            try frame.appendSlice(c.a, rest[0..n]);
+            rest = rest[n..];
+        }
+    }
+    try frame.appendSlice(c.a, &.{ 0, 0xa5 });
+    const input = try std.fs.path.join(c.a, &.{ stage, "chunks" });
+    const receipt = try std.fs.path.join(c.a, &.{ stage, "receipt" });
+    try c.save(input, frame.items);
+    var env = std.process.Environ.Map.init(c.a);
+    defer env.deinit();
+    try env.put("PATH", if (@import("builtin").os.tag == .windows) "C:\\nonexistent" else "/nonexistent");
+    try runWinStep(c, &env, tool.runner, tool.exe, input, receipt);
+    const raw = try c.read(receipt, total + 1);
+    c.where = tool.exe;
+    if (raw.len != total + 1 or raw[total] != 0xa7) return error.BadNativeComposeReceipt;
+    try c.save(dest, raw[0..total]);
+}
 fn build(s: *Solver, ws: Workspace, dest: B) !void {
     const c = s.c;
     if (ws.uses.len == 0) return error.NoBuildEntries;
     c.where = dest;
     if (!std.mem.endsWith(u8, dest, ".cao")) return error.OutputMustBeCao;
+    if (s.compose_gate != null) return composeNative(s, ws, dest);
     var out: std.ArrayList(u8) = .empty;
     for (ws.uses) |u| {
         const p = s.resolved(u.name).?;
@@ -401,7 +954,10 @@ fn runSdk(c: *Ctx, env: *const std.process.Environ.Map, runner: ?B, exe: B, argv
         .stdin = in,
         .stdout = out,
     });
-    if (!(try child.wait(c.io)).success()) return error.NativeBuildFailed;
+    switch (try child.wait(c.io)) {
+        .exited => |code| if (code != 0) return error.NativeBuildFailed,
+        else => return error.NativeBuildFailed,
+    }
 }
 fn cbl3Match(record: B, machine: u32, role: u32, source: B, object: B) !void {
     const header = 216;
@@ -638,11 +1194,60 @@ fn dynamicBoundSuffix(args: []const [:0]const u8) usize {
     }
     return 0;
 }
+fn ordinaryExe(args: []const [:0]const u8) bool {
+    return args.len == 7 or (args.len == 9 and (eq(args[7], "--runner") or eq(args[7], "--target")));
+}
+fn checkExecutableTarget(c: *Ctx, path: B, machine: u16) !void {
+    c.where = path;
+    const file = try Dir.cwd().openFile(c.io, path, .{});
+    defer file.close(c.io);
+    var head: [64]u8 = undefined;
+    if (try file.readPositionalAll(c.io, &head, 0) != head.len or
+        !eq(head[0..7], "\x7fELF\x02\x01\x01") or
+        std.mem.readInt(u16, head[16..18], .little) != 2 or
+        std.mem.readInt(u16, head[18..20], .little) != machine)
+        return error.WrongNativeTarget;
+}
+fn checkWinExecutable(c: *Ctx, path: B) !void {
+    c.where = path;
+    const file = try Dir.cwd().openFile(c.io, path, .{});
+    defer file.close(c.io);
+    var dos: [64]u8 = undefined;
+    if (try file.readPositionalAll(c.io, &dos, 0) != dos.len or !eq(dos[0..2], "MZ"))
+        return error.WrongNativeTarget;
+    const off = std.mem.readInt(u32, dos[60..64], .little);
+    if (off < dos.len) return error.WrongNativeTarget;
+    var pe: [26]u8 = undefined;
+    if (try file.readPositionalAll(c.io, &pe, off) != pe.len or
+        !eq(pe[0..4], "PE\x00\x00") or
+        std.mem.readInt(u16, pe[4..6], .little) != 0x8664 or
+        std.mem.readInt(u16, pe[6..8], .little) == 0 or
+        std.mem.readInt(u16, pe[20..22], .little) < 112 or
+        std.mem.readInt(u16, pe[22..24], .little) & 0x2002 != 0x0002 or
+        std.mem.readInt(u16, pe[24..26], .little) != 0x20b)
+        return error.WrongNativeTarget;
+}
 fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
     if (args.len >= 9 and (eq(args[7], "--win64-author") or eq(args[7], "--win64-locked"))) return buildWin(s, ws, args);
     if (args.len >= 10 and (eq(args[7], "--armrv-objects") or eq(args[7], "--armrv-author"))) return buildTrio(s, ws, args);
     const target = @import("builtin");
-    if (target.os.tag != .linux or target.cpu.arch != .x86_64) return error.NativeSdkUnavailable;
+    const ordinary = ordinaryExe(args);
+    const windows = target.os.tag == .windows;
+    const linux = target.os.tag == .linux;
+    if (!ordinary and (!linux or target.cpu.arch != .x86_64)) return error.NativeSdkUnavailable;
+    if (ordinary and !windows and !linux) return error.NativeSdkUnavailable;
+    if (windows and target.cpu.arch != .x86_64) return error.NativeSdkUnavailable;
+    const cross_win = ordinary and args.len == 9 and eq(args[7], "--target");
+    if (cross_win and (!linux or target.cpu.arch != .x86_64 or !eq(args[8], "win64")))
+        return error.WrongNativeTarget;
+    if (windows and args.len != 7) return error.Usage;
+    const output_win = windows or cross_win;
+    const isa: struct { name: B, machine: u16 } = switch (target.cpu.arch) {
+        .x86_64 => .{ .name = if (windows) "win64" else "linux-x64", .machine = 62 },
+        .aarch64 => .{ .name = "linux-arm64", .machine = 183 },
+        .riscv64 => .{ .name = "linux-riscv64", .machine = 243 },
+        else => return error.NativeSdkUnavailable,
+    };
     const c = s.c;
     const cwd = Dir.cwd();
     const dest = args[6];
@@ -650,6 +1255,7 @@ fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void 
     const base = std.fs.path.basename(dest);
     c.where = dest;
     if (base.len == 0 or eq(base, ".") or eq(base, "..")) return error.BadDestination;
+    if (output_win and (base.len <= 4 or !std.ascii.endsWithIgnoreCase(base, ".exe"))) return error.OutputMustBeExe;
     if (cwd.access(c.io, dest, .{})) |_| return error.PathAlreadyExists else |err| {
         if (err != error.FileNotFound) return err;
     }
@@ -658,16 +1264,26 @@ fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void 
     try c.io.randomSecure(&entropy);
     const rand = std.fmt.bytesToHex(entropy, .lower);
     const temp = try std.fs.path.join(c.a, &.{ parent, try fmt(c.a, ".caolib-build-{s}", .{&rand}) });
-    try cwd.createDir(c.io, temp, .fromMode(0o700));
+    try cwd.createDir(c.io, temp, if (windows) .default_dir else .fromMode(0o700));
     defer cwd.deleteTree(c.io, temp) catch {};
     const source = try std.fs.path.join(c.a, &.{ temp, "app.cao" });
-    const output = try std.fs.path.join(c.a, &.{ temp, "app" });
+    const output = try std.fs.path.join(c.a, &.{ temp, if (output_win) "app.exe" else "app" });
     try build(s, ws, source);
-    var argv: std.ArrayList(B) = .empty;
-    if (args.len == 7) {
-        const exe = try std.fs.path.join(c.a, &.{ sdk, "bootstrap/linux-x64/cao" });
-        try argv.appendSlice(c.a, &.{ exe, "linux-x64", source, output });
+    var env = std.process.Environ.Map.init(c.a);
+    defer env.deinit();
+    try env.put("PATH", if (windows) "C:\\nonexistent" else "/nonexistent");
+    if (ordinary) {
+        const runner: ?B = if (args.len == 9 and !cross_win) blk: {
+            c.where = args[8];
+            if (!std.fs.path.isAbsolute(args[8])) return error.TrustedRunnerMustBeAbsolute;
+            break :blk try cwd.realPathFileAlloc(c.io, args[8], c.a);
+        } else s.workspace_runner;
+        const exe = try std.fs.path.join(c.a, &.{ sdk, "bootstrap", isa.name, if (windows) "cao.exe" else "cao" });
+        if (windows) try checkWinExecutable(c, exe) else try checkExecutableTarget(c, exe, isa.machine);
+        try runSdk(c, &env, runner, exe, &.{ if (output_win) "win64" else isa.name, source, output }, .ignore, .inherit);
+        if (output_win) try checkWinExecutable(c, output) else try checkExecutableTarget(c, output, isa.machine);
     } else {
+        var argv: std.ArrayList(B) = .empty;
         const exe = try std.fs.path.join(c.a, &.{ sdk, "native-toolchain/experimental/linux-x64/cao-bound-schedule" });
         const n = args.len - dynamicBoundSuffix(args);
         if (n == 16 or n == 18 or n == 20) {
@@ -684,13 +1300,8 @@ fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void 
                 for (args[from..]) |arg| try argv.append(c.a, arg);
             }
         }
+        try runSdk(c, &env, null, argv.items[0], argv.items[1..], .ignore, .inherit);
     }
-    c.where = argv.items[0];
-    var env = std.process.Environ.Map.init(c.a);
-    defer env.deinit();
-    try env.put("PATH", "/nonexistent");
-    var child = try std.process.spawn(c.io, .{ .argv = argv.items, .environ_map = &env, .stdin = .ignore });
-    if (!(try child.wait(c.io)).success()) return error.NativeBuildFailed;
     c.where = dest;
     try cwd.renamePreserve(output, cwd, dest, c.io);
 }
@@ -747,7 +1358,145 @@ fn checkEffects(s: *Solver, ws: Workspace) !void {
     }
 }
 
-pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
+// Perform the budget decision inside Cao. Zig selects the declared records but
+// does not calculate a fallback policy result when the native stage is selected.
+fn nativeEffectCheck(s: *Solver, ws: Workspace, path: B, runner: ?B, env: *const std.process.Environ.Map, stage: B) !void {
+    const c = s.c;
+    c.where = path;
+    if (!std.fs.path.isAbsolute(path)) return error.TrustedEffectCheckerMustBeAbsolute;
+    const checker = try Dir.cwd().realPathFileAlloc(c.io, path, c.a);
+    const budget = ws.effect_budget orelse return;
+    var frame: [7 + limit]u8 = undefined;
+    @memcpy(frame[0..4], "CEP1");
+    frame[4] = budget + 1;
+    frame[5] = @intCast(ws.uses.len + 1);
+    for (ws.uses, 0..) |u, i| {
+        const pkg = s.resolved(u.name).?;
+        frame[6 + i] = for (pkg.effects) |rule| {
+            if (rule.kind == u.kind and eq(rule.entry, u.item)) break rule.mask + 1;
+        } else 9;
+    }
+    frame[6 + ws.uses.len] = 0xa5;
+    const in_path = try std.fs.path.join(c.a, &.{ stage, "effect-input" });
+    const out_path = try std.fs.path.join(c.a, &.{ stage, "effect-output" });
+    try c.save(in_path, frame[0 .. 7 + ws.uses.len]);
+    try runWinStep(c, env, runner, checker, in_path, out_path);
+    const receipt = try c.read(out_path, 3);
+    if (receipt.len != 3 or receipt[0] != 0xa8) return error.BadNativeEffectReceipt;
+    if (receipt[1] == 0 and receipt[2] == 0) return;
+    if (receipt[1] == 0 or receipt[1] > ws.uses.len or receipt[2] == 0 or receipt[2] > 4)
+        return error.BadNativeEffectReceipt;
+    const u = ws.uses[receipt[1] - 1];
+    const pkg = s.resolved(u.name).?;
+    c.where = try fmt(c.a, "{s}@{s}/{s}/{s}", .{ pkg.name, pkg.ver_raw, @tagName(u.kind), u.item });
+    if (receipt[2] == 4) return error.MissingEffectDeclaration;
+    const names = [_]B{ "read", "write", "spawn" };
+    c.where = try fmt(c.a, "{s} requires {s}", .{ c.where, names[receipt[2] - 1] });
+    return error.EffectNotAllowed;
+}
+
+fn nativeWorkspaceProfile(c: *Ctx, root: B, runner: ?B, create: bool, builds_source: bool) !WorkspaceLockWriter {
+    c.where = root;
+    if (!std.fs.path.isAbsolute(root)) return error.TrustedWorkspaceProfileMustBeAbsolute;
+    const target = @import("builtin").target;
+    const windows = target.os.tag == .windows;
+    if (windows and (target.cpu.arch != .x86_64 or runner != null)) return error.NativeSdkUnavailable;
+    if (!windows and target.os.tag != .linux) return error.NativeSdkUnavailable;
+    const platform: struct { name: B, machine: u16 } = switch (target.cpu.arch) {
+        .x86_64 => .{ .name = if (windows) "win64" else "linux-x64", .machine = 62 },
+        .aarch64 => .{ .name = "linux-arm64", .machine = 183 },
+        .riscv64 => .{ .name = "linux-riscv64", .machine = 243 },
+        else => return error.NativeSdkUnavailable,
+    };
+    const cwd = Dir.cwd();
+    const base = try cwd.realPathFileAlloc(c.io, root, c.a);
+    const bin = try std.fs.path.join(c.a, &.{ base, "native-workspace", platform.name });
+    const names = [_]B{ "lock-write", "lock-compare", "effects", "versions", "graph", "compose", "deps-scan" };
+    var tools: [names.len]B = undefined;
+    for (names, 0..) |name, i| {
+        const filename = if (windows) try fmt(c.a, "{s}.exe", .{name}) else name;
+        const path = try std.fs.path.join(c.a, &.{ bin, filename });
+        c.where = path;
+        tools[i] = try cwd.realPathFileAlloc(c.io, path, c.a);
+        if (windows) try checkWinExecutable(c, tools[i]) else try checkExecutableTarget(c, tools[i], platform.machine);
+    }
+    const exec_runner: ?B = if (runner) |path| blk: {
+        c.where = path;
+        if (!std.fs.path.isAbsolute(path)) return error.TrustedRunnerMustBeAbsolute;
+        break :blk try cwd.realPathFileAlloc(c.io, path, c.a);
+    } else null;
+    return .{
+        .exe = tools[0],
+        .runner = exec_runner,
+        .compare = if (create) null else tools[1],
+        .effects = tools[2],
+        .version = tools[3],
+        .graph = tools[4],
+        .compose = if (builds_source) tools[5] else null,
+        .deps_scan = tools[6],
+    };
+}
+
+pub fn run(c: *Ctx, original: []const [:0]const u8) !void {
+    var args = original;
+    var native_registry: ?B = null;
+    if (args.len >= 6 and eq(args[args.len - 2], "--native-registry")) {
+        native_registry = args[args.len - 1];
+        args = args[0 .. args.len - 2];
+    }
+    var native_solver: ?B = null;
+    if (args.len >= 6 and eq(args[args.len - 2], "--native-solver")) {
+        native_solver = args[args.len - 1];
+        args = args[0 .. args.len - 2];
+    }
+    var native_writer: ?WorkspaceLockWriter = null;
+    var profile: ?B = null;
+    var profile_runner: ?B = null;
+    if (args.len >= 8 and eq(args[args.len - 4], "--native-workspace") and eq(args[args.len - 2], "--native-lock-runner")) {
+        profile = args[args.len - 3];
+        profile_runner = args[args.len - 1];
+        args = args[0 .. args.len - 4];
+    } else if (args.len >= 6 and eq(args[args.len - 2], "--native-workspace")) {
+        profile = args[args.len - 1];
+        args = args[0 .. args.len - 2];
+    }
+    if (args.len >= 8 and eq(args[args.len - 4], "--native-lock-writer") and eq(args[args.len - 2], "--native-lock-runner")) {
+        native_writer = .{ .exe = args[args.len - 3], .runner = args[args.len - 1] };
+        args = args[0 .. args.len - 4];
+    } else if (args.len >= 6 and eq(args[args.len - 2], "--native-lock-writer")) {
+        native_writer = .{ .exe = args[args.len - 1], .runner = null };
+        args = args[0 .. args.len - 2];
+    }
+    if (args.len >= 7 and eq(args[args.len - 2], "--native-lock-compare")) {
+        if (native_writer) |*writer| {
+            writer.compare = args[args.len - 1];
+            args = args[0 .. args.len - 2];
+        } else return error.Usage;
+    }
+    if (args.len >= 7 and eq(args[args.len - 2], "--native-effects")) {
+        if (native_writer) |*writer| {
+            writer.effects = args[args.len - 1];
+            args = args[0 .. args.len - 2];
+        } else return error.Usage;
+    }
+    if (args.len >= 7 and eq(args[args.len - 2], "--native-version-gate")) {
+        if (native_writer) |*writer| {
+            writer.version = args[args.len - 1];
+            args = args[0 .. args.len - 2];
+        } else return error.Usage;
+    }
+    if (args.len >= 7 and eq(args[args.len - 2], "--native-graph-gate")) {
+        if (native_writer) |*writer| {
+            writer.graph = args[args.len - 1];
+            args = args[0 .. args.len - 2];
+        } else return error.Usage;
+    }
+    if (args.len >= 7 and eq(args[args.len - 2], "--native-compose")) {
+        if (native_writer) |*writer| {
+            writer.compose = args[args.len - 1];
+            args = args[0 .. args.len - 2];
+        } else return error.Usage;
+    }
     const cmd = args[1];
     const tree = eq(cmd, "deps-tree");
     const create = eq(cmd, "deps-lock");
@@ -768,30 +1517,96 @@ pub fn run(c: *Ctx, args: []const [:0]const u8) !void {
         if (!trio and !fresh and args.len >= 8 and
             (eq(args[7], "--armrv-author") or eq(args[7], "--armrv-objects"))) return error.Usage;
         if (trio and args.len == 14 and !eq(args[12], "--runner")) return error.Usage;
-        if (!trio and !fresh and !win and !win_locked and dynamicBoundSuffix(args) == 0 and args.len != 7 and args.len != 8 and args.len != 12 and
+        if (!trio and !fresh and !win and !win_locked and dynamicBoundSuffix(args) == 0 and !ordinaryExe(args) and args.len != 8 and args.len != 12 and
             (args.len != 13 or !eq(args[8], "--provider-object")) and
             (args.len != 16 or !eq(args[8], "--provider-objects")) and
             (args.len != 18 or !eq(args[8], "--provider-objects")) and
             (args.len != 20 or !eq(args[8], "--provider-objects"))) return error.Usage;
     } else if ((!tree and !create and !check and !compile and !copy) or args.len != @as(usize, if (tree) 4 else if (compile or copy) 6 else 5)) return error.Usage;
+    if (profile) |root| {
+        if (native_writer != null or tree) return error.Usage;
+        // This profile owns the source-based path. Object-focused SDK paths
+        // have independent authoring, locking and linker options.
+        if (exe and !(args.len == 7 or (args.len == 9 and eq(args[7], "--target")))) return error.Usage;
+        native_writer = try nativeWorkspaceProfile(c, root, profile_runner, create, compile or exe);
+    }
+    if (create and native_writer != null and native_writer.?.compare != null) return error.Usage;
     const ws = try readWorkspace(c, args[3]);
     // Extra native inputs are not governed by package export declarations.
     // A strict workspace must not silently let such inputs bypass its policy.
-    if (ws.effect_budget != null and exe and args.len != 7) return error.UncheckedNativeEffects;
-    const candidates = try readRegistry(c, args[2], false);
-    var s: Solver = .{ .c = c, .reg = candidates, .uses = ws.uses };
+    if (ws.effect_budget != null and exe and !ordinaryExe(args)) return error.UncheckedNativeEffects;
+    const registry_gate: ?RegistryGate = if (native_registry) |tool| blk: {
+        if (profile == null or profile_runner != null) return error.Usage;
+        break :blk .{ .exe = tool, .parent = std.fs.path.dirname(args[4]) orelse "." };
+    } else null;
+    const candidates = try readRegistry(c, args[2], false, registry_gate);
+    var s: Solver = .{ .c = c, .reg = candidates, .uses = ws.uses, .workspace_runner = if (profile != null) native_writer.?.runner else null };
+    if (native_writer) |writer| if (writer.deps_scan) |tool| {
+        s.deps_scan = .{ .exe = tool, .runner = writer.runner, .parent = std.fs.path.dirname(args[4]) orelse "." };
+    };
     const pinned: ?B = if (check or compile or copy or exe) try c.read(args[4], M.manifest_limit) else null;
     if (pinned) |text| {
         s.pins = try pinRows(c, text, ws.raw);
-        try verifyPins(c, candidates, s.pins.?);
+        try verifyPins(c, candidates, s.pins.?, s.deps_scan);
     }
-    try s.solve(ws);
-    try checkEffects(&s, ws);
-    if (tree) return show(&s, ws);
-    const result = try lockBytes(&s, ws);
+    var gate: VersionGate = undefined;
+    defer if (s.version_gate) |v| v.memo.deinit(c.a);
+    if (native_writer) |writer| if (writer.version) |tool| {
+        if (tree) return error.Usage;
+        c.where = tool;
+        if (!std.fs.path.isAbsolute(tool)) return error.TrustedVersionGateMustBeAbsolute;
+        const cwd = Dir.cwd();
+        const exe_path = try cwd.realPathFileAlloc(c.io, tool, c.a);
+        const runner: ?B = if (writer.runner) |path| blk: {
+            c.where = path;
+            if (!std.fs.path.isAbsolute(path)) return error.TrustedRunnerMustBeAbsolute;
+            break :blk try cwd.realPathFileAlloc(c.io, path, c.a);
+        } else null;
+        gate = .{ .exe = exe_path, .runner = runner, .parent = std.fs.path.dirname(args[4]) orelse "." };
+        s.version_gate = &gate;
+    };
+    if (native_writer) |writer| if (writer.graph) |tool| {
+        if (tree) return error.Usage;
+        c.where = tool;
+        if (!std.fs.path.isAbsolute(tool)) return error.TrustedGraphGateMustBeAbsolute;
+        const cwd = Dir.cwd();
+        const exe_path = try cwd.realPathFileAlloc(c.io, tool, c.a);
+        const runner: ?B = if (writer.runner) |path| blk: {
+            c.where = path;
+            if (!std.fs.path.isAbsolute(path)) return error.TrustedRunnerMustBeAbsolute;
+            break :blk try cwd.realPathFileAlloc(c.io, path, c.a);
+        } else null;
+        s.graph_gate = .{ .exe = exe_path, .runner = runner, .parent = std.fs.path.dirname(args[4]) orelse "." };
+    };
+    if (native_writer) |writer| if (writer.compose) |tool| {
+        if (!compile and !exe) return error.Usage;
+        if (exe and args.len >= 8 and
+            (eq(args[7], "--armrv-objects") or eq(args[7], "--armrv-author") or
+                eq(args[7], "--win64-author") or eq(args[7], "--win64-locked"))) return error.Usage;
+        c.where = tool;
+        if (!std.fs.path.isAbsolute(tool)) return error.TrustedComposerMustBeAbsolute;
+        const cwd = Dir.cwd();
+        const resolved = try cwd.realPathFileAlloc(c.io, tool, c.a);
+        const runner: ?B = if (writer.runner) |path| blk: {
+            c.where = path;
+            if (!std.fs.path.isAbsolute(path)) return error.TrustedRunnerMustBeAbsolute;
+            break :blk try cwd.realPathFileAlloc(c.io, path, c.a);
+        } else null;
+        s.compose_gate = .{ .exe = resolved, .runner = runner };
+    };
+    if (native_solver) |tool| {
+        if (profile == null) return error.Usage;
+        try solveNative(&s, ws, tool, std.fs.path.dirname(args[4]) orelse ".");
+    } else try s.solve(ws);
+    if (native_writer == null or native_writer.?.effects == null) try checkEffects(&s, ws);
+    if (tree) {
+        if (native_writer != null) return error.Usage;
+        return show(&s, ws);
+    }
+    const result = if (native_writer) |writer| try nativeLockBytes(&s, ws, writer, args[4], pinned) else try lockBytes(&s, ws);
     if (pinned) |text| {
         c.where = args[4];
-        if (!eq(text, result)) return error.DependencyLockMismatch;
+        if ((native_writer == null or native_writer.?.compare == null) and !eq(text, result)) return error.DependencyLockMismatch;
     }
     try verifyAll(&s);
     if (create) return c.save(args[4], result);
@@ -829,7 +1644,7 @@ fn samePayload(a: *const Candidate, b: *const Candidate) bool {
     return true;
 }
 fn auditRegistry(c: *Ctx, root: B) !Audit {
-    const candidates = try readRegistry(c, root, true);
+    const candidates = try readRegistry(c, root, true, null);
     var chosen: std.ArrayList(*Candidate) = .empty;
     var out: std.ArrayList(u8) = .empty;
     var conflicts: usize = 0;
@@ -838,7 +1653,7 @@ fn auditRegistry(c: *Ctx, root: B) !Audit {
     var previous: ?*Candidate = null;
     try out.appendSlice(c.a, "CAO-REGISTRY-AUDIT\t1\n");
     for (candidates) |*p| {
-        try materialize(c, p);
+        try materialize(c, p, null);
         var a = std.heap.ArenaAllocator.init(std.heap.page_allocator);
         defer a.deinit();
         var tmp: Ctx = .{ .a = a.allocator(), .io = c.io };

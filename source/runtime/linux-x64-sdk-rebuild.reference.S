@@ -132,7 +132,11 @@ emit_begin:
 .emit_next:
     mov eax,[r12]
     test eax,eax
+.ifdef CAO_WORKSPACE_REBUILD
+    jz finish_private
+.else
     jz install_begin
+.endif
     lea rdx,[rip+labels_base]
     add rdx,rax
     lea rdi,[r15+SOURCE]
@@ -556,7 +560,11 @@ suffix: .asciz ".cao-stage."
 hex: .ascii "0123456789abcdef"
 fail_msg: .ascii ": SDK reconstruction failed; destination not published\n"
 fail_end:
+.ifdef CAO_WORKSPACE_REBUILD
+usage_msg: .ascii "usage: cao-workspace-rebuild ABS_COMPILER ABS_SOURCE_ROOT ABS_NEW_OUTPUT\n"
+.else
 usage_msg: .ascii "usage: cao-sdk-rebuild ABS_COMPILER ABS_SOURCE_ROOT ABS_NEW_SDK\n"
+.endif
 usage_end:
 
 labels_base:
@@ -696,8 +704,46 @@ s131: .asciz "/cao-bound-two"
 s132: .asciz "/source/runtime/linux-x64-two-object.cao"
 s133: .asciz "/emit-two-object"
 s134: .asciz "/cao-two-object"
+.ifdef CAO_WORKSPACE_REBUILD
+w0: .asciz "/source/tools/workspace-lock-write.cao"
+w1: .asciz "/lock-write"
+w2: .asciz "/source/tools/workspace-lock-compare.cao"
+w3: .asciz "/lock-compare"
+w4: .asciz "/source/tools/workspace-effects-check.cao"
+w5: .asciz "/effects"
+w6: .asciz "/source/tools/workspace-version-match.cao"
+w7: .asciz "/versions"
+w8: .asciz "/source/tools/workspace-graph-peel.cao"
+w9: .asciz "/graph"
+w10: .asciz "/source/tools/workspace-compose.cao"
+w11: .asciz "/compose"
+w12: .asciz "/source/tools/workspace-deps-scan.cao"
+w13: .asciz "/deps-scan"
+w14: .asciz "/source/runtime/linux-x64-workspace-rebuild.cao"
+w15: .asciz "/emit-workspace-rebuild"
+w16: .asciz "/cao-workspace-rebuild"
+w17: .asciz "/source/runtime/linux-x64-workspace-solve.cao"
+w18: .asciz "/emit-workspace-solve"
+w19: .asciz "/cao-workspace-solve"
+w20: .asciz "/source/runtime/linux-x64-workspace-registry.cao"
+w21: .asciz "/emit-workspace-registry"
+w22: .asciz "/cao-workspace-registry"
+.endif
 .balign 4
 compile_jobs:
+.ifdef CAO_WORKSPACE_REBUILD
+ .long s0-labels_base,s1-labels_base
+ .long w0-labels_base,w1-labels_base
+ .long w2-labels_base,w3-labels_base
+ .long w4-labels_base,w5-labels_base
+ .long w6-labels_base,w7-labels_base
+ .long w8-labels_base,w9-labels_base
+ .long w10-labels_base,w11-labels_base
+ .long w12-labels_base,w13-labels_base
+ .long w14-labels_base,w15-labels_base
+ .long w17-labels_base,w18-labels_base
+ .long w20-labels_base,w21-labels_base
+.else
  .long s0-labels_base,s1-labels_base
  .long s2-labels_base,s3-labels_base
  .long s4-labels_base,s5-labels_base
@@ -750,9 +796,15 @@ compile_jobs:
  .long s126-labels_base,s127-labels_base
  .long s129-labels_base,s130-labels_base
  .long s132-labels_base,s133-labels_base
+.endif
  .long 0,0
 .balign 4
 emit_jobs:
+.ifdef CAO_WORKSPACE_REBUILD
+ .long w15-labels_base,w16-labels_base
+ .long w18-labels_base,w19-labels_base
+ .long w21-labels_base,w22-labels_base
+.else
  .long s59-labels_base,s68-labels_base
  .long s63-labels_base,s70-labels_base
  .long s67-labels_base,s72-labels_base
@@ -776,18 +828,25 @@ emit_jobs:
  .long s127-labels_base,s128-labels_base
  .long s130-labels_base,s131-labels_base
  .long s133-labels_base,s134-labels_base
+.endif
  .long 0,0
 install_jobs:
+.ifndef CAO_WORKSPACE_REBUILD
  .long s70-labels_base,s79-labels_base
  .long s71-labels_base,s80-labels_base
+.endif
  .long 0,0
 runtime_jobs:
+.ifndef CAO_WORKSPACE_REBUILD
  .long s60-labels_base,s61-labels_base,s69-labels_base
  .long s64-labels_base,s65-labels_base,s71-labels_base
+.endif
  .long 0,0,0
 runtime_cleanup:
+.ifndef CAO_WORKSPACE_REBUILD
  .long s60-labels_base,s61-labels_base
  .long s60-labels_base,s69-labels_base
  .long s64-labels_base,s65-labels_base
  .long s64-labels_base,s71-labels_base
+.endif
  .long 0,0

@@ -99,3 +99,37 @@ effect	fragment	emit	write
 - 这是对可信库作者声明的检查，不推断源码实际效果，也不是运行时沙箱。格式 2 下的 `deps-exe` 暂只接受普通源码构建；额外原生对象、动态库和其他外部绑定尚无对等的锁定效果声明，因而明确拒绝。没有引入效果处理器，也不改变草语言语法或机器码后端。
 
 Linux x86-64 可用 `bash verification/library-effects/verify.sh` 构建和实跑样例。
+
+### 实验：使用草语言工作区锁写出器
+
+为 `deps-lock`、`deps-check`、`deps-build`、`deps-exe` 或 `deps-vendor`
+追加 `--native-lock-writer /absolute/path/to/writer`，
+可由草语言生成规范锁，管理器仅按解析结果逐字段核对，不回退。
+[接口、限制与验收](../../verification/workspace-lock/README.md)。
+
+`deps-build` 和拼接源码的 `deps-exe` 还可在原生选项最前面加
+`--native-compose /absolute/path/to/composer`。
+草语言工具按 `use` 顺序写出已核验的源码，不自动加换行。
+源码包的读取与校验仍由 caolib 负责；工具失败不会回退。
+
+用验收包里的 `--native-workspace /abs/workspace-sdk` 可一次启用全部
+原生工作区工具。缺文件或架构错误均拒绝，不回退；它不替代对象链接入口。
+原生工作区也用草语言扫描 `cao.deps` 标题与字段，锁摘要仍针对原始清单字节。
+
+On Linux x86-64, the source workspace profile can explicitly hand version
+selection and backtracking to the native solver by appending
+`--native-solver /absolute/path/cao-workspace-solve`. This bounded path
+does not replace package discovery or build orchestration. See
+[the solver protocol and limits](../../verification/workspace-solver/README.md).
+
+On Linux x86-64, append `--native-registry /absolute/path/cao-workspace-registry` after
+the workspace profile (and optional native solver) to parse original
+`cao.registry` rows through the native registry reader. No parser fallback
+is used. The native reader validates package identifiers and every relative-path
+component, and rejects repeated package/version pairs or repeated paths.
+The A9 reader also parses registry semantic versions into a fixed record
+(major, minor, patch as little-endian u64; prerelease and build offsets in
+the original version text). Older A7 and A8 readers are rejected. The host
+uses typed values for candidate ordering and independently rechecks names
+and paths before file access. Constraints in workspace and dependency inputs
+are still parsed by the manager; default mode is unchanged.
