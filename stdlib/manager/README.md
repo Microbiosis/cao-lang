@@ -116,13 +116,14 @@ Linux x86-64 可用 `bash verification/library-effects/verify.sh` 构建和实�
 原生工作区工具。缺文件或架构错误均拒绝，不回退；它不替代对象链接入口。
 原生工作区也用草语言扫描 `cao.deps` 标题与字段，锁摘要仍针对原始清单字节。
 
-On Linux x86-64, the source workspace profile can explicitly hand version
+On Linux x86-64, ARM64 and RISC-V64, the source workspace profile can hand version
 selection and backtracking to the native solver by appending
 `--native-solver /absolute/path/cao-workspace-solve`. This bounded path
-does not replace package discovery or build orchestration. See
+does not replace package discovery or build orchestration. The same absolute
+workspace runner, if supplied, also launches the same-architecture solver. See
 [the solver protocol and limits](../../verification/workspace-solver/README.md).
 
-On Linux x86-64, append `--native-registry /absolute/path/cao-workspace-registry` after
+On Linux x86-64, ARM64 and RISC-V64, append `--native-registry /absolute/path/cao-workspace-registry` after
 the workspace profile (and optional native solver) to parse original
 `cao.registry` rows through the native registry reader. No parser fallback
 is used. The native reader validates package identifiers and every relative-path
@@ -131,5 +132,115 @@ The A9 reader also parses registry semantic versions into a fixed record
 (major, minor, patch as little-endian u64; prerelease and build offsets in
 the original version text). Older A7 and A8 readers are rejected. The host
 uses typed values for candidate ordering and independently rechecks names
-and paths before file access. Constraints in workspace and dependency inputs
-are still parsed by the manager; default mode is unchanged.
+and paths before file access. Each workspace or package manifest supplies its version constraints as
+one CAC1 batch to that reader (maximum 128 lines). Each 27-byte result is
+a mode (0 exact, 1 caret, 2 tilde) followed by the same typed version;
+the result ends in AA. Empty range suffixes, overflow and prerelease/build
+suffixes on ranges are rejected. A reader supporting only A9 registry
+rows cannot replace this reader; there is no fallback. The manager still
+reads manifests, checks package metadata, orders candidates and drives the
+build; default mode is unchanged. The registry helper's ELF machine must
+match the manager. On Linux the existing absolute `--native-lock-runner`
+option, if supplied with the workspace profile, also runs the registry
+helper (for example, for testing under matching QEMU); this does not relax
+the ELF machine check.
+[Target manager acceptance](../../verification/workspace-registry/README.md).
+
+## Export a locked workspace for standalone Linux x86-64 replay
+
+`caolib deps-replay-plan REGISTRY WORKSPACE LOCK NEW_PLAN_DIR` runs the
+normal lock and effect checks, then exports ordered snapshots with a
+`build.csp` manifest and provenance `cao.resolved`. Replay never re-resolves a
+registry or changes a lock. It verifies each snapshot using the trusted Cao
+integrity executable and compiles directly without the Zig manager:
+```sh
+cao-workspace-replay ABS_CAO ABS_CAO_INTEGRITY ABS_BUILD_CSP ABS_PLAN_DIR ABS_NEW_OUTPUT
+```
+
+The plan is trusted input from the authoring step. Keep it with the approved
+lock; this profile does not authenticate a replacement plan. The input
+directory is flat: `000.cao` through `127.cao` in lock use order.
+`CSP1` occupies the first LF-terminated line, followed by one lowercase
+SHA-256 digest per LF-terminated line. Build output is published without
+overwriting an existing file or symbolic link. The compiler and integrity
+tool paths are trusted, absolute paths. Replaying does not require Zig,
+caolib, a shell or Python.
+
+When the complete source order is already known, the same native tool can
+snapshot those files and create a standalone plan without caolib:
+
+```sh
+cao-workspace-replay --author ABS_CAO_INTEGRITY ABS_NEW_PLAN_DIR ABS_FRAGMENT_1 [ABS_FRAGMENT_2 ...]
+```
+
+This accepts 1–128 regular files in argument order (up to 4 MiB total),
+rejects final-component symlinks, and publishes a new plan directory without
+replacing an existing path. It does not resolve versions, check package
+effects, or produce `cao.resolved`; use `deps-replay-plan` for a
+registry-resolved, lock-checked export. Retain the plan in a trusted location.
+
+For an already approved format-1 or format-2 source workspace, the same executable can
+recover the snapshot directly from the registry without invoking caolib:
+
+```sh
+cao-workspace-replay --locked ABS_CAO_INTEGRITY ABS_REGISTRY_DIR ABS_WORKSPACE ABS_CAO_RESOLVED ABS_NEW_PLAN_DIR
+```
+
+It uses exact pinned versions and fragment order from the trusted lock, checks
+the workspace, every pinned package manifest and dependency manifest (including
+expected absence), and checks each selected fragment after copying it. It does
+not solve a new version graph, authorize an untrusted replacement lock, audit
+unselected files or licenses. For format 2 it verifies that the locked fragment
+order matches the workspace and that each selected fragment has one valid
+effect declaration within the workspace budget. Maximum:
+128 pinned packages, 128 selected fragments and 4 MiB of selected source.
+
+A bounded native first-lock path is available for fragment workspaces whose
+root and transitive requirements all name exact numeric versions:
+
+```sh
+cao-workspace-replay --lock-exact ABS_CAO_INTEGRITY ABS_REGISTRY_DIR ABS_WORKSPACE ABS_NEW_RESULT_DIR
+```
+
+This walks the dependency graph, rejects conflicts and cycles, writes the
+standard `cao.resolved`, and verifies and exports `plan/build.csp` and its
+snapshots before publishing the result directory. Supports workspace formats
+1 and 2; format 2 must pass its declared effect policy. Invoke the ordinary
+replay command on the resulting `plan` directory to build. This profile does
+not support ranges or prerelease/build metadata in requirements; those still
+use caolib. On Linux x86-64 it uses the supplied native integrity tool and
+`/proc/self/exe` to invoke the same verified plan recovery path. Maximum 48
+selected packages and 128 registry entries. This is not a package installer
+or a substitute for verifying the provenance of a registry.
+
+To publish the lock, plan, and Linux x86-64 executable together with one call:
+
+```sh
+cao-workspace-build --exact ABS_CAO_REPLAY ABS_CAO ABS_CAO_INTEGRITY ABS_REGISTRY_DIR ABS_WORKSPACE ABS_NEW_RESULT_DIR
+cao-workspace-build --range ABS_CAO_REPLAY ABS_CAO ABS_CAO_INTEGRITY ABS_REGISTRY_DIR ABS_WORKSPACE ABS_CAO_RANGE ABS_NEW_RESULT_DIR
+cao-workspace-build --locked ABS_CAO_REPLAY ABS_CAO ABS_CAO_INTEGRITY ABS_REGISTRY_DIR ABS_WORKSPACE ABS_APPROVED_LOCK ABS_NEW_RESULT_DIR
+```
+
+The exact mode uses the exact-version first-lock profile above. Range mode
+uses the explicit, trusted native solver executable described below. Locked
+mode accepts a previously approved lock and does not resolve versions. All
+three modes publish `cao.resolved`, `plan/`, and `app` in a fresh directory only
+after all checks and compilation succeed. They do not run the built
+application or replace any existing output path.
+
+The bounded native resolver handles exact, caret and tilde requirements,
+including transitive constraints and tagged registry versions:
+
+```sh
+cao-workspace-range ABS_CAO_REPLAY ABS_CAO_INTEGRITY ABS_REGISTRY_ABS ABS_WORKSPACE ABS_NEW_RESULT
+```
+
+It writes a standard lock plus checked plan. Use `cao-workspace-build --range`
+if you want the executable in the same invocation. Use `--locked` to rebuild
+a previously approved result without solving again. Exact requirements match
+the full version including prerelease and build tags. Caret and tilde bases
+must be untagged and exclude prerelease candidates. Build metadata does not
+change precedence; equal numeric cores use ascending raw version text.
+Malformed version tags are rejected. Bounds: 128 registry rows, 48 selected packages, 2048 live
+requirements, and 512 candidate materializations. Format-2 declaration checks
+still run before publication.

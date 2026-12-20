@@ -233,7 +233,13 @@ static int dso_exports(const char *path,U lib){
   if(tag==DT_NULL){terminated=1;break;}
   if(tag==DT_SONAME){if(name)return 1;name=str_at(names,g(entries+i+8,8));if(!name)return 1;}
  }
- if(!name||!*name||!terminated||join(soname[lib],128,name,""))return 1;
+ // A DSO without DT_SONAME uses its supplied filename, never its build path.
+ // An invalid or duplicate explicit DT_SONAME is still an error.
+ if(!name){
+  name=path;
+  for(const char *c=path;*c;c++)if(*c=='/')name=c+1;
+ }
+ if(!*name||!terminated||join(soname[lib],128,name,""))return 1;
  for(const char *c=name;*c;c++)
   if(!((*c>='a'&&*c<='z')||(*c>='A'&&*c<='Z')||(*c>='0'&&*c<='9')||*c=='.'||*c=='_'||*c=='-'))return 1;
  for(U j=0;j<lib;j++)if(equal(soname[lib],soname[j]))return 1;
@@ -245,6 +251,8 @@ static int dso_exports(const char *path,U lib){
  const Elf64_Shdr *vd=one(SHT_GNU_verdef);
  for(U k=24;k<s->sh_size;k+=24){
   U bind=p[k+4]>>4,kind=p[k+4]&15,vis=p[k+5]&3;
+  // The runtime loader resolves a shared GNU IFUNC before the callable GOT slot is used.
+  if(kind==STT_GNU_IFUNC)kind=STT_FUNC;
   if(!g(p+k+6,2)||(bind!=STB_GLOBAL&&bind!=STB_WEAK)||(vis!=STV_DEFAULT&&vis!=STV_PROTECTED))continue;
   const char *sym=str_at(names,g(p+k,4));if(!sym)return 1;
   for(U i=0;i<nimports;i++)if(needed[i]&&!defined[i]&&base_eq(sym,imports[i])){
@@ -255,7 +263,8 @@ static int dso_exports(const char *path,U lib){
    const char *version=actual>1?version_name(vd,names,actual):"-";
    if(!version)return 1;
    if(wanted&&(actual<=1||!equal(wanted,version)))continue;
-   if(match[i]||bind!=STB_GLOBAL||(kind!=STT_FUNC&&kind!=STT_OBJECT)||
+   // A unique weak definition is valid; competing definitions are still ambiguous.
+   if(match[i]||(kind!=STT_FUNC&&kind!=STT_OBJECT)||
       (types[i]&&types[i]!=kind)||join(versions[i],64,version,""))return 1;
    match[i]=(unsigned)lib+1; types[i]=(unsigned)kind;
   }

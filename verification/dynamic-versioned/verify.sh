@@ -33,11 +33,26 @@ lock() { run "$n/cao-sha256" "$t" "$1" --emit-object-lock "$w/id" "$w/digest" >"
 mkdir -p "$w/pkg/fragments"
 cp stdlib/source/LICENSE "$w/pkg/"
 cp "$s" "$w/pkg/fragments/app.cao"
-printf 'CAO-INDEX\t1\npackage\tcao-check\t1.0.0\nfile\tfragment\tapp\n' >"$w/pkg/cao.index"
+version=1.0.0
+requirement=1.0.0
+if [[ -n ${CAO_TEST_NATIVE_WORKSPACE_TOOLS:-} ]]; then
+  version=1.0.0+native
+  requirement='^1.0.0'
+fi
+printf 'CAO-INDEX\t1\npackage\tcao-check\t%s\nfile\tfragment\tapp\n' "$version" >"$w/pkg/cao.index"
 run "$m" pack "$w/pkg" "$w/pkg/cao.index" "$w/pkg/cao.package"
-printf 'CAO-REGISTRY\t1\npackage\tcao-check\t1.0.0\tpkg\n' >"$w/cao.registry"
-printf 'CAO-WORKSPACE\t1\nrequire\tcao-check\t1.0.0\nuse\tcao-check\tfragment\tapp\n' >"$w/workspace"
-run "$m" deps-lock "$w" "$w/workspace" "$w/workspace.lock"
+printf 'CAO-REGISTRY\t1\npackage\tcao-check\t%s\tpkg\n' "$version" >"$w/cao.registry"
+printf 'CAO-WORKSPACE\t1\nrequire\tcao-check\t%s\nuse\tcao-check\tfragment\tapp\n' "$requirement" >"$w/workspace"
+if [[ -n ${CAO_TEST_NATIVE_WORKSPACE_TOOLS:-} ]]; then
+  tools=$(cd -- "$CAO_TEST_NATIVE_WORKSPACE_TOOLS" && pwd -P)
+  run "$tools/cao-workspace-range" "$tools/cao-workspace-replay" "$tools/cao-integrity" "$w" "$w/workspace" "$w/native"
+  cp -- "$w/native/cao.resolved" "$w/workspace.lock"
+  run "$m" deps-lock "$w" "$w/workspace" "$w/oracle.lock"
+  cmp -- "$w/workspace.lock" "$w/oracle.lock"
+  printf 'Native tagged range lock matches caolib; native-authored lock enters deps-exe.\n'
+else
+  run "$m" deps-lock "$w" "$w/workspace" "$w/workspace.lock"
+fi
 reject() { local path=$1 action=$2; shift 2; if "$action" "$path" "$@"; then exit 1; fi; test ! -e "$path"; }
 
 cat verification/two-object-ro/spark.S verification/linux-x64-bound-writable/storage.inc | as --64 -o "$w/spark.o"
@@ -45,6 +60,15 @@ as --64 verification/dynamic-auto/bridge.S -o "$w/bridge.o"
 wide=()
 expected_records=4
 if [[ ${CAO_TEST_WIDE:-0} == 1 ]]; then wide=(-DWIDE); expected_records=8; fi
+default_version=${CAO_TEST_DEFAULT_VERSION:-0}
+weak_export=${CAO_TEST_WEAK_EXPORT:-0}
+if [[ $default_version == 1 ]]; then
+  wide+=(-DTEST_DEFAULT)
+  if [[ ${CAO_TEST_IFUNC:-0} == 1 ]]; then echo "use distinct default and IFUNC modes" >&2; exit 2; fi
+fi
+if [[ $weak_export == 1 && ${CAO_TEST_IFUNC:-0} == 1 ]]; then
+  echo 'use distinct weak and IFUNC modes' >&2; exit 2
+fi
 compile_provider(){
   local output=$1; shift
   cc -c -O2 -fPIC -fno-asynchronous-unwind-tables -fno-unwind-tables -fcf-protection=none \
@@ -54,7 +78,11 @@ compile_provider "$w/helper.o"
 readelf -Wr "$w/helper.o" >"$w/relocations"
 grep -E 'PLT32.*first_cao' "$w/relocations"
 grep -E 'PLT32.*second_cao' "$w/relocations"
-grep -E 'PLT32.*cao_choice@CAO_1' "$w/relocations"
+if [[ $default_version == 1 ]]; then
+  grep -E 'PLT32.*cao_choice -' "$w/relocations"
+else
+  grep -E 'PLT32.*cao_choice@CAO_1' "$w/relocations"
+fi
 grep -E 'REX_GOTPCRELX.*external_value' "$w/relocations"
 for f in spark helper bridge; do lock "$w/$f.o"; done
 mode=three
@@ -74,42 +102,132 @@ strip_sections(){
   fi
 }
 build_a(){
+  local weak_prefix=''
+  if [[ $weak_export == 1 ]]; then weak_prefix='__attribute__((weak))'; fi
   cat >"$w/a.c" <<SRC
-int first_cao(int x) { (void)x; return 1; }
+${weak_prefix:-} int first_cao(int x) { (void)x; return 1; }
 int second_cao(int x) { return x+2; }
-volatile int external_value = $1;
+${weak_prefix:-} volatile int external_value = $1;
 int fourth_cao(int x) { return x; }
 int fifth_cao(int x) { return x; }
 int sixth_cao(int x) { return x; }
 int seventh_cao(int x) { return x; }
 int eighth_cao(int x) { return x; }
 SRC
-  cc -shared -nostdlib -fPIC -Wl,-soname,libcao_a.so,--hash-style=sysv "$w/a.c" -o "$w/libcao_a.so"
+  local soname=(-Wl,-soname,libcao_a.so)
+  if [[ ${CAO_TEST_NO_SONAME:-0} == 1 ]]; then soname=(); fi
+  cc -shared -nostdlib -fPIC -Wl,--hash-style=sysv "${soname[@]}" "$w/a.c" -o "$w/libcao_a.so"
+  if [[ $weak_export == 1 ]]; then
+    readelf --dyn-syms -W "$w/libcao_a.so" >"$w/weak-a"
+    grep -E 'FUNC[[:space:]]+WEAK.*first_cao$' "$w/weak-a"
+    grep -E 'OBJECT[[:space:]]+WEAK.*external_value$' "$w/weak-a"
+  fi
   strip_sections "$w/libcao_a.so"
 }
 cat >"$w/b.c" <<'SRC'
-int old_impl(int x) { return x+3; }
+#ifndef OLD_BIAS
+#define OLD_BIAS 3
+#endif
+#ifdef TEST_IFUNC
+static int old_body(int x) { return x+OLD_BIAS; }
+typedef int (*choice)(int);
+static choice resolve_old(void) { return old_body; }
+int old_impl(int) __attribute__((ifunc("resolve_old")));
+#else
+int old_impl(int x) { return x+OLD_BIAS; }
+#endif
+#ifdef TEST_WEAK
+__attribute__((weak))
+#endif
 int default_impl(int x) { return x+100; }
 __asm__(".symver old_impl,cao_choice@CAO_1");
 __asm__(".symver default_impl,cao_choice@@CAO_2");
 SRC
 printf 'CAO_1 { global: cao_choice; };\nCAO_2 { global: cao_choice; local: *; } CAO_1;\n' > "$w/ver.map"
-cc -shared -nostdlib -fPIC -Wl,-soname,libcao_b.so,--hash-style=gnu,--version-script,"$w/ver.map" "$w/b.c" -o "$w/libcao_b.so"
-strip_sections "$w/libcao_b.so"
+b_soname=(-Wl,-soname,libcao_b.so)
+if [[ ${CAO_TEST_NO_SONAME:-0} == 1 ]]; then b_soname=(); fi
+build_b(){
+  local flags=()
+  if [[ ${CAO_TEST_IFUNC:-0} == 1 ]]; then flags=(-DTEST_IFUNC); fi
+  if [[ $weak_export == 1 ]]; then flags+=(-DTEST_WEAK); fi
+  cc -shared -nostdlib -fPIC "${b_soname[@]}" -Wl,--hash-style=gnu,--version-script,"$w/ver.map" "${flags[@]}" -DOLD_BIAS="$1" "$w/b.c" -o "$w/libcao_b.so"
+  if [[ ${CAO_TEST_IFUNC:-0} == 1 ]]; then
+    readelf --dyn-syms -W "$w/libcao_b.so" > "$w/ifunc-symbols"
+    grep -E '(IFUNC|<OS specific>: 10).*cao_choice@CAO_1' "$w/ifunc-symbols"
+  fi
+  if [[ $weak_export == 1 ]]; then
+    readelf --dyn-syms -W "$w/libcao_b.so" >"$w/weak-b"
+    grep -E 'FUNC[[:space:]]+WEAK.*cao_choice@@CAO_2$' "$w/weak-b"
+  fi
+  strip_sections "$w/libcao_b.so"
+}
+build_b 3
 build_a 6
 pair=(--shared "$w/libcao_a.so" --shared "$w/libcao_b.so")
+if [[ ${CAO_TEST_NO_SONAME:-0} == 1 ]]; then
+  mkdir "$w/build-only" "$w/duplicate"
+  cp "$w/libcao_a.so" "$w/build-only/libcao_a.so"
+  cp "$w/libcao_a.so" "$w/duplicate/libcao_a.so"
+  if readelf -dW "$w/build-only/libcao_a.so" | grep SONAME; then exit 1; fi
+  pair[1]="$w/build-only/libcao_a.so"
+  reject "$w/duplicate-fallback" formal "${pair[@]}" --shared "$w/duplicate/libcao_a.so"
+fi
 formal "$w/direct" "${pair[@]}"
 managed "$w/managed" "${pair[@]}"
 cmp "$w/direct" "$w/managed"
+if [[ $weak_export == 1 ]]; then
+  printf 'int first_cao(int x) { return x; }\n' >"$w/strong.c"
+  cc -shared -nostdlib -fPIC -Wl,-soname,libcao_strong.so "$w/strong.c" -o "$w/libcao_strong.so"
+  strip_sections "$w/libcao_strong.so"
+  reject "$w/weak-strong-ambiguous" formal "${pair[@]}" --shared "$w/libcao_strong.so"
+  reject "$w/weak-strong-ambiguous-managed" managed "${pair[@]}" --shared "$w/libcao_strong.so"
+  reject "$w/strong-weak-ambiguous" formal --shared "$w/libcao_strong.so" "${pair[@]}"
+  compile_provider "$w/undefined-weak.o" -DTEST_WEAK_UNDEFINED
+  lock "$w/undefined-weak.o"
+  keep=( "${objects[@]}" )
+  objects[2]=$w/undefined-weak.o; objects[3]=$w/undefined-weak.o.lock
+  reject "$w/undefined-weak" formal "${pair[@]}"
+  reject "$w/undefined-weak-managed" managed "${pair[@]}"
+  objects=( "${keep[@]}" )
+fi
 readelf -dW "$w/direct" >"$w/dynamic"
 grep -E 'VERNEED|VERSYM' "$w/dynamic"
+if [[ ${CAO_TEST_NO_SONAME:-0} == 1 ]]; then
+  grep -F 'Shared library: [libcao_a.so]' "$w/dynamic"
+  if grep -F "$w/build-only" "$w/dynamic"; then exit 1; fi
+  mv "$w/build-only/libcao_a.so" "$w/build-only/libcao_a.saved"
+fi
 test "$(readelf -rWD "$w/direct" | grep -c GLOB_DAT)" = "$expected_records"
 invoke(){ printf '\001' | env -i PATH=/nonexistent LD_LIBRARY_PATH="$w" "$1"; }
 expect(){ printf "$2" >"$w/expected"; invoke "$1" | tee "$w/actual" | cmp "$w/expected" - || { od -An -tx1 "$w/actual"; return 1; }; }
-expect "$w/direct" '\217\006\377\377'
-expect "$w/managed" '\217\006\377\377'
+if [[ $default_version == 1 ]]; then
+  expect "$w/direct" '\056\006\377\377'
+  expect "$w/managed" '\056\006\377\377'
+  readelf -rWD "$w/direct" >"$w/linked-versions"
+  grep -E 'GLOB_DAT.*cao_choice@CAO_2' "$w/linked-versions"
+else
+  expect "$w/direct" '\217\006\377\377'
+  expect "$w/managed" '\217\006\377\377'
+fi
+if [[ ${CAO_TEST_IFUNC:-0} == 1 ]]; then
+  sha256sum "$w/direct" "$w/managed" > "$w/ifunc-apps"
+  build_b 4
+  expect "$w/direct" '\216\006\377\377'
+  expect "$w/managed" '\216\006\377\377'
+  sha256sum -c "$w/ifunc-apps"
+  build_b 3
+  printf 'Versioned GNU IFUNC resolved by the runtime loader; replacement changed only the runtime result.\n'
+fi
 build_a 7
-expect "$w/direct" '\216\006\377\377'
+if [[ $default_version == 1 ]]; then
+  expect "$w/direct" '\055\006\377\377'
+else
+  expect "$w/direct" '\216\006\377\377'
+fi
+if [[ ${CAO_TEST_NO_SONAME:-0} == 1 ]]; then
+  mv "$w/build-only/libcao_a.saved" "$w/build-only/libcao_a.so"
+  printf 'No SONAME: basename dependency found a replacement outside the build directory.\n'
+fi
 if [[ ${CAO_TEST_WIDE:-0} == 1 ]]; then
   compile_provider "$w/too-many.o" -DTOO_WIDE
   lock "$w/too-many.o"
@@ -145,14 +263,22 @@ PYBAD
   reject "$w/unmapped-dynamic-pointer" formal --shared "$w/bad-phdr.so" --shared "$w/libcao_b.so"
 fi
 # Wrong version is rejected both for a fresh link and by the system loader.
+if [[ $default_version == 1 ]]; then
+  cat > "$w/wrong.c" <<'SRC'
+int nondflt(int x) { return x+100; }
+__asm__(".symver nondflt,cao_choice@CAO_1");
+SRC
+  printf 'CAO_1 { global: cao_choice; local: *; };\n' > "$w/wrong.map"
+else
 cat > "$w/wrong.c" <<'SRC'
 int default_impl(int x) { return x+100; }
 __asm__(".symver default_impl,cao_choice@@CAO_2");
 SRC
 printf 'CAO_2 { global: cao_choice; local: *; };\n' > "$w/wrong.map"
-cc -shared -nostdlib -fPIC -Wl,-soname,libcao_b.so,--hash-style=gnu,--version-script,"$w/wrong.map" "$w/wrong.c" -o "$w/libcao_b.so"
+fi
+cc -shared -nostdlib -fPIC "${b_soname[@]}" -Wl,--hash-style=gnu,--version-script,"$w/wrong.map" "$w/wrong.c" -o "$w/libcao_b.so"
 strip_sections "$w/libcao_b.so"
 reject "$w/version-missing" formal "${pair[@]}"
 if invoke "$w/direct" >"$w/failed" 2>"$w/error"; then exit 1; fi
-test ! -s "$w/failed"; grep -F CAO_1 "$w/error"
-printf '%s imports: direct read/write exported data, function calls, and non-default symbol version in the same app.\n' "$expected_records"
+test ! -s "$w/failed"; grep -F "CAO_$((default_version+1))" "$w/error"
+printf '%s imports: direct read/write exported data and functions, GNU version CAO_%s.\n' "$expected_records" "$((default_version+1))"

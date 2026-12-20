@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: MIT
+#define CAO_REPLAY_REFERENCE_LIBRARY
+#include "linux-x64-workspace-replay.reference.c"
+
+static struct requirement {
+    char name[65], raw[66];
+    unsigned mode;
+    unsigned long v[3];
+    int parent;
+} req[2048];
+static unsigned reqs,visits,loads;
+static int exhausted;
+static struct parsed_version {
+    unsigned long core[3];
+    int pre, build;
+} versions[128];
+static int digit(char c){return c>='0'&&c<='9';}
+static int tagchar(char c){
+    return digit(c)||(c>='A'&&c<='Z')||(c>='a'&&c<='z')||c=='-';
+}
+static int tag(const char **position,int pre){
+    const char *s=*position;
+    for(;;){
+        const char *start=s;
+        int numeric=1;
+        while(tagchar(*s)){numeric&=digit(*s);s++;}
+        if(s==start||(pre&&numeric&&s-start>1&&*start=='0'))return 0;
+        if(*s!='.')break;
+        s++;
+    }
+    *position=s;return 1;
+}
+static int parse_version(const char *s,struct parsed_version *v) {
+    for(int i=0;i<3;i++){
+        unsigned long n=0;
+        if(!digit(*s)||(*s=='0'&&digit(s[1])))return 0;
+        do {
+            unsigned d=*s++-'0';
+            if(n>(~0UL-d)/10)return 0;
+            n=10*n+d;
+        }while(digit(*s));
+        v->core[i]=n;
+        if(i<2&&*s++!='.')return 0;
+    }
+    v->pre=*s=='-';
+    if(v->pre){s++;if(!tag(&s,1))return 0;}
+    v->build=*s=='+';
+    if(v->build){s++;if(!tag(&s,0))return 0;}
+    return !*s;
+}
+static int version_cmp(const unsigned long a[3],const unsigned long b[3]){
+    for(int i=0;i<3;i++)if(a[i]!=b[i])return a[i]<b[i]?-1:1;
+    return 0;
+}
+// Exact pins preserve the entire version string, including build metadata.
+static int matches(const struct requirement *r,unsigned candidate){
+    if(!r->mode)return eq(r->raw,candidates[candidate].version);
+    if(versions[candidate].pre)return 0;
+    const unsigned long *v=versions[candidate].core;
+    int cmp=version_cmp(v,r->v);
+    if(cmp<0||v[0]!=r->v[0])return 0;
+    if(r->mode==2||!r->v[0]) {
+        if(v[1]!=r->v[1])return 0;
+        if(r->mode==1&&!r->v[1]&&v[2]!=r->v[2])return 0;
+    }
+    return 1;
+}
+static int require(const char *name,const char *v,int parent){
+    if(reqs==2048){exhausted=1;return 0;}
+    if(!ident(name))return 0;
+    struct requirement *r=req+reqs;
+    r->mode=*v=='^'?1:*v=='~'?2:0;
+    unsigned length=0;
+    for(;v[length];length++)if(length==65)return 0;
+    struct parsed_version parsed;
+    if(!parse_version(v+(r->mode!=0),&parsed)||
+       (r->mode&&(parsed.pre||parsed.build)))return 0;
+    for(unsigned i=0;i<3;i++)r->v[i]=parsed.core[i];
+    for(unsigned i=0;i<=length;i++)r->raw[i]=v[i];
+    for(unsigned j=0;;j++)if(!(r->name[j]=name[j]))break;
+    r->parent=parent;
+    reqs++;return 1;
+}
+static int read_workspace(const char *path,const char *tool){
+    char *p=fresh_read(regular(AT_FDCWD,path),tool,workspace_digest,workspace_rows),*r[4];
+    if(!p)return 0;
+    char *head=row(&p);
+    if(eq(head,"CAO-WORKSPACE\t2")){
+        if(!columns(row(&p),r,2)||!eq(r[0],"allow")||effect_mask(r[1])<0)return 0;
+    }else if(!eq(head,"CAO-WORKSPACE\t1"))return 0;
+    for(int n=0;*p;n++){
+        if(n==128)return 0;
+        char *line=row(&p);
+        if(same(line,"require\t",8)){
+            if(!columns(line,r,3)||!require(r[1],r[2],-1))return 0;
+        }else{
+            if(!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
+               !eq(r[2],"fragment")||!ident(r[3]))return 0;
+            raw_use[use_len].name=r[1];raw_use[use_len++].entry=r[3];
+        }
+    }
+    return reqs&&use_len;
+}
+// Reuse the canonical package entry reader. This variant receives unsolved
+// dependency rows and appends constraints instead of selecting exact pins.
+static int load_pin(struct fresh_pin *b,int dir,const char *tool,int parent){
+    char *p=fresh_read(regular(dir,"cao.package"),tool,b->manifest,scan),*r[4];
+    if(!p||!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||
+       !eq(r[0],"package")||!eq(r[1],b->c->name)||!eq(r[2],b->c->version)||
+       !columns(row(&p),r,2)||!eq(r[0],"license")||!hex64(r[1])||!*p)return 0;
+    char *kinds[128],*entries[128];
+    for(unsigned u=0;u<use_len;u++)if(eq(raw_use[u].name,b->c->name))raw_use[u].digest[0]=0;
+    for(int n=0;*p;n++){
+        if(n==128||!columns(row(&p),r,4)||!eq(r[0],"file")||
+           !(eq(r[1],"fragment")||eq(r[1],"tool")||eq(r[1],"example"))||
+           !ident(r[2])||!hex64(r[3]))return 0;
+        for(int j=0;j<n;j++)if(eq(kinds[j],r[1])&&eq(entries[j],r[2]))return 0;
+        kinds[n]=r[1];entries[n]=r[2];
+        if(eq(r[1],"fragment"))for(unsigned u=0;u<use_len;u++)
+            if(eq(raw_use[u].name,b->c->name)&&eq(raw_use[u].entry,r[2]))
+                for(int j=0;j<65;j++)raw_use[u].digest[j]=r[3][j];
+    }
+    for(unsigned u=0;u<use_len;u++)
+        if(eq(raw_use[u].name,b->c->name)&&!raw_use[u].digest[0])return 0;
+    int d=S(openat,dir,"cao.deps",O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+    if(d==-2){b->deps[0]='-';b->deps[1]=0;return 1;}
+    if(d<0)return 0;
+    S(close,d,0,0);
+    p=fresh_read(regular(dir,"cao.deps"),tool,b->deps,scan);
+    if(!p)return 0;
+    char *head=row(&p);
+    int v2=eq(head,"CAO-DEPS\t2");
+    if(!v2&&!eq(head,"CAO-DEPS\t1"))return 0;
+    for(int n=0;*p;n++){
+        char *line=row(&p);
+        if(n==128)return 0;
+        if(v2&&same(line,"effect\t",7)){
+            if(!columns(line,r,4)||effect_mask(r[3])<0)return 0;
+        }else if(!columns(line,r,3)||!eq(r[0],"require")||!require(r[1],r[2],parent))return 0;
+    }
+    return 1;
+}
+static int pin(const char *name){
+    for(unsigned i=0;i<selected_len;i++)if(eq(fresh_pins[i].c->name,name))return i;
+    return -1;
+}
+static int complete(void){
+    for(unsigned i=0;i<use_len;i++)if(pin(raw_use[i].name)<0)return 0;
+    for(unsigned i=0;i<selected_len;i++){
+        fresh_pins[i].state=0;
+        for(unsigned j=0;j<selected_len;j++)fresh_pins[i].edge[j]=0;
+    }
+    for(unsigned i=0;i<reqs;i++)if(req[i].parent>=0){
+        int p=pin(req[i].name);if(p<0)return 0;
+        fresh_pins[req[i].parent].edge[p]=1;
+    }
+    for(unsigned i=0;i<selected_len;i++)if(!acyclic(i))return 0;
+    return 1;
+}
+// Candidate order for ranges: highest numeric core, then smallest raw tag.
+// Prereleases are eligible only for exact pins (at most one matching row).
+static int better(unsigned a,unsigned b){
+    int cmp=version_cmp(versions[a].core,versions[b].core);
+    return cmp>0||(cmp==0&&rank(candidates[a].version,candidates[b].version)<0);
+}
+static int solve(int root,const char *tool){
+    if(exhausted||++visits>12000){exhausted=1;return 0;}
+    const char *need=0;
+    for(unsigned i=0;i<reqs;i++){
+        struct requirement *r=req+i;
+        int p=pin(r->name);
+        if(p>=0){
+            if(!matches(r,fresh_pins[p].c-candidates))return 0;
+        }else if(!need||rank(r->name,need)<0)need=r->name;
+    }
+    if(!need)return complete();
+    if(selected_len==48){exhausted=1;return 0;}
+    int ceiling=-1;
+    while(!exhausted){
+        int best=-1;
+        for(unsigned j=0;j<candidates_len;j++){
+            struct candidate *c=candidates+j;
+            if(!eq(c->name,need)||(ceiling>=0&&!better(ceiling,j))||
+               (best>=0&&!better(j,best)))continue;
+            int fits=1;
+            for(unsigned i=0;i<reqs;i++)if(eq(req[i].name,need)&&!matches(req+i,j))fits=0;
+            if(fits)best=j;
+        }
+        if(best<0)return 0;
+        ceiling=best;
+        if(++loads>512){exhausted=1;return 0;}
+        unsigned cursor=reqs,slot=selected_len++;
+        struct fresh_pin *b=fresh_pins+slot;
+        b->c=candidates+best;
+        int dir=subdir(root,b->c->path);
+        if(dir<0){exhausted=1;return 0;}
+        int good=load_pin(b,dir,tool,slot);
+        S(close,dir,0,0);
+        if(*locked_snapshot)REMOVE_FILE(locked_snapshot);
+        if(*digest)REMOVE_FILE(digest);
+        if(good&&solve(root,tool))return 1;
+        selected_len=slot;reqs=cursor;
+    }
+    return 0;
+}
+__attribute__((used,noinline)) static long range_main(long argc,char **a){
+#ifdef CAO_TARGET_REPLAY
+    if(argc>=3&&eq(a[1],"--runner")){
+        if(a[2][0]!='/')return 1;
+        runner=a[2]; a+=2; argc-=2;
+    }
+#endif
+    if(argc!=6)return 1;
+    for(int i=1;i<6;i++)if(a[i][0]!='/')return 1;
+    int root=S(openat,AT_FDCWD,a[3],DIRFLAGS),fd=-1,staged=0,ready=0,ok=0;
+    if(root<0||!registry_exact(root)||!set_stage(a[5]))goto out;
+    staged=1;
+    for(unsigned i=0;i<candidates_len;i++){
+        const char *v=candidates[i].version;
+        unsigned n=0;
+        while(v[n]&&n<65)n++;
+        if(n>64||!parse_version(v,versions+i))goto out;
+    }
+    if(!join(locked_snapshot,stage,"/metadata")||!join(digest,stage,"/digest")||
+       !join(fresh_lock,stage,"/cao.resolved")||!join(fresh_plan,stage,"/plan")||
+       !read_workspace(a[4],a[2])||!solve(root,a[2]))goto out;
+    fd=create(fresh_lock);
+    if(fd<0||!write_fresh(fd))goto out;
+    int closed=S(close,fd,0,0);fd=-1;
+    char *args[]={a[1],"--locked",a[2],a[3],a[4],fresh_lock,fresh_plan,0};
+#ifdef CAO_TARGET_REPLAY
+    char *wrapped[]={a[1],"--runner",runner,"--locked",a[2],a[3],a[4],fresh_lock,fresh_plan,0};
+    if(closed==0)ready=child(runner?wrapped:args,-1);
+#else
+    if(closed==0)ready=child(args,-1);
+#endif
+    if(ready&&sc(__NR_renameat2,AT_FDCWD,(long)stage,AT_FDCWD,(long)a[5],1)==0)ok=1;
+out:
+    if(fd>=0)S(close,fd,0,0);
+    if(root>=0)S(close,root,0,0);
+    if(staged&&!ok){
+        if(ready){
+            for(unsigned i=0;i<use_len;i++){
+                char name[]="/000.cao";number_name(name+1,i);
+                if(join(snap,fresh_plan,name))REMOVE_FILE(snap);
+            }
+            if(join(snap,fresh_plan,"/build.csp"))REMOVE_FILE(snap);
+            REMOVE_DIR(fresh_plan);
+        }
+        if(*fresh_lock)REMOVE_FILE(fresh_lock);
+        if(*locked_snapshot)REMOVE_FILE(locked_snapshot);
+        if(*digest)REMOVE_FILE(digest);
+        REMOVE_DIR(stage);
+    }
+    return !ok;
+}
+#if defined(__aarch64__)
+__asm__(".text\n.globl _start\n_start:\nldr x0,[sp]\nadd x1,sp,#8\nbl range_main\nmov x8,#93\nsvc #0\n");
+#elif defined(__riscv)
+__asm__(".text\n.globl _start\n_start:\nld a0,0(sp)\naddi a1,sp,8\ncall range_main\nli a7,93\necall\n");
+#else
+__asm__(".text\n.globl _start\n_start:\nmov (%rsp),%rdi\nlea 8(%rsp),%rsi\nand $-16,%rsp\ncall range_main\nmov %rax,%rdi\nmov $60,%eax\nsyscall\n.section .note.GNU-stack,\"\",@progbits\n.previous\n");
+#endif

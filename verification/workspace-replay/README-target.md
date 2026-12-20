@@ -1,0 +1,126 @@
+# Linux ARM64 and RISC-V64 workspace replay (experimental)
+
+This is the same bounded source-fragment replay as the Linux x86-64
+prototype, now also an executable for each Linux target. It consumes format
+1 and 2 dependency locks, validates the workspace and ordered fragment
+snapshots, and builds a target executable from those snapshots. The native
+replay step does not require caolib, Zig, a C compiler, an assembler, or an
+external linker. It still depends on the existing target `cao sha256`
+integrity helper and bootstrap compiler. Fresh exact numeric locks are
+supported; range resolution is not yet wired directly into this command.
+This is not general ELF-object linking or an end-to-end SDK self-rebuild.
+
+Use absolute paths for tools, inputs and the new output:
+
+```sh
+cao-workspace-replay --locked /sdk/linux-arm64/cao /registry /workspace /approved.lock /new-plan
+cao-workspace-replay /sdk/bootstrap/linux-arm64/cao /sdk/linux-arm64/cao /new-plan/build.csp /new-plan /new-app
+```
+
+For Linux RISC-V64 use the matching tools. In QEMU user mode prepend
+`--runner /absolute/qemu-aarch64` (or `qemu-riscv64`) to the helper arguments,
+in addition to starting the helper with the same QEMU. This is an explicit
+test runner, never autodetected; the helper executable and each supplied
+tool must come from a trusted SDK location. A mismatched helper ELF and a
+mismatched generated executable are refused. Outputs are staged privately
+and never overwrite existing destinations. This is build integrity,
+not a sandbox for untrusted executables.
+
+`rebuild-target.py QEMU_BIN_DIR OUTPUT` rebuilds the distributed emitter
+streams with the corresponding bootstrapped Cao compiler, under empty PATH.
+Its test runner uses short independent source segments so constrained QEMU
+machines can rebuild them. Each emitted segment and final executable must
+match the distribution. `verify-target.py QEMU_BIN_DIR CAOLIB_X64 --rebuilt
+OUTPUT` compares the target locks/plans against an independent caolib oracle
+and runs the outputs in QEMU. caolib is used only as a comparison oracle and
+to create the registry fixture, not by the target replay or exact author.
+
+The instruction-level development reference is shared with x86-64 in
+`source/runtime/linux-x64-workspace-replay.reference.c`. The target replay
+executables are Cao byte emitters derived from it. Re-emission is not a
+claim that this reference or the full SDK was rewritten in a higher-level
+Cao dialect, nor that physical ARM/RISC-V hardware was tested.
+
+## One command on the target
+
+`cao-workspace-build` now supports three explicit modes on both targets.
+Each publishes a new directory containing `cao.resolved`, `plan/`, and
+`app`, or leaves the destination untouched. The driver never launches
+the generated application itself.
+
+```text
+cao-workspace-build --locked REPLAY COMPILER INTEGRITY REGISTRY WORKSPACE APPROVED_LOCK NEW_RESULT
+cao-workspace-build --exact REPLAY COMPILER INTEGRITY REGISTRY WORKSPACE NEW_RESULT
+cao-workspace-build --range REPLAY COMPILER INTEGRITY REGISTRY WORKSPACE RANGE_RESOLVER NEW_RESULT
+```
+
+Pass absolute paths. All tool arguments refer to the same Linux target.
+`COMPILER` is the bootstrap `cao`; `INTEGRITY` is the release `cao`.
+`REPLAY` and `RANGE_RESOLVER` are the matching experimental
+`cao-workspace-replay` and `cao-workspace-range`. The optional absolute
+`--runner` precedes the mode, as above, for QEMU only. Both driver and
+range resolver pass it to their children and keep PATH empty.
+
+The range command uses the bounded source-fragment SemVer resolver, not
+the separate manager CDP1 entry point. It supports untagged `^` and `~`
+bases and tagged exact identities, validates effects, and can backtrack
+when a higher version has an unsatisfiable dependency. There is no caolib
+fallback. The ordinary package manager and ELF object/DSO workspace
+builds have not been replaced by this command.
+
+The regression uses `verify-target-build.py CUMULATIVE_BUNDLE QEMU_BIN_DIR`.
+To rebuild the native emitters first, run `rebuild-target.py QEMU_BIN_DIR
+OUTPUT --tool build` and again with `--tool range`, then pass
+`--rebuilt OUTPUT` to the regression. The older section's standalone
+replay command alone still cannot author ranges.
+
+## Approved static ELF object bundles
+
+```text
+cao-workspace-build --objects REPLAY COMPILER INTEGRITY REGISTRY WORKSPACE APPROVED_LOCK TRIO_LINKER APP_CBL3 STDLIB_CBL3 PROVIDER_CBL3 NEW_RESULT
+cao-workspace-build --objects-author REPLAY COMPILER INTEGRITY REGISTRY WORKSPACE APPROVED_LOCK TRIO_LINKER ABI_CONTRACT NEW_RESULT
+```
+
+This optional mode uses the existing ARM64/RISC-V64 three-object linker
+(`cao-prel-link-trio`) and approved CBL3 records. It demands three distinct
+ordered workspace entries: application, standard library, third-party
+provider. Each entry is a pinned Cao object-emitter fragment. The driver
+replays the actual dependency lock, compiles and runs each authenticated
+emitter using the target Cao compiler, and compares its source and emitted
+ELF bytes against the approved CBL3 record. The existing linker checks
+the record hashes, ABI, symbols and supported relocations. New CBL3 locks
+are not authored implicitly. This mode rejects format 2 workspaces:
+emitter declarations do not constrain the effects of emitted ELF code.
+
+The driver publishes the same lock/plan/app bundle without replacing any
+existing destination. App execution is separate. This is the bounded
+static three-role profile, not arbitrary objects or dynamic libraries.
+Only use trusted workspace emitters, locks and SDK executables; lock
+checks do not sandbox the programs. QEMU uses the same explicit runner
+option and runs both emitter executables and the target linker.
+`verify-target-objects.py QEMU_BIN_DIR` compares with the approved caolib
+trio route and checks stale locks, wrong architecture/roles, and scope.
+
+Use `--objects-author` to explicitly approve generating fresh CBL3 records
+from the workspace locked by `APPROVED_LOCK` and the supplied canonical ABI
+contract. The driver snapshots the ABI, compiles the pinned emitters, and asks
+the target linker to author records from the actual emitted ELF. The same
+linker consumes those records on the same run. The output directory additionally
+contains `app.cbl3`, `stdlib.cbl3`, and `provider.cbl3`; pass those to
+`--objects` to replay without reauthoring. Missing/wrong contracts, stale
+dependency locks, format-2 workspaces, and an occupied output are hard failures.
+This mode does not regenerate or approve the workspace dependency lock.
+
+## First locked object build
+
+```text
+cao-workspace-build --objects-fresh REPLAY COMPILER INTEGRITY REGISTRY WORKSPACE RANGE_RESOLVER TRIO_LINKER ABI_CONTRACT NEW_RESULT
+```
+
+This explicit entry resolves a format-1 workspace against its registry, then
+authors and consumes all three object locks in the same native build. It
+publishes the new dependency lock, three CBL3 records, plan and executable
+as one directory. It does not change an older lock or overwrite an existing
+result. Use `--objects` to replay those locks without re-resolving pinned
+versions. `verify-target-objects.py QEMU_BIN_DIR --fresh-only` checks initial
+resolution, a ranged provider upgrade, replay, and refusal paths.

@@ -1,24 +1,34 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """Full registry -> new lock -> native build with real fallback and stale refusal."""
+import argparse
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 
-manager, solver, sdk = [Path(a).resolve() for a in sys.argv[1:4]]
-scanner = Path(sys.argv[4]).resolve() if len(sys.argv) == 5 else None
+parser = argparse.ArgumentParser(description=__doc__)
+for name in ('manager', 'solver', 'sdk'):
+    parser.add_argument(name, type=lambda p: Path(p).resolve())
+parser.add_argument('scanner', nargs='?', type=lambda p: Path(p).resolve())
+parser.add_argument('--runner', type=lambda p: Path(p).resolve())
+parser.add_argument('--wrong-solver', type=lambda p: Path(p).resolve())
+cfg = parser.parse_args()
+manager, solver, sdk, scanner = cfg.manager, cfg.solver, cfg.sdk, cfg.scanner
 env = {'PATH': '/nonexistent'}
-profile = ['--native-workspace', sdk, '--native-solver', solver]
-if scanner:
-    profile += ['--native-registry', scanner]
+launcher = [cfg.runner] if cfg.runner else []
+workspace_profile = ['--native-workspace', sdk]
+if cfg.runner:
+    workspace_profile += ['--native-lock-runner', cfg.runner]
+def with_solver(path):
+    return workspace_profile + ['--native-solver', path] + (['--native-registry', scanner] if scanner else [])
+profile = with_solver(solver)
 def call(*args, ok=True):
-    p = subprocess.run([manager, *args], capture_output=True, env=env, timeout=150)
+    p = subprocess.run([*launcher, manager, *args], capture_output=True, env=env, timeout=150)
     assert (p.returncode == 0) == ok, (args, p.returncode, p.stderr)
     return p
 def run(exe):
-    return subprocess.check_output([exe], env=env, timeout=10)
+    return subprocess.check_output([*launcher, exe], env=env, timeout=10)
 
 with tempfile.TemporaryDirectory() as d:
     root = Path(d)
@@ -35,7 +45,7 @@ with tempfile.TemporaryDirectory() as d:
     index = high/'cao.index'
     index.write_bytes(index.read_bytes().replace(b'1.0.0', b'1.1.0'))
     # This is a genuine registry dependency conflict, not a forged lock.
-    (high/'cao.deps').write_bytes(b'CAO-DEPS\t1\nrequire\tcao-source\t2.0.0\n')
+    (high/'cao.deps').write_bytes(b'CAO-DEPS\t1\nrequire\tcao-source\t~2.0.0\n')
     call('pack', high, index, high/'cao.package')
     names.write_bytes(names.read_bytes() + b'package\texample-value\t1.1.0\thigher\n')
     a, b, app = (root/n for n in ('native.lock','ordinary.lock','app'))
@@ -57,7 +67,10 @@ with tempfile.TemporaryDirectory() as d:
     call('deps-exe', registry, workspace, c, sdk, changed, *profile)
     assert run(changed) == b'+'
     missing = root/'missing.lock'
-    call('deps-lock', registry, workspace, missing, *profile[:3], root/'absent-solver', *profile[4:], ok=False)
+    call('deps-lock', registry, workspace, missing, *with_solver(root/'absent-solver'), ok=False)
+    if cfg.wrong_solver:
+        p = call('deps-lock', registry, workspace, missing, *with_solver(cfg.wrong_solver), ok=False)
+        assert b'WrongNativeTarget' in p.stderr, p.stderr
     assert not missing.exists()
     unsat = root/'unsat.lock'
     workspace.write_bytes(workspace.read_bytes().replace(b'^1.0.0',b'1.1.0'))
@@ -112,6 +125,17 @@ with tempfile.TemporaryDirectory() as d:
         assert b'package\texample-value\t1.2.3-rc.2+prod\t' in prod_native.read_bytes()
         call('deps-exe', registry, workspace, prod_native, sdk, prod_app, *profile)
         assert run(prod_app)==b'+'
+        workspace.write_bytes(raw.replace(b'^1.0.0', b'^1.0.0-beta'))
+        con_error = call('deps-lock', registry, workspace, bad, *profile, ok=False)
+        assert b'NativeBuildFailed' in con_error.stderr and not bad.exists()
+        workspace.write_bytes(raw)
+        deps = low/'cao.deps'
+        old_deps = deps.read_bytes()
+        deps.write_bytes(old_deps.replace(b'1.0.0', b'~1.0.0+test'))
+        con_error = call('deps-lock', registry, workspace, bad, *profile, ok=False)
+        assert b'NativeBuildFailed' in con_error.stderr and not bad.exists()
+        deps.write_bytes(old_deps)
+        print('Native constraint parser rejects prerelease ranges in workspace and build metadata in transitive ranges.')
         print('Native parsed prerelease/build identity selects exact +prod over +debug and runs the application.')
         assert not list(root.glob('.caolib-registry-*'))
         print('Native registry route rejects absent scanner, malformed rows, invalid version/path and duplicates before lock publication.')

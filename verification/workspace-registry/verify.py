@@ -8,11 +8,12 @@ import struct
 from pathlib import Path
 
 exe = Path(sys.argv[1]).resolve()
+launcher = [Path(sys.argv[2]).resolve()] if len(sys.argv) == 3 else []
 header = b'CAO-REGISTRY\t1\n'
 row = b'package\talpha\t1.0.0-beta.1+3\tlocal/alpha\n'
 
 def run(raw):
-    p = subprocess.run([exe], env={'PATH':'/nonexistent'}, input=raw, capture_output=True, timeout=5)
+    p = subprocess.run([*launcher, exe], env={'PATH':'/nonexistent'}, input=raw, capture_output=True, timeout=5)
     assert not p.stderr
     return p.returncode, p.stdout
 
@@ -73,3 +74,27 @@ for _ in range(160):
     assert run(src) == expected, version
 print(f'SemVer: 160 seeded typed cases, {len(versions)} typed boundaries and {len(invalid)} invalid versions tested.')
 print(f'Native registry: 100 deterministic registry cases, {len(bad)} framing negatives, 128-row and field limits.')
+
+def constraint_record(raw):
+    mode = {94:1,126:2}.get(raw[0],0)
+    ver = raw[1:] if mode else raw
+    return bytes([mode]) + record(b'x',ver,b'y')[-26:]
+
+constraints = [b'0.0.0',b'^0.0.0',b'~1.2.3',b'1.2.3-rc.1+prod',
+               b'^18446744073709551615.2.3',b'~0.1.2',
+               b'1.2.3-0.1.2+001',b'1.2.3+prod']
+def frame(values):
+    return b'CAC1\n'+b''.join(v+b'\n' for v in values)
+assert run(frame([]))==(0,b'\xaa')
+assert run(frame(constraints))==(0,b''.join(map(constraint_record,constraints))+b'\xaa')
+for n in range(1,129):
+    sample = [rng.choice(constraints) for _ in range(n)]
+    assert run(frame(sample)) == (0,b''.join(map(constraint_record,sample))+b'\xaa')
+invalid_constraints = [b'',b'^',b'~',b'^^1.0.0',b'^1.2.3-preview',b'~1.2.3+prod',b'^1.2.3-0+001',
+                       b'^01.0.0',b'~0.0.18446744073709551616',b'<=1.0.0',b'>=1.0.0',
+                       b'1.0.0\0',b'1.0.0\r',b'1.0.0-aaa..b',b'1.0.0-a ']
+for invalid_constraint in invalid_constraints:
+    assert run(frame([b'1.0.0',invalid_constraint])) == (1,b'')
+assert run(frame([b'1.0.0']*129)) == (1,b'')
+assert run(frame([b'1.0.0'])[:-1]) == (1,b'')
+print('Constraint receipt: 128 batch sizes, 15 invalid constraints, oversize and truncated batch refused.')

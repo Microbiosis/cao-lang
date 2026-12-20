@@ -1,9 +1,11 @@
-# Native workspace candidate selection (Linux x86-64)
+# Native workspace candidate selection (Linux x86-64, ARM64, and RISC-V64)
 
 Add `--native-solver /absolute/path/cao-workspace-solve` last, after
 `--native-workspace /absolute/path/sdk`, to opt in for source-based
 `deps-lock`, `deps-check`, `deps-build`, `deps-exe` or `deps-vendor`.
-It does not support a QEMU runner, other hosts, or special object routes.
+When emulating a target manager with QEMU, the absolute workspace runner
+(`--native-lock-runner`) also launches the solver. The solver ELF target
+must still match the manager. Special object routes are not supported.
 It does not change the default manager behavior.
 
 The Zig manager still reads the registry and manifests, applies pins and
@@ -35,7 +37,19 @@ tried in candidate order. A complete cyclic assignment is rejected and the
 search continues. Counters and masks are bounded, not derived from allocations
 of untrusted sizes.
 
-The assembly is an instruction-level development reference only. The native
+The assembly and C are development references only. The native
 workspace runner compiles the checked-in Cao emitter and runs it to reconstruct
 the solver. `verify.py` and `workspace.py` are external test harnesses, not
 part of the executable path.
+
+For ARM64 and RISC-V64, the corresponding distribution Cao compiles
+`source/runtime/linux-ARCH-workspace-solve.cao`; running that emitter
+recreates the solver. With a matching QEMU executable and blank PATH,
+the protocol harness can compare every answer and status to the x86-64
+reference executable, while also using the independent exhaustive oracle:
+
+    python3 verification/workspace-solver/verify.py /abs/cao-workspace-solve /abs/qemu-ARCH /abs/x64-solver
+
+The existing `workspace.py` test accepts `--runner /abs/qemu-ARCH` and
+`--wrong-solver /abs/x64-solver` when validating an emulated target caolib.
+caolib's orchestration still comes from Zig, not from the native solver.

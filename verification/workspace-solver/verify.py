@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 
 exe = Path(sys.argv[1]).resolve()
+launcher = [Path(sys.argv[2]).resolve()] if len(sys.argv) > 2 else []
+reference = Path(sys.argv[3]).resolve() if len(sys.argv) > 3 else None
 
 def frame(n, roots, rows, uses=0):
     return b'CDP1' + struct.pack('<BBHH', n, len(rows), roots, uses) + b''.join(
@@ -17,9 +19,13 @@ def frame(n, roots, rows, uses=0):
         for owner, req in rows)
 
 def run(raw):
-    p = subprocess.run([exe], input=raw, capture_output=True,
+    p = subprocess.run([*launcher, exe], input=raw, capture_output=True,
                        env={'PATH': '/nonexistent'}, timeout=5)
     assert not p.stderr, p.stderr
+    if reference:
+        expected = subprocess.run([reference], input=raw, capture_output=True,
+                                  env={'PATH':'/nonexistent'}, timeout=5)
+        assert (p.returncode,p.stdout)==(expected.returncode,expected.stdout), raw
     return p.returncode, p.stdout
 
 def oracle(n, roots, rows, uses):
@@ -101,5 +107,5 @@ for _ in range(400):
 budget_case = [(s, {s: (1 << 30) | (1 << 31)} if s == 15 else {})
                for s in range(16) for _ in range(2)]
 assert run(frame(16, 65535, budget_case)) == (3, b'')
-print(f'Linux x86-64 blank PATH: 400 exhaustive oracle frames ({yes} satisfiable, {no} unsatisfiable), '
+print(f'Native solver, blank PATH: 400 exhaustive oracle frames ({yes} satisfiable, {no} unsatisfiable), '
       f'{len(bad)} malformed frames, deterministic version fallback, cycle fallback, max dimensions and budget refusal.')

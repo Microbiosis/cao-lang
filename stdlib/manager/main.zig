@@ -37,6 +37,7 @@ const usage =
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --win64-author ABI COFF [--runner ABSOLUTE_PATH]
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --win64-locked CWB3 [--runner ABSOLUTE_PATH]
     \\  caolib deps-vendor <registry-dir> <workspace> <lock> <new-vendor-dir>
+    \\  caolib deps-replay-plan <registry-dir> <workspace> <lock> <new-plan-dir>
     \\  deps-lock/check/build/exe/vendor: --native-workspace ABS [--native-lock-runner ABS]
     \\  deps-build/exe: put --native-compose ABS first among --native-* options
     \\  put --native-graph-gate ABS before other --native-* options

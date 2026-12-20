@@ -22,6 +22,10 @@ read_more:
     add ebx,eax
     jmp read_more
 parse:
+    cmp ebx,5
+    jb bad
+    cmp dword ptr [r12],0x31434143 // CAC1
+    je constraints
     cmp ebx,15
     jb bad
     mov rsi,r12
@@ -327,8 +331,67 @@ same_text:
     jnz same_text
 .text_end:
     ret
+constraints:
+    cmp byte ptr [r12+4],10
+    jne bad
+    lea r13,[r12+rbx]
+    lea rsi,[r12+5]
+    lea r12,[rip+constraint_text]
+    lea rdi,[rip+output]
+    xor r14d,r14d
+.constraint_loop:
+    cmp rsi,r13
+    je .constraint_done
+    inc r14d
+    cmp r14d,128
+    ja bad
+    xor r15d,r15d
+    cmp byte ptr [rsi],94 // caret
+    jne .check_tilde
+    mov r15d,1
+    inc rsi
+    jmp .copy_start
+.check_tilde:
+    cmp byte ptr [rsi],126
+    jne .copy_start
+    mov r15d,2
+    inc rsi
+.copy_start:
+    xor ecx,ecx
+.copy_version:
+    cmp rsi,r13
+    jae bad
+    lodsb
+    cmp al,10
+    je .constraint_row
+    cmp al,33
+    jb bad
+    cmp al,126
+    ja bad
+    cmp ecx,64
+    jae bad
+    mov [r12+rcx],al
+    inc ecx
+    jmp .copy_version
+.constraint_row:
+    mov byte ptr [r12+rcx],0
+    mov eax,r15d
+    stosb
+    push rsi
+    mov rsi,r12
+    call semver
+    pop rsi
+    test r15d,r15d
+    jz .constraint_loop
+    cmp word ptr [rdi-2],0
+    jne bad
+    jmp .constraint_loop
+.constraint_done:
+    mov al,0xaa
+    jmp write_receipt
 done:
     mov al,0xa9
+write_receipt:
     stosb
     lea rsi,[rip+output]
     mov rdx,rdi
@@ -358,4 +421,5 @@ input: .skip 65537
 output: .skip 68865
 .balign 8
 row_table: .skip 3072
+constraint_text: .skip 65
 .section .note.GNU-stack,"",@progbits

@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: MIT
+// Included by the ARM/RV bundle dispatcher. Keep private object-build
+// intermediates outside the directory that can be published.
+static char object_workspace[4096],object_frame[4096],object_emitter[4096],object_bytes[4096],object_request[4096];
+enum { cbl3_header=216, source_max=65536, abi_max=4096, object_max=65536 };
+static char object_record[cbl3_header+source_max+abi_max+object_max+1];
+static char object_compare[65537],object_abi[abi_max+1],object_source[source_max+1];
+
+static unsigned le32(const char *p) {
+    return (unsigned char)p[0]|(unsigned)(unsigned char)p[1]<<8|
+        (unsigned)(unsigned char)p[2]<<16|(unsigned)(unsigned char)p[3]<<24;
+}
+static int read_fixed(const char *p,void *out,unsigned bound) {
+    int fd=regular(AT_FDCWD,p);
+    if(fd<0)return -1;
+    int n=f_read(fd,out,bound);
+    S(close,fd,0,0);
+    return n;
+}
+
+// Both files here are private snapshots. Format 2 is rejected because
+// an effect declaration on the emitter does not govern its ELF payload.
+static int ordered_roles(void) {
+    char *w=read_rows(AT_FDCWD,object_workspace,workspace_rows,sizeof workspace_rows);
+    char *l=read_rows(AT_FDCWD,res_lock,lock_rows,sizeof lock_rows);
+    if(!w||!l)return 0;
+    char *head=row(&w),*fields[6],*names[3],*entries[3];
+    if(!eq(head,"CAO-WORKSPACE\t1"))return 0;
+    unsigned uses=0;
+    while(*w){
+        char *line=row(&w);
+        if(same(line,"require\t",8)){
+            if(!columns(line,fields,3)||!word(fields[1],0))return 0;
+        }else{
+            if(uses==3||!columns(line,fields,4)||!eq(fields[0],"use")||
+               !word(fields[1],0)||!eq(fields[2],"fragment")||!word(fields[3],0))return 0;
+            for(unsigned i=0;i<uses;i++)if(eq(names[i],fields[1]))return 0;
+            names[uses]=fields[1];entries[uses++]=fields[3];
+        }
+    }
+    if(uses!=3||!eq(row(&l),"CAO-DEPS-LOCK\t1")||!row(&l))return 0;
+    while(*l&&!same(l,"use\t",4))if(!row(&l))return 0;
+    for(unsigned i=0;i<uses;i++) {
+        if(!columns(row(&l),fields,6)||!eq(fields[0],"use")||
+           !eq(fields[1],names[i])||!eq(fields[3],"fragment")||!eq(fields[4],entries[i]))return 0;
+    }
+    return !*l;
+}
+static int input_from(int fd) {
+    if(fd<0)return 0;
+    if(!fd)return S(fcntl,fd,F_SETFD,0)>=0;
+    int ok=S(dup3,fd,0,0)>=0;
+    S(close,fd,0,0);
+    return ok;
+}
+static void clean_object_stage(void) {
+    if(*object_workspace)REMOVE_FILE(object_workspace);
+    if(*object_frame)REMOVE_FILE(object_frame);
+    if(*object_emitter)REMOVE_FILE(object_emitter);
+    if(*object_bytes)REMOVE_FILE(object_bytes);
+    if(*object_request)REMOVE_FILE(object_request);
+}
+
+static int emit_object(char **a,unsigned role) {
+    char name[]="/000.cao";
+    number_name(name+1,role-1);
+    if(!join(snap,res_plan,name)||!input_from(S(openat,AT_FDCWD,"/dev/null",O_RDONLY)))return 0;
+    char *compile[]={a[3],snap,object_emitter,0};
+    if(!child(compile,-1))return 0;
+    int fd=create(object_bytes);
+    if(fd<0)return 0;
+    char *emit[]={object_emitter,0};
+    int ok=child(emit,fd);
+    if(S(close,fd,0,0)<0)ok=0;
+    return ok;
+}
+static void set32(char *p,unsigned x) {
+    for(unsigned i=0;i<4;i++)p[i]=x>>(8*i);
+}
+static int author_object(char **a,unsigned role,unsigned al) {
+    static const char *names[]={"/app.cbl3","/stdlib.cbl3","/provider.cbl3"};
+    static char *verbs[]={"--author-app","--author-stdlib","--author-provider"};
+    int sl=read_fixed(snap,object_source,sizeof object_source);
+    int ol=read_fixed(object_bytes,object_compare,sizeof object_compare);
+    if(sl<1||sl>source_max||ol<64||ol>object_max||
+       !join(res_record[role-1],res,names[role-1]))return 0;
+    char h[16]={'C','B','I','3'};
+    set32(h+4,sl);set32(h+8,al);set32(h+12,ol);
+    int fd=create(object_request);
+    if(fd<0)return 0;
+    int ok=write_full(fd,h,sizeof h)&&write_full(fd,object_source,sl)&&
+        write_full(fd,object_abi,al)&&write_full(fd,object_compare,ol);
+    if(S(close,fd,0,0)<0||!ok||!input_from(regular(AT_FDCWD,object_request)))return 0;
+    fd=create(res_record[role-1]);
+    if(fd<0)return 0;
+    char *cmd[]={a[8],verbs[role-1],0};
+    ok=child(cmd,fd);
+    if(S(close,fd,0,0)<0)ok=0;
+    return ok&&REMOVE_FILE(object_request)==0;
+}
+
+// Both verified records and newly authored records must match actual emitter
+// output. The final linker independently checks the ABI, hashes and ELF.
+static int append_object(char **a,unsigned role,int frame,unsigned al_author) {
+    if(!emit_object(a,role)||(al_author&&!author_object(a,role,al_author)))return 0;
+    const char *lock=al_author?res_record[role-1]:a[8+role];
+    int n=read_fixed(lock,object_record,sizeof object_record);
+    if(n<cbl3_header||!same(object_record,"CBL3",4)||
+       le32(object_record+4)!=CAO_ELF_MACHINE||le32(object_record+8)!=role)return 0;
+    unsigned sl=le32(object_record+12),al=le32(object_record+16),ol=le32(object_record+20);
+    if(!sl||sl>source_max||!al||al>abi_max||ol<64||ol>object_max||
+       (unsigned)n!=cbl3_header+sl+al+ol||
+       (al_author&&(al!=al_author||!same(object_abi,object_record+cbl3_header+sl,al))))return 0;
+    if(read_fixed(snap,object_compare,sizeof object_compare)!=(int)sl||
+       !same(object_compare,object_record+cbl3_header,sl)||
+       read_fixed(object_bytes,object_compare,sizeof object_compare)!=(int)ol||
+       !same(object_compare,object_record+cbl3_header+sl+al,ol))return 0;
+    return REMOVE_FILE(object_emitter)==0&&REMOVE_FILE(object_bytes)==0&&write_full(frame,object_record,n);
+}
+static int link_objects(char **a,int author,int fresh) {
+    unsigned long total=0;
+    if(!join(object_workspace,stage,"/workspace")||!join(object_frame,stage,"/trio")||
+       !join(object_emitter,stage,"/emit")||!join(object_bytes,stage,"/object")||
+       !join(object_request,stage,"/request")||
+       !snapshot(regular(AT_FDCWD,a[6]),object_workspace,&total)||total>65536||
+       !input_from(S(openat,AT_FDCWD,"/dev/null",O_RDONLY)))return 0;
+    int al=author?read_fixed(a[9],object_abi,sizeof object_abi):0;
+    if(author&&(al<1||al>abi_max))return 0;
+    // Resolve only in explicitly fresh mode and never rewrite caller locks.
+    // Both modes then consume a plan from this private workspace snapshot.
+    if(fresh) {
+        char *w=read_rows(AT_FDCWD,object_workspace,workspace_rows,sizeof workspace_rows);
+        if(!w||!eq(row(&w),"CAO-WORKSPACE\t1"))return 0;
+        char *resolve[]={a[7],a[2],a[4],a[5],object_workspace,res,0};
+        if(!run_replay(resolve)||!ordered_roles())return 0;
+    } else {
+        char *cmd[]={a[2],"--locked",a[4],a[5],object_workspace,res_lock,res_plan,0};
+        if(!ordered_roles()||!run_replay(cmd))return 0;
+    }
+    int frame=create(object_frame);
+    if(frame<0)return 0;
+    int ready=1;
+    for(unsigned role=1;role<=3&&ready;role++)ready=append_object(a,role,frame,al);
+    if(S(close,frame,0,0)<0||!ready||!input_from(regular(AT_FDCWD,object_frame)))return 0;
+    int fd=create(res_app);
+    if(fd<0)return 0;
+    char *link[]={a[8],0};
+    int ok=child(link,fd)&&S(fchmod,fd,0700,0)==0;
+    if(S(close,fd,0,0)<0)ok=0;
+    if(!ok||read_fixed(res_app,object_compare,64)!=64)return 0;
+    return (unsigned char)object_compare[16]==2 && !object_compare[17];
+}

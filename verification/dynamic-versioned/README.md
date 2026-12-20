@@ -2,8 +2,10 @@
 
 Append one or more `--shared PATH.so` options to the ordinary locked
 native build or `caolib deps-exe --provider-objects`. The linker reads
-the explicitly supplied ELF files; the executable needs only their
-SONAMEs at runtime. Discovery uses PT_DYNAMIC with SysV or GNU hash
+the explicitly supplied ELF files. The executable records each selected
+library's SONAME. If the library has no DT_SONAME, it records the supplied
+filename only, not its build directory. Ensure the runtime loader can find
+that filename. Duplicate effective library names are rejected. Discovery uses PT_DYNAMIC with SysV or GNU hash
 metadata, not a section table; GNU symbol versions work even when a
 packaging tool has removed section-header references. Up to eight dynamic imports total and eight DSOs
 are supported. Intended for trusted build inputs. The object locks
@@ -11,6 +13,9 @@ do not pin shared libraries and the system loader applies standard
 ELF symbol lookup and interposition, not per-DSO isolation.
 
 * A regular ELF external function call becomes a native GOT thunk.
+  A GNU IFUNC export also works as a function import, including with an
+  explicit GNU version. glibc runs the resolver at load time; the linker
+  neither executes the resolver at build time nor treats it as data.
 * A PC-relative PIC MOV to an imported data address retains the original
   register and instruction. The final linker redirects it to the GOT
   slot for the real DSO object. The DSO must export a data object, and
@@ -33,6 +38,8 @@ Run the integrated regression:
     bash verification/dynamic-versioned/verify.sh
     CAO_TEST_WIDE=1 bash verification/dynamic-versioned/verify.sh
     CAO_TEST_SECTIONLESS=1 CAO_TEST_WIDE=1 bash verification/dynamic-versioned/verify.sh
+    CAO_TEST_NO_SONAME=1 CAO_TEST_SECTIONLESS=1 CAO_TEST_WIDE=1 bash verification/dynamic-versioned/verify.sh
+    CAO_TEST_IFUNC=1 CAO_TEST_NO_SONAME=1 CAO_TEST_SECTIONLESS=1 CAO_TEST_WIDE=1 bash verification/dynamic-versioned/verify.sh
 
 GNU tools create independent ELF fixtures only. Both actual build paths
 run in empty PATH; their executable bytes must match. The same program
@@ -41,6 +48,34 @@ a non-default version while another version of the same function is
 present. Replacing data in a DSO changes output without rebuilding.
 The wide run checks all eight imports and rejects a ninth. The
 sectionless run uses both hash formats and rejects unmapped dynamic-table
-pointers. The lower
-level `verification/dynamic-many/verify-writer.sh` additionally exercises
+pointers. The no-SONAME run moves the linker input away and runs against a
+separately located copy, without embedding the build path. The IFUNC run
+substitutes a different resolved implementation in the shared library
+and checks that both executables give the new result without relinking. The lower-level `verification/dynamic-many/verify-writer.sh` additionally exercises
 eight independent DSOs.
+
+### Unique weak exports
+
+A DSO may supply a unique weak function or data definition for a normal
+strong reference. This includes a weak default GNU version. When more than
+one eligible DSO exports the name, Cao still refuses the ambiguous build
+regardless of order or binding strength. Undefined weak imports (optional
+symbols) are not accepted and are not silently replaced with zero.
+
+The combined regression uses a plain unversioned reference to select
+`cao_choice@@CAO_2`, weak function and writable weak data exports, and
+sectionless libraries. It checks ambiguity in both input orders and that a
+nondefault-only version cannot satisfy the plain reference:
+
+    CAO_TEST_WEAK_EXPORT=1 CAO_TEST_DEFAULT_VERSION=1 CAO_TEST_NO_SONAME=1 CAO_TEST_SECTIONLESS=1 CAO_TEST_WIDE=1 bash verification/dynamic-versioned/verify.sh
+
+### Native dependency lock interoperability
+
+Set `CAO_TEST_NATIVE_WORKSPACE_TOOLS` to a directory containing the trusted
+`cao-workspace-range`, `cao-workspace-replay`, and `cao-integrity` tools.
+The fixture then resolves a stable requirement to a package with build
+metadata using the native range tool, compares the lock against caolib,
+and passes the native lock to the ordinary `caolib deps-exe` dynamic path.
+Combine this switch with the weak or IFUNC regression above. This tests
+lock interoperability; it does not make the native source-fragment
+`cao-workspace-build` an ELF object or shared library linker.

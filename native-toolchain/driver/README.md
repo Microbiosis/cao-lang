@@ -116,8 +116,8 @@ ELF64 可重定位对象，不经单字节长度的十六进制中间格式；�
 跨对象使用相对引用；可写节自身的初始化重定位与 TLS 仍不支持。
 有可写数据时，应用与提供者代码为 RX，只读数据及绑定表为 R--，可写存储为 RW-。
 
-命令末尾追加 `--dynamic SONAME SYMBOL` 可显式导入共享库函数。也可追加 `--shared PATH.so` 自动发现，
-最多 8 个动态导入和 8 个 DSO；后者支持 [PIC 数据和 GNU 版本符号](../../verification/dynamic-versioned/README.md)。两种方式不可混用。
-会把已验锁对象里的受支持外部函数调用转换为链接器生成的跳板，或沿用显式跳板。运行依赖宿主的 glibc ELF 装载器；动态库文件
+命令末尾追加 `--dynamic SONAME SYMBOL` 可显式导入共享库函数。也可追加 `--shared PATH.so` 自动发现；未声明 SONAME 的库按文件名写入运行时依赖，不写入构建路径。
+最多 8 个动态导入和 8 个 DSO；自动发现入口支持 [PIC 数据和 GNU 版本符号](../../verification/dynamic-versioned/README.md)。两种方式不可混用。
+链接器会把已验锁对象里的受支持外部函数调用转换为链接器生成的跳板，或沿用显式跳板。运行依赖宿主的 glibc ELF 装载器；动态库文件
 由可信运行环境提供，原对象锁不包含它。用法与测试见
 [动态带库构建](../../verification/dynamic-bound/README.md)。
