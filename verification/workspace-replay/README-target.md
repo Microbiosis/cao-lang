@@ -124,3 +124,42 @@ as one directory. It does not change an older lock or overwrite an existing
 result. Use `--objects` to replay those locks without re-resolving pinned
 versions. `verify-target-objects.py QEMU_BIN_DIR --fresh-only` checks initial
 resolution, a ranged provider upgrade, replay, and refusal paths.
+
+## Isolated acceptance on a matching Linux host
+
+On Linux AArch64 or RISC-V64, run:
+```sh
+python3 verification/workspace-replay/verify-target-objects.py --host-native
+```
+
+The harness stages only the six matching SDK tools and starts the driver
+directly with empty PATH. Neither QEMU nor caolib is invoked. It checks the
+first build, ranged provider upgrade, approved-lock replay and refusals.
+The separate x86-64 parity run against caolib remains available as
+`verify-target-objects.py QEMU_BIN_DIR --fresh-only`. On an x86-64 host,
+`verify-target-objects.py QEMU_BIN_DIR --without-manager` runs the isolated
+checks under QEMU instead; it is not a native-hardware acceptance result.
+
+## Reconstructed static workspace toolchain
+
+The two target directories provide `cao-workspace-integrity`, a standalone
+file-digest tool for the workspace pipeline. It accepts only
+`sha256 /absolute/regular/file` and returns one lowercase digest and newline.
+It does not require the legacy release `cao` driver for hashing and is not a
+replacement for the driver's other commands.
+
+To exercise the static workspace path with reconstructed components, use
+`GEN/arm64/g2-cao` and `GEN/riscv64/g2-cao` from the matching compiler
+source replay. This builds five components per architecture and stages
+only those components and the supplied generation compiler for the build:
+
+```sh
+python3 verification/workspace-replay/rebuild-target.py QEMU_DIR OUT --suite --compiler-set GEN
+python3 verification/workspace-replay/verify-target-integrity.py QEMU_DIR --rebuilt OUT
+python3 verification/workspace-replay/verify-target-objects.py QEMU_DIR --rebuilt OUT --compiler-set GEN
+```
+
+The output check covers first lock, library linking, a provider update and
+approved replay. The test harness runs outside the SDK; the workspace
+command does not call it. The component sources are Cao byte emitters;
+this is not a rebuild of every SDK feature or native physical-host acceptance.

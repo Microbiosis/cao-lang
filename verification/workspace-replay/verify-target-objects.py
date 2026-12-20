@@ -5,6 +5,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
+import platform
 import struct
 import shutil
 import subprocess
@@ -16,10 +17,23 @@ FIX=ROOT/'verification/armrv-trio/fixtures'
 EMIT=ROOT/'verification/armrv-pair/emit.py'
 ABI=b'cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16\nprovider(u16)->u16\n'
 p=argparse.ArgumentParser(description=__doc__)
-p.add_argument('qemu_bin_dir',type=Path)
+p.add_argument('qemu_bin_dir',type=Path,nargs='?')
+p.add_argument('--host-native',action='store_true',help='test only the matching Linux host without QEMU or caolib')
+p.add_argument('--without-manager',action='store_true',help='test fresh builds offline without invoking caolib')
 p.add_argument('--rebuilt',type=Path)
+p.add_argument('--compiler-set',type=Path,help='only use the reconstructed static workspace SDK and generation compilers')
 p.add_argument('--fresh-only',action='store_true')
 a=p.parse_args()
+if a.host_native:
+    if a.qemu_bin_dir is not None or sys.platform!='linux' or platform.machine() not in ('aarch64','riscv64'):
+        p.error('--host-native requires a matching Linux AArch64 or RISC-V64 host and no QEMU directory')
+    a.without_manager=True
+elif a.qemu_bin_dir is None:
+    p.error('supply a QEMU directory or --host-native')
+if a.compiler_set is not None:
+    if a.rebuilt is None:p.error('--compiler-set requires --rebuilt from a full --suite reconstruction')
+    a.without_manager=True
+if a.without_manager:a.fresh_only=True
 def run(*cmd,inp=b'',ok=True):
     r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=150)
     if ok: assert r.returncode==0,(cmd,r.returncode,r.stderr)
@@ -27,15 +41,35 @@ def run(*cmd,inp=b'',ok=True):
 def h(data):return sha256(data).hexdigest()
 def tree(path):return {str(x.relative_to(path)):x.read_bytes() for x in path.rglob('*') if x.is_file()}
 def verify(t,isa,tag,other):
-    q=a.qemu_bin_dir.resolve()/f'qemu-{isa}'
+    q=None if a.host_native else a.qemu_bin_dir.resolve()/f'qemu-{isa}'
+    def target(*argv):return (q,*argv) if q is not None else argv
     sdk=ROOT/f'native-toolchain/experimental/linux-{t}'
     builder=(a.rebuilt.resolve()/f'cao-workspace-build-{t}') if a.rebuilt else sdk/'cao-workspace-build'
     manager=ROOT/'linux-x64/caolib'
     compiler=ROOT/f'bootstrap/linux-{t}/cao'
     integrity=ROOT/f'linux-{t}/cao'
     link=sdk/'cao-prel-link-trio'
+    replay=sdk/'cao-workspace-replay'
+    resolver=sdk/'cao-workspace-range'
+    if a.compiler_set is not None:
+        rebuilt=a.rebuilt.resolve()
+        compiler=a.compiler_set.resolve()/t/'g2-cao'
+        integrity=rebuilt/f'cao-workspace-integrity-{t}'
+        link=rebuilt/f'cao-prel-link-trio-{t}'
+        replay=rebuilt/f'cao-workspace-replay-{t}'
+        resolver=rebuilt/f'cao-workspace-range-{t}'
     with tempfile.TemporaryDirectory(prefix='cao trio native ') as tmp:
         d=Path(tmp)
+        if a.without_manager:
+            staged=d/'isolated-sdk';staged.mkdir()
+            def stage(src,name):
+                dst=staged/name;shutil.copy2(src,dst);return dst
+            builder=stage(builder,'cao-workspace-build')
+            compiler=stage(compiler,'compiler')
+            integrity=stage(integrity,'integrity')
+            link=stage(link,'cao-prel-link-trio')
+            replay=stage(replay,'cao-workspace-replay')
+            resolver=stage(resolver,'cao-workspace-range')
         reg=d/'registry';reg.mkdir()
         roles=('app','stdlib','provider')
         kinds=('app-direct','stdlib','provider-stdlib')
@@ -52,7 +86,7 @@ def verify(t,isa,tag,other):
         def author(i,obj):
             src=sources[i].read_bytes()
             packet=struct.pack('<4sIII', b'CBI3',len(src),len(ABI),len(obj))+src+ABI+obj
-            rec[i].write_bytes(run(q,link,'--author-'+roles[i],inp=packet).stdout)
+            rec[i].write_bytes(run(*target(link,'--author-'+roles[i]),inp=packet).stdout)
         for i,(role,k) in enumerate(zip(roles,kinds)):
             pkg=reg/f'trio-{role}';(pkg/'fragments').mkdir(parents=True)
             (pkg/'LICENSE').write_bytes(lic)
@@ -66,12 +100,14 @@ def verify(t,isa,tag,other):
                 text+=''.join(f'require\ttrio-{x}\t1.0.0\n' for x in deps)
                 (pkg/'cao.deps').write_text(text)
             registry+=f'package\t{pkg.name}\t1.0.0\t{pkg.name}\n'
-            author(i,obj)
+            if not a.fresh_only:author(i,obj)
         work+='require\ttrio-app\t1.0.0\n'+''.join(f'use\ttrio-{x}\tfragment\temit\n' for x in roles)
         ws.write_text(work)
         (reg/'cao.registry').write_text(registry)
-        run(manager,'deps-lock',reg,ws,dep)
-        cmd=(q,builder,'--runner',q,'--objects',sdk/'cao-workspace-replay',compiler,integrity,reg,ws)
+        if not a.fresh_only:run(manager,'deps-lock',reg,ws,dep)
+        prefix=target(builder,*(() if q is None else ('--runner',q)))
+        common=(replay,compiler,integrity,reg,ws)
+        cmd=(*prefix,'--objects',*common)
         bad=d/'failed'
         def build(out,lock=dep,linker=link,records=rec,ok=True):
             r=run(*cmd,lock,linker,*records,out,ok=ok)
@@ -89,29 +125,30 @@ def verify(t,isa,tag,other):
         if a.fresh_only:
             workspace=work.replace('require\ttrio-app\t1.0.0','require\ttrio-app\t^1.0.0')
             ws.write_text(workspace)
-            resolver=sdk/'cao-workspace-range'
-            first_cmd=(*cmd[:4],'--objects-fresh',*cmd[5:])
+            first_cmd=(*prefix,'--objects-fresh',*common)
             def first(out,contract=abi,solver=resolver,ok=True):
                 r=run(*first_cmd,solver,link,contract,out,ok=ok)
                 if not ok: assert r.returncode==1 and not bad.exists() and not list(d.glob('*.cao-replay.*')),(r,out)
             def oracle(out,label,want,version):
-                approved=d/(label+'.resolved')
-                run(manager,'deps-lock',reg,ws,approved)
-                assert (out/'cao.resolved').read_bytes()==approved.read_bytes()
+                approved=out/'cao.resolved'
                 assert b'package\ttrio-provider\t'+version+b'\t' in approved.read_bytes()
                 records=[out/f'{r}.cbl3' for r in roles]
-                legacy=d/(label+'-legacy')
-                run(manager,'deps-exe',reg,ws,approved,ROOT,legacy,'--armrv-objects',f'linux-{t}',*records,'--runner',q)
-                assert (out/'app').read_bytes()==legacy.read_bytes()
-                assert run(q,out/'app',inp=struct.pack('<HH',9,10)).stdout==struct.pack('<H',want)
-                assert run(q,out/'app',inp=struct.pack('<HH',65535,1),ok=False).returncode==6
+                if not a.without_manager:
+                    control=d/(label+'.resolved')
+                    run(manager,'deps-lock',reg,ws,control)
+                    assert approved.read_bytes()==control.read_bytes()
+                    legacy=d/(label+'-legacy')
+                    run(manager,'deps-exe',reg,ws,control,ROOT,legacy,'--armrv-objects',f'linux-{t}',*records,'--runner',q)
+                    assert (out/'app').read_bytes()==legacy.read_bytes()
+                assert run(*target(out/'app'),inp=struct.pack('<HH',9,10)).stdout==struct.pack('<H',want)
+                overflow=run(*target(out/'app'),inp=struct.pack('<HH',65535,1),ok=False)
+                assert overflow.returncode==6 and not overflow.stdout
                 return approved,records
-            # Make the provider a ranged transitive requirement and author all
-            # dependency and object locks in one call, with no preexisting locks.
+            # Make the provider a ranged transitive requirement. Neither
+            # the dependency lock nor the object locks exist on entry.
             app_dep=sources[0].parent.parent/'cao.deps'
             app_dep.write_text(app_dep.read_text().replace('trio-provider\t1.0.0','trio-provider\t^1.0.0'))
-            dep.unlink()
-            for path in rec:path.unlink()
+            assert not dep.exists() and not any(path.exists() for path in rec)
             start=d/'first';first(start)
             oracle(start,'first',42,b'1.0.0')
             before=tree(start);initial_lock=before['cao.resolved']
@@ -143,7 +180,7 @@ def verify(t,isa,tag,other):
             assert (start/'cao.resolved').read_bytes()==initial_lock and tree(start)==before
             replayed=d/'fresh-replay';build(replayed,lock=approved,records=records)
             assert tree(replayed)=={k:v for k,v in tree(next_out).items() if not k.endswith('.cbl3')}
-            print(t,'first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 42 -> 43; five refusals',flush=True)
+            print(t,'host native' if a.host_native else 'QEMU','isolated SDK' if a.without_manager else 'caolib parity','first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 42 -> 43; five refusals',flush=True)
             return
         fresh_cmd=(*cmd[:4],'--objects-author',*cmd[5:])
         def author_build(out,contract=abi,lock=dep,ok=True):
@@ -209,5 +246,6 @@ def verify(t,isa,tag,other):
         print(t,'42 -> 43; overflow refused; approved and fresh authoring parity; 14 invalid builds refused',flush=True)
 
 cases=[('arm64','aarch64','arm','riscv64'),('riscv64','riscv64','rv','arm64')]
-with ThreadPoolExecutor(2) as pool:
+if a.host_native:cases=[case for case in cases if case[1]==platform.machine()]
+with ThreadPoolExecutor(len(cases)) as pool:
     list(pool.map(lambda case:verify(*case),cases))
