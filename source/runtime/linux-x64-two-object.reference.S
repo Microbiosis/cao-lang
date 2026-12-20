@@ -660,10 +660,13 @@ patch:
     je .kind
     cmp ebx,41
     je .kind
+    cmp ebx,9
+    je .kind
     cmp ebx,42
     jne fail
 .kind:
     mov byte ptr [r15+0x2d0],0
+    mov byte ptr [r15+0x2d1],bl
     mov rbx,[r14]
     mov rax,[r13+16]
     cmp byte ptr [r15+0x298],0
@@ -674,16 +677,35 @@ patch:
     ja fail
     sub rax,rbx
     mov edx,4
-    cmp dword ptr [r14+8],24
+    cmp byte ptr [r15+0x2d1],24
     jne .check_patch_extent
     mov edx,8
 .check_patch_extent:
     cmp rax,rdx
     jb fail
-    cmp dword ptr [r14+8],41
+    cmp byte ptr [r15+0x2d1],41
     je .got_branch
-    cmp dword ptr [r14+8],42
+    cmp byte ptr [r15+0x2d1],9
+    je .got_plain
+    cmp byte ptr [r15+0x2d1],42
     jne .addressed_patch
+    jmp .got_mov
+.got_plain:
+    // The relocation alone does not distinguish GOT loads from transfers.
+    // Inspect the original instruction and keep the private input untouched.
+    cmp rbx,2
+    jb fail
+    mov rax,[r13+8]
+    cmp word ptr [rax+rbx-2],0x15ff
+    je .got_plain_branch
+    cmp word ptr [rax+rbx-2],0x25ff
+    je .got_plain_branch
+    mov byte ptr [r15+0x2d1],42
+    jmp .got_mov
+.got_plain_branch:
+    mov byte ptr [r15+0x2d1],41
+    jmp .got_branch
+.got_mov:
     cmp rbx,3
     jb fail
     cmp qword ptr [r14+16],-4
@@ -831,11 +853,11 @@ patch:
     cmp dl,0x12
     jne fail
 .dyn_function:
-    cmp dword ptr [r14+8],41
+    cmp byte ptr [r15+0x2d1],41
     je .dyn_function_marker
-    cmp dword ptr [r14+8],4
+    cmp byte ptr [r15+0x2d1],4
     je .dyn_opcode
-    cmp dword ptr [r14+8],2
+    cmp byte ptr [r15+0x2d1],2
     jne fail
 .dyn_opcode:
     mov rdx,[r14]
@@ -860,7 +882,7 @@ patch:
 .dyn_object_kind:
     // The canonical RIP-relative MOV was validated above. Preserve it
     // for the final dynamic GOT fixup (do not relax it to LEA).
-    cmp dword ptr [r14+8],42
+    cmp byte ptr [r15+0x2d1],42
     jne fail
     mov byte ptr [r15+0x2d0],1
     mov rax,[r15+r10*8+0x340]
@@ -882,9 +904,9 @@ patch:
     rep movsb
     add byte ptr [rdi-1],r10b
 .target:
-    cmp dword ptr [r14+8],4
+    cmp byte ptr [r15+0x2d1],4
     je .branch_target
-    cmp dword ptr [r14+8],41
+    cmp byte ptr [r15+0x2d1],41
     jne .addend
 .branch_target:
     // PLT32 and GOTPCRELX control transfers must target code.
@@ -893,7 +915,7 @@ patch:
 .addend:
     // S and P are bounded image offsets, so their subtraction cannot overflow.
     sub rax,rbx
-    cmp dword ptr [r14+8],24
+    cmp byte ptr [r15+0x2d1],24
     je .pc64
     movsxd rdx,dword ptr [r14+16]
     cmp rdx,[r14+16]
@@ -911,9 +933,9 @@ patch:
 .claim_patch:
     mov rcx,rbx
     lea rsi,[rbx+rdx]
-    cmp dword ptr [r14+8],42
+    cmp byte ptr [r15+0x2d1],42
     je .claim_rex
-    cmp dword ptr [r14+8],41
+    cmp byte ptr [r15+0x2d1],41
     jne .claim_byte
     sub rcx,2
     jmp .claim_byte
@@ -928,9 +950,9 @@ patch:
     cmp edx,8
     je .store_wide
     mov [r15+rbx+CODE],eax
-    cmp dword ptr [r14+8],41
+    cmp byte ptr [r15+0x2d1],41
     je .store_branch
-    cmp dword ptr [r14+8],42
+    cmp byte ptr [r15+0x2d1],42
     jne .advance_reloc
     cmp byte ptr [r15+0x2d0],0
     jne .advance_reloc

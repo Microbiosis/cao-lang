@@ -16,10 +16,19 @@ ELF symbol lookup and interposition, not per-DSO isolation.
   A GNU IFUNC export also works as a function import, including with an
   explicit GNU version. glibc runs the resolver at load time; the linker
   neither executes the resolver at build time nor treats it as data.
+  The canonical RIP-relative indirect CALL and JMP from `-fno-plt`
+  also work when their relocation is plain GOTPCREL. They branch to the
+  linker's in-image thunk for a shared function, or directly to a
+  statically resolved code symbol. The dynamic object's real GOT slot
+  remains subject to the system loader's symbol binding.
 * A PC-relative PIC MOV to an imported data address retains the original
   register and instruction. The final linker redirects it to the GOT
   slot for the real DSO object. The DSO must export a data object, and
-  only the validated x86-64 REX_GOTPCRELX MOV form is supported here.
+  only the validated x86-64 RIP-relative 64-bit MOV form is supported,
+  with either REX_GOTPCRELX or the plain GOTPCREL relocation emitted when
+  assembler relaxation hints are disabled. Other plain GOTPCREL
+  instruction forms outside the validated MOV, CALL and JMP cases are
+  rejected, as are noncanonical addends and out-of-bounds operands.
   It can address writable objects; no copied data or accessor is needed.
 * An ELF reference `name@VERSION` must match that GNU version definition.
   A bare name can select a default version. The result expresses the
@@ -40,6 +49,8 @@ Run the integrated regression:
     CAO_TEST_SECTIONLESS=1 CAO_TEST_WIDE=1 bash verification/dynamic-versioned/verify.sh
     CAO_TEST_NO_SONAME=1 CAO_TEST_SECTIONLESS=1 CAO_TEST_WIDE=1 bash verification/dynamic-versioned/verify.sh
     CAO_TEST_IFUNC=1 CAO_TEST_NO_SONAME=1 CAO_TEST_SECTIONLESS=1 CAO_TEST_WIDE=1 bash verification/dynamic-versioned/verify.sh
+    CAO_TEST_PLAIN_GOT=1 CAO_TEST_IFUNC=1 CAO_TEST_NO_SONAME=1 CAO_TEST_SECTIONLESS=1 CAO_TEST_WIDE=1 bash verification/dynamic-versioned/verify.sh
+    CAO_TEST_BRANCH_GOT=1 CAO_TEST_IFUNC=1 CAO_TEST_NO_SONAME=1 CAO_TEST_SECTIONLESS=1 CAO_TEST_WIDE=1 bash verification/dynamic-versioned/verify.sh
 
 GNU tools create independent ELF fixtures only. Both actual build paths
 run in empty PATH; their executable bytes must match. The same program

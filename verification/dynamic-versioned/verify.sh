@@ -56,12 +56,30 @@ fi
 reject() { local path=$1 action=$2; shift 2; if "$action" "$path" "$@"; then exit 1; fi; test ! -e "$path"; }
 
 cat verification/two-object-ro/spark.S verification/linux-x64-bound-writable/storage.inc | as --64 -o "$w/spark.o"
-as --64 verification/dynamic-auto/bridge.S -o "$w/bridge.o"
+branch_got=${CAO_TEST_BRANCH_GOT:-0}
+if [[ $branch_got == 1 ]]; then
+  sed 's/call cao_external_bias/call *cao_external_bias@GOTPCREL(%rip)/' verification/dynamic-auto/bridge.S |
+    as --64 -mrelax-relocations=no -o "$w/bridge.o"
+  readelf -Wr "$w/bridge.o" | grep -E 'R_X86_64_GOTPCREL[[:space:]].*cao_external_bias'
+else
+  as --64 verification/dynamic-auto/bridge.S -o "$w/bridge.o"
+fi
 wide=()
 expected_records=4
 if [[ ${CAO_TEST_WIDE:-0} == 1 ]]; then wide=(-DWIDE); expected_records=8; fi
 default_version=${CAO_TEST_DEFAULT_VERSION:-0}
 weak_export=${CAO_TEST_WEAK_EXPORT:-0}
+plain_got=${CAO_TEST_PLAIN_GOT:-0}
+got_flags=()
+if [[ $plain_got == 1 || $branch_got == 1 ]]; then
+  plain_got=1
+  got_flags=(-Wa,-mrelax-relocations=no)
+fi
+transfer="PLT32"
+if [[ $branch_got == 1 ]]; then
+  got_flags+=(-fno-plt)
+  transfer='R_X86_64_GOTPCREL[[:space:]]'
+fi
 if [[ $default_version == 1 ]]; then
   wide+=(-DTEST_DEFAULT)
   if [[ ${CAO_TEST_IFUNC:-0} == 1 ]]; then echo "use distinct default and IFUNC modes" >&2; exit 2; fi
@@ -72,18 +90,22 @@ fi
 compile_provider(){
   local output=$1; shift
   cc -c -O2 -fPIC -fno-asynchronous-unwind-tables -fno-unwind-tables -fcf-protection=none \
-    -fno-stack-protector "${wide[@]}" "$@" verification/dynamic-versioned/provider.c -o "$output"
+    -fno-stack-protector "${wide[@]}" "${got_flags[@]}" "$@" verification/dynamic-versioned/provider.c -o "$output"
 }
 compile_provider "$w/helper.o"
 readelf -Wr "$w/helper.o" >"$w/relocations"
-grep -E 'PLT32.*first_cao' "$w/relocations"
-grep -E 'PLT32.*second_cao' "$w/relocations"
+grep -E "${transfer}.*first_cao" "$w/relocations"
+grep -E "${transfer}.*second_cao" "$w/relocations"
 if [[ $default_version == 1 ]]; then
-  grep -E 'PLT32.*cao_choice -' "$w/relocations"
+  grep -E "${transfer}.*cao_choice -" "$w/relocations"
 else
-  grep -E 'PLT32.*cao_choice@CAO_1' "$w/relocations"
+  grep -E "${transfer}.*cao_choice@CAO_1" "$w/relocations"
 fi
-grep -E 'REX_GOTPCRELX.*external_value' "$w/relocations"
+if [[ $plain_got == 1 ]]; then
+  grep -E 'R_X86_64_GOTPCREL[[:space:]].*external_value' "$w/relocations"
+else
+  grep -E 'REX_GOTPCRELX.*external_value' "$w/relocations"
+fi
 for f in spark helper bridge; do lock "$w/$f.o"; done
 mode=three
 objects=("$w/spark.o" "$w/spark.o.lock" "$w/helper.o" "$w/helper.o.lock" "$w/bridge.o" "$w/bridge.o.lock")
@@ -175,6 +197,41 @@ fi
 formal "$w/direct" "${pair[@]}"
 managed "$w/managed" "${pair[@]}"
 cmp "$w/direct" "$w/managed"
+if [[ $branch_got == 1 ]]; then
+  # Keep the otherwise valid GCC object and change only the canonical addend
+  # of a control-transfer relocation. The old lock and a fresh lock must
+  # both refuse it, for different reasons.
+  python3 - "$w/helper.o" "$w/wrong-branch-addend.o" <<'PYBADBRANCH'
+from pathlib import Path
+import struct
+import sys
+src,out=map(Path,sys.argv[1:])
+data=bytearray(src.read_bytes())
+sh,=struct.unpack_from('<Q',data,40)
+count,=struct.unpack_from('<H',data,60)
+found=False
+for i in range(count):
+    s=struct.unpack_from('<IIQQQQIIQQ',data,sh+64*i)
+    if s[1]!=4:continue
+    target=struct.unpack_from('<IIQQQQIIQQ',data,sh+64*s[7])
+    for at in range(s[4],s[4]+s[5],24):
+        where,info,addend=struct.unpack_from('<QQq',data,at)
+        if info&0xffffffff==9 and addend==-4 and where>=2 and data[target[4]+where-2:target[4]+where] in (b'\xff\x15',b'\xff\x25'):
+            struct.pack_into('<q',data,at+16,-3)
+            found=True
+            break
+    if found:break
+assert found
+out.write_bytes(data)
+PYBADBRANCH
+  keep=( "${objects[@]}" )
+  objects[2]=$w/wrong-branch-addend.o
+  reject "$w/plain-indirect-stale-lock" formal "${pair[@]}"
+  lock "$w/wrong-branch-addend.o"
+  objects[3]=$w/wrong-branch-addend.o.lock
+  reject "$w/plain-indirect-unsupported-addend" formal "${pair[@]}"
+  objects=( "${keep[@]}" )
+fi
 if [[ $weak_export == 1 ]]; then
   printf 'int first_cao(int x) { return x; }\n' >"$w/strong.c"
   cc -shared -nostdlib -fPIC -Wl,-soname,libcao_strong.so "$w/strong.c" -o "$w/libcao_strong.so"
