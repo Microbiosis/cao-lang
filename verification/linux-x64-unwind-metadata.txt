@@ -1,0 +1,13 @@
+The bounded Linux x86-64 provider does not unwind exceptions or stack
+frames across the host/provider boundary. Its ordinary bound and direct
+fixed-executable linkers may omit a compiler-generated .eh_frame and
+the corresponding relocation rows. The section must be explicitly
+named in the input's ELF section table. Ordinary read-only data remains
+live, and a program reference to a discarded symbol fails. This does
+not mean generic section folding or full C/C++ runtime compatibility.
+
+CAO_TEST_CFI=1 bash verification/four-object/verify-entrypoints.sh
+compiles the fixture with GCC and its unwind tables, then uses only
+the locked native build paths under empty PATH. It exercises both
+the SDK entry and the package manager, compares run output, and rejects
+renamed metadata and live references to the removed section.

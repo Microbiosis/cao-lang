@@ -117,3 +117,21 @@ host C toolchain, assembler or linker participates in those product steps.
 Python stages test data; QEMU runs guest tools. The compiler and package
 manager themselves are not rebuilt by this check, so this does not establish
 full SDK self-hosting or physical-device acceptance.
+
+### Repeated calls and non-relaxed RISC-V calls
+
+The application can contain up to 16 bounded relocation sites to the two
+existing exports, including repeated calls to the same provider. AArch64
+uses CALL26, and RISC-V accepts JAL or canonical non-relaxable CALL/CALL_PLT
+(AUIPC plus JALR using ra). The provider's existing optional call to the
+standard library can also use the RISC-V pair. All sites must be disjoint
+and fully contained in executable text; the source instruction and zero
+addend are validated before applying any patch. RISC-V relaxation is not
+supported.
+
+`verify.py` covers real assembler app and provider objects, the successful
+repeated call, the overflow exit and rejected relocation inputs.
+`verification/workspace-replay/verify-target-objects.py --multi-call-fixture`
+exercises the same application through the public static build and lock
+entry when supplied with an isolated matching SDK. This is still a fixed
+three-role application, not an unrestricted ELF linker.

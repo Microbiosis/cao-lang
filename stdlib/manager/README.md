@@ -75,6 +75,39 @@ caolib.exe deps-exe REGISTRY WORKSPACE RESOLVED SDK NEW_EXE --win64-locked CWB3
 
 CWB3 是已由草语言锁生成工具制作好的包，含应用源码、绑定、ABI、ABI 锁、对象锁与 COFF。管理器先比较工作区拼出的源码与包内源码的原始字节，再由草语言构建器验锁并链接；不会调用锁生成工具。如果源码或对象变了而没有显式更新锁，构建失败，原文件不变。该入口的 ABI 范围不变。Linux 测试仍可显式追加可信的 `--runner ABSOLUTE_PATH`。
 
+### Windows x64：一条命令生成应用及两份锁
+
+```text
+caolib.exe deps-exe REGISTRY WORKSPACE - SDK NEW_DIRECTORY --win64-bundle ABI COFF
+```
+
+`-` 明确表示新解析依赖，不读取或更新旧锁。成功后新目录包含 `app.exe`、
+`cao.resolved` 和 `provider.cwb3`；解析、验锁与链接任何一步失败都不发布目录。
+已有目录不覆盖。下次可用 `deps-exe ... --win64-locked` 和这两份锁复现，无需重新签锁。
+仍限格式 1 和现有 Win64 ABI，ABI/COFF 是显式提供的可信输入。管理器目前仍由 Zig
+构建；新命令不需要现场安装 Zig 或 C 工具链。
+
+### Windows x64：直接使用静态库成员
+
+`--win64-author` 和 `--win64-bundle` 的 COFF 参数可以写成
+`'ar:C:\path\provider.lib:provider.obj'`。草语言读取指定的常规 .lib
+成员（包括长文件名），无需先解包。只读取对象，不用库索引按符号自动抽取，
+不支持导入对象、thin archive 或路径型成员名。锁校验的是所选对象字节，
+不是整个 .lib 文件；不改动原库。ABI 和链接限制不变。
+
+### Windows x64：从草语言提供者源码构建
+
+```text
+caolib.exe deps-exe REGISTRY WORKSPACE - SDK NEW_DIRECTORY --win64-source-bundle ABI PROVIDER.cao
+```
+
+不需要预先准备 COFF 文件。此模式使用 SDK 自带的草语言编译器生成
+提供者程序，实际运行它生成 COFF，再编制两份锁并链接应用。为防止
+任意代码在构建时运行，提供者仅接受有限的加减输出指令子集，并逐字节
+核对生成的对象。它不是任意草语言程序转 COFF 的通用后端；ABI 和
+包管理器限制与上一节相同。回放仍使用 `--win64-locked` 和已有双锁。
+`--runner` 仅用于 Linux x86-64 上的交叉编译和 Win64 ABI 验收。
+
 ### 库导出的效果声明（工作区格式 2）
 
 这是构建期接口检查。每个实际拼入程序的 `use` 条目都需要一条效果声明；工作区声明允许的效果集合。示例中的列以 Tab 分隔：
@@ -244,3 +277,12 @@ change precedence; equal numeric cores use ascending raw version text.
 Malformed version tags are rejected. Bounds: 128 registry rows, 48 selected packages, 2048 live
 requirements, and 512 candidate materializations. Format-2 declaration checks
 still run before publication.
+
+### Linux x86-64：从静态库选取已锁定的对象
+
+`deps-exe ... --provider-objects` 的 A/B/C/D 对象参数可写为
+`'ar:/path/libexample.a:member.o'`。对应的 `*_LOCK` 仍是成员对象本身的锁，
+不是整个 .a 的锁；未选取的成员不会进入程序。构建时直接读取常规 GNU 或 BSD .a，
+无需运行 ar 或系统链接器。支持短名称、GNU 名称表和 LLVM BSD 内联名称；同名目标、缺失对象、过期锁、
+坏档案或 thin archive 一律拒绝。不支持按未解析符号自动抽取成员。
+这里的 BSD 测试使用 ELF 成员，不包含 Mach-O 或 Darwin 格式。单个库最多 8 MiB 和 4096 条记录；对象和重定位限制与原入口相同。

@@ -328,11 +328,54 @@ load_obj:
     mov r9,rax
     mov [r13+88],r9
     mov [r13+96],rbx
+    // Read the optional section-name table. Discard unwind metadata only
+    // in an executable build with a validated exact section name.
+    cmp byte ptr [r15+0x268],2
+    jb .init_sections
+    movzx ecx,word ptr [r14+62]
+    test ecx,ecx
+    jz .init_sections
+    cmp rcx,rbx
+    jae fail
+    shl rcx,6
+    lea r10,[r9+rcx]
+    cmp dword ptr [r10+4],3
+    jne fail
+    mov rax,[r10+24]
+    mov rdx,[r10+32]
+    call extent
+    mov [r13+0x1a20],rax
+    mov [r13+0x1a28],rdx
+.init_sections:
     mov ebp,1
 .sect:
     mov r10,rbp
     shl r10,6
     add r10,r9
+    // Neither consumer offers stack unwinding across provider frames.
+    // Other sections cannot resolve symbols into these discarded bytes.
+    cmp dword ptr [r10+4],1
+    jne .classify_section
+    cmp qword ptr [r10+8],2
+    jne .classify_section
+    mov eax,[r10]
+    lea rcx,[rax+10]
+    cmp rcx,[r13+0x1a28]
+    ja .classify_section
+    add rax,[r13+0x1a20]
+    movabs rcx,0x6d6172665f68652e
+    cmp qword ptr [rax],rcx
+    jne .classify_section
+    cmp word ptr [rax+8],0x0065
+    jne .classify_section
+    cmp qword ptr [r13+0x1a38],0
+    jne fail
+    mov rax,[r10+24]
+    mov rdx,[r10+32]
+    call extent
+    mov [r13+0x1a38],rbp
+    jmp .next
+.classify_section:
     mov eax,[r10+4]
     mov rcx,[r10+8]
     test cl,2
@@ -431,7 +474,17 @@ load_obj:
     cmp qword ptr [r13+112],0
     je .save_first_rela
     cmp qword ptr [r13+0x1828],0
+    je .save_second_rela
+    cmp qword ptr [r13+0x1a08],0
+    je .save_third_rela
+    cmp qword ptr [r13+0x1a30],0
     jne fail
+    mov [r13+0x1a30],r10
+    jmp .next
+.save_third_rela:
+    mov [r13+0x1a08],r10
+    jmp .next
+.save_second_rela:
     mov [r13+0x1828],r10
     jmp .next
 .save_first_rela:
@@ -485,6 +538,10 @@ load_obj:
     mov r10,[r13+112]
     call load_rela
     mov r10,[r13+0x1828]
+    call load_rela
+    mov r10,[r13+0x1a08]
+    call load_rela
+    mov r10,[r13+0x1a30]
     jmp load_rela
 load_rela:
     test r10,r10
@@ -495,14 +552,25 @@ load_rela:
     cmp rcx,[r13+104]
     jne fail
     mov ecx,[r10+44]
+    test ecx,ecx
+    jz fail
+    cmp rcx,[r13+0x1a38]
+    je .check_discard_rows
     lea r8,[r13+56]
     cmp rcx,[r13+72]
     je .load_rela_rows
+    cmp rcx,[r13+0x1818]
+    jne .load_rela_data
     cmp qword ptr [r13+0x1808],0
     je fail
-    cmp rcx,[r13+0x1818]
-    jne fail
     lea r8,[r13+0x1830]
+    jmp .load_rela_rows
+.load_rela_data:
+    cmp rcx,[r13+0x1858]
+    jne fail
+    cmp qword ptr [r13+0x1848],0
+    je fail
+    lea r8,[r13+0x1a10]
 .load_rela_rows:
     cmp qword ptr [r8],0
     jne fail
@@ -520,6 +588,22 @@ load_rela:
     ja fail
     mov [r8+8],rax
 .loaded:
+    ret
+.check_discard_rows:
+    cmp qword ptr [r13+0x1a40],0
+    jne fail
+    mov [r13+0x1a40],r10
+    mov rax,[r10+24]
+    mov rdx,[r10+32]
+    call extent
+    mov rax,rdx
+    xor edx,edx
+    mov ecx,24
+    div rcx
+    test edx,edx
+    jnz fail
+    cmp rax,256
+    ja fail
     ret
 extent:
     cmp rax,[r13]
@@ -646,6 +730,10 @@ patch:
     mov byte ptr [r15+0x298],1
     mov r14,[r13+0x1830]
     mov rbp,[r13+0x1838]
+    call .rec
+    mov byte ptr [r15+0x298],2
+    mov r14,[r13+0x1a10]
+    mov rbp,[r13+0x1a18]
 .rec:
     test rbp,rbp
     jz .patched
@@ -654,6 +742,12 @@ patch:
     je .kind
     cmp ebx,24
     je .kind
+    cmp ebx,1
+    je .absolute_kind
+    cmp ebx,10
+    je .absolute_kind
+    cmp ebx,11
+    je .absolute_kind
     cmp byte ptr [r15+0x298],0
     jne fail
     cmp ebx,4
@@ -664,6 +758,12 @@ patch:
     je .kind
     cmp ebx,42
     jne fail
+    jmp .kind
+.absolute_kind:
+    // Absolute addresses are valid only for our final, fixed-base ELF.
+    // Relocatable provider carriers must not bake in their old location.
+    cmp byte ptr [r15+0x268],2
+    jne fail
 .kind:
     mov byte ptr [r15+0x2d0],0
     mov byte ptr [r15+0x2d1],bl
@@ -672,13 +772,19 @@ patch:
     cmp byte ptr [r15+0x298],0
     je .place_size
     mov rax,[r13+0x1808]
+    cmp byte ptr [r15+0x298],1
+    je .place_size
+    mov rax,[r13+0x1848]
 .place_size:
     cmp rbx,rax
     ja fail
     sub rax,rbx
     mov edx,4
     cmp byte ptr [r15+0x2d1],24
+    je .wide_place
+    cmp byte ptr [r15+0x2d1],1
     jne .check_patch_extent
+.wide_place:
     mov edx,8
 .check_patch_extent:
     cmp rax,rdx
@@ -742,7 +848,12 @@ patch:
     add rbx,[r13+80]
     jmp .patch_symbol
 .ro_place:
+    cmp byte ptr [r15+0x298],1
+    jne .rw_place
     add rbx,[r13+0x1810]
+    jmp .patch_symbol
+.rw_place:
+    add rbx,[r13+0x1850]
 .patch_symbol:
     mov eax,[r14+12]
     test eax,eax
@@ -913,6 +1024,12 @@ patch:
     cmp rax,[r15+0x1810]
     jae fail
 .addend:
+    cmp byte ptr [r15+0x2d1],1
+    je .absolute
+    cmp byte ptr [r15+0x2d1],10
+    je .absolute
+    cmp byte ptr [r15+0x2d1],11
+    je .absolute
     // S and P are bounded image offsets, so their subtraction cannot overflow.
     sub rax,rbx
     cmp byte ptr [r15+0x2d1],24
@@ -930,6 +1047,23 @@ patch:
     add rax,[r14+16]
     jo fail
     mov edx,8
+    jmp .claim_patch
+.absolute:
+    // S is a checked offset in the fixed executable's PT_LOAD layout.
+    add rax,0x401000
+    add rax,[r14+16]
+    jo fail
+    mov edx,8
+    cmp byte ptr [r15+0x2d1],1
+    je .claim_patch
+    mov edx,eax
+    cmp byte ptr [r15+0x2d1],10
+    je .absolute32_range
+    movsxd rdx,eax
+.absolute32_range:
+    cmp rdx,rax
+    jne fail
+    mov edx,4
 .claim_patch:
     mov rcx,rbx
     lea rsi,[rbx+rdx]

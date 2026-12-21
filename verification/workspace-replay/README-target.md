@@ -163,3 +163,101 @@ The output check covers first lock, library linking, a provider update and
 approved replay. The test harness runs outside the SDK; the workspace
 command does not call it. The component sources are Cao byte emitters;
 this is not a rebuild of every SDK feature or native physical-host acceptance.
+
+## Native emitter recompilation without a splitting script
+
+The same-architecture `cao-sdk-rebuild` takes a previous Cao compiler,
+a canonical byte-emitter source, and a new executable path:
+
+```text
+cao-sdk-rebuild /sdk/cao /source/linux-arm64-workspace-build.cao /new/cao-workspace-build
+```
+
+The executable reads the complete source, splits at output boundaries,
+preserves the byte accumulator, compiles and runs each segment, compares
+the bytes against the emitter instructions, and publishes only an ELF image
+for the matching architecture. It refuses to overwrite an existing output. In addition to the slower independent
+compile-and-run path, `cao-sdk-rebuild --emit-native SOURCE NEW_EXECUTABLE`
+evaluates the same bounded byte-emitter tokens directly. It validates the
+target ELF and uses the same no-overwrite publication. It does not accept
+general Cao source or replace the compiler.
+It uses no interpreter, split script, C compiler, Zig, assembler, or system
+linker during the rebuild. For QEMU tests, prepend the target emulator to
+the command and insert `--runner /absolute/qemu-aarch64` (or riscv64)
+before the compiler argument. Use trusted helper, runner, and source inputs.
+
+This is limited to the token subset used by the SDK's byte emitters, not
+an arbitrary Cao program splitter. The distributed coordinator was initially
+bootstrapped from the development reference. Its own emitter can subsequently
+reproduce it. The maintainer test `verify-native-rebuild.py QEMU_DIR G2 OUTPUT`
+only orchestrates independent tests: it does not parse or split the source.
+It checks the coordinator and the five static-workspace tools against the
+known distribution on each architecture. This is not yet reconstruction of
+all shipped SDK components or physical hardware acceptance.
+
+## Short command for an isolated SDK
+
+Put these matching-architecture binaries in one trusted directory:
+`compiler` (the Cao compiler), `cao-workspace-build`,
+`cao-workspace-replay`, `cao-workspace-integrity`,
+`cao-workspace-range`, and `cao-prel-link-trio`.
+Then run a single executable:
+
+```text
+cao-workspace-sdk --fresh SDK REGISTRY WORKSPACE ABI NEW_RESULT
+cao-workspace-sdk --replay SDK REGISTRY WORKSPACE APPROVED_RESULT NEW_RESULT
+cao-workspace-sdk --source SDK REGISTRY WORKSPACE NEW_RESULT
+```
+
+All path arguments are absolute. `--fresh` resolves dependencies and
+generates the three object locks and application. `--replay` consumes
+the dependency and object locks from an approved result directory instead
+of regenerating them. `--source` resolves and builds ordinary source
+fragments and does not require the trio linker. The underlying driver owns
+lock checks and atomic publication; the short entry never falls back to
+another SDK, PATH lookup, shell, external linker, or C bridge.
+The same optional `--runner` prefix applies when testing under QEMU.
+
+The integration regression is `verify-target-objects.py ... --rebuilt OUT
+--compiler-set G2 --sdk-entry ENTRY_DIR`, where the last directory has the
+source-rebuilt `cao-workspace-sdk-TARGET` executables. This short command
+does not expand which relocations, platforms, or effect modes are supported.
+
+## Rebuild the static workspace SDK from one command
+
+```text
+cao-workspace-sdk --rebuild PREVIOUS_SDK REPOSITORY NEW_SDK
+```
+
+Use absolute paths. PREVIOUS_SDK must contain the matching Cao `compiler`
+and `cao-sdk-rebuild`. The launcher first compiles `source/compiler.cao`
+and then reconstructs nine tools from their Cao emitter sources using the
+previous generation's two executables. The previous rebuilder must support
+`--emit-native`, so reconstructing the byte emitters does not start and wait
+for a compiler process for every chunk. The nine reconstructed tools include both rebuilding commands,
+the registry parser and the dependency solver. The next directory becomes
+visible only after all files succeed. It cannot replace an existing output.
+No PATH tool or development compiler is called during this reconstruction.
+The test shim can prepend the matching emulator using `--runner`.
+
+`verify-native-sdk-suite.py QEMU_DIR NEW_OUTPUT` runs both generations,
+compares all ten products per architecture, then tests three-object locked
+builds with the rebuilt suite. This is the static workspace subset, not
+a claim that caolib, every SDK feature, or physical devices are covered.
+
+## Resolve now, build from reviewed locks later
+
+```text
+cao-workspace-sdk --resolve SDK REGISTRY WORKSPACE NEW_APPROVAL
+cao-workspace-sdk --build-locked SDK REGISTRY WORKSPACE APPROVAL ABI NEW_RESULT
+cao-workspace-sdk --source-locked SDK REGISTRY WORKSPACE APPROVAL NEW_RESULT
+```
+
+`--resolve` creates `cao.resolved` and its checked source snapshot plan without
+a compiler, build driver or linker. Review that dependency lock before use.
+The two locked build modes read `APPROVAL/cao.resolved` and validate the pinned
+package versions and bytes against the current workspace and registry. They
+don't use the range resolver or trust the saved plan. `--build-locked` writes
+new object locks and a static executable; it does not approve those locks in
+place of the caller. Use `--replay` when the object locks are already approved
+too. All outputs are new directories; neither mode rewrites the approved lock.

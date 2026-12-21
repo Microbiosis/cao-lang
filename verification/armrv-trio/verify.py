@@ -192,3 +192,45 @@ for arch,isa,tag,machine in [('arm64','aarch64','arm',183),('riscv64','riscv64',
             assert (result.returncode,result.stdout)==(1,b''),(arch,'direct reject',result)
     print(arch,'direct calls / 7 runs / 10 refusals;',sha256(image_bytes).hexdigest())
     print(arch,'3 object locks / 2 relocations /',24,'runs /',len(wrong)+len(defects),'refusals;',base,revised)
+
+    mult=((here/'fixtures/app-multi.S').read_bytes(),abi,
+          (here/'fixtures'/f'{tag}-app-multi.o').read_bytes())
+    obj=mult[2]; mt,ms,mr=info(obj); r=mr[4]
+    assert mr[5]==72
+    assert [read(obj,r+24*j+8,'I') for j in range(3)]==[283 if machine==183 else 19]*3
+    assert [ms[read(obj,r+24*j+12,'I')][0] for j in range(3)]==[b'cao_number_uadd',b'provider',b'provider']
+    app_lock=author(0,mult)
+    pl=c
+    if machine==243:
+        provider=((here/'fixtures/provider-stdlib.S').read_bytes(),abi,
+                  (here/'fixtures/rv-provider-long.o').read_bytes())
+        pl=author(2,provider)
+    linked=run(tool,app_lock+b+pl)
+    assert linked.returncode==0,(arch,linked.stderr)
+    with tempfile.TemporaryDirectory() as d:
+        exe=Path(d)/'multi';exe.write_bytes(linked.stdout);exe.chmod(0o700)
+        for data,error,output in [
+          (struct.pack('<HH',9,10),0,struct.pack('<H',65)),
+          (bytes(4),0,struct.pack('<H',46)),
+          (struct.pack('<HH',65535,1),6,b''),
+          (b'',1,b''),
+        ]:
+            got=run(exe,data)
+            assert (got.returncode,got.stdout)==(error,output),(arch,data,got)
+    site=read(obj,r,'Q')
+    negatives=[
+        put(obj,r+24,'Q',site), # repeated target is fine, overlapping sites are not
+        put(obj,r+16,'q',4),    # nonzero addend outside the bounded contract
+        flip(obj,mt[4]+site+(4 if machine==243 else 0)), # bad CALL placeholder
+    ]
+    if machine==243:
+        negatives.extend([
+            put(obj,r+8,'I',51), # R_RISCV_RELAX is not supported
+            put(obj,r,'Q',mt[5]-4), # two-word fixup may not straddle text end
+        ])
+    for bad in negatives:
+        parts=mult[:2]+(bad,)
+        for data, opt in [(req(*parts),('--author-app',)),(lock(machine,1,*parts)+b+pl,())]:
+            result=run(tool,data,*opt)
+            assert (result.returncode,result.stdout)==(1,b''),(arch,'multi reject',result)
+    print(arch,'repeated provider call and standard call / 4 runs /',2*len(negatives),'refusals')

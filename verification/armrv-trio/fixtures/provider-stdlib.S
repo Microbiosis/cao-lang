@@ -23,12 +23,20 @@ provider:
     addi sp,sp,-16
     sd ra,8(sp)
     auipc t0,0
+#ifdef CAO_LONG_CALL
+    addi t0,t0,64
+#else
     addi t0,t0,60
+#endif
     lw t1,0(t0)
     add t0,t0,t1
     lwu a1,0(t0)
     sw a1,0(sp)
+#ifdef CAO_LONG_CALL
+    call cao_number_uadd
+#else
     jal ra,cao_number_uadd
+#endif
     beqz a1,20
     lwu t0,0(sp)
     add a0,a0,t0

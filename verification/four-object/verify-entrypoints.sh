@@ -12,6 +12,8 @@ pic=${CAO_TEST_STATIC_PIC:-0}
 indirect=${CAO_TEST_NO_PLT:-}
 large=${CAO_TEST_LARGE_PROVIDER:-0}
 extra=()
+cfi=${CAO_TEST_CFI:-0}
+if [[ $cfi == 1 ]]; then pic=1; fi
 if [[ -n $indirect ]]; then
   pic=1
   extra+=(-fno-plt)
@@ -39,8 +41,16 @@ for f in spark helper constants return; do
     src_for_obj="verification/four-object/helper-pc64.S"
   fi
   if [[ $pic == 1 && $f == helper ]]; then
-    cc -c -O2 -fPIC "${extra[@]}" -fno-stack-protector -fno-asynchronous-unwind-tables \
-      -fno-unwind-tables -fcf-protection=none verification/four-object/helper-pic.c -o "$w/$f.o"
+    if [[ $cfi == 1 ]]; then
+      cc -c -O2 -fPIC -fasynchronous-unwind-tables -fcf-protection=none \
+        verification/four-object/helper-cfi.c -o "$w/$f.o"
+      readelf -SW "$w/$f.o" > "$w/cfi-sections"
+      grep -wq '\.rodata' "$w/cfi-sections"
+      grep -wq '\.rela.eh_frame' "$w/cfi-sections"
+    else
+      cc -c -O2 -fPIC "${extra[@]}" -fno-stack-protector -fno-asynchronous-unwind-tables \
+        -fno-unwind-tables -fcf-protection=none verification/four-object/helper-pic.c -o "$w/$f.o"
+    fi
     readelf -Wr "$w/$f.o" >"$w/pic-relocs"
     grep -q R_X86_64_REX_GOTPCRELX "$w/pic-relocs"
     if [[ -n $indirect ]]; then
@@ -143,7 +153,29 @@ if [[ ${CAO_TEST_PC64:-0} == 1 ]]; then
   echo "PC64: direct and managed forward and backward references ran; signed ±overflow, overlap and short extent rejected"
 fi
 
-if [[ -n $indirect ]]; then
+if [[ $cfi == 1 ]]; then
+  objcopy --rename-section .eh_frame=.unrecognized "$w/helper.o" "$w/not-cfi.o"
+  cp "$w/not-cfi.o" "$w/helper.o"; lock "$w/helper.o"
+  reject formal "$w/not-cfi"
+  reject manager "$w/not-cfi-manager"
+  # It is not valid to reference bytes in the discarded section from live code.
+  cat >"$w/live.S" <<'ASMCFI'
+.intel_syntax noprefix
+.text
+.globl cao_test_bias
+cao_test_bias:
+    mov eax,dword ptr [rip+cfi_symbol]
+    ret
+.section .eh_frame,"a",@progbits
+.globl cfi_symbol
+cfi_symbol:
+    .long 7
+ASMCFI
+  as --64 "$w/live.S" -o "$w/helper.o"; lock "$w/helper.o"
+  reject formal "$w/live-cfi"
+  reject manager "$w/live-cfi-manager"
+  echo "GCC object with .rodata and unwind metadata linked and ran through SDK and caolib; live references and unrelated sections refused"
+elif [[ -n $indirect ]]; then
   python3 verification/four-object/noplt-negatives.py "$w/helper.o" "$w" "$indirect"
   for bad in noplt-addend noplt-opcode noplt-modrm noplt-place noplt-before noplt-after noplt-data noplt-overlap; do
     lock "$w/$bad.o"

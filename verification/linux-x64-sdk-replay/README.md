@@ -12,7 +12,8 @@ trees, writes file hashes, and stages rebuilt tools to validate app, standard
 library and four independently locked third-party objects on the same build.
 It also checks the direct executable path with separate RX and R-- load
 segments, the ordinary locked path with PC32/PC64 read-only tables,
-and independently mapped writable storage in the freestanding path.
+and independently mapped writable storage and absolute relocations in the
+freestanding path.
 A separate check uses the rebuilt G2 compiler to reproduce the single-import
 dynamic ELF writer and run two different shared-library configurations. Earlier builds may be compared by passing two extra absolute
 generation paths; that mode verifies products without recreating them.

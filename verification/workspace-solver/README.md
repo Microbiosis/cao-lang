@@ -53,3 +53,18 @@ reference executable, while also using the independent exhaustive oracle:
 The existing `workspace.py` test accepts `--runner /abs/qemu-ARCH` and
 `--wrong-solver /abs/x64-solver` when validating an emulated target caolib.
 caolib's orchestration still comes from Zig, not from the native solver.
+
+To validate both Linux target managers with source-reconstructed registry and
+solver tools, run:
+
+```text
+python verification/workspace-solver/verify-reconstructed-manager.py QEMU_DIR WORKSPACE_SDK REBUILT_TOOLS G2_DIR
+```
+
+Name the outputs `cao-workspace-{registry,solve}-{arm64,riscv64}` in
+`REBUILT_TOOLS`, using each target's `cao-sdk-rebuild` on
+`source/runtime/linux-TARGET-workspace-{registry,solve}.cao` and its G2.
+The workspace SDK must supply the matching compiler, native workspace
+profile, and locked-lib fixture. The verifier checks that both managers
+actually use the reconstructed inputs when solving, locking and building
+source applications. It is not a rebuild of the Zig manager itself.

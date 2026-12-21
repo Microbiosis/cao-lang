@@ -21,3 +21,12 @@ linker runs without PATH tools. A new process observes zero-fill storage
 and the initial .data value; mutations persist across calls in that
 process and reset on rerun. The test rejects stale locks, over-budget
 BSS, excessive alignment, writable executable input and branches to data.
+
+The same linker accepts PC32 and PC64 relative fields in initialized
+writable data in the ordinary bound app/provider path. Run
+`CAO_TEST_DATA_RELOC=1 bash verification/linux-x64-bound-writable/verify.sh`:
+the two-, three-, and four-object apps follow relative addresses to code
+and read-only values, and reject re-locked overflow and overlapping
+writes. This still does not permit absolute addresses in those movable
+providers. Absolute addresses in writable data are restricted to the
+fixed-address executable path.

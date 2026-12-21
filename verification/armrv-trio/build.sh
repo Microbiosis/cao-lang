@@ -17,11 +17,16 @@ rebuild() {
     if [[ $mode == --reference ]]; then
         local flags=()
         if [[ $arch == riscv64 ]]; then flags=(-march=rv64im -mabi=lp64); fi
-        for role in app app-direct provider provider-ro provider-stdlib; do
-            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c \
+        for role in app app-direct app-multi provider provider-ro provider-stdlib; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -c \
                 "verification/armrv-trio/fixtures/$role.S" \
                 -o "verification/armrv-trio/fixtures/$tag-$role.o"
         done
+        if [[ $arch == riscv64 ]]; then
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_LONG_CALL -c \
+                verification/armrv-trio/fixtures/provider-stdlib.S \
+                -o verification/armrv-trio/fixtures/rv-provider-long.o
+        fi
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c stdlib/native/armrv/number-uadd.S -o "verification/armrv-trio/fixtures/$tag-stdlib.o"
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -fuse-ld=lld \
             -Oz -ffreestanding -fno-builtin -fno-pic -fno-stack-protector \
@@ -37,7 +42,9 @@ rebuild() {
     else
         cmp "$dst" "$stem.rebuilt"
     fi
-    for role in app app-direct stdlib provider provider-ro provider-stdlib; do
+    local roles=(app app-direct app-multi stdlib provider provider-ro provider-stdlib)
+    if [[ $arch == riscv64 ]]; then roles+=(provider-long); fi
+    for role in "${roles[@]}"; do
         local obj="verification/armrv-trio/fixtures/$tag-$role.o"
         local obj_src="verification/armrv-trio/fixtures/$tag-$role-object.cao"
         if [[ $mode == --reference ]]; then

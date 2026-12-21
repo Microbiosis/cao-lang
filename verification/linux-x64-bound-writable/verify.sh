@@ -16,6 +16,16 @@ t=$sdk/native-toolchain/linux-x64
 m=$r/linux-x64/caolib
 s=$r/examples/native/static-provider.cao
 run() { env -i PATH=/nonexistent "$@"; }
+data_reloc=${CAO_TEST_DATA_RELOC:-0}
+[[ $data_reloc == 0 || $data_reloc == 1 ]]
+check=verification/linux-x64-bound-writable/check.inc
+storage=verification/linux-x64-bound-writable/storage.inc
+if [[ $data_reloc == 1 ]]; then
+  cat "$check" verification/linux-x64-bound-writable/check-data-pointers.inc > "$w/check"
+  cat "$storage" verification/linux-x64-bound-writable/data-pointers.inc > "$w/storage"
+  check=$w/check
+  storage=$w/storage
+fi
 abi=$w/abi
 bind=$w/bind
 abi_lock=$w/abi.lock
@@ -45,9 +55,16 @@ for arity in two three four; do
   for f in spark helper constants return; do
     [[ -f $fixture/$f.S ]] || continue
     if [[ $f == helper ]]; then
-      sed '/add eax,dword ptr/r verification/linux-x64-bound-writable/check.inc' "$fixture/$f.S" | as --64 -o "$w/$arity-$f.o"
+      sed "/add eax,dword ptr/r $check" "$fixture/$f.S" | as --64 -o "$w/$arity-$f.o"
     elif [[ $f == "$writable_owner" ]]; then
-      cat "$fixture/$f.S" verification/linux-x64-bound-writable/storage.inc | as --64 -o "$w/$arity-$f.o"
+      cat "$fixture/$f.S" "$storage" > "$w/$arity-store.S"
+      as --64 "$w/$arity-store.S" -o "$w/$arity-$f.o"
+      if [[ $data_reloc == 1 ]]; then
+        readelf -Wr "$w/$arity-$f.o" > "$w/$arity-relocs"
+        grep -q '\.rela.data' "$w/$arity-relocs"
+        grep -q 'R_X86_64_PC64.*cao_test_bias' "$w/$arity-relocs"
+        grep -q 'R_X86_64_PC32.*cao_ro_bias' "$w/$arity-relocs"
+      fi
     else
       as --64 "$fixture/$f.S" -o "$w/$arity-$f.o"
     fi
@@ -61,7 +78,7 @@ for arity in two three four; do
   cmp "$w/$arity-direct" "$w/$arity-managed"
   printf '\001' | run "$w/$arity-direct" | cmp "$w/expected" -
   printf '\001' | run "$w/$arity-managed" | cmp "$w/expected" -
-  python3 - "$w/$arity-direct" <<'PYELF'
+  python3 - "$w/$arity-direct" "$data_reloc" <<'PYELF'
 import struct,sys
 from pathlib import Path
 b=Path(sys.argv[1]).read_bytes()
@@ -71,12 +88,31 @@ assert [x[1] for x in loads]==[5,4,6,4]
 assert all(x[2]%4096==0 and x[3]%4096==0 and x[7]==4096 for x in loads)
 assert all(x[2]+x[5]<=y[2] and x[3]+x[6]<=y[3] for x,y in zip(loads,loads[1:]))
 rw=loads[2]
-assert rw[5] == 4 and rw[6]>4096
+assert rw[5] == (20 if sys.argv[2] == "1" else 4) and rw[6]>4096
 assert b[rw[2]:rw[2]+4]==b'\x07\0\0\0'
 PYELF
   cp "$w/$arity-direct" "$w/$arity-existing"
   if formal "$w/$arity-existing"; then exit 1; fi
   cmp "$w/$arity-direct" "$w/$arity-existing"
+  if [[ $data_reloc == 1 ]]; then
+    # Freshly lock every invalid source; the linker must reject it even
+    # when the lock itself refers to the correct bytes.
+    for variant in overflow overlap; do
+      if [[ $variant == overflow ]]; then
+        sed 's/cao_ro_bias - \./cao_ro_bias - . - 0x100000000/' "$w/$arity-store.S" > "$w/invalid.S"
+      else
+        cat "$w/$arity-store.S" > "$w/invalid.S"
+        printf '\n.reloc dispatch_pc64+4,R_X86_64_PC32,cao_ro_bias\n' >> "$w/invalid.S"
+      fi
+      as --64 "$w/invalid.S" -o "$w/$arity-$writable_owner.o"
+      lock "$w/$arity-$writable_owner.o"
+      reject "$w/$arity-$variant" formal
+      reject "$w/$arity-$variant-manager" managed
+    done
+    as --64 "$w/$arity-store.S" -o "$w/$arity-$writable_owner.o"
+    lock "$w/$arity-$writable_owner.o"
+    echo "$arity: writable relative pointers identified code and read-only data; re-locked overflow and overlap refused"
+  fi
   objects[3]="${objects[1]}"
   reject "$w/$arity-stale" formal
   reject "$w/$arity-stale-manager" managed

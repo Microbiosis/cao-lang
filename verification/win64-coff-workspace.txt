@@ -19,3 +19,39 @@ source produces identical PE bytes. It also refuses an otherwise
 valid frame for a different application's source, a modified but valid
 COFF with a stale object digest, changed ABI, malformed frames, stale
 dependency resolution and an occupied output.
+
+Fresh atomic bundle:
+  caolib.exe deps-exe REGISTRY WORKSPACE - SDK NEW_DIRECTORY --win64-bundle ABI COFF
+The new directory publishes app.exe, cao.resolved and provider.cwb3
+together. The existing locked command replays the two locks without
+shipping the author. The test compares three output programs and both
+locks byte-for-byte against the split workflow, then checks a changed
+provider, refusal without partial artifacts, and two concurrent writers
+with a single winning bundle. It uses the existing bounded Windows
+profile; format 2 remains unsupported on this object route.
+
+With --win64-source-bundle the same workflow starts from a canonical Cao
+provider emitter. The bootstrap compiler produces a Win64 emitter process,
+its stdout must match the verified AMD64 COFF emitter bytes, and only that
+object enters lock authoring and linking. The workspace test compares all
+three bundle files with the prebuilt-COFF workflow including a provider
+update. It rejects unsupported operations and missing compiler binaries.
+The Linux harness only models fixture imports and no-argument execution;
+it does not validate the Win32 compiler invocation on actual Windows.
+
+COFF archive fixture: provider-coff.lib was made by a lib.exe-compatible
+tool (zig lib /out:provider-coff.lib provider_with_a_long_name.obj
+short.obj), with both inputs copied from provider-multi-ro.obj. Named
+short/long selection yields the standalone object and identical locked
+binaries. Replays and bad name/offset/format checks are part of the suite.
+
+Bounded two-generation rebuild:
+  python verification/fixtures/win64-coff-provider/verify-sdk-rebuild.py
+G0 compiles G1; G1 and G2 each rebuild the six COFF tools from Cao
+sources. The verifier checks the compiler and all six tools against the
+distribution and runs the normal workspace suite with only the G2 COFF
+tools staged in its test SDK. Linux uses the limited Win64 ABI fixture
+and tests actual Win64 compiler instructions, not the Windows loader.
+Running on Windows instead launches those PE files directly. The
+existing caolib is deliberately unchanged and is not part of this
+rebuild. Python is a test orchestrator only, not an SDK dependency.

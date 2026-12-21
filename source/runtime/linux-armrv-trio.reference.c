@@ -3,7 +3,7 @@
 #include "linux-armrv-bound-lock.reference.c"
 
 enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, LIMIT_SRC=65536, APP=1, STANDARD=2, PROVIDER=3,
-       REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096 };
+       REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096, MAX_CALLS=16 };
 #if defined(__aarch64__)
 enum { MACHINE=183, RELOC=261, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
 #else
@@ -11,7 +11,23 @@ enum { MACHINE=243, RELOC=57, DIRECT=17, CALL=0x000000ef, PAGE_ALIGN=4096 };
 #endif
 
 static const B trio_contract[]="cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16\nprovider(u16)->u16\n";
-typedef struct {const B *text,*ro; U rolen, rosite, calls_std, stdsite, len, align, entry, span, sites[2], types[2];} Piece;
+typedef struct { U site,type,target; } Fix;
+typedef struct {const B *text,*ro; U rolen, rosite, calls_std, stdsite, stdtype,
+    len, align, entry, span, nfix; Fix fixes[MAX_CALLS];} Piece;
+static U width(U type){
+#if defined(__riscv)
+ if(type==18||type==19)return 8; /* non-relaxable CALL / CALL_PLT */
+#endif
+ return type==DIRECT||type==RELOC?4:0;
+}
+static int call_slot(const B *text,U type){
+ if(type==DIRECT)return read32(text)==CALL;
+#if defined(__riscv)
+ if(type==18||type==19)return read32(text)==0x00000097&&read32(text+4)==0x000080e7;
+#endif
+ return 0;
+}
+static int intersects(U a,U al,U b,U bl){return a<b+bl&&b<a+al;}
 static int named(const B *tab,Q n,U at,const B *key,U size){
  return within(at,size,n)&&same(tab+at,key,size);
 }
@@ -20,7 +36,7 @@ static int parse(const B *p,U n,U role,Piece *o){
     read64(p+32)||read16(p+56))return 0;
  Q base=read64(p+40);
  U count=read16(p+60),tid=0,ro_id=0,syid=0,rid=0;
- o->rolen=0;o->calls_std=0;
+ o->rolen=0;o->calls_std=0;o->nfix=0;
  if(count<3||count>256||!within(base,64ull*count,n))return 0;
  for(U i=1;i<count;i++){
   const B *s=section(p,base,count,i);
@@ -88,28 +104,34 @@ static int parse(const B *p,U n,U role,Piece *o){
     Q where=read64(r);U type=read32(r+8),id=read32(r+12);
     if((where&3)||!within(where,4,o->len)||read64(r+16))return 0;
     if(type==RELOC&&ro_id&&id==bias&&!(seen&1)&&!read32(o->text+where)){
-     if((seen&2)&&where==o->stdsite)return 0;
+     if((seen&2)&&intersects((U)where,4,o->stdsite,width(o->stdtype)))return 0;
      o->rosite=(U)where;seen|=1;
-    }else if(type==DIRECT&&undef[0]&&id==undef[0]&&!(seen&2)&&
-      where>=o->entry&&within(where-o->entry,4,o->span)&&read32(o->text+where)==CALL){
-     if((seen&1)&&where==o->rosite)return 0;
-     o->stdsite=(U)where;seen|=2;
+    }else if(width(type)&&type!=RELOC&&undef[0]&&id==undef[0]&&!(seen&2)&&
+      where>=o->entry&&within(where-o->entry,width(type),o->span)&&call_slot(o->text+where,type)){
+     if((seen&1)&&intersects((U)where,width(type),o->rosite,4))return 0;
+     o->stdsite=(U)where;o->stdtype=type;seen|=2;
     }else return 0;
    }
    if(seen!=((ro_id?1u:0u)|(undef[0]?2u:0u)))return 0;
    o->calls_std=(seen>>1);rid=seen;continue;
   }
-  if(role!=APP||rid||kind!=4||read32(s+40)!=syid||read64(s+32)!=48||
-     read64(s+56)!=24||!within(at,48,n))return 0;
-  for(U j=0;j<2;j++){
+  Q bytes=read64(s+32);
+  if(role!=APP||rid||kind!=4||read32(s+40)!=syid||bytes<48||bytes%24||
+     bytes>24ull*MAX_CALLS||read64(s+56)!=24||!within(at,bytes,n))return 0;
+  for(U j=0;j<bytes/24;j++){
    const B *r=p+at+24*j;
    Q where=read64(r);
-   U id=read32(r+12), k=id==undef[0]?0:1, type=read32(r+8);
-   if((where&3)||!within(where,4,o->len)||(type!=RELOC&&type!=DIRECT)||
-      id!=undef[k]||read64(r+16)||read32(o->text+where)!=(type==DIRECT?CALL:0)||
-      (type==DIRECT&&(where<o->entry||!within(where-o->entry,4,o->span)))||
-      (rid&(1u<<k))||(j&&where==o->sites[1-k]))return 0;
-   o->sites[k]=(U)where;o->types[k]=type;rid|=1u<<k;
+   U id=read32(r+12), k=id==undef[0]?0:1, type=read32(r+8),w=width(type);
+   if(!w||(where&3)||!within(where,w,o->len)||id!=undef[k]||read64(r+16))return 0;
+   if(type==RELOC){
+    if(read32(o->text+where))return 0;
+   }else if(where<o->entry||!within(where-o->entry,w,o->span)||!call_slot(o->text+where,type))return 0;
+   for(U prev=0;prev<o->nfix;prev++){
+    const Fix *f=&o->fixes[prev];
+    if(intersects((U)where,w,f->site,width(f->type)))return 0;
+   }
+   Fix *f=&o->fixes[o->nfix++];f->site=(U)where;f->type=type;f->target=k;
+   rid|=1u<<k;
   }
  }
  return role==APP?rid==3:rid==((ro_id?1u:0u)|(undef[0]?2u:0u));
@@ -147,13 +169,23 @@ static int howto(U type,long delta,U *word){
 #endif
  return 1;
 }
+static int apply(B *site,U type,long delta){
+#if defined(__riscv)
+ if(type==18||type==19){
+  if((delta&3)||delta< -2147483648l||delta>2147481599l)return 0;
+  long hi=(delta+2048)>>12,lo=delta-hi*4096;
+  write32(site,0x00000097|((U)hi<<12));
+  write32(site+4,0x000080e7|(((U)lo&0xfff)<<20));
+  return 1;
+ }
+#endif
+ U word;
+ if(!howto(type,delta,&word))return 0;
+ write32(site,word);return 1;
+}
 static int link_trio(const Piece *a,const Piece *b,const Piece *c){
  U std=(a->len+b->align-1)&~(b->align-1);
  U off=(std+b->len+c->align-1)&~(c->align-1);
- long dstd=(long)std+b->entry-a->sites[0], disp=(long)off+c->entry-a->sites[1];
- U sw,pw;if(!howto(a->types[0],dstd,&sw)||!howto(a->types[1],disp,&pw))return 1;
- U third_call=0;
- if(c->calls_std&&!howto(DIRECT,(long)std+b->entry-(long)off-c->stdsite,&third_call))return 1;
  U codeend=LOAD_CODE+off+c->len;
  U robase=(codeend+PAGE_ALIGN-1)&~(PAGE_ALIGN-1);
  U size=c->rolen?robase+c->rolen:codeend;
@@ -170,9 +202,12 @@ static int link_trio(const Piece *a,const Piece *b,const Piece *c){
  for(U i=0;i<a->len;i++)code[i]=a->text[i];
  for(U i=0;i<b->len;i++)code[std+i]=b->text[i];
  for(U i=0;i<c->len;i++)code[off+i]=c->text[i];
- write32(code+a->sites[0],sw);
- write32(code+a->sites[1],pw);
- if(c->calls_std)write32(code+off+c->stdsite,third_call);
+ for(U i=0;i<a->nfix;i++){
+  const Fix *f=&a->fixes[i];
+  long target=f->target==0?(long)std+b->entry:(long)off+c->entry;
+  if(!apply(code+f->site,f->type,target-f->site))return 1;
+ }
+ if(c->calls_std&&!apply(code+off+c->stdsite,c->stdtype,(long)std+b->entry-(long)off-c->stdsite))return 1;
  if(c->rolen){
   write32(p+176,1);write32(p+180,4);put(p+184,robase,8);
   put(p+192,0x400000ull+robase,8);put(p+200,0x400000ull+robase,8);

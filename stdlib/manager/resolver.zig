@@ -1162,14 +1162,64 @@ fn checkWinFrame(frame: B, source: B) !void {
     }
     if (frame.len - end < 20 or frame.len - end > 65536) return error.BadNativeInput;
 }
+// Accept only the bounded additive emitter dialect: no arbitrary execution
+// while assembling COFF. The expected bytes are an oracle, not the build.
+fn expectedWinObject(c: *Ctx, source: B) !B {
+    if (source.len == 0 or source.len > 2 * 1024 * 1024) return error.BadCoffEmitter;
+    var bytes: std.ArrayList(u8) = .empty;
+    const ops = [_]B{ "草·", "草艹", "曹·", "操·", "曹草", "操草", "·艹" };
+    const steps = [_]u8{ 1, 255, 10, 246, 16, 240 };
+    var current: u8 = 0;
+    var at: usize = 0;
+    var complete = false;
+    while (at < source.len) {
+        if (std.mem.indexOfScalar(u8, " \t\r\n", source[at]) != null) {
+            at += 1;
+            continue;
+        }
+        const token = for (ops, 0..) |op, j| {
+            if (std.mem.startsWith(u8, source[at..], op)) break j;
+        } else return error.BadCoffEmitter;
+        at += ops[token].len;
+        complete = token == 6;
+        if (complete) {
+            if (bytes.items.len == 65536) return error.BadCoffEmitter;
+            try bytes.append(c.a, current);
+        } else current +%= steps[token];
+    }
+    if (!complete or bytes.items.len < 20 or !eq(bytes.items[0..2], "\x64\x86"))
+        return error.BadCoffEmitter;
+    return bytes.toOwnedSlice(c.a);
+}
+
+fn emitWinObject(c: *Ctx, env: *const std.process.Environ.Map, runner: ?B, sdk: B, temp: B, path: B) !B {
+    const host = @import("builtin");
+    if (host.cpu.arch != .x86_64) return error.NativeSdkUnavailable;
+    const raw = try c.read(path, 2 * 1024 * 1024);
+    const expected = try expectedWinObject(c, raw);
+    const snapshot = try std.fs.path.join(c.a, &.{ temp, "provider.cao" });
+    const emitter = try std.fs.path.join(c.a, &.{ temp, "provider.exe" });
+    const object_path = try std.fs.path.join(c.a, &.{ temp, "provider.obj" });
+    const input = try std.fs.path.join(c.a, &.{ temp, "provider.stdin" });
+    const compiler = try std.fs.path.join(c.a, &.{ sdk, "bootstrap", if (runner == null) "win64/cao.exe" else "linux-x64/cao" });
+    if (runner == null) try checkWinExecutable(c, compiler) else try checkExecutableTarget(c, compiler, 62);
+    try c.save(snapshot, raw);
+    try runSdk(c, env, null, compiler, &.{ "win64", snapshot, emitter }, .ignore, .inherit);
+    try checkWinExecutable(c, emitter);
+    try c.save(input, "");
+    try runWinStep(c, env, runner, emitter, input, object_path);
+    const object = try c.read(object_path, 65536);
+    if (!eq(object, expected)) return error.BadCoffEmitterOutput;
+    return object;
+}
 // CWA1 authoring is explicit and accepts a trusted ABI and COFF, not a
 // promise about the provenance of those external inputs. The Cao builder
 // independently checks the CWB3 authored by the Cao executable.
-fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
+fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8, bundle_lock: ?B) !void {
     const host = @import("builtin");
     const c = s.c;
     const cwd = Dir.cwd();
-    const fresh = eq(args[7], "--win64-author");
+    const fresh = bundle_lock != null or eq(args[7], "--win64-author");
     const runner_index: usize = if (fresh) 11 else 10;
     const runner: ?B = if (args.len == runner_index + 1) blk: {
         if (host.os.tag != .linux) return error.NativeSdkUnavailable;
@@ -1181,7 +1231,7 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
     const dest = args[6];
     const base = std.fs.path.basename(dest);
     c.where = dest;
-    if (base.len <= 4 or !std.ascii.endsWithIgnoreCase(base, ".exe")) return error.OutputMustBeExe;
+    if (bundle_lock == null and (base.len <= 4 or !std.ascii.endsWithIgnoreCase(base, ".exe"))) return error.OutputMustBeExe;
     if (cwd.access(c.io, dest, .{})) |_| return error.PathAlreadyExists else |err| {
         if (err != error.FileNotFound) return err;
     }
@@ -1207,7 +1257,13 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
     try env.put("PATH", "");
     if (fresh) {
         const abi = try c.read(args[8], 4096);
-        const obj = try c.read(args[9], 65536);
+        const obj = if (eq(args[7], "--win64-source-bundle"))
+            try emitWinObject(c, &env, runner, sdk, temp, args[9])
+        else if (try StaticArchive.selector(args[9])) |which| blk: {
+            const archive = try c.read(which.path, StaticArchive.limit);
+            c.where = args[9];
+            break :blk try StaticArchive.member(archive, which.name, .coff);
+        } else try c.read(args[9], 65536);
         if (abi.len == 0 or abi.len > 4096 or obj.len < 20 or obj.len > 65536) return error.BadNativeInput;
         var header: [12]u8 = undefined;
         @memcpy(header[0..4], "CWA1");
@@ -1225,6 +1281,21 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
     try runWinStep(c, &env, runner, linker, locked, output);
     const pe = try c.read(output, M.output_limit);
     if (pe.len < 64 or pe.len > M.output_limit or !eq(pe[0..2], "MZ")) return error.BadNativeOutput;
+    try checkWinExecutable(c, output);
+    if (bundle_lock) |dependency_lock| {
+        const stage = try std.fs.path.join(c.a, &.{ temp, "bundle" });
+        try cwd.createDir(c.io, stage, if (host.os.tag == .windows) .default_dir else .fromMode(0o700));
+        const resolved_path = try std.fs.path.join(c.a, &.{ stage, "cao.resolved" });
+        const frame_path = try std.fs.path.join(c.a, &.{ stage, "provider.cwb3" });
+        const app_path = try std.fs.path.join(c.a, &.{ stage, "app.exe" });
+        const frame = try c.read(locked, win_frame_limit);
+        try checkWinFrame(frame, source);
+        try c.save(resolved_path, dependency_lock);
+        try cwd.renamePreserve(locked, cwd, frame_path, c.io);
+        try cwd.renamePreserve(output, cwd, app_path, c.io);
+        c.where = dest;
+        return cwd.renamePreserve(stage, cwd, dest, c.io);
+    }
     c.where = dest;
     try cwd.renamePreserve(output, cwd, dest, c.io);
 }
@@ -1277,8 +1348,34 @@ fn checkWinExecutable(c: *Ctx, path: B) !void {
         std.mem.readInt(u16, pe[24..26], .little) != 0x20b)
         return error.WrongNativeTarget;
 }
+const StaticArchive = @import("archive.zig");
+const ArchiveInputs = struct {
+    paths: [4]B = undefined,
+    snapshots: [4]B = undefined,
+    len: usize = 0,
+
+    fn resolve(self: *ArchiveInputs, c: *Ctx, temp: B, index: usize, spec: B) !B {
+        const which = (try StaticArchive.selector(spec)) orelse return spec;
+        const path = which.path;
+        const bytes = for (self.paths[0..self.len], 0..) |seen, j| {
+            if (eq(seen, path)) break self.snapshots[j];
+        } else blk: {
+            if (self.len == self.paths.len) return error.TooManyArchives;
+            const input = try c.read(path, StaticArchive.limit);
+            self.paths[self.len] = path;
+            self.snapshots[self.len] = input;
+            self.len += 1;
+            break :blk input;
+        };
+        c.where = spec;
+        const object = try StaticArchive.member(bytes, which.name, .elf);
+        const staged = try std.fs.path.join(c.a, &.{ temp, try fmt(c.a, "archive-object-{d}.o", .{index}) });
+        try c.save(staged, object);
+        return staged;
+    }
+};
 fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
-    if (args.len >= 9 and (eq(args[7], "--win64-author") or eq(args[7], "--win64-locked"))) return buildWin(s, ws, args);
+    if (args.len >= 9 and (eq(args[7], "--win64-author") or eq(args[7], "--win64-locked"))) return buildWin(s, ws, args, null);
     if (args.len >= 10 and (eq(args[7], "--armrv-objects") or eq(args[7], "--armrv-author"))) return buildTrio(s, ws, args);
     const target = @import("builtin");
     const ordinary = ordinaryExe(args);
@@ -1337,10 +1434,14 @@ fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void 
         const exe = try std.fs.path.join(c.a, &.{ sdk, "native-toolchain/experimental/linux-x64/cao-bound-schedule" });
         const n = args.len - dynamicBoundSuffix(args);
         if (n == 16 or n == 18 or n == 20) {
-            // The native SDK reads and verifies each original object; the
-            // resolver never reissues an object lock or rewrites provider input.
+            // The native SDK verifies each standalone object or verbatim
+            // archive member against its existing object lock.
             try argv.appendSlice(c.a, &.{ exe, if (n == 16) "--native-bound-two" else if (n == 18) "--native-bound-three" else "--native-bound-four", sdk, output, source, args[7] });
-            for (args[9..]) |arg| try argv.append(c.a, arg);
+            var archives: ArchiveInputs = .{};
+            for (args[9..], 9..) |arg, i| {
+                const object_arg = i >= 11 and i < n - 1 and i % 2 == 1;
+                try argv.append(c.a, if (object_arg) try archives.resolve(c, temp, i, arg) else arg);
+            }
         } else {
             try argv.appendSlice(c.a, &.{ exe, "--native-bound" });
             if (args.len == 13 and eq(args[8], "--provider-object")) try argv.append(c.a, args[8]);
@@ -1590,7 +1691,11 @@ pub fn run(c: *Ctx, original: []const [:0]const u8) !void {
     const copy = eq(cmd, "deps-vendor");
     const replay = eq(cmd, "deps-replay-plan");
     const exe = eq(cmd, "deps-exe");
+    const win_bundle = exe and args.len >= 8 and
+        (eq(args[7], "--win64-bundle") or eq(args[7], "--win64-source-bundle"));
     if (exe) {
+        if (win_bundle and ((args.len != 10 and args.len != 12) or !eq(args[4], "-") or
+            (args.len == 12 and !eq(args[10], "--runner")))) return error.Usage;
         const trio = (args.len == 12 or args.len == 14) and eq(args[7], "--armrv-objects");
         const win = (args.len == 10 or args.len == 12) and eq(args[7], "--win64-author");
         if (win and args.len == 12 and !eq(args[10], "--runner")) return error.Usage;
@@ -1603,7 +1708,7 @@ pub fn run(c: *Ctx, original: []const [:0]const u8) !void {
         if (!trio and !fresh and args.len >= 8 and
             (eq(args[7], "--armrv-author") or eq(args[7], "--armrv-objects"))) return error.Usage;
         if (trio and args.len == 14 and !eq(args[12], "--runner")) return error.Usage;
-        if (!trio and !fresh and !win and !win_locked and dynamicBoundSuffix(args) == 0 and !ordinaryExe(args) and args.len != 8 and args.len != 12 and
+        if (!trio and !fresh and !win and !win_locked and !win_bundle and dynamicBoundSuffix(args) == 0 and !ordinaryExe(args) and args.len != 8 and args.len != 12 and
             (args.len != 13 or !eq(args[8], "--provider-object")) and
             (args.len != 16 or !eq(args[8], "--provider-objects")) and
             (args.len != 18 or !eq(args[8], "--provider-objects")) and
@@ -1634,7 +1739,7 @@ pub fn run(c: *Ctx, original: []const [:0]const u8) !void {
     if (native_writer) |writer| if (writer.deps_scan) |tool| {
         s.deps_scan = .{ .exe = tool, .runner = writer.runner, .parent = std.fs.path.dirname(args[4]) orelse "." };
     };
-    const pinned: ?B = if (check or compile or copy or replay or exe) try c.read(args[4], M.manifest_limit) else null;
+    const pinned: ?B = if (check or compile or copy or replay or (exe and !win_bundle)) try c.read(args[4], M.manifest_limit) else null;
     if (pinned) |text| {
         s.pins = try pinRows(c, text, ws.raw);
         try verifyPins(c, candidates, s.pins.?, s.deps_scan, registry_gate);
@@ -1672,7 +1777,7 @@ pub fn run(c: *Ctx, original: []const [:0]const u8) !void {
         if (!compile and !exe) return error.Usage;
         if (exe and args.len >= 8 and
             (eq(args[7], "--armrv-objects") or eq(args[7], "--armrv-author") or
-                eq(args[7], "--win64-author") or eq(args[7], "--win64-locked"))) return error.Usage;
+                eq(args[7], "--win64-author") or eq(args[7], "--win64-locked") or win_bundle)) return error.Usage;
         c.where = tool;
         if (!std.fs.path.isAbsolute(tool)) return error.TrustedComposerMustBeAbsolute;
         const cwd = Dir.cwd();
@@ -1702,6 +1807,7 @@ pub fn run(c: *Ctx, original: []const [:0]const u8) !void {
     if (create) return c.save(args[4], result);
     if (check) return c.print(try fmt(c.a, "OK: {d} locked packages, {d} build entries\n", .{ s.selected.items.len, ws.uses.len }));
     if (compile) return build(&s, ws, args[5]);
+    if (win_bundle) return buildWin(&s, ws, args, result);
     if (exe) return buildExecutable(&s, ws, args);
     if (replay) return exportReplay(&s, ws, result, args[5]);
     return vendor(&s, ws, result, args[5]);

@@ -23,7 +23,10 @@ p.add_argument('--without-manager',action='store_true',help='test fresh builds o
 p.add_argument('--rebuilt',type=Path)
 p.add_argument('--compiler-set',type=Path,help='only use the reconstructed static workspace SDK and generation compilers')
 p.add_argument('--fresh-only',action='store_true')
+p.add_argument('--multi-call-fixture',action='store_true',help='exercise repeated provider calls with a target-specific assembler object')
+p.add_argument('--sdk-entry',type=Path,help='directory with source-rebuilt cao-workspace-sdk-TARGET')
 a=p.parse_args()
+bump=23 if a.multi_call_fixture else 0
 if a.host_native:
     if a.qemu_bin_dir is not None or sys.platform!='linux' or platform.machine() not in ('aarch64','riscv64'):
         p.error('--host-native requires a matching Linux AArch64 or RISC-V64 host and no QEMU directory')
@@ -33,6 +36,7 @@ elif a.qemu_bin_dir is None:
 if a.compiler_set is not None:
     if a.rebuilt is None:p.error('--compiler-set requires --rebuilt from a full --suite reconstruction')
     a.without_manager=True
+if a.sdk_entry is not None and a.compiler_set is None:p.error('--sdk-entry requires --compiler-set')
 if a.without_manager:a.fresh_only=True
 def run(*cmd,inp=b'',ok=True):
     r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=150)
@@ -66,13 +70,18 @@ def verify(t,isa,tag,other):
                 dst=staged/name;shutil.copy2(src,dst);return dst
             builder=stage(builder,'cao-workspace-build')
             compiler=stage(compiler,'compiler')
-            integrity=stage(integrity,'integrity')
+            integrity=stage(integrity,'cao-workspace-integrity')
             link=stage(link,'cao-prel-link-trio')
             replay=stage(replay,'cao-workspace-replay')
             resolver=stage(resolver,'cao-workspace-range')
+        if a.sdk_entry is not None:
+            entry=a.sdk_entry.resolve()/f'cao-workspace-sdk-{t}'
+            assert entry.read_bytes()==(sdk/'cao-workspace-sdk').read_bytes()
+            entry=stage(entry,'cao-workspace-sdk')
+            entry_prefix=target(entry,*(() if q is None else ('--runner',q)))
         reg=d/'registry';reg.mkdir()
         roles=('app','stdlib','provider')
-        kinds=('app-direct','stdlib','provider-stdlib')
+        kinds=('app-multi' if a.multi_call_fixture else 'app-direct','stdlib','provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
         ws=d/'trio.workspace'
         dep=d/'trio.resolved'
         rec=[d/f'{x}.cbl3' for x in roles]
@@ -110,7 +119,12 @@ def verify(t,isa,tag,other):
         cmd=(*prefix,'--objects',*common)
         bad=d/'failed'
         def build(out,lock=dep,linker=link,records=rec,ok=True):
-            r=run(*cmd,lock,linker,*records,out,ok=ok)
+            if a.sdk_entry is not None:
+                bundle=lock.parent
+                assert lock==bundle/'cao.resolved' and records==[bundle/f'{role}.cbl3' for role in roles]
+                r=run(*entry_prefix,'--replay',staged,reg,ws,bundle,out,ok=ok)
+            else:
+                r=run(*cmd,lock,linker,*records,out,ok=ok)
             if not ok: assert r.returncode==1 and not bad.exists() and not list(d.glob('*.cao-replay.*')),(r, out)
         def verified(label,want):
             out=d/label;build(out)
@@ -127,7 +141,10 @@ def verify(t,isa,tag,other):
             ws.write_text(workspace)
             first_cmd=(*prefix,'--objects-fresh',*common)
             def first(out,contract=abi,solver=resolver,ok=True):
-                r=run(*first_cmd,solver,link,contract,out,ok=ok)
+                if a.sdk_entry is not None and solver==resolver:
+                    r=run(*entry_prefix,'--fresh',staged,reg,ws,contract,out,ok=ok)
+                else:
+                    r=run(*first_cmd,solver,link,contract,out,ok=ok)
                 if not ok: assert r.returncode==1 and not bad.exists() and not list(d.glob('*.cao-replay.*')),(r,out)
             def oracle(out,label,want,version):
                 approved=out/'cao.resolved'
@@ -150,7 +167,7 @@ def verify(t,isa,tag,other):
             app_dep.write_text(app_dep.read_text().replace('trio-provider\t1.0.0','trio-provider\t^1.0.0'))
             assert not dep.exists() and not any(path.exists() for path in rec)
             start=d/'first';first(start)
-            oracle(start,'first',42,b'1.0.0')
+            oracle(start,'first',42+bump,b'1.0.0')
             before=tree(start);initial_lock=before['cao.resolved']
             first(start,ok=False);assert tree(start)==before
             first(bad,solver=ROOT/f'native-toolchain/experimental/linux-{other}/cao-workspace-range',ok=False)
@@ -176,11 +193,61 @@ def verify(t,isa,tag,other):
             mf=higher/'cao.package';mf.write_text(mf.read_text().replace('provider-next\t1.0.0','trio-provider\t1.1.0'))
             (reg/'cao.registry').write_text(registry+'package\ttrio-provider\t1.1.0\tprovider-next\n')
             next_out=d/'next';first(next_out)
-            approved,records=oracle(next_out,'next',43,b'1.1.0')
+            approved,records=oracle(next_out,'next',43+bump+int(a.multi_call_fixture),b'1.1.0')
             assert (start/'cao.resolved').read_bytes()==initial_lock and tree(start)==before
             replayed=d/'fresh-replay';build(replayed,lock=approved,records=records)
             assert tree(replayed)=={k:v for k,v in tree(next_out).items() if not k.endswith('.cbl3')}
-            print(t,'host native' if a.host_native else 'QEMU','isolated SDK' if a.without_manager else 'caolib parity','first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 42 -> 43; five refusals',flush=True)
+            if a.sdk_entry is not None:
+                # No fallback when the short entry's SDK is wrong or incomplete.
+                linker_bytes=link.read_bytes()
+                link.write_bytes((ROOT/f'native-toolchain/experimental/linux-{other}/cao-prel-link-trio').read_bytes())
+                first(bad,ok=False)
+                link.unlink()
+                first(bad,ok=False)
+                link.write_bytes(linker_bytes);link.chmod(0o755)
+                # Source-only entry uses the same range and workspace replay tools.
+                pure=d/'source registry';pure.mkdir()
+                package=pure/'source';(package/'fragments').mkdir(parents=True)
+                (package/'LICENSE').write_bytes(lic)
+                fragment=b"\xe8\x8d\x89\xc2\xb7\xc2\xb7\xe8\x89\xb9\n"
+                (package/'fragments/emit.cao').write_bytes(fragment)
+                manifest(package,fragment)
+                (pure/'cao.registry').write_text('CAO-REGISTRY\t1\npackage\tsource\t1.0.0\tsource\n')
+                simple=d/'source.workspace'
+                simple.write_text('CAO-WORKSPACE\t1\nrequire\tsource\t^1.0.0\nuse\tsource\tfragment\temit\n')
+                output=d/'source-out'
+                run(*entry_prefix,'--source',staged,pure,simple,output)
+                assert run(*target(output/'app')).stdout==b'\1'
+                # Resolve without the build, compiler or linker executables.
+                only=d/'resolve sdk';only.mkdir()
+                for tool in (replay,resolver,integrity):
+                    shutil.copy2(tool, only/tool.name)
+                resolved=d/'resolved-only'
+                run(*entry_prefix,'--resolve',only,pure,simple,resolved)
+                assert {f.name for f in resolved.iterdir()}=={'cao.resolved','plan'}
+                assert (resolved/'cao.resolved').read_bytes()==(output/'cao.resolved').read_bytes()
+                locked_source=d/'locked-source'
+                fallback=resolver.with_suffix('.unused')
+                resolver.rename(fallback)
+                try:
+                    run(*entry_prefix,'--source-locked',staged,pure,simple,resolved,locked_source)
+                    assert (locked_source/'app').read_bytes()==(output/'app').read_bytes()
+                    # The new provider is already available, but a reviewed
+                    # older workspace lock must keep the earlier one.
+                    locked_bound=d/'locked-bound'
+                    run(*entry_prefix,'--build-locked',staged,reg,ws,start,abi,locked_bound)
+                    oracle(locked_bound,'locked-bound',42+bump,b'1.0.0')
+                    assert tree(locked_bound)==before
+                    run(*entry_prefix,'--build-locked',staged,reg,ws,start,abi,locked_bound,ok=False)
+                    assert tree(locked_bound)==before
+                    bad_approval=d/'bad-approval';bad_approval.mkdir()
+                    (bad_approval/'cao.resolved').write_bytes(initial_lock[:-1]+b'X')
+                    r=run(*entry_prefix,'--build-locked',staged,reg,ws,bad_approval,abi,bad,ok=False)
+                    assert r.returncode==1 and not bad.exists() and not list(d.glob('*.cao-replay.*'))
+                finally:
+                    fallback.rename(resolver)
+                print(t,'short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused',flush=True)
+            print(t,'host native' if a.host_native else 'QEMU','isolated SDK' if a.without_manager else 'caolib parity',f'first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, {42+bump} -> {43+bump+int(a.multi_call_fixture)}; five refusals',flush=True)
             return
         fresh_cmd=(*cmd[:4],'--objects-author',*cmd[5:])
         def author_build(out,contract=abi,lock=dep,ok=True):
