@@ -77,8 +77,8 @@ with tempfile.TemporaryDirectory(prefix='cao workspace ') as tmp:
         return [caolib,'deps-exe',reg,workspace,resolution,sdk,out,'--win64-bundle',descriptor,provider,*extra]
     emitter_path=root/'provider emitter.cao'
     emitter_path.write_bytes(provider_source(obj))
-    def source_bundle(out, emitter=emitter_path, build_sdk=sdk):
-        return [caolib,'deps-exe',reg,workspace,'-',build_sdk,out,'--win64-source-bundle',abi_path,emitter,*extra]
+    def source_bundle(out, emitter=emitter_path, build_sdk=sdk, resolution='-'):
+        return [caolib,'deps-exe',reg,workspace,resolution,build_sdk,out,'--win64-source-bundle',abi_path,emitter,*extra]
     def lock_frame(src, coff):
         frame = b'CWA1' + struct.pack('<II',len(src),len(abi)) + src + abi + coff
         return invoke([*runner,author],frame)
@@ -144,7 +144,6 @@ with tempfile.TemporaryDirectory(prefix='cao workspace ') as tmp:
     refuse(case, command(case,bad_abi))
     missing_bundle=root/'must not publish'
     refuse(missing_bundle,bundle_command(missing_bundle,bad_abi))
-    refuse(missing_bundle,bundle_command(missing_bundle,resolution=lock))
     keep=root/'existing empty directory'
     keep.mkdir()
     invoke(bundle_command(keep),code=None)
@@ -232,7 +231,7 @@ with tempfile.TemporaryDirectory(prefix='cao workspace ') as tmp:
     for name in ('cao.resolved','provider.cwb3','app.exe'):
         assert (race/name).read_bytes()==(revised_bundle/name).read_bytes()
     assert not list(root.glob('.caolib-win-*'))
-    print('fresh bundle: 3 locked app replays; changed provider; wrong ABI, truncated COFF, wrong lock argument, unresolved workspace, format 2 and occupied destination refused; concurrent writers leave one complete bundle')
+    print('fresh bundle: 3 locked app replays; changed provider; wrong ABI, truncated COFF, unresolved workspace, format 2 and occupied destination refused; concurrent writers leave one complete bundle')
     emitter_path.write_bytes(provider_source(changed))
     changed_from_source=root/'changed from source'
     invoke(source_bundle(changed_from_source))
@@ -288,4 +287,76 @@ with tempfile.TemporaryDirectory(prefix='cao workspace ') as tmp:
     for name in ('missing.obj','../short.obj'):
         refuse(case,bundle_command(case,provider=f'ar:{coff_lib}:{name}'))
     print('COFF .lib: long and short names, direct build and locked replay pass; six bad selections refused')
+    # A reviewed workspace lock must stay authoritative when a newer
+    # compatible release appears. A fresh solve proves the new release
+    # would otherwise have been chosen. Both provider paths use the pin.
+    workspace.write_bytes(workspace_text.replace(b'require\tapplication\t1.0.0',b'require\tapplication\t^1.0.0'))
+    setup((here/'stdlib-small.cao').read_bytes().replace(b'\r\n',b'\n'))
+    approved = lock.read_bytes()
+    newer = reg/'application-new'
+    shutil.copytree(package,newer)
+    new_lines = (here/'stdlib-carry.cao').read_bytes().replace(b'\r\n',b'\n').splitlines(keepends=True)
+    manifest = f'CAO-PACKAGE\t1\npackage\tapplication\t1.1.0\nlicense\t{digest(license)}\n'
+    for name,data in zip(('setup','call'),(b''.join(new_lines[:-1]),new_lines[-1])):
+        (newer/'fragments'/(name+'.cao')).write_bytes(data)
+        manifest += f'file\tfragment\t{name}\t{digest(data)}\n'
+    (newer/'cao.package').write_bytes(manifest.encode())
+    with (reg/'cao.registry').open('ab') as f:
+        f.write(b'package\tapplication\t1.1.0\tapplication-new\n')
+    obj_path.write_bytes(obj)
+    emitter_path.write_bytes(provider_source(obj))
+    picked = root/'unpinned upgrade'
+    pinned = root/'reviewed COFF'
+    source_pinned = root/'reviewed source'
+    invoke(bundle_command(picked))
+    invoke(bundle_command(pinned,resolution=lock))
+    invoke(source_bundle(source_pinned,resolution=lock))
+    invoke([*runner,picked/'app.exe'],code=19)
+    invoke([*runner,pinned/'app.exe'],code=32)
+    assert (picked/'cao.resolved').read_bytes()!=approved
+    assert (pinned/'cao.resolved').read_bytes()==approved==lock.read_bytes()
+    assert {p.name:p.read_bytes() for p in source_pinned.iterdir()} == {
+        p.name:p.read_bytes() for p in pinned.iterdir()}
+    pinned_replay = root/'reviewed replay.exe'
+    invoke([caolib,'deps-exe',reg,workspace,pinned/'cao.resolved',replay_sdk,pinned_replay,
+            '--win64-locked',pinned/'provider.cwb3',*extra])
+    assert pinned_replay.read_bytes()==(pinned/'app.exe').read_bytes()
+    invoke([*runner,pinned_replay],code=32)
+    lock.write_bytes(approved+b'\n')
+    refuse(case,bundle_command(case,resolution=lock))
+    refuse(case,source_bundle(case,resolution=lock))
+    lock.write_bytes(approved)
+    stale_workspace=workspace.read_bytes()
+    workspace.write_bytes(stale_workspace.replace(b'^1.0.0',b'1.1.0'))
+    refuse(case,bundle_command(case,resolution=lock))
+    workspace.write_bytes(stale_workspace)
+    lock.unlink()
+    refuse(case,bundle_command(case,resolution=lock))
+    assert not lock.exists()
+    print('reviewed lock: fresh 1.1.0 returns 19, pinned 1.0.0 returns 32; COFF and provider-source bundles match; damaged, stale and missing locks refused')
+    lock.write_bytes(approved)
+    indexed = root/'reviewed indexed archive'
+    invoke(bundle_command(indexed,provider=f'ar-symbol:{coff_lib}:cao_pfn',resolution=lock))
+    assert {p.name:p.read_bytes() for p in indexed.iterdir()} == {
+        p.name:p.read_bytes() for p in pinned.iterdir()}
+    invoke([*runner,indexed/'app.exe'],code=32)
+    indexed_direct = root/'indexed direct.exe'
+    invoke(command(indexed_direct,provider=f'ar-symbol:{coff_lib}:cao_pfn'))
+    assert indexed_direct.read_bytes()==(pinned/'app.exe').read_bytes()
+    refuse(case,bundle_command(case,provider=f'ar-symbol:{coff_lib}:absent',resolution=lock))
+    # Verify both that offsets land on headers and that the selected COFF
+    # carries the actual indexed external definition.
+    offset = struct.unpack_from('>I',raw_lib,72)[0]
+    object_length=int(raw_lib[offset+48:offset+58])
+    obj_symbol = raw_lib.index(b'cao_pfn\0',offset+60,offset+60+object_length)
+    for damaged in (
+        raw_lib[:68]+b'\xff'*4+raw_lib[72:],
+        raw_lib[:76]+b'bad_pfn'+raw_lib[83:],
+        raw_lib[:72]+struct.pack('>I',offset+2)+raw_lib[76:],
+        raw_lib[:obj_symbol]+b'bad_pfn'+raw_lib[obj_symbol+7:],
+        raw_lib[:-1],
+    ):
+        bad_lib.write_bytes(damaged)
+        refuse(case,bundle_command(case,provider=f'ar-symbol:{bad_lib}:cao_pfn',resolution=lock))
+    print('COFF symbol index: direct and bundled builds match reviewed object; ABI mismatch, missing index symbol, invalid count/offset, mismatched export and truncated archive refused')
     print('fresh provider returns 33;',  'real Windows' if native else 'Linux-hosted Win64 ABI harness, not Windows OS')

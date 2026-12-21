@@ -1259,7 +1259,15 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8, bundle_lock: 
         const abi = try c.read(args[8], 4096);
         const obj = if (eq(args[7], "--win64-source-bundle"))
             try emitWinObject(c, &env, runner, sdk, temp, args[9])
-        else if (try StaticArchive.selector(args[9])) |which| blk: {
+        else if (try StaticArchive.symbolSelector(args[9])) |which| blk: {
+            c.where = args[8];
+            const header_end = std.mem.indexOfScalar(u8, abi, '\n') orelse return error.BadNativeInput;
+            const export_start = std.mem.lastIndexOfScalar(u8, abi[0..header_end], '\t') orelse return error.BadNativeInput;
+            if (!eq(abi[export_start + 1 .. header_end], which.name)) return error.CoffArchiveAbiSymbolMismatch;
+            const archive = try c.read(which.path, StaticArchive.limit);
+            c.where = args[9];
+            break :blk try StaticArchive.coffSymbol(archive, which.name);
+        } else if (try StaticArchive.selector(args[9])) |which| blk: {
             const archive = try c.read(which.path, StaticArchive.limit);
             c.where = args[9];
             break :blk try StaticArchive.member(archive, which.name, .coff);
@@ -1694,7 +1702,7 @@ pub fn run(c: *Ctx, original: []const [:0]const u8) !void {
     const win_bundle = exe and args.len >= 8 and
         (eq(args[7], "--win64-bundle") or eq(args[7], "--win64-source-bundle"));
     if (exe) {
-        if (win_bundle and ((args.len != 10 and args.len != 12) or !eq(args[4], "-") or
+        if (win_bundle and ((args.len != 10 and args.len != 12) or
             (args.len == 12 and !eq(args[10], "--runner")))) return error.Usage;
         const trio = (args.len == 12 or args.len == 14) and eq(args[7], "--armrv-objects");
         const win = (args.len == 10 or args.len == 12) and eq(args[7], "--win64-author");
@@ -1739,7 +1747,7 @@ pub fn run(c: *Ctx, original: []const [:0]const u8) !void {
     if (native_writer) |writer| if (writer.deps_scan) |tool| {
         s.deps_scan = .{ .exe = tool, .runner = writer.runner, .parent = std.fs.path.dirname(args[4]) orelse "." };
     };
-    const pinned: ?B = if (check or compile or copy or replay or (exe and !win_bundle)) try c.read(args[4], M.manifest_limit) else null;
+    const pinned: ?B = if (check or compile or copy or replay or (exe and (!win_bundle or !eq(args[4], "-")))) try c.read(args[4], M.manifest_limit) else null;
     if (pinned) |text| {
         s.pins = try pinRows(c, text, ws.raw);
         try verifyPins(c, candidates, s.pins.?, s.deps_scan, registry_gate);

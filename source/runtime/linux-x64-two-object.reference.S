@@ -742,6 +742,10 @@ patch:
     je .kind
     cmp ebx,24
     je .kind
+    cmp ebx,13
+    je .kind
+    cmp ebx,15
+    je .kind
     cmp ebx,1
     je .absolute_kind
     cmp ebx,10
@@ -779,6 +783,12 @@ patch:
     cmp rbx,rax
     ja fail
     sub rax,rbx
+    mov edx,1
+    cmp byte ptr [r15+0x2d1],15
+    je .check_patch_extent
+    mov edx,2
+    cmp byte ptr [r15+0x2d1],13
+    je .check_patch_extent
     mov edx,4
     cmp byte ptr [r15+0x2d1],24
     je .wide_place
@@ -1034,6 +1044,10 @@ patch:
     sub rax,rbx
     cmp byte ptr [r15+0x2d1],24
     je .pc64
+    cmp byte ptr [r15+0x2d1],13
+    je .pc16
+    cmp byte ptr [r15+0x2d1],15
+    je .pc8
     movsxd rdx,dword ptr [r14+16]
     cmp rdx,[r14+16]
     jne fail
@@ -1042,6 +1056,22 @@ patch:
     cmp rax,rdx
     jne fail
     mov edx,4
+    jmp .claim_patch
+.pc16:
+    add rax,[r14+16]
+    jo fail
+    movsx rdx,ax
+    cmp rax,rdx
+    jne fail
+    mov edx,2
+    jmp .claim_patch
+.pc8:
+    add rax,[r14+16]
+    jo fail
+    movsx rdx,al
+    cmp rax,rdx
+    jne fail
+    mov edx,1
     jmp .claim_patch
 .pc64:
     add rax,[r14+16]
@@ -1083,6 +1113,10 @@ patch:
     jb .claim_byte
     cmp edx,8
     je .store_wide
+    cmp edx,2
+    je .store_half
+    cmp edx,1
+    je .store_byte
     mov [r15+rbx+CODE],eax
     cmp byte ptr [r15+0x2d1],41
     je .store_branch
@@ -1102,6 +1136,12 @@ patch:
 .direct_branch:
     mov byte ptr [r15+rbx+CODE-2],0x67
     mov byte ptr [r15+rbx+CODE-1],dl
+    jmp .advance_reloc
+.store_half:
+    mov [r15+rbx+CODE],ax
+    jmp .advance_reloc
+.store_byte:
+    mov [r15+rbx+CODE],al
     jmp .advance_reloc
 .store_wide:
     mov [r15+rbx+CODE],rax

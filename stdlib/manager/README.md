@@ -81,7 +81,11 @@ CWB3 是已由草语言锁生成工具制作好的包，含应用源码、绑定
 caolib.exe deps-exe REGISTRY WORKSPACE - SDK NEW_DIRECTORY --win64-bundle ABI COFF
 ```
 
-`-` 明确表示新解析依赖，不读取或更新旧锁。成功后新目录包含 `app.exe`、
+`-` 明确表示新解析依赖，不读取或更新旧锁。也可以把这一参数替换为已审核的 `cao.resolved` 路径：
+只使用锁内版本，即使注册表出现更高的兼容版本，也不升级或改写原锁；
+缺失、损坏或与工作区不符的锁会使构建失败。源码提供者模式同样适用。
+这里仍会为显式提供的 ABI/COFF 编制新对象锁；如果两份锁都已审核，则用
+`--win64-locked` 原样重放。成功后新目录包含 `app.exe`、
 `cao.resolved` 和 `provider.cwb3`；解析、验锁与链接任何一步失败都不发布目录。
 已有目录不覆盖。下次可用 `deps-exe ... --win64-locked` 和这两份锁复现，无需重新签锁。
 仍限格式 1 和现有 Win64 ABI，ABI/COFF 是显式提供的可信输入。管理器目前仍由 Zig
@@ -94,6 +98,11 @@ caolib.exe deps-exe REGISTRY WORKSPACE - SDK NEW_DIRECTORY --win64-bundle ABI CO
 成员（包括长文件名），无需先解包。只读取对象，不用库索引按符号自动抽取，
 不支持导入对象、thin archive 或路径型成员名。锁校验的是所选对象字节，
 不是整个 .lib 文件；不改动原库。ABI 和链接限制不变。
+
+也可以用 `'ar-symbol:C:\path\provider.lib:cao_pfn'` 按导出符号选择对象。
+管理器用 COFF 的第一个链接器索引定位成员，再核对对象自己的符号表确实定义了
+该导出；选中的对象仍按原有 ABI 和锁校验。当前只选一个 AMD64 COFF 对象，
+不递归抽取其他对象，不支持 DLL 导入库或通用多对象链接。
 
 ### Windows x64：从草语言提供者源码构建
 

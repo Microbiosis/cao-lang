@@ -37,7 +37,9 @@ run "$n/cao-sha256" "$t" "$w/abi" --emit-lock "$w/id" >"$w/abi.lock"
 lock() { run "$n/cao-sha256" "$t" "$1" --emit-object-lock "$w/id" "$w/digest" >"$1.lock"; }
 for f in spark helper constants return; do
   src_for_obj="verification/four-object/$f.S"
-  if [[ ${CAO_TEST_PC64:-0} == 1 && $f == helper ]]; then
+  if [[ ${CAO_TEST_PCNARROW:-0} == 1 && $f == helper ]]; then
+    src_for_obj="verification/four-object/helper-pcnarrow.S"
+  elif [[ ${CAO_TEST_PC64:-0} == 1 && $f == helper ]]; then
     src_for_obj="verification/four-object/helper-pc64.S"
   fi
   if [[ $pic == 1 && $f == helper ]]; then
@@ -151,6 +153,25 @@ if [[ ${CAO_TEST_PC64:-0} == 1 ]]; then
     reject manager "$w/refuse-mgr-$bad"
   done
   echo "PC64: direct and managed forward and backward references ran; signed ±overflow, overlap and short extent rejected"
+fi
+
+if [[ ${CAO_TEST_PCNARROW:-0} == 1 ]]; then
+  narrow=verification/four-object/helper-pcnarrow.S
+  sed 's/cao_ro_bias - \. + 1/cao_ro_bias - . + 32768/' "$narrow" >"$w/pc16-positive.S"
+  sed 's/cao_ro_bias - \. + 1/cao_ro_bias - . - 65536/' "$narrow" >"$w/pc16-negative.S"
+  sed 's/cao_bias_core - \. - 1/cao_bias_core - . + 512/' "$narrow" >"$w/pc8-positive.S"
+  sed 's/cao_bias_core - \. - 1/cao_bias_core - . - 128/' "$narrow" >"$w/pc8-negative.S"
+  cp "$narrow" "$w/narrow-overlap.S"
+  printf '\n.reloc .Lro+1, R_X86_64_PC8, cao_bias_core\n' >>"$w/narrow-overlap.S"
+  cp "$narrow" "$w/narrow-past.S"
+  printf '\n.reloc .Lback, R_X86_64_PC16, cao_bias_core\n' >>"$w/narrow-past.S"
+  for bad in pc16-positive pc16-negative pc8-positive pc8-negative narrow-overlap narrow-past; do
+    as --64 "$w/$bad.S" -o "$w/helper.o"
+    lock "$w/helper.o"
+    reject formal "$w/refuse-$bad"
+    reject manager "$w/refuse-mgr-$bad"
+  done
+  echo "PC8/PC16: both public entries ran forward/backward references; six refusals per entry"
 fi
 
 if [[ $cfi == 1 ]]; then

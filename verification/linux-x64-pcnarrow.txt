@@ -1,0 +1,13 @@
+Linux x86-64 bounded native linker: R_X86_64_PC8 and R_X86_64_PC16.
+
+The native prelinker applies S-P+A with a signed 8- or 16-bit result,
+respectively. It checks the exact patch width, signed arithmetic range,
+and overlapping relocations. These are static references to resolved
+ELF symbols, not new dynamic import kinds.
+
+Run CAO_TEST_PCNARROW=1 bash verification/four-object/verify-entrypoints.sh
+to assemble independent ELF objects and run the native SDK and package
+manager with an empty PATH. The fixture reads a positive cross-object
+offset to read-only data and a negative cross-object code offset in one
+application. Each public route refuses both directions of overflow for
+both widths, a mixed-width overlap, and a relocation past section end.

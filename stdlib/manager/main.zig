@@ -36,8 +36,8 @@ const usage =
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --armrv-objects TARGET APP_LOCK STDLIB_LOCK PROVIDER_LOCK [--runner ABSOLUTE_PATH]
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --armrv-author TARGET ABI [--runner ABSOLUTE_PATH]
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --win64-author ABI COFF [--runner ABSOLUTE_PATH]
-    \\  caolib deps-exe REGISTRY WORKSPACE - SDK NEW_DIRECTORY --win64-bundle ABI COFF [--runner ABSOLUTE_PATH]
-    \\  caolib deps-exe REGISTRY WORKSPACE - SDK NEW_DIRECTORY --win64-source-bundle ABI PROVIDER.cao [--runner ABSOLUTE_PATH]
+    \\  caolib deps-exe REGISTRY WORKSPACE LOCK_OR_- SDK NEW_DIRECTORY --win64-bundle ABI COFF [--runner ABSOLUTE_PATH]
+    \\  caolib deps-exe REGISTRY WORKSPACE LOCK_OR_- SDK NEW_DIRECTORY --win64-source-bundle ABI PROVIDER.cao [--runner ABSOLUTE_PATH]
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --win64-locked CWB3 [--runner ABSOLUTE_PATH]
     \\  caolib deps-vendor <registry-dir> <workspace> <lock> <new-vendor-dir>
     \\  caolib deps-replay-plan <registry-dir> <workspace> <lock> <new-plan-dir>

@@ -55,3 +55,19 @@ and tests actual Win64 compiler instructions, not the Windows loader.
 Running on Windows instead launches those PE files directly. The
 existing caolib is deliberately unchanged and is not part of this
 rebuild. Python is a test orchestrator only, not an SDK dependency.
+
+Reviewed dependency inputs for both Windows bundle modes:
+  caolib.exe deps-exe REGISTRY WORKSPACE APPROVED_LOCK SDK NEW_DIR --win64-bundle ABI COFF
+Passing the lock path instead of "-" pins the exact workspace package
+versions, compares the canonical lock byte-for-byte and leaves the input
+lock unchanged. This still authors a new object lock for the explicit
+provider. The source bundle runs the same checks. Tests add a compatible
+1.1.0 after approval of 1.0.0: the fresh app returns 19 and the pinned app
+returns 32. Invalid, stale and missing dependency locks produce no output.
+
+COFF index mode accepts ar-symbol:ARCHIVE.lib:ABI_EXPORT for --win64-bundle
+or --win64-author. It verifies the ABI export name, the first COFF linker
+member and the selected object's own external symbol table before locking
+or linking. On the real LLVM lib.exe-compatible fixture this produced the
+same app and locks as the direct-object route. It does not recursively
+pull in other library objects or implement DLL import libraries.
