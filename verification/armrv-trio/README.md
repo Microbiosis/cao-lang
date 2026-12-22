@@ -46,9 +46,11 @@ standard library, and rejects other provider imports. The dependency
 fixture keeps the read-only constant and checks that relocking a deliberately
 different standard library changes the result twice, once per caller.
 
-This remains a bounded experiment, not an SDK: one code section per object,
-one shared ABI, two application relocations, an optional provider call and the optional provider constant
-reference, all with zero addends. No writable data or arbitrary object graph.
+This remains a bounded three-role ABI: one code section per object, one
+shared ABI, up to sixteen application relocations, up to sixteen provider
+standard-library calls, and up to sixteen provider data references, all
+with zero addends. Provider read-only, writable and zero-filled sections are
+supported as described below; arbitrary object graphs are not.
 
 ```sh
 # Set QEMU_BIN_DIR if the target runners aren't in /usr/bin.
@@ -123,8 +125,7 @@ full SDK self-hosting or physical-device acceptance.
 The application can contain up to 16 bounded relocation sites to the two
 existing exports, including repeated calls to the same provider. AArch64
 uses CALL26, and RISC-V accepts JAL or canonical non-relaxable CALL/CALL_PLT
-(AUIPC plus JALR using ra). The provider's existing optional call to the
-standard library can also use the RISC-V pair. All sites must be disjoint
+(AUIPC plus JALR using ra). The provider's calls to the standard library can also use the RISC-V pair. All sites must be disjoint
 and fully contained in executable text; the source instruction and zero
 addend are validated before applying any patch. RISC-V relaxation is not
 supported.
@@ -135,3 +136,82 @@ repeated call, the overflow exit and rejected relocation inputs.
 exercises the same application through the public static build and lock
 entry when supplied with an isolated matching SDK. This is still a fixed
 three-role application, not an unrestricted ELF linker.
+
+### Provider read-only data pools
+
+A provider can have one non-executable, read-only data pool of 4–4096
+bytes, aligned to a power of two from 4 through 64. The existing exported
+32-bit `cao_provider_bias` may start at any aligned offset fully inside
+that pool. At most sixteen zero-addend PC-relative records may target
+it. Duplicate and overlapping records, nonempty placeholders, and
+out-of-range exports are rejected during both lock authoring and linking.
+The output retains a separate R-- load segment. This is still the
+bounded three-object ABI, not a general arbitrary-symbol linker.
+
+Run `python3 verification/armrv-trio/verify-ro.py --pool` with
+`QEMU_BIN_DIR` set, or
+`python3 verification/workspace-replay/verify-target-objects.py QEMU_BIN_DIR --without-manager --ro-pool`.
+The fixture places the bias eight bytes into a 16-byte pool and reads it
+twice through independently relocated references. The full workspace
+upgrade changes the application result from 65 to 67 without changing
+its source fragments.
+
+### Named provider constants
+
+Within the same bounded pool, up to sixteen distinct named global 32-bit
+objects are accepted, with ASCII identifier names up to 63 characters.
+Each of the existing sixteen PREL32 slots resolves its own symbol index;
+two references need not land at the same offset. Duplicate names, aliased
+offsets, reserved function names, wrong symbol types and out-of-bounds
+objects fail both authoring and linking. Other sections and nonzero
+addends are still outside this profile.
+
+Run `verify-ro.py --named` and
+`verify-target-objects.py QEMU_BIN_DIR --without-manager --ro-named`.
+The former checks two relocated addresses and runtime overflow behavior;
+the latter builds, upgrades one named constant and replays the new lock.
+
+### Initialized writable provider data
+
+The provider may also define one initialized RW- data pool, bounded like the
+read-only pool. Text may refer to named data objects in either pool;
+symbol names must be unique across both, while identical offsets in distinct
+pools are valid. Text, R-- data, and RW- data have separate page-aligned load
+regions. No region is writable and executable. TLS, cross-provider
+data and data-to-data relocations are not covered by this profile.
+
+Run `verify-ro.py --writable` and
+`verify-target-objects.py QEMU_BIN_DIR --without-manager --writable-provider`.
+The application calls the provider twice and observes its incremented counter;
+a new process starts from the locked initial value. The workspace test upgrades
+only the provider's initial counter and replays the approved lock.
+
+### Zero-initialized provider storage
+
+A provider can additionally have one bounded NOBITS pool of 4–4096 bytes.
+Its aligned zero-initialized storage extends the RW- load segment's memory
+size but does not extend its file size. Code references its named objects
+using the same checked PREL32 slots. The test reads and updates the final
+word of a 4 KiB pool, beyond the file-backed page on 4 KiB mappings, while
+also using independent initialized RW and read-only symbols.
+
+Run `verify-ro.py --bss` and
+`verify-target-objects.py QEMU_BIN_DIR --without-manager --bss-provider`.
+
+### Repeated provider-to-standard calls
+
+The bounded provider now supports up to 16 nonoverlapping standard-library
+call sites in addition to up to 16 internal data references. On RV64, a
+single provider may mix non-relaxed CALL_PLT and JAL to the same export.
+The native linker checks the full instruction span and rejects duplicate,
+overlapping, out-of-function, unknown-symbol and nonzero-addend records.
+A separate read-only data relocation can coexist with both calls.
+
+Use `verify-repeat.py` for the real objects and changed-standard/provider
+relocks, including the sixteen-call limit and refusal of seventeen calls; `verification/workspace-replay/verify-target-objects.py QEMU_BIN_DIR
+--without-manager --repeat-provider` covers fresh workspace build, provider
+upgrade, and byte-identical locked replay. Matching QEMU and empty PATH
+exercise the guest binaries, not physical hardware. The producer remains
+a bounded three-role ABI, not a generic ELF linker. Development references
+are regenerated using an external compiler, but the distributed tools and
+fixture object bytes replay through Cao emitters, without that toolchain.

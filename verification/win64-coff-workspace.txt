@@ -71,3 +71,14 @@ member and the selected object's own external symbol table before locking
 or linking. On the real LLVM lib.exe-compatible fixture this produced the
 same app and locks as the direct-object route. It does not recursively
 pull in other library objects or implement DLL import libraries.
+
+Strict Windows acceptance and machine-readable result:
+  python -X utf8 verification/fixtures/win64-coff-provider/verify-sdk-rebuild.py --require-windows --receipt win64-acceptance.json
+
+This requires Python on native AMD64 Windows (a Windows x64 VM is valid).
+Wine, x64 emulation on ARM64, and the Linux ABI harness cannot satisfy
+the Windows-only gate. The receipt is created exclusively after checks
+pass and records both generations' hashes and whether caolib was rebuilt
+(it is still the shipped executable). Unoptimized Python is required for
+the workspace assertions. For limited Linux ABI validation only, omit
+--require-windows; that receipt explicitly marks native_windows false.

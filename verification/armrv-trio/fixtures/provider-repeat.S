@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: MIT */
+.text
+.p2align 2
+.globl provider
+.type provider,%function
+provider:
+#if defined(__aarch64__)
+    stp x19,x30,[sp,#-16]!
+    adr x1,2f
+    ldrsw x2,[x1]
+    ldr w19,[x1,x2]
+    mov w1,w19
+    bl cao_number_uadd
+    cbnz w1,1f
+    mov w1,w19
+    bl cao_number_uadd
+1:
+    ldp x19,x30,[sp],#16
+    ret
+#else
+    .option norvc
+    .option norelax
+    addi sp,sp,-16
+    sd ra,8(sp)
+    auipc t0,0
+    addi t0,t0,56
+
+    lw t1,0(t0)
+    add t0,t0,t1
+    lwu a1,0(t0)
+    sw a1,0(sp)
+    call cao_number_uadd
+    bnez a1,1f
+    lwu a1,0(sp)
+    jal ra,cao_number_uadd
+1:
+    ld ra,8(sp)
+    addi sp,sp,16
+    ret
+#endif
+.size provider,.-provider
+.p2align 2
+2:
+#if defined(__aarch64__)
+.reloc 2b,R_AARCH64_PREL32,cao_provider_bias
+#else
+.reloc 2b,R_RISCV_32_PCREL,cao_provider_bias
+#endif
+.word 0
+.section .rodata,"a",@progbits
+.p2align 2
+.globl cao_provider_bias
+.type cao_provider_bias,%object
+cao_provider_bias:
+.word 23
+.size cao_provider_bias,.-cao_provider_bias

@@ -235,8 +235,112 @@ QEMU 中独立重建一遍依赖清单解析器并对照。Windows 仅交叉
 ```
 
 路径须为绝对路径，目标不能已存在。原生重建器以空 PATH 启动上一代
-草语言编译器，重建编译器、七个工具和重建器自己。它在私有临时目录
+草语言编译器，重建编译器、工作区工具（含完整性检查）和重建器自己。它在私有临时目录
 执行，全部成功才发布。它不负责解析或求解第三方依赖，也不重建
 Zig 实现的 caolib。汇编参考仅用于开发阶段核对；重建运行使用
 `source/runtime/linux-x64-workspace-rebuild.cao`，不用汇编器。
 `verify-native-rebuilder.sh` 是复验脚本，不是重建器的运行依赖。
+
+#### Linux x86-64：用 SDK 目录构建
+
+重建目录内已包含由上一代从草语言字节发射源码重建的
+`cao-integrity`，无需从发行包另行复制工具。重建目录内
+`cao` 是编译器，完整性检查由独立工具提供。只需传 SDK 路径：
+
+```sh
+/abs/G2/cao-workspace-build --sdk-exact /abs/G2 /abs/registry /abs/workspace /abs/new-build
+/abs/G2/cao-workspace-build --sdk-range /abs/G2 /abs/registry /abs/workspace /abs/new-build
+/abs/G2/cao-workspace-build --sdk-locked /abs/G2 /abs/registry /abs/workspace /abs/approved.lock /abs/new-build
+```
+
+三条命令都不启动 caolib，不从 PATH 找工具。沿用已验收的锁、快照和
+原子发布；指定 SDK 缺少工具、架构不匹配或工具是符号链接时拒绝，不回退。
+这是源码片段工作区入口，不接管任意第三方目标文件或 caolib 的全部功能。
+复验：`python3 verification/workspace-replay/verify-x64-sdk-entry.py /abs/G2`。
+
+维护参考映像（仅开发时使用 GCC 和 Python，不是重建或构建的依赖）：
+
+```sh
+gcc -Os -fno-builtin -fno-stack-protector -fno-pie -no-pie -static -nostdlib \
+  -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables -fno-unwind-tables \
+  -Wl,--gc-sections,--build-id=none,-s source/runtime/linux-armrv-workspace-integrity.reference.c -o /tmp/cao-integrity.ref
+gcc -nostdlib -static -no-pie -Wa,--defsym,CAO_WORKSPACE_REBUILD=1 \
+  -Wl,--build-id=none,-s,-z,noexecstack source/runtime/linux-x64-sdk-rebuild.reference.S -o /tmp/cao-workspace-rebuild.ref
+python3 verification/armrv-pair/emit.py /tmp/cao-integrity.ref source/runtime/linux-x64-workspace-integrity.cao
+python3 verification/armrv-pair/emit.py /tmp/cao-workspace-rebuild.ref source/runtime/linux-x64-workspace-rebuild.cao
+```
+
+当前工作区重建生成 24 个文件，包含工具运行产物和中间字节发射器；
+完整性工具的源码是字节发射程序，并非用草语言直接实现的高层摘要算法。
+
+#### 已锁定工作区：连接两个第三方 ELF 对象
+
+```text
+cao-workspace-build --sdk-locked-bound-two WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE APPROVED_LOCK NEW_DIRECTORY BIND ABI ABI_LOCK A A_LOCK B B_LOCK ENTRY
+```
+
+除符号 `ENTRY` 外，参数用绝对路径。WORKSPACE_SDK 是重建目录，
+LINK_SDK 是含 `native-toolchain` 的可信 Linux x86-64 SDK 根目录。
+入口以同一份已审核的工作区锁验证包和片段，在私有目录中按锁拼装源码，
+交给已有双对象链接器核验 ABI、绑定与各对象锁，然后原子发布
+`app`、`cao.resolved` 与 `plan/`。不覆盖现有目录，不调用 caolib 或系统链接器。
+不会自动重锁；仅接受格式 1 工作区和同一 ABI 的两个受支持的 ELF 对象。
+格式 2 的效果限制尚未覆盖外部原生对象，因此此入口拒绝它；
+普通格式 2 源码构建不变。不支持归档、动态库、自动发现或任意 ELF。
+
+验证脚本：`bash verification/workspace-replay/verify-x64-locked-bound-two.sh /abs/G1 /abs/G2`。
+x86-64 replay 的开发参考生成需要在 freestanding GCC 参数中增加
+`-ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables -fno-unwind-tables`，
+链接参数 `-Wl,--gc-sections,--build-id=none,-s,-z,noseparate-code`，
+再用 `verification/armrv-pair/emit.py` 转成工作区重建所用的草语言字节发射源码。
+运行产物无需这套开发工具。
+
+同一入口还提供 `--sdk-locked-bound-three` 与
+`--sdk-locked-bound-four`。三对象在 `B B_LOCK` 后追加
+`C C_LOCK`，四对象再追加 `D D_LOCK`；最后一个参数始终是
+`ENTRY`。严格校验对象数，每个对象单独验锁。临时合并、工作区锁
+与原子发布规则和双对象路径一致。仍只支持格式 1、同一提供者 ABI
+与现有原生链接器支持的 ELF 节及重定位。
+复验：`bash verification/workspace-replay/verify-x64-locked-bound-multi.sh /abs/G1 /abs/G2`。
+
+#### 一份组合锁批准完整静态构建
+
+```text
+cao-workspace-build --sdk-cohort-author-three WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE APPROVED_LOCK NEW_DIRECTORY BIND ABI ABI_LOCK A A_LOCK B B_LOCK C C_LOCK ENTRY
+cao-workspace-build --sdk-cohort-replay-three WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE APPROVED_LOCK NEW_DIRECTORY BIND ABI ABI_LOCK A A_LOCK B B_LOCK C C_LOCK ENTRY APPROVED_COHORT
+```
+
+另有 `two` / `four` 版本，参数依对象数增减。author 完成原有锁定构建
+并发布 `cao.cohort`。replay 仅接受调用者已批准的组合锁，不自动生成新批准。
+组合锁格式为 `CAO-COHORT\t1\tx86-64\tN\n`，下一行是入口符号，
+其后逐行是工作区、工作区锁、绑定、ABI、ABI 锁、按顺序排列的对象和
+对象锁的 SHA-256 小写十六进制摘要（每行 LF）。文件名不影响批准，
+顺序和内容影响批准。原工作区锁仍核验注册表中的包、片段和依赖。
+SDK 工具目录是受信任输入，组合锁既不是签名也不是来源证明。
+
+入口先私有快照这些输入，组合锁摘要与实际使用的是同一份字节。
+任何不一致均在链接前拒绝；即使替换对象的独立新锁合法，也须明确
+author 新组合才能通过 replay。不覆盖既存目录，失败清理中间文件；
+总输入快照上限 4 MiB。格式 1 和静态 ELF 支持范围与原入口一致。
+复验：`bash verification/workspace-replay/verify-x64-cohort.sh /abs/G1 /abs/G2`。
+
+#### Linux x86-64 原生包清单签发
+
+```text
+cao-workspace-build --sdk-pack SDK PACKAGE_ROOT INDEX NEW_MANIFEST
+cao-package-pack SDK PACKAGE_ROOT INDEX NEW_MANIFEST
+```
+
+使用绝对路径，SDK 内由草语言重建 `cao-package-pack` 与 `cao-integrity`；
+第一条由统一入口调用第二条，不查 PATH，不调用 caolib、C 或 Zig 工具链。
+消费现有 CAO-INDEX 格式 1，保留输入行顺序，生成 CAO-PACKAGE 格式 1。
+支持 fragment/tool/example 三种源条目、完整现有双字符指令表与
+平衡循环校验、SemVer 版本及预发布/构建标记、最多 128 个不同条目。
+包名/条目名、许可证非空、文件和目录、大小（清单及许可证 64 KiB、
+单源 256 KiB）均检查。选取文件仅一次读取，校验并对同一私有字节
+快照计算摘要；目标清单以原子不覆盖方式发布。不修改源目录中的其他文件。
+不支持任意归档格式或远程仓库发布，也不声称包源签名。
+
+包清单可直接进入已有工作区范围求解、依赖锁与构建入口，也可用于
+原生 ELF 组合锁程序。回归：`python3 verification/workspace-replay/verify-x64-native-pack.py /abs/G1 /abs/G2`。
+caolib 仅作为开发测试的独立规范对照，不参与实际清单签发、求解和构建。

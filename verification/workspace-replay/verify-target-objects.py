@@ -23,10 +23,19 @@ p.add_argument('--without-manager',action='store_true',help='test fresh builds o
 p.add_argument('--rebuilt',type=Path)
 p.add_argument('--compiler-set',type=Path,help='only use the reconstructed static workspace SDK and generation compilers')
 p.add_argument('--fresh-only',action='store_true')
-p.add_argument('--multi-call-fixture',action='store_true',help='exercise repeated provider calls with a target-specific assembler object')
+p.add_argument('--target',choices=['arm64','riscv64'],help='run only one target')
+fixtures=p.add_mutually_exclusive_group()
+fixtures.add_argument('--ro-pool',action='store_true',help='exercise a read-only data pool with two internal PREL32 records')
+fixtures.add_argument('--bss-provider',action='store_true',help='exercise zero-filled provider storage')
+fixtures.add_argument('--writable-provider',action='store_true',help='exercise separate R-- and RW- provider data')
+fixtures.add_argument('--ro-named',action='store_true',help='exercise two named provider data symbols')
+fixtures.add_argument('--repeat-provider',action='store_true',help='provider calls the same standard-library export twice')
+fixtures.add_argument('--multi-call-fixture',action='store_true',help='exercise repeated provider calls with a target-specific assembler object')
 p.add_argument('--sdk-entry',type=Path,help='directory with source-rebuilt cao-workspace-sdk-TARGET')
 a=p.parse_args()
-bump=23 if a.multi_call_fixture else 0
+if a.bss_provider:a.writable_provider=True
+bump=39 if a.bss_provider else 38 if a.writable_provider else 29 if a.ro_named else 23 if a.multi_call_fixture or a.ro_pool or a.repeat_provider else 0
+extra=int(a.multi_call_fixture or a.ro_pool or a.writable_provider or a.repeat_provider)
 if a.host_native:
     if a.qemu_bin_dir is not None or sys.platform!='linux' or platform.machine() not in ('aarch64','riscv64'):
         p.error('--host-native requires a matching Linux AArch64 or RISC-V64 host and no QEMU directory')
@@ -37,6 +46,7 @@ if a.compiler_set is not None:
     if a.rebuilt is None:p.error('--compiler-set requires --rebuilt from a full --suite reconstruction')
     a.without_manager=True
 if a.sdk_entry is not None and a.compiler_set is None:p.error('--sdk-entry requires --compiler-set')
+if a.ro_pool or a.ro_named or a.writable_provider or a.repeat_provider:a.without_manager=True
 if a.without_manager:a.fresh_only=True
 def run(*cmd,inp=b'',ok=True):
     r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=150)
@@ -81,7 +91,7 @@ def verify(t,isa,tag,other):
             entry_prefix=target(entry,*(() if q is None else ('--runner',q)))
         reg=d/'registry';reg.mkdir()
         roles=('app','stdlib','provider')
-        kinds=('app-multi' if a.multi_call_fixture else 'app-direct','stdlib','provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
+        kinds=('app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib','provider-repeat' if a.repeat_provider else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
         ws=d/'trio.workspace'
         dep=d/'trio.resolved'
         rec=[d/f'{x}.cbl3' for x in roles]
@@ -184,16 +194,16 @@ def verify(t,isa,tag,other):
             new_source=higher/'fragments/emit.cao'
             data=bytearray(objects[-1]);sh=struct.unpack_from('<Q',data,40)[0]
             ro=[x for x in (struct.unpack_from('<IIQQQQIIQQ',data,sh+64*i)
-                for i in range(struct.unpack_from('<H',data,60)[0])) if x[1:3]==(1,2) and x[5]==4]
+                for i in range(struct.unpack_from('<H',data,60)[0])) if x[1:3]==(1,3 if a.writable_provider else 2) and x[5]==(16 if a.ro_pool or a.ro_named else 4)]
             assert len(ro)==1
-            at=ro[0][4];struct.pack_into('<I',data,at,struct.unpack_from('<I',data,at)[0]+1)
+            at=ro[0][4]+(12 if a.ro_named else 8 if a.ro_pool else 0);struct.pack_into('<I',data,at,struct.unpack_from('<I',data,at)[0]+1)
             obj=d/'next.o';obj.write_bytes(data)
             run(sys.executable,EMIT,obj,new_source)
             manifest(higher,new_source.read_bytes())
             mf=higher/'cao.package';mf.write_text(mf.read_text().replace('provider-next\t1.0.0','trio-provider\t1.1.0'))
             (reg/'cao.registry').write_text(registry+'package\ttrio-provider\t1.1.0\tprovider-next\n')
             next_out=d/'next';first(next_out)
-            approved,records=oracle(next_out,'next',43+bump+int(a.multi_call_fixture),b'1.1.0')
+            approved,records=oracle(next_out,'next',43+bump+extra,b'1.1.0')
             assert (start/'cao.resolved').read_bytes()==initial_lock and tree(start)==before
             replayed=d/'fresh-replay';build(replayed,lock=approved,records=records)
             assert tree(replayed)=={k:v for k,v in tree(next_out).items() if not k.endswith('.cbl3')}
@@ -247,7 +257,7 @@ def verify(t,isa,tag,other):
                 finally:
                     fallback.rename(resolver)
                 print(t,'short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused',flush=True)
-            print(t,'host native' if a.host_native else 'QEMU','isolated SDK' if a.without_manager else 'caolib parity',f'first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, {42+bump} -> {43+bump+int(a.multi_call_fixture)}; five refusals',flush=True)
+            print(t,'host native' if a.host_native else 'QEMU','isolated SDK' if a.without_manager else 'caolib parity',f'first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, {42+bump} -> {43+bump+extra}; five refusals',flush=True)
             return
         fresh_cmd=(*cmd[:4],'--objects-author',*cmd[5:])
         def author_build(out,contract=abi,lock=dep,ok=True):
@@ -284,7 +294,7 @@ def verify(t,isa,tag,other):
         # dependency lock and then the old object lock must both refuse.
         data=bytearray(objects[-1]);sh=struct.unpack_from('<Q',data,40)[0]
         sections=[struct.unpack_from('<IIQQQQIIQQ',data,sh+64*i) for i in range(struct.unpack_from('<H',data,60)[0])]
-        ro=[x for x in sections if x[1:3]==(1,2) and x[5]==4]
+        ro=[x for x in sections if x[1:3]==(1,3 if a.writable_provider else 2) and x[5]==4]
         assert len(ro)==1
         at=ro[0][4];struct.pack_into('<I',data,at,struct.unpack_from('<I',data,at)[0]+1)
         obj=d/'new.o';obj.write_bytes(data)
@@ -314,5 +324,7 @@ def verify(t,isa,tag,other):
 
 cases=[('arm64','aarch64','arm','riscv64'),('riscv64','riscv64','rv','arm64')]
 if a.host_native:cases=[case for case in cases if case[1]==platform.machine()]
+if a.target:cases=[case for case in cases if case[0]==a.target]
+assert cases,"selected target does not match host"
 with ThreadPoolExecutor(len(cases)) as pool:
     list(pool.map(lambda case:verify(*case),cases))

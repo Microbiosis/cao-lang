@@ -146,5 +146,93 @@ PY
   for bad in bad-length bad-padding duplicate; do
     reject "$w/static-provider.resolved" "$w/bsd-reject-$bad" "ar:$bsd:spark.o" "$w/spark.lock" "ar:$w/bsd-$bad.a:$long" "$w/helper.lock"
   done
+  bsd_idx="$w/ar fixtures/bsd-index.a"
+  "$CAO_TEST_BSD_AR" ar --format=bsd rcs "$bsd_idx" "$w/ar fixtures/spark.o" "$w/ar fixtures/$long"
+  bs1="ar-symbol:$bsd_idx:cao_spark_provider"
+  bs2="ar-symbol:$bsd_idx:cao_test_bias"
+  run "$w/static-provider.resolved" "$w/bsd-index-app" "$bs1" "$w/spark.lock" "$bs2" "$w/helper.lock"
+  cmp "$w/app" "$w/bsd-index-app"
+  printf '\001' | env -i PATH=/nonexistent "$w/bsd-index-app" | cmp "$w/expected" -
+  reject "$w/static-provider.resolved" "$w/bsd-index-absent" "$bs1" "$w/spark.lock" "ar-symbol:$bsd_idx:absent" "$w/helper.lock"
+  reject "$w/static-provider.resolved" "$w/bsd-index-old" "$bs1" "$w/spark.lock" "$bs2" "$w/spark.lock"
+  python3 - "$bsd_idx" "$w" <<'PYBSD'
+from pathlib import Path
+import struct, sys
+raw=Path(sys.argv[1]).read_bytes()
+dst=Path(sys.argv[2])
+u=lambda offset:struct.unpack_from('<I',raw,offset)[0]
+base=68+int(raw[11:24])
+size=u(base)
+assert size%8==0
+strings=base+8+size
+def name(offset):
+    return raw[strings+offset:raw.index(0,strings+offset)]
+rows={name(u(x)):x for x in range(base+4,base+4+size,8)}
+a,b=(rows[x] for x in (b'cao_spark_provider',b'cao_test_bias'))
+doff=u(b+4)
+def write(label, at, value):
+    buf=bytearray(raw); struct.pack_into('<I',buf,at,value)
+    (dst/f'bsd-index-{label}.a').write_bytes(buf)
+write('wrong-member',b+4,u(a+4))
+write('odd',b+4,doff+1)
+write('interior',b+4,doff+2)
+write('str-mid',b,u(b)+1)
+write('row-size',base,size+1)
+write('str-size',strings-4,len(raw))
+write('duplicate',a,u(b))
+PYBSD
+  for bad in wrong-member odd interior str-mid row-size str-size duplicate; do
+    reject "$w/static-provider.resolved" "$w/bsd-index-reject-$bad" "$bs1" "$w/spark.lock" "ar-symbol:$w/bsd-index-$bad.a:cao_test_bias" "$w/helper.lock"
+  done
+  echo 'LLVM BSD ranlib: selected by symbol and linked; nine bad selections rejected'
   echo 'LLVM BSD ar: short and inline long locked members linked and ran; five bad archive selections rejected'
 fi
+
+# Select both supplying objects by their own externally defined ELF symbols.
+# Add a second copy of the helper to a distinct archive to exercise ambiguity.
+idx="$w/ar fixtures/index.a"
+cp "$w/helper.o" "$w/ar fixtures/$long"
+ar rcs "$idx" "$w/ar fixtures/spark.o" "$w/ar fixtures/$long"
+python3 - "$idx" "$w" <<'PYINDEX'
+from pathlib import Path
+import struct as s
+import sys
+p, out = map(Path, sys.argv[1:])
+raw = p.read_bytes()
+assert raw[8:24].rstrip() == b'/'
+size = int(raw[56:66])
+table = raw[68:68+size]
+count, = s.unpack_from('>I', table)
+offsets = list(s.unpack_from(f'>{count}I', table, 4))
+names = table[4+4*count:]
+rows = names.split(b'\0')[:count]
+a, b = map(rows.index,(b'cao_spark_provider', b'cao_test_bias'))
+delta = ((8 + 8*count + len(names) + 1) & ~1) - ((size + 1) & ~1)
+wide = s.pack(f'>{count+1}Q', count, *(offset+delta for offset in offsets)) + names
+hdr = b'/SYM64/'.ljust(16) + raw[24:56] + str(len(wide)).encode().ljust(10) + raw[66:68]
+(out/'index64.a').write_bytes(raw[:8] + hdr + wide + (b'\n' if len(wide)%2 else b'') + raw[68+size+size%2:])
+for name, value in [('wrong-member', offsets[a]), ('odd-offset', offsets[b]+1), ('body-offset', offsets[b]+60)]:
+    bad = bytearray(raw)
+    s.pack_into('>I', bad, 72+4*b, value)
+    (out/f'index-{name}.a').write_bytes(bad)
+bad = bytearray(raw)
+s.pack_into('>I', bad, 68, 0xffffffff)
+(out/'index-count.a').write_bytes(bad)
+PYINDEX
+for which in "$idx" "$w/index64.a"; do
+  out="$w/$(basename "$which").exe"
+  run "$w/static-provider.resolved" "$out" "ar-symbol:$which:cao_spark_provider" "$w/spark.lock" "ar-symbol:$which:cao_test_bias" "$w/helper.lock"
+  cmp "$w/app" "$out"
+  printf '\001' | env -i PATH=/nonexistent "$out" | cmp "$w/expected" -
+done
+first="ar-symbol:$idx:cao_spark_provider"
+for bad in wrong-member odd-offset body-offset count; do
+  reject "$w/static-provider.resolved" "$w/index-failed-$bad" "$first" "$w/spark.lock" "ar-symbol:$w/index-$bad.a:cao_test_bias" "$w/helper.lock"
+done
+reject "$w/static-provider.resolved" "$w/index-missing" "$first" "$w/spark.lock" "ar-symbol:$idx:absent" "$w/helper.lock"
+reject "$w/static-provider.resolved" "$w/index-stale" "$first" "$w/spark.lock" "ar-symbol:$idx:cao_test_bias" "$w/spark.lock"
+cp "$idx" "$w/index-duplicate.a"
+ar q "$w/index-duplicate.a" "$w/ar fixtures/unused.o"
+reject "$w/static-provider.resolved" "$w/index-duplicate" "$first" "$w/spark.lock" "ar-symbol:$w/index-duplicate.a:cao_test_bias" "$w/helper.lock"
+if find "$w" -name '.caolib-build-*' | grep -q .; then exit 1; fi
+echo 'GNU ar symbol selection: 32/64-bit index products match direct link; seven invalid selections refused'

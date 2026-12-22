@@ -1,0 +1,56 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Check both independently rebuilt profiles and run only staged rebuilt tools.
+set -euo pipefail
+[[ $# -eq 5 ]]
+for p in "$@"; do [[ $p == /* ]]; done
+[[ $2 != "$3" && ! $2 -ef $3 && $4 != "$5" && ! $4 -ef $5 && ! -e /nonexistent ]]
+result=$1
+link=("$2" "$3")
+workspace=("$4" "$5")
+root=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
+mkdir -- "$result"
+for dir in "${link[@]}" "${workspace[@]}"; do
+  [[ -d "$dir" && ! -L "$dir" && -z $(find "$dir" -mindepth 1 -maxdepth 1 ! -type f -print -quit) ]]
+done
+diff -qr -- "${link[@]}"
+diff -qr -- "${workspace[@]}"
+(cd "${link[1]}"; find . -maxdepth 1 -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) >"$result/link.sha256"
+cmp "$result/link.sha256" "$root/verification/linux-x64-sdk-replay/linux-x64-g2.sha256"
+(cd "${workspace[1]}"; find . -maxdepth 1 -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) >"$result/workspace.sha256"
+[[ $(wc -l <"$result/workspace.sha256") -eq 24 ]]
+# The same source compiler is rebuilt by both profiles.
+cmp "${link[1]}/cao" "${workspace[1]}/cao"
+cd "$root"
+for g in 0 1; do
+  out="$result/sdk-G$((g+1))"
+  [[ ! -e "$out" ]]
+  mkdir "$out"
+  for name in cao cao-workspace-build cao-workspace-replay cao-workspace-range cao-integrity cao-package-pack; do
+    install -m755 "${workspace[g]}/$name" "$out/$name"
+  done
+  for dir in native-toolchain/linux-x64 native-toolchain/experimental/linux-x64; do
+    mkdir -p "$out/$dir"
+    for p in "$dir"/*; do
+      if [[ -x $p ]]; then
+        case ${p##*/} in provider-hex|elf-object-pack) continue;; esac
+        # Never populate an executable from the release tree.
+        cmp "$p" "${link[g]}/${p##*/}"
+        install -m755 "${link[g]}/${p##*/}" "$out/$p"
+      else
+        [[ $p == *.lock && -f $p && ! -L $p ]]
+        install -m644 "$p" "$out/$p"
+      fi
+    done
+  done
+  mkdir -p "$out/stdlib/native"
+  install -m644 stdlib/native/{abi.tsv,abi.lock} "$out/stdlib/native/"
+done
+a="$result/sdk-G1" b="$result/sdk-G2"
+diff -qr "$a" "$b"
+test ! -e "$b/linux-x64/caolib"
+bash verification/workspace-replay/verify-x64-locked-bound-multi.sh "$a" "$b" "$a" "$b"
+bash verification/workspace-replay/verify-x64-cohort.sh "$a" "$b" "$a" "$b"
+python3 verification/workspace-replay/verify-x64-sdk-entry.py "$b"
+python3 verification/workspace-replay/verify-x64-native-pack.py "$a" "$b"
+echo 'Both rebuilt static profiles combined: 81 linker SDK and 24 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort and three/four direct builds passed.'

@@ -295,3 +295,7 @@ still run before publication.
 无需运行 ar 或系统链接器。支持短名称、GNU 名称表和 LLVM BSD 内联名称；同名目标、缺失对象、过期锁、
 坏档案或 thin archive 一律拒绝。不支持按未解析符号自动抽取成员。
 这里的 BSD 测试使用 ELF 成员，不包含 Mach-O 或 Darwin 格式。单个库最多 8 MiB 和 4096 条记录；对象和重定位限制与原入口相同。
+
+GNU 和 LLVM BSD 格式的 ELF .a 也可用 `'ar-symbol:/path/libexample.a:exported_symbol'` 显式选择对象。
+支持 32/64 位 GNU 索引，索引必须唯一指向真实成员，成员 ELF 自己必须
+定义该全局或弱符号；仍须对选中的对象提供匹配的锁。BSD 支持小端 32 位 ranlib 索引。大端、BSD 64 位索引、Mach-O 和递归自动抽取不在此模式范围内，按文件名模式不变。

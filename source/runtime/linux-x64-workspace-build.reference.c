@@ -104,10 +104,85 @@ static int eq(const char *a,const char *b) {
     while(*a&&*a==*b){a++;b++;}
     return *a==*b;
 }
-static char fresh_lock[4096],fresh_plan[4096],bundle[4096],bundle_csp[4096],bundle_app[4096];
+// One approval pins the ordered interface and object cohort as well as
+// the workspace lock. Hash exactly the private snapshots used by the build.
+static int cohort_mode,cohort_n,cohort_len;
+static const char *approved_cohort;
+static char cohort_paths[13][4096],cohort_digest[4096],cohort_published[4096];
+static char cohort_record[1200],cohort_check[1201];
+static int cohort_append(const char *p,int n) {
+    if(n<0||n>(int)sizeof cohort_record-cohort_len)return 0;
+    for(int i=0;i<n;i++)cohort_record[cohort_len++]=p[i];
+    return 1;
+}
+static int cohort_snapshot(char **path,unsigned long *total) {
+    if(cohort_n==13)return 0;
+    char name[]="/input-000";number_name(name+7,cohort_n);
+    char *dst=cohort_paths[cohort_n++];
+    if(!join(dst,stage,name)||!snapshot(regular(AT_FDCWD,*path),dst,total))return 0;
+    *path=dst;
+    return 1;
+}
+static int cohort_hash(const char *tool,char *file) {
+    int fd=create(cohort_digest);
+    if(fd<0)return 0;
+    char *cmd[]={(char*)tool,"sha256",file,0};
+    int ok=child(cmd,fd);
+    if(S(close,fd,0,0)<0)ok=0;
+    fd=regular(AT_FDCWD,cohort_digest);
+    char digest[66];
+    int n=fd<0?-1:f_read(fd,digest,sizeof digest);
+    if(fd>=0)S(close,fd,0,0);
+    if(S(unlink,cohort_digest,0,0)<0||!ok||n!=65||digest[64]!='\n')return 0;
+    for(int i=0;i<64;i++)if(!((digest[i]>='0'&&digest[i]<='9')||(digest[i]>='a'&&digest[i]<='f')))return 0;
+    return cohort_append(digest,65);
+}
+static int cohort_prepare(long argc,char **a,int count) {
+    unsigned long total=0;
+    // Order: workspace, resolved lock, binding, ABI, ABI lock,
+    // then object/lock pairs. Registry contents remain bound by the resolved lock.
+    if(!join(cohort_digest,stage,"/digest")||
+       !cohort_snapshot(&a[6],&total)||!cohort_snapshot(&a[7],&total))return 0;
+    for(int i=11;i<argc-1;i++)if(!cohort_snapshot(&a[i],&total))return 0;
+    const char *head="CAO-COHORT\t1\tx86-64\t";
+    char arity[2]={'0'+count,'\n'};
+    const char *entry=a[argc-1];
+    int len=0;
+    while(entry[len]){
+        if(len==127)return 0;
+        char c=entry[len];
+        if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||c=='_'||(len&&c>='0'&&c<='9')))return 0;
+        len++;
+    }
+    if(!len||!cohort_append(head,20)||!cohort_append(arity,2)||
+       !cohort_append(entry,len)||!cohort_append("\n",1))return 0;
+    for(int i=0;i<cohort_n;i++)if(!cohort_hash(a[4],cohort_paths[i]))return 0;
+    if(cohort_mode==2) {
+        int fd=regular(AT_FDCWD,approved_cohort);
+        if(fd<0)return 0;
+        int n=f_read(fd,cohort_check,sizeof cohort_check);
+        S(close,fd,0,0);
+        if(n!=cohort_len)return 0;
+        for(int i=0;i<n;i++)if(cohort_check[i]!=cohort_record[i])return 0;
+    }
+    return 1;
+}
+static int cohort_publish(const char *base) {
+    if(!join(cohort_published,base,"/cao.cohort"))return 0;
+    int fd=create(cohort_published);
+    if(fd<0)return 0;
+    int ok=write_full(fd,cohort_record,cohort_len);
+    return S(close,fd,0,0)==0&&ok;
+}
+static void cohort_cleanup(void) {
+    if(*cohort_digest)S(unlink,cohort_digest,0,0);
+    for(int i=0;i<cohort_n;i++)if(*cohort_paths[i])S(unlink,cohort_paths[i],0,0);
+}
+static char fresh_lock[4096],fresh_plan[4096],bundle[4096],bundle_csp[4096],bundle_app[4096],bundle_src[4096];
 static long build_bundle(long argc,char **a,int mode) {
     int end=mode?8:7;
-    if(argc!=end+1)return 1;
+    int bound=mode>=3;
+    if(argc!=(bound?13+2*mode:end+1))return 1;
     for(int i=2;i<=end;i++)if(a[i][0]!='/')return 1;
     if(!set_stage(a[end]))return 1;
     int ok=0,owned=0,ready=0;
@@ -116,13 +191,14 @@ static long build_bundle(long argc,char **a,int mode) {
        !join(fresh_plan,bundle,"/plan")||
        !join(bundle_app,bundle,"/app")||
        !join(bundle_csp,fresh_plan,"/build.csp"))goto out;
-    if(mode==1) {
+    if(cohort_mode&&!cohort_prepare(argc,a,mode-1))goto out;
+    if(mode==1 || bound) {
         unsigned long total=0;
         if(S(mkdir,bundle,0700,0)!=0)goto out;
         owned=1;
         // Retain and use the same private lock snapshot, not two input reads.
         if(!snapshot(regular(AT_FDCWD,a[7]),fresh_lock,&total)||total>65536)goto out;
-        char *cmd[]={a[2],"--locked",a[4],a[5],a[6],fresh_lock,fresh_plan,0};
+        char *cmd[]={a[2],bound?"--locked-v1":"--locked",a[4],a[5],a[6],fresh_lock,fresh_plan,0};
         ready=child(cmd,-1);
     } else if(mode==2) {
         char *cmd[]={a[7],a[2],a[4],a[5],a[6],bundle,0};
@@ -138,13 +214,21 @@ static long build_bundle(long argc,char **a,int mode) {
     if(plan>=0)S(close,plan,0,0);
     if(lock<0||plan<0)goto out;
     char *compile[]={a[2],a[3],a[4],bundle_csp,fresh_plan,bundle_app,0};
-    if(!child(compile,-1))goto out;
+    if(bound) {
+        if(!join(bundle_src,bundle,"/source.cao"))goto out;
+        char *compose[]={a[2],"--compose-source",a[4],bundle_csp,fresh_plan,bundle_src,0};
+        if(!child(compose,-1))goto out;
+        const char *const verbs[]={"--native-bound-two","--native-bound-three","--native-bound-four"};
+        char *link[18]={a[10],(char*)verbs[mode-3],a[9],bundle_app,bundle_src};
+        for(int i=11;i<argc;i++)link[i-6]=a[i];
+        if(!child(link,-1) || S(unlink,bundle_src,0,0)!=0)goto out;
+    } else if(!child(compile,-1))goto out;
     int app=regular(AT_FDCWD,bundle_app);
     struct stat st;
     if(app<0)goto out;
     int executable=S(fstat,app,&st,0)==0 && st.st_size>0 && (st.st_mode&S_IXUSR);
     S(close,app,0,0);
-    if(executable&&sc(__NR_renameat2,AT_FDCWD,(long)bundle,AT_FDCWD,(long)a[end],1)==0)ok=1;
+    if(executable&&(!cohort_mode||cohort_publish(bundle))&&sc(__NR_renameat2,AT_FDCWD,(long)bundle,AT_FDCWD,(long)a[end],1)==0)ok=1;
 out:
     if(!ok&&owned) {
         {
@@ -155,14 +239,79 @@ out:
             S(unlink,bundle_csp,0,0);
             S(rmdir,fresh_plan,0,0);
         }
+        if(*bundle_src)S(unlink,bundle_src,0,0);
         S(unlink,bundle_app,0,0);
+        if(*cohort_published)S(unlink,cohort_published,0,0);
         S(unlink,fresh_lock,0,0);
         S(rmdir,bundle,0,0);
     }
+    if(cohort_mode)cohort_cleanup();
     S(rmdir,stage,0,0);
     return !ok;
 }
+// Short entry for a reconstructed workspace SDK. Restrict the helper
+// names to the explicitly selected SDK and keep the existing bundle transaction.
+static char sdk_paths[4][4096];
+static int sdk_executable(const char *path) {
+    int fd=regular(AT_FDCWD,path);
+    if(fd<0)return 0;
+    unsigned char h[64];
+    struct stat st;
+    int ok=f_read(fd,h,sizeof h)==sizeof h && S(fstat,fd,&st,0)==0 &&
+        (st.st_mode&S_IXUSR) && h[0]==127 && h[1]=='E' && h[2]=='L' && h[3]=='F' &&
+        h[4]==2 && h[5]==1 && h[6]==1 && (h[16]==2||h[16]==3) &&
+        h[17]==0 && h[18]==62 && h[19]==0;
+    S(close,fd,0,0);
+    return ok;
+}
+static long sdk_bound(long argc,char **a,int count) {
+    if(cohort_mode==2){
+        if(argc!=13+2*count || a[argc-1][0]!='/')return 1;
+        approved_cohort=a[--argc];
+    }
+    if(argc!=12+2*count || !*a[argc-1])return 1;
+    for(int i=2;i<argc-1;i++)if(a[i][0]!='/')return 1;
+    const char *const names[]={"/cao-workspace-replay","/cao-integrity"};
+    for(int i=0;i<2;i++)if(!join(sdk_paths[i],a[2],names[i])||!sdk_executable(sdk_paths[i]))return 1;
+    if(!join(sdk_paths[2],a[3],"/native-toolchain/experimental/linux-x64/cao-bound-schedule")||
+       !sdk_executable(sdk_paths[2]))return 1;
+    char *args[24]={a[0],a[1],sdk_paths[0],sdk_paths[0],sdk_paths[1],a[4],a[5],a[6],a[7],
+        a[3],sdk_paths[2]};
+    for(int i=8;i<argc;i++)args[i+3]=a[i];
+    return build_bundle(argc+3,args,count+1);
+}
+static long sdk_bundle(long argc,char **a,int mode) {
+    if(argc!=(mode==1?7:6))return 1;
+    for(int i=2;i<argc;i++)if(a[i][0]!='/')return 1;
+    const char *const names[]={"/cao-workspace-replay","/cao","/cao-integrity","/cao-workspace-range"};
+    for(int i=0;i<(mode==2?4:3);i++)
+        if(!join(sdk_paths[i],a[2],names[i])||!sdk_executable(sdk_paths[i]))return 1;
+    char *args[]={a[0],a[1],sdk_paths[0],sdk_paths[1],sdk_paths[2],a[3],a[4],a[5],0,0};
+    if(mode==1)args[8]=a[6];
+    if(mode==2){args[7]=sdk_paths[3];args[8]=a[5];}
+    return build_bundle(mode?9:8,args,mode);
+}
+static long sdk_pack(long argc,char **a){
+    if(argc!=6)return 1;
+    for(int i=2;i<argc;i++)if(a[i][0]!='/')return 1;
+    if(!join(sdk_paths[0],a[2],"/cao-package-pack")||!sdk_executable(sdk_paths[0]))return 1;
+    char *cmd[]={sdk_paths[0],a[2],a[3],a[4],a[5],0};
+    return !child(cmd,-1);
+}
 __attribute__((used,noinline)) static long main_entry(long argc,char **a){
+    const char *const author[]={"--sdk-cohort-author-two","--sdk-cohort-author-three","--sdk-cohort-author-four"};
+    const char *const replay[]={"--sdk-cohort-replay-two","--sdk-cohort-replay-three","--sdk-cohort-replay-four"};
+    for(int i=0;argc>1&&i<3;i++){
+        if(eq(a[1],author[i])){cohort_mode=1;return sdk_bound(argc,a,i+2);}
+        if(eq(a[1],replay[i])){cohort_mode=2;return sdk_bound(argc,a,i+2);}
+    }
+    if(argc>1 && eq(a[1],"--sdk-locked-bound-two"))return sdk_bound(argc,a,2);
+    if(argc>1 && eq(a[1],"--sdk-locked-bound-three"))return sdk_bound(argc,a,3);
+    if(argc>1 && eq(a[1],"--sdk-locked-bound-four"))return sdk_bound(argc,a,4);
+    if(argc>1 && eq(a[1],"--sdk-pack"))return sdk_pack(argc,a);
+    if(argc>1 && eq(a[1],"--sdk-exact"))return sdk_bundle(argc,a,0);
+    if(argc>1 && eq(a[1],"--sdk-locked"))return sdk_bundle(argc,a,1);
+    if(argc>1 && eq(a[1],"--sdk-range"))return sdk_bundle(argc,a,2);
     if(argc>1 && eq(a[1],"--exact"))return build_bundle(argc,a,0);
     if(argc>1 && eq(a[1],"--locked"))return build_bundle(argc,a,1);
     if(argc>1 && eq(a[1],"--range"))return build_bundle(argc,a,2);

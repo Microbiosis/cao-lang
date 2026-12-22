@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Check two generations of the bounded Windows COFF SDK from Cao source."""
+import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import platform
@@ -12,6 +14,35 @@ import tempfile
 here = Path(__file__).resolve().parent
 repo = here.parents[2]
 native = os.name == "nt"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--require-windows", action="store_true",
+                    help="refuse the limited Linux ABI harness")
+parser.add_argument("--receipt", type=Path,
+                    help="create a JSON result only after all checks pass")
+options = parser.parse_args()
+if options.require_windows and not native:
+    parser.error("this acceptance requires Windows x64 OS, not the Linux ABI harness")
+if not __debug__:
+    parser.error("verification requires Python assertions")
+if options.receipt and options.receipt.exists():
+    parser.error("receipt already exists")
+if native:
+    import ctypes
+    from ctypes import wintypes
+    if hasattr(ctypes.WinDLL("ntdll"), "wine_get_version"):
+        parser.error("Wine is not Windows x64 OS acceptance")
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    current = kernel32.GetCurrentProcess
+    current.restype = wintypes.HANDLE
+    identify = kernel32.IsWow64Process2
+    identify.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.USHORT),
+                         ctypes.POINTER(wintypes.USHORT))
+    identify.restype = wintypes.BOOL
+    process_arch, os_arch = wintypes.USHORT(), wintypes.USHORT()
+    if not identify(current(), ctypes.byref(process_arch), ctypes.byref(os_arch)):
+        parser.error("cannot identify the native Windows processor")
+    if (process_arch.value, os_arch.value) != (0, 0x8664):
+        parser.error("native AMD64 Windows and AMD64 Python required, not emulation")
 if platform.machine().lower() not in {"amd64", "x86_64"}:
     raise SystemExit("x86-64 host required")
 if not native and not sys.platform.startswith("linux"):
@@ -48,6 +79,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
 
     previous = seed
     reference = ship
+    generations = {}
     for generation in ("G1", "G2"):
         sdk = root / generation
         compiler = sdk / "bootstrap/win64/cao.exe"
@@ -64,6 +96,10 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             with binary.open("xb") as out:
                 invoke(emitter, stdout=out)
             equal(binary, reference / binary.name)
+        generations[generation] = {
+            artifact.name: hashlib.sha256(artifact.read_bytes()).hexdigest()
+            for artifact in (compiler, *(tools / (name + ".exe") for name in names))
+        }
         previous, reference = compiler, tools
         print(f"{generation}: compiler and all {len(names)} COFF tools match", flush=True)
 
@@ -85,3 +121,21 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
     )
     print("PASS:", "Windows x64 OS" if native else "Linux Win64 ABI fixture harness; not Windows OS")
     print("Existing caolib is not rebuilt; not a full Windows SDK closure.")
+
+    if options.receipt:
+        result = {
+            "schema": "cao-win64-coff-acceptance-v1",
+            "runtime": "windows-x64-os" if native else "linux-win64-abi-harness",
+            "os_release": platform.version(),
+            "machine": platform.machine(),
+            "native_windows": native,
+            "child_path_empty": True,
+            "generations": generations,
+            "g2_application_stdout": "20",
+            "g2_workspace_verified": True,
+            "caolib_rebuilt": False,
+            "full_sdk_self_hosted": False,
+        }
+        with options.receipt.open("x", encoding="utf-8", newline="\n") as f:
+            json.dump(result, f, indent=2, sort_keys=True)
+            f.write("\n")

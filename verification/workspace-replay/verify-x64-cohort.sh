@@ -1,0 +1,137 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Object fixture construction uses as and caolib is a development oracle.
+# Manifest authoring, resolution and cohort author/replay use the selected native SDK.
+set -euo pipefail
+[[ ( $# == 2 || $# == 4 ) && $1 == /* && $2 == /* ]]
+R=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
+G1=$1 G2=$2 L1=${3:-$R} L2=${4:-$R}
+w=$(mktemp -d '/tmp/cao cohort.XXXXXXXX')
+trap 'rm -rf "$w"' EXIT
+m="$R/linux-x64/caolib"
+n="$R/native-toolchain/experimental/linux-x64"
+t="$R/native-toolchain/linux-x64"
+empty() { env -i PATH=/nonexistent "$@"; }
+mkdir -p "$w/pkg/fragments"
+cp "$R/stdlib/source/LICENSE" "$w/pkg/"
+cp "$R/examples/native/static-provider.cao" "$w/pkg/fragments/"
+printf 'CAO-INDEX\t1\npackage\tcao-check\t1.0.0\nfile\tfragment\tstatic-provider\n' >"$w/pkg/cao.index"
+empty "$G1/cao-workspace-build" --sdk-pack "$G1" "$w/pkg" "$w/pkg/cao.index" "$w/pkg/cao.package"
+printf 'CAO-REGISTRY\t1\npackage\tcao-check\t1.0.0\tpkg\n' >"$w/cao.registry"
+printf 'CAO-WORKSPACE\t1\nrequire\tcao-check\t1.0.0\nuse\tcao-check\tfragment\tstatic-provider\n' >"$w/app.workspace"
+empty "$G1/cao-workspace-range" "$G1/cao-workspace-replay" "$G1/cao-integrity" "$w" "$w/app.workspace" "$w/native-resolve"
+cp "$w/native-resolve/cao.resolved" "$w/approved"
+empty "$m" deps-lock "$w" "$w/app.workspace" "$w/oracle.approved"
+cmp "$w/approved" "$w/oracle.approved"
+for count in two three four; do
+  d="$w/$count"; mkdir "$d"
+  sed 's/1\.0\.0/1.0.13/g' "$R/examples/native/provider/spark.tsv" >"$d/abi"
+  sed 's/cao-spark 1\.0\.0/cao-spark 1.0.13/' "$R/examples/native/static-provider.caobind" >"$d/bind"
+  empty "$n/cao-abi-envelope" "$t" "$d/abi" "$d/id" >"$d/carrier"
+  empty "$n/cao-sha256" "$t" "$d/abi" >"$d/digest"
+  empty "$n/cao-sha256" "$t" "$d/abi" --emit-lock "$d/id" >"$d/abi.lock"
+  objects=(spark helper); fixture="$count-object"
+  if [[ $count == two ]]; then fixture=two-object-fresh; else objects+=(constants); fi
+  if [[ $count == four ]]; then objects+=(return); fi
+  lock() { empty "$n/cao-sha256" "$t" "$1" --emit-object-lock "$d/id" "$d/digest" >"$1.lock"; }
+  pairs=()
+  helper="$R/verification/$fixture/helper.S"
+  if [[ $count == four ]]; then helper="$R/verification/$fixture/helper-pcnarrow.S"; fi
+  for x in "${objects[@]}"; do
+    src="$R/verification/$fixture/$x.S"
+    if [[ $x == helper ]]; then src="$helper"; fi
+    as --64 "$src" -o "$d/$x.o"
+    lock "$d/$x.o"
+    pairs+=("$d/$x.o" "$d/$x.o.lock")
+  done
+  cmd() {
+    local sdk=$1 mode=$2 out=$3 link=$L2; shift 3
+    if [[ $sdk == "$G1" ]]; then link=$L1; fi
+    empty "$sdk/cao-workspace-build" "--sdk-cohort-$mode-$count" "$sdk" "$link" "$w" "${COHORT_WORKSPACE:-$w/app.workspace}" "${COHORT_WORKSPACE_LOCK:-$w/approved}" "$out" "$d/bind" "$d/abi" "$d/abi.lock" "$@"
+  }
+  cmd "$G1" author "$d/G1" "${pairs[@]}" cao_spark_provider
+  cmd "$G2" replay "$d/G2" "${pairs[@]}" cao_spark_provider "$d/G1/cao.cohort"
+  diff -qr "$d/G1" "$d/G2"
+  cmp "$w/approved" "$d/G2/cao.resolved"
+  python3 - "$d/G2/cao.cohort" "${#objects[@]}" "$w/app.workspace" "$w/approved" "$d/bind" "$d/abi" "$d/abi.lock" "${pairs[@]}" <<'PY'
+import hashlib,sys
+from pathlib import Path
+want=f"CAO-COHORT\t1\tx86-64\t{sys.argv[2]}\ncao_spark_provider\n"
+want+=''.join(hashlib.sha256(Path(p).read_bytes()).hexdigest()+'\n' for p in sys.argv[3:])
+assert Path(sys.argv[1]).read_bytes()==want.encode()
+PY
+  printf '\001' | empty "$d/G2/app" >"$d/initial"
+  if [[ $count == two ]]; then cmp "$d/initial" <(printf '\201\006\377\377'); else cmp "$d/initial" <(printf '\014\006\377\377'); fi
+  empty "$m" deps-exe "$w" "$w/app.workspace" "$w/approved" "$R" "$d/oracle" "$d/bind" --provider-objects "$d/abi" "$d/abi.lock" "${pairs[@]}" cao_spark_provider
+  cmp "$d/oracle" "$d/G2/app"
+
+  reject() {
+    if cmd "$G2" replay "$d/absent" "$@"; then exit 1; fi
+    test ! -e "$d/absent"
+  }
+  approval="$d/G1/cao.cohort"
+  reject "${pairs[@]}" not_exported "$approval"
+  reject "${pairs[@]}" cao_spark_provider "$d/missing"
+  cp "$approval" "$d/altered"; printf X >>"$d/altered"
+  reject "${pairs[@]}" cao_spark_provider "$d/altered"
+  reject "${pairs[@]:2:2}" "${pairs[@]:0:2}" "${pairs[@]:4}" cao_spark_provider "$approval"
+  ln -s "$d/helper.o" "$d/symlink.o"
+  altered=("${pairs[@]}"); altered[2]="$d/symlink.o"
+  reject "${altered[@]}" cao_spark_provider "$approval"
+  # A fully valid new object and lock, agreed ABI, and unchanged workspace
+  # must still be refused by the OLD cohort. An explicitly authored new
+  # cohort authorizes the new combination, including its changed behavior.
+  sed 's/    jmp cao_post_bias/    add eax,1\n    jmp cao_post_bias/' "$helper" >"$d/new.S"
+  as --64 "$d/new.S" -o "$d/new.o"
+  lock "$d/new.o"
+  altered[2]="$d/new.o"; altered[3]="$d/new.o.lock"
+  reject "${altered[@]}" cao_spark_provider "$approval"
+  cmd "$G2" author "$d/new" "${altered[@]}" cao_spark_provider
+  if cmp -s "$d/new/cao.cohort" "$approval"; then exit 1; fi
+  printf '\001' | empty "$d/new/app" >"$d/updated"
+  if cmp -s "$d/initial" "$d/updated"; then exit 1; fi
+  cmd "$G1" replay "$d/newreplay" "${altered[@]}" cao_spark_provider "$d/new/cao.cohort"
+  diff -qr "$d/new" "$d/newreplay"
+  # Repacking the unchanged source at a higher package version and resolving
+  # a valid new workspace lock also requires a new cohort approval.
+  if [[ $count == four ]]; then
+    cp -R "$w/pkg" "$w/pkg-next"
+    sed -i 's/1\.0\.0/1.0.1/g' "$w/pkg-next/cao.index"
+    rm "$w/pkg-next/cao.package"
+    empty "$G2/cao-workspace-build" --sdk-pack "$G2" "$w/pkg-next" "$w/pkg-next/cao.index" "$w/pkg-next/cao.package"
+    printf 'package\tcao-check\t1.0.1\tpkg-next\n' >>"$w/cao.registry"
+    sed 's/1\.0\.0/1.0.1/g' "$w/app.workspace" >"$w/next.workspace"
+    empty "$G2/cao-workspace-range" "$G2/cao-workspace-replay" "$G2/cao-integrity" "$w" "$w/next.workspace" "$w/next-resolve"
+    cp "$w/next-resolve/cao.resolved" "$w/next.approved"
+    COHORT_WORKSPACE="$w/next.workspace" COHORT_WORKSPACE_LOCK="$w/next.approved" reject "${pairs[@]}" cao_spark_provider "$approval"
+    COHORT_WORKSPACE="$w/next.workspace" COHORT_WORKSPACE_LOCK="$w/next.approved" cmd "$G2" author "$d/new-workspace" "${pairs[@]}" cao_spark_provider
+    cmp "$w/next.approved" "$d/new-workspace/cao.resolved"
+    cmp "$d/G2/app" "$d/new-workspace/app"
+    if cmp -s "$d/new-workspace/cao.cohort" "$approval"; then exit 1; fi
+    echo 'Fresh valid workspace lock refused by old cohort; new cohort author succeeded.'
+  fi
+  # Filename changes do not affect the content-based record.
+  cp "$d/helper.o" "$d/renamed.o"; cp "$d/helper.o.lock" "$d/renamed.lock"
+  renamed=("${pairs[@]}"); renamed[2]="$d/renamed.o"; renamed[3]="$d/renamed.lock"
+  cmd "$G2" replay "$d/renamed" "${renamed[@]}" cao_spark_provider "$approval"
+  diff -qr "$d/G2" "$d/renamed"
+  if cmd "$G2" replay "$d/G2" "${pairs[@]}" cao_spark_provider "$approval"; then exit 1; fi
+  diff -qr "$d/G1" "$d/G2"
+  if [[ $count == two ]]; then
+    truncate -s 4194305 "$d/oversize.o"
+    oversized=("${pairs[@]}"); oversized[2]="$d/oversize.o"
+    reject "${oversized[@]}" cao_spark_provider "$approval"
+    echo 'Snapshot size limit refused before linking.'
+    cmd "$G1" replay "$d/race" "${pairs[@]}" cao_spark_provider "$approval" & p1=$!
+    cmd "$G2" replay "$d/race" "${pairs[@]}" cao_spark_provider "$approval" & p2=$!
+    successes=0
+    if wait "$p1"; then successes=$((successes+1)); fi
+    if wait "$p2"; then successes=$((successes+1)); fi
+    [[ $successes == 1 ]]
+    diff -qr "$d/G2" "$d/race"
+    echo 'Concurrent same-directory cohort replay: exactly one complete result.'
+  fi
+  test -z "$(find "$d" -type d -name '*.cao-replay.*')"
+  printf '%s cohort: original and update replayed, renamed input accepted, seven refusals. ' "$count"
+  od -An -tx1 "$d/initial" "$d/updated"
+done

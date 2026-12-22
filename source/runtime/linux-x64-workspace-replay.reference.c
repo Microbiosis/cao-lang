@@ -381,7 +381,16 @@ static int declared_allowed(int root,const char *hash,const char *entry,const ch
     }
     return selected>=0 && !(selected&~budget);
 }
-static long locked(long argc,char **a) {
+#ifdef CAO_TARGET_REPLAY
+#define V1_ARG
+#define V1_DEFAULT
+#define V1_REJECT
+#else
+#define V1_ARG ,int v1_only
+#define V1_DEFAULT ,0
+#define V1_REJECT || (v1_only&&budget>=0)
+#endif
+static long locked(long argc,char **a V1_ARG) {
     int root=-1,manifest=-1,staged=0,n=0,uses=0,written=0,ok=0,budget=-1,count=0;
     unsigned long total=0;
     char *r[6],*p,*line;
@@ -414,7 +423,7 @@ static long locked(long argc,char **a) {
     if(!set_stage(a[6]))goto done;
     staged=1;
     if(!join(locked_snapshot,stage,"/metadata")||!join(digest,stage,"/digest")||!join(plan_path,stage,"/build.csp")||
-       !workspace_policy(a[4],workspace_hash,a[2],&budget,&count))goto done;
+       (!workspace_policy(a[4],workspace_hash,a[2],&budget,&count) V1_REJECT))goto done;
     for(int i=0;i<n;i++) {
         struct pin *b=pins+i;
         if(!b->path)goto done;
@@ -710,10 +719,19 @@ __attribute__((used, noinline)) static long replay(long argc,char **a) {
     int plan=-1,root=-1,output=-1,staged=0,pass=0;
     unsigned long total=0;
     if(argc>1 && a[1][0]=='-' && same(a[1],"--author",9))return author(argc,a);
-    if(argc>1 && a[1][0]=='-' && same(a[1],"--locked",9))return locked(argc,a);
+    if(argc>1 && a[1][0]=='-' && same(a[1],"--locked",9))return locked(argc,a V1_DEFAULT);
     if(argc>1 && a[1][0]=='-' && eq(a[1],"--lock-exact"))return first_lock(argc,a);
+#ifndef CAO_TARGET_REPLAY
+    int source_only=0;
+    if(argc==7&&eq(a[1],"--locked-v1"))return locked(argc,a,1);
+    if(argc==6&&eq(a[1],"--compose-source"))source_only=1;
+#endif
     if(argc!=6) goto done;
+#ifdef CAO_TARGET_REPLAY
     for(int k=1;k<=5;k++) if(a[k][0]!='/') goto done;
+#else
+    for(int k=source_only?2:1;k<=5;k++) if(a[k][0]!='/') goto done;
+#endif
     plan=regular(AT_FDCWD,a[3]);
     if(plan<0) goto done;
     int n=f_read(plan,lock,sizeof lock);
@@ -754,7 +772,16 @@ __attribute__((used, noinline)) static long replay(long argc,char **a) {
         ok=copy(fd,output,&total);S(close,fd,0,0);
         if(!ok || REMOVE_FILE(digest)!=0 || REMOVE_FILE(snap)!=0)goto done;
     }
+#ifdef CAO_TARGET_REPLAY
     S(close,output,0,0);output=-1;
+#else
+    int closed=S(close,output,0,0);output=-1;
+    if(closed<0)goto done;
+    if(source_only) {
+        pass=sc(__NR_renameat2,AT_FDCWD,(long)composed,AT_FDCWD,(long)a[5],1)==0;
+        goto done;
+    }
+#endif
 #ifdef CAO_TARGET_REPLAY
     char *compile_args[]={a[1],composed,image,0};
 #else

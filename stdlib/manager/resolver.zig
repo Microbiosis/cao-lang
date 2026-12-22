@@ -1363,7 +1363,8 @@ const ArchiveInputs = struct {
     len: usize = 0,
 
     fn resolve(self: *ArchiveInputs, c: *Ctx, temp: B, index: usize, spec: B) !B {
-        const which = (try StaticArchive.selector(spec)) orelse return spec;
+        const indexed = try StaticArchive.symbolSelector(spec);
+        const which = indexed orelse (try StaticArchive.selector(spec)) orelse return spec;
         const path = which.path;
         const bytes = for (self.paths[0..self.len], 0..) |seen, j| {
             if (eq(seen, path)) break self.snapshots[j];
@@ -1376,7 +1377,7 @@ const ArchiveInputs = struct {
             break :blk input;
         };
         c.where = spec;
-        const object = try StaticArchive.member(bytes, which.name, .elf);
+        const object = if (indexed != null) try StaticArchive.elfSymbol(bytes, which.name) else try StaticArchive.member(bytes, which.name, .elf);
         const staged = try std.fs.path.join(c.a, &.{ temp, try fmt(c.a, "archive-object-{d}.o", .{index}) });
         try c.save(staged, object);
         return staged;

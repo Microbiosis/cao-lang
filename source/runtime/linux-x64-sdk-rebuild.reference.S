@@ -737,6 +737,12 @@ w28: .asciz "/cao-workspace-build"
 w29: .asciz "/source/runtime/linux-x64-workspace-range.cao"
 w30: .asciz "/emit-workspace-range"
 w31: .asciz "/cao-workspace-range"
+w32: .asciz "/source/runtime/linux-x64-workspace-integrity.cao"
+w33: .asciz "/emit-workspace-integrity"
+w34: .asciz "/cao-integrity"
+w35: .asciz "/source/runtime/linux-x64-package-pack.cao"
+w36: .asciz "/emit-package-pack"
+w37: .asciz "/cao-package-pack"
 .endif
 .balign 4
 compile_jobs:
@@ -755,6 +761,8 @@ compile_jobs:
  .long w23-labels_base,w24-labels_base
  .long w26-labels_base,w27-labels_base
  .long w29-labels_base,w30-labels_base
+ .long w32-labels_base,w33-labels_base
+ .long w35-labels_base,w36-labels_base
 .else
  .long s0-labels_base,s1-labels_base
  .long s2-labels_base,s3-labels_base
@@ -819,6 +827,8 @@ emit_jobs:
  .long w24-labels_base,w25-labels_base
  .long w27-labels_base,w28-labels_base
  .long w30-labels_base,w31-labels_base
+ .long w33-labels_base,w34-labels_base
+ .long w36-labels_base,w37-labels_base
 .else
  .long s59-labels_base,s68-labels_base
  .long s63-labels_base,s70-labels_base

@@ -73,7 +73,8 @@ fn scan(archive: []const u8, wanted: []const u8, offset: ?usize, format: Format)
             i += 1;
         }
         const token = std.mem.trimEnd(u8, header[0..16], " ");
-        if (std.mem.eql(u8, token, "/") or std.mem.eql(u8, token, "/SYM64/")) continue;
+        if (std.mem.eql(u8, token, "/") or std.mem.eql(u8, token, "/SYM64/") or
+            (format == .elf and bsdTag(token))) continue;
         if (std.mem.eql(u8, token, "//")) {
             if (names != null) return error.InvalidStaticArchive;
             names = value;
@@ -193,6 +194,146 @@ fn verifyCoffExport(object: []const u8, symbol: []const u8) !void {
         }
         i += 1 + @as(usize, s[17]);
         if (i > count) return error.InvalidCoffArchiveObject;
+    }
+    if (!found) return error.ArchiveSymbolNotDefined;
+}
+
+// Explicit GNU/BSD archive symbol selection, not recursive link-editor extraction.
+// Offsets address member headers; re-check the selected object's own export.
+pub fn elfSymbol(archive: []const u8, symbol: []const u8) ![]const u8 {
+    if (symbol.len == 0 or symbol.len > 255) return error.InvalidArchiveSymbol;
+    for (symbol) |ch| {
+        if (!std.ascii.isAlphanumeric(ch) and std.mem.indexOfScalar(u8, "_.$@", ch) == null)
+            return error.InvalidArchiveSymbol;
+    }
+    if (archive.len < 72 or archive.len > limit or !std.mem.startsWith(u8, archive, "!<arch>\n"))
+        return error.InvalidStaticArchive;
+    const header = archive[8..68];
+    const tag = std.mem.trimEnd(u8, header[0..16], " ");
+    if (!std.mem.eql(u8, header[58..60], "`\n")) return error.InvalidElfArchiveIndex;
+    const size = try decimal(std.mem.trimEnd(u8, header[48..58], " "));
+    if (size > archive.len - 68) return error.InvalidElfArchiveIndex;
+    const body = archive[68..][0..size];
+    if (bsdTag(tag) or std.mem.startsWith(u8, tag, "#1/")) {
+        const offset = try bsdSymbolOffset(tag, body, archive.len, symbol);
+        const object = try scan(archive, "", offset, .elf);
+        try verifyElfExport(object, symbol);
+        return object;
+    }
+    const width: usize = if (std.mem.eql(u8, tag, "/")) 4 else if (std.mem.eql(u8, tag, "/SYM64/")) 8 else return error.InvalidElfArchiveIndex;
+    if (size < width) return error.InvalidElfArchiveIndex;
+    const count = archiveWord(body, width);
+    if (count > 65536 or count > (size - width) / (width + 1)) return error.InvalidElfArchiveIndex;
+    var names = body[width * (1 + @as(usize, @intCast(count))) ..];
+    var wanted: ?usize = null;
+    for (0..@as(usize, @intCast(count))) |i| {
+        const offset = archiveWord(body[width * (1 + i) ..], width);
+        if (offset < 68 + size + size % 2 or offset > archive.len - 60 or offset % 2 != 0)
+            return error.InvalidElfArchiveIndex;
+        const n = std.mem.indexOfScalar(u8, names, 0) orelse return error.InvalidElfArchiveIndex;
+        if (n == 0) return error.InvalidElfArchiveIndex;
+        if (std.mem.eql(u8, names[0..n], symbol)) {
+            if (wanted != null) return error.DuplicateArchiveSymbol;
+            wanted = @intCast(offset);
+        }
+        names = names[n + 1 ..];
+    }
+    for (names) |pad| if (pad != 0) return error.InvalidElfArchiveIndex;
+    const object = try scan(archive, "", wanted orelse return error.ArchiveSymbolNotFound, .elf);
+    try verifyElfExport(object, symbol);
+    return object;
+}
+
+fn bsdTag(name: []const u8) bool {
+    const tag = if (std.mem.endsWith(u8, name, "/")) name[0 .. name.len - 1] else name;
+    return std.mem.eql(u8, tag, "__.SYMDEF") or std.mem.eql(u8, tag, "__.SYMDEF SORTED");
+}
+
+// The LLVM BSD archive mode used for little-endian ELF has a 32-bit
+// byte-size prefix, (string index, member header offset) records, and a
+// length-prefixed NUL string table. Mach-O objects are never accepted.
+fn bsdSymbolOffset(tag: []const u8, raw: []const u8, archive_len: usize, symbol: []const u8) !usize {
+    const name_bytes = if (std.mem.startsWith(u8, tag, "#1/")) try decimal(tag[3..]) else 0;
+    if (name_bytes > raw.len or (name_bytes == 0 and !bsdTag(tag))) return error.InvalidElfArchiveIndex;
+    if (name_bytes != 0) {
+        const inline_name = raw[0..name_bytes];
+        const n = std.mem.indexOfScalar(u8, inline_name, 0) orelse name_bytes;
+        if (!bsdTag(inline_name[0..n])) return error.InvalidElfArchiveIndex;
+        for (inline_name[n..]) |ch| if (ch != 0) return error.InvalidElfArchiveIndex;
+    }
+    const index = raw[name_bytes..];
+    if (index.len < 8) return error.InvalidElfArchiveIndex;
+    const rows = std.mem.readInt(u32, index[0..4], .little);
+    if (rows % 8 != 0 or rows / 8 > 65536 or rows > index.len - 8)
+        return error.InvalidElfArchiveIndex;
+    const str_size = std.mem.readInt(u32, index[4 + @as(usize, rows) ..][0..4], .little);
+    const tail = index[8 + @as(usize, rows) ..];
+    if (str_size > tail.len) return error.InvalidElfArchiveIndex;
+    const strings = tail[0..str_size];
+    for (tail[str_size..]) |ch| if (ch != 0) return error.InvalidElfArchiveIndex;
+    var wanted: ?usize = null;
+    for (0..rows / 8) |i| {
+        const rec = index[4 + i * 8 ..][0..8];
+        const start = std.mem.readInt(u32, rec[0..4], .little);
+        const off = std.mem.readInt(u32, rec[4..8], .little);
+        if (start >= strings.len or (start != 0 and strings[start - 1] != 0) or
+            off < 68 + raw.len + raw.len % 2 or off > archive_len - 60 or off % 2 != 0)
+            return error.InvalidElfArchiveIndex;
+        const name = strings[start..];
+        const end = std.mem.indexOfScalar(u8, name, 0) orelse return error.InvalidElfArchiveIndex;
+        if (end == 0) return error.InvalidElfArchiveIndex;
+        if (std.mem.eql(u8, name[0..end], symbol)) {
+            if (wanted != null) return error.DuplicateArchiveSymbol;
+            wanted = off;
+        }
+    }
+    return wanted orelse error.ArchiveSymbolNotFound;
+}
+
+fn archiveWord(s: []const u8, width: usize) u64 {
+    return if (width == 4) std.mem.readInt(u32, s[0..4], .big) else std.mem.readInt(u64, s[0..8], .big);
+}
+
+fn elfSlice(object: []const u8, offset: u64, len: u64) ![]const u8 {
+    if (offset > object.len or len > object.len - offset) return error.InvalidElfArchiveObject;
+    return object[@intCast(offset)..][0..@intCast(len)];
+}
+
+fn verifyElfExport(object: []const u8, symbol: []const u8) !void {
+    if (object.len < 64 or !std.mem.eql(u8, object[0..7], "\x7fELF\x02\x01\x01") or
+        std.mem.readInt(u16, object[16..18], .little) != 1 or
+        std.mem.readInt(u16, object[18..20], .little) != 62 or
+        std.mem.readInt(u16, object[58..60], .little) != 64)
+        return error.InvalidElfArchiveObject;
+    const count = std.mem.readInt(u16, object[60..62], .little);
+    const headers = try elfSlice(object, std.mem.readInt(u64, object[40..48], .little), @as(u64, count) * 64);
+    var found = false;
+    for (1..@max(1, count)) |i| {
+        const sec = headers[i * 64 ..][0..64];
+        if (std.mem.readInt(u32, sec[4..8], .little) != 2) continue; // SHT_SYMTAB
+        const link = std.mem.readInt(u32, sec[40..44], .little);
+        if (link == 0 or link >= count or std.mem.readInt(u64, sec[56..64], .little) != 24)
+            return error.InvalidElfArchiveObject;
+        const str = headers[@as(usize, link) * 64 ..][0..64];
+        if (std.mem.readInt(u32, str[4..8], .little) != 3) return error.InvalidElfArchiveObject;
+        const names = try elfSlice(object, std.mem.readInt(u64, str[24..32], .little), std.mem.readInt(u64, str[32..40], .little));
+        const entries = try elfSlice(object, std.mem.readInt(u64, sec[24..32], .little), std.mem.readInt(u64, sec[32..40], .little));
+        if (entries.len % 24 != 0) return error.InvalidElfArchiveObject;
+        var off: usize = 0;
+        while (off < entries.len) : (off += 24) {
+            const ent = entries[off..][0..24];
+            const b = ent[4] >> 4;
+            const ndx = std.mem.readInt(u16, ent[6..8], .little);
+            if ((b != 1 and b != 2) or ndx == 0 or ndx >= count) continue;
+            const start = std.mem.readInt(u32, ent[0..4], .little);
+            if (start >= names.len) return error.InvalidElfArchiveObject;
+            const tail = names[start..];
+            const end = std.mem.indexOfScalar(u8, tail, 0) orelse return error.InvalidElfArchiveObject;
+            if (std.mem.eql(u8, tail[0..end], symbol)) {
+                if (found) return error.DuplicateArchiveSymbol;
+                found = true;
+            }
+        }
     }
     if (!found) return error.ArchiveSymbolNotDefined;
 }
