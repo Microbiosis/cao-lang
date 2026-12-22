@@ -19,7 +19,7 @@ out.mkdir()
 tools = (
     "cao-sdk-rebuild", "cao-workspace-replay", "cao-workspace-build",
     "cao-workspace-integrity", "cao-workspace-range", "cao-prel-link-trio",
-    "cao-workspace-registry", "cao-workspace-solve", "cao-workspace-sdk",
+    "cao-workspace-registry", "cao-workspace-solve", "cao-workspace-sdk", "cao-package-pack",
 )
 
 def verify(arch, isa):
@@ -57,7 +57,7 @@ def verify(arch, isa):
     (incomplete / "source/compiler.cao").write_text("曹··艹\n", encoding="utf-8")
     rebuild(g2 / "cao-workspace-sdk", g2, incomplete, absent, ok=False)
     assert not absent.exists() and not list(base.glob("*.cao-replay.*"))
-    print(arch, "10 products identical; occupied output and incomplete source refused", flush=True)
+    print(arch, "11 products identical; occupied output and incomplete source refused", flush=True)
 
 with ThreadPoolExecutor(2) as pool:
     list(pool.map(lambda v: verify(*v), (("arm64", "aarch64"), ("riscv64", "riscv64"))))
@@ -70,3 +70,5 @@ for arch in ("arm64", "riscv64"):
 sp.run([sys.executable, Path(__file__).with_name("verify-target-objects.py"),
         engines, "--rebuilt", out, "--compiler-set", out, "--sdk-entry", out,
         "--without-manager"], check=True)
+sp.run([sys.executable, Path(__file__).with_name("verify-target-native-package.py"),
+        engines, "--suite", out, "--bound"], check=True)

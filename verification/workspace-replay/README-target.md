@@ -231,17 +231,17 @@ cao-workspace-sdk --rebuild PREVIOUS_SDK REPOSITORY NEW_SDK
 
 Use absolute paths. PREVIOUS_SDK must contain the matching Cao `compiler`
 and `cao-sdk-rebuild`. The launcher first compiles `source/compiler.cao`
-and then reconstructs nine tools from their Cao emitter sources using the
+and then reconstructs ten tools from their Cao emitter sources using the
 previous generation's two executables. The previous rebuilder must support
 `--emit-native`, so reconstructing the byte emitters does not start and wait
-for a compiler process for every chunk. The nine reconstructed tools include both rebuilding commands,
+for a compiler process for every chunk. The ten reconstructed tools include both rebuilding commands,
 the registry parser and the dependency solver. The next directory becomes
 visible only after all files succeed. It cannot replace an existing output.
 No PATH tool or development compiler is called during this reconstruction.
 The test shim can prepend the matching emulator using `--runner`.
 
 `verify-native-sdk-suite.py QEMU_DIR NEW_OUTPUT` runs both generations,
-compares all ten products per architecture, then tests three-object locked
+compares all eleven products per architecture, then tests three-object locked
 builds with the rebuilt suite. This is the static workspace subset, not
 a claim that caolib, every SDK feature, or physical devices are covered.
 
@@ -261,3 +261,41 @@ don't use the range resolver or trust the saved plan. `--build-locked` writes
 new object locks and a static executable; it does not approve those locks in
 place of the caller. Use `--replay` when the object locks are already approved
 too. All outputs are new directories; neither mode rewrites the approved lock.
+
+## Native package authoring and one-command local workspace build
+
+The shared package implementation is compiled for the matching AArch64 or
+RV64 target. Its byte emitter is included in the native workspace SDK rebuild.
+The short target entry exposes:
+
+```text
+cao-workspace-sdk --pack SDK PACKAGE_ROOT INDEX NEW_MANIFEST
+cao-workspace-sdk --install SDK PACKAGE_ROOT NEW_DIRECTORY APPROVED_MANIFEST_SHA APPROVED_DEPS_SHA_OR_DASH
+cao-workspace-sdk --registry SDK NEW_REGISTRY ROOT MANIFEST_SHA DEPS_SHA_OR_DASH [...]
+cao-workspace-sdk --registry-build SDK WORKSPACE NEW_RESULT ROOT MANIFEST_SHA DEPS_SHA_OR_DASH [...]
+```
+
+An optional `--runner /absolute/qemu-TARGET` precedes the command in matching
+QEMU. The implementation forwards it only to matching-architecture native
+children. All product commands use an empty PATH, no shell, development
+compiler or caolib. The same pinned input checks, bounds and atomic
+publication apply as for the Linux x86-64 package flow. Source-workspace
+builds are supported here; ELF three-role linking remains the separate
+locked target entry. Use the result's registry, workspace and build directory
+with `--source-locked` to replay the exact snapshot. Tests:
+`python3 verification/workspace-replay/verify-target-native-package.py QEMU_DIR`.
+The optional rebuilt suite directory supplies both generations instead of
+the release compiler and matching target tools. Pass `--bound` to also create
+three package manifests and the registry natively, then compile, lock and link
+real app/stdlib/third-party ELF objects through the target ABI and verify replay.
+The same package reference is maintained in
+`source/runtime/linux-x64-package-pack.reference.c`; its Linux syscalls and
+child execution select ARM64/RISC-V64 behavior at build time.
+
+The direct package tool keeps one argument contract across Linux x86-64,
+ARM64 and RISC-V64: `cao-package-pack SDK ROOT INDEX NEW_MANIFEST`,
+`cao-package-pack --install SDK SOURCE DEST MANIFEST_SHA DEPS_SHA_OR_DASH`,
+`cao-package-pack --registry SDK DEST ROOT M D [...]`, and
+`cao-package-pack --registry-build SDK WORKSPACE DEST ROOT M D [...]`.
+Only the matching QEMU test uses the optional `--runner` prefix. The target
+SDK's short commands are convenience entrances to the same package tool.

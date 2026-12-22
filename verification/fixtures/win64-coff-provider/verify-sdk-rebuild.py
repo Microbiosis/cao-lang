@@ -58,6 +58,7 @@ ship = repo / tool_rel
 names = (
     "cao-coff-provider", "cao-coff-pe-link", "cao-coff-build",
     "cao-coff-build-locked", "cao-coff-lock-author", "cao-coff-build-stdlib",
+    "cao-sdk-rebuild",
 )
 source = repo / "source/compiler.cao"
 seed = repo / "bootstrap/win64/cao.exe"
@@ -79,6 +80,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
 
     previous = seed
     reference = ship
+    previous_rebuilder = ship / "cao-sdk-rebuild.exe"
     generations = {}
     for generation in ("G1", "G2"):
         sdk = root / generation
@@ -96,12 +98,16 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             with binary.open("xb") as out:
                 invoke(emitter, stdout=out)
             equal(binary, reference / binary.name)
+            direct = sdk / (name + "-direct.exe")
+            invoke(previous_rebuilder, "--emit-native", tool_source, direct)
+            equal(direct, binary)
         generations[generation] = {
             artifact.name: hashlib.sha256(artifact.read_bytes()).hexdigest()
             for artifact in (compiler, *(tools / (name + ".exe") for name in names))
         }
         previous, reference = compiler, tools
-        print(f"{generation}: compiler and all {len(names)} COFF tools match", flush=True)
+        previous_rebuilder = tools / "cao-sdk-rebuild.exe"
+        print(f"{generation}: compiler and all {len(names)} native tools match; direct rebuild parity", flush=True)
 
     g2 = root / "G2"
     # Existing manager runs the public build path. In Linux mode it uses
@@ -133,6 +139,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "generations": generations,
             "g2_application_stdout": "20",
             "g2_workspace_verified": True,
+            "native_emitter_rebuild_verified": True,
             "caolib_rebuilt": False,
             "full_sdk_self_hosted": False,
         }

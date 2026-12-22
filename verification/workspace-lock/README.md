@@ -344,3 +344,46 @@ cao-package-pack SDK PACKAGE_ROOT INDEX NEW_MANIFEST
 包清单可直接进入已有工作区范围求解、依赖锁与构建入口，也可用于
 原生 ELF 组合锁程序。回归：`python3 verification/workspace-replay/verify-x64-native-pack.py /abs/G1 /abs/G2`。
 caolib 仅作为开发测试的独立规范对照，不参与实际清单签发、求解和构建。
+
+#### 原生锁定安装（本地库）
+
+```text
+cao-workspace-build --sdk-install SDK SOURCE_ROOT NEW_DIRECTORY APPROVED_MANIFEST_SHA APPROVED_DEPS_SHA_OR_DASH
+cao-package-pack --install SDK SOURCE_ROOT NEW_DIRECTORY APPROVED_MANIFEST_SHA APPROVED_DEPS_SHA_OR_DASH
+```
+
+安装端要求显式给出已审核的 `cao.package` SHA-256；`cao.deps` 若存在，
+须另给已审核的 SHA-256，否则用 `-` 明确批准无依赖文件（发现该文件即拒绝）。
+不从不可信源自动生成或接受新的批准。完整匹配清单格式、SemVer、所有
+列出的许可证与源文件哈希及字符语法后，按清单保留 fragment/tool/example
+三个目录，原样保存已验证的 `cao.package`、LICENSE 和明确批准的 `cao.deps`。
+依赖文件校验格式 1/2、版本/范围、效果名称及已声明的条目；拒绝重复效果
+声明。未列入清单的文件与索引不复制。只在私有目录中保存校验过的同一
+份字节，成功后原子更名、不覆盖；错误或并发失败清理临时目录。
+摘要是内容校验，并非发布者签名。允许把成功安装的库目录注册进原生
+工作区并直接解析依赖、锁定、构建和按锁重建；本地安装不等于远程包仓库发布。
+复验：`python3 verification/workspace-replay/verify-x64-native-install.py /abs/G1 /abs/G2`。
+
+#### Linux x86-64 一键本地库注册表与构建
+
+```text
+cao-workspace-build --sdk-registry SDK NEW_REGISTRY SOURCE MANIFEST_SHA DEPS_SHA_OR_DASH [SOURCE MANIFEST_SHA DEPS_SHA_OR_DASH ...]
+cao-workspace-build --sdk-registry-build SDK WORKSPACE NEW_RESULT SOURCE MANIFEST_SHA DEPS_SHA_OR_DASH [SOURCE MANIFEST_SHA DEPS_SHA_OR_DASH ...]
+```
+
+两条命令接收一组已明确审核摘要的本地包。使用原生锁定安装器在私有
+目录内生成相互独立的 pkg-000 等目录，从已验证清单提取名称和版本，
+写出标准 CAO-REGISTRY 格式 1，不允许重复的包名/版本组合。最多 48 个
+本地候选包，安装文件总字节上限 128 MiB。指定 SDK、输入源与输出使用
+绝对路径；不覆盖已有注册表，不读取目录里的未批准包，也不联网。
+
+第二条命令在同一事务内快照工作区，制作独立注册表，通过已有原生
+范围求解、锁定和构建驱动实际生成程序；成功才发布包含 registry、
+workspace、build/app、build/cao.resolved 和 build/plan 的新目录。
+无需另外手写注册表、运行 caolib 或 shell 脚本。可以从该结果目录内
+的 registry/workspace 与 build/cao.resolved 重新按锁构建，即使原包
+目录后来被修改也不受影响。缺依赖、错误锁、重复包、效果不获准、
+已有输出、工具缺失等情况均不得留下不完整结果。
+这是本地静态源码工作区的事务；外部 ELF 组合锁也可消费独立注册表，
+但并非任意动态 ELF 或所有平台的统一链接闭环。复验：
+`python3 verification/workspace-replay/verify-x64-native-registry.py /abs/G1 /abs/G2`。

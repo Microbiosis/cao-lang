@@ -47,10 +47,11 @@ binaries. Replays and bad name/offset/format checks are part of the suite.
 
 Bounded two-generation rebuild:
   python verification/fixtures/win64-coff-provider/verify-sdk-rebuild.py
-G0 compiles G1; G1 and G2 each rebuild the six COFF tools from Cao
-sources. The verifier checks the compiler and all six tools against the
-distribution and runs the normal workspace suite with only the G2 COFF
-tools staged in its test SDK. Linux uses the limited Win64 ABI fixture
+G0 compiles G1; G1 and G2 each rebuild the six COFF tools and the native
+SDK rebuilder from Cao sources. Each tool is also reproduced by the prior
+generation's native rebuilder and compared byte-for-byte. The verifier checks
+the compiler and all seven tools against the distribution and runs the
+normal workspace suite with only the G2 native tools staged in its test SDK. Linux uses the limited Win64 ABI fixture
 and tests actual Win64 compiler instructions, not the Windows loader.
 Running on Windows instead launches those PE files directly. The
 existing caolib is deliberately unchanged and is not part of this
@@ -82,3 +83,22 @@ pass and records both generations' hashes and whether caolib was rebuilt
 (it is still the shipped executable). Unoptimized Python is required for
 the workspace assertions. For limited Linux ABI validation only, omit
 --require-windows; that receipt explicitly marks native_windows false.
+
+Native Win64 helper reconstruction (no Python or external compiler at runtime):
+  native-toolchain\experimental\win64\cao-sdk-rebuild.exe --emit-native source\runtime\win64-coff-provider.cao new-provider.exe
+
+The new PE tool reads canonical Cao byte-emitter source directly, with the
+same seven token operations as the Linux native emitter. It accepts the
+bounded fixed-base AMD64 console helper PE layout, up to 65535 output bytes,
+and does not invoke the compiler or another process. It validates the entire
+source and image before opening the destination with CREATE_NEW; truncated,
+wrong-target, trailing, oversized and occupied inputs fail with no new
+output. A failed write deletes the output it created. This is not an arbitrary
+PE validator or a complete source-language compiler; the existing compiler
+still rebuilds source/compiler.cao. The helper is itself a Cao-emitter source
+and can rebuild itself and the other six COFF tools. Linux Win64 ABI tests
+use the trusted fixture harness; actual Windows OS verification remains
+separate. Run verify-native-rebuilder.py and verify-sdk-rebuild.py for the
+two-generation runtime/byte comparison. The optional development reference
+generator uses GCC/ld/objcopy only to regenerate the reviewed source emitter;
+none is required for native end-user reconstruction.

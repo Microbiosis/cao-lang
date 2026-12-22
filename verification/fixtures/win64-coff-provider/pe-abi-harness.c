@@ -50,7 +50,7 @@ static uint32_t u32(unsigned char *p){uint32_t v;memcpy(&v,p,4);return v;}
 int main(int argc,char **argv){
  if(argc!=2&&argc!=5)return 110;
  if(argc==5){
-   if(strcmp(argv[2],"win64")||argv[3][0]!='/'||argv[4][0]!='/')return 110;
+   if((strcmp(argv[2],"win64")&&strcmp(argv[2],"--emit-native"))||argv[3][0]!='/'||argv[4][0]!='/')return 110;
    winargc=4;source_path=argv[3];output_path=argv[4];
    for(int i=0;i<3;i++){
      size_t len=strlen(argv[i+2]);
@@ -66,7 +66,7 @@ int main(int argc,char **argv){
  FILE*f=fopen(argv[1],"rb"); if(!f)return 111;
  unsigned char*b=malloc(2097152);size_t n=fread(b,1,2097152,f);fclose(f);
  if(n<0x600||u32(b+0x3c)!=0x80||u32(b+0x80)!=0x4550)return 112;
- if(argc==5&&(n!=529920||u32(b+0xa8)!=0x2000))return 112;
+ if(argc==5&&(u32(b+0xa8)!=0x2000||u32(b+0x84)!=0x00028664||u32(b+0x1c4)!=0x600))return 112;
  unsigned char*m=mmap((void*)0x400000,0x200000,7,MAP_FIXED_NOREPLACE|MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
  if(m==MAP_FAILED)return 113;
  for(unsigned off=0x188;off<=0x1b0;off+=40){

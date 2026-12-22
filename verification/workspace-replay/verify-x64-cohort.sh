@@ -12,16 +12,17 @@ m="$R/linux-x64/caolib"
 n="$R/native-toolchain/experimental/linux-x64"
 t="$R/native-toolchain/linux-x64"
 empty() { env -i PATH=/nonexistent "$@"; }
-mkdir -p "$w/pkg/fragments"
-cp "$R/stdlib/source/LICENSE" "$w/pkg/"
-cp "$R/examples/native/static-provider.cao" "$w/pkg/fragments/"
-printf 'CAO-INDEX\t1\npackage\tcao-check\t1.0.0\nfile\tfragment\tstatic-provider\n' >"$w/pkg/cao.index"
-empty "$G1/cao-workspace-build" --sdk-pack "$G1" "$w/pkg" "$w/pkg/cao.index" "$w/pkg/cao.package"
-printf 'CAO-REGISTRY\t1\npackage\tcao-check\t1.0.0\tpkg\n' >"$w/cao.registry"
+mkdir -p "$w/author-pkg/fragments"
+cp "$R/stdlib/source/LICENSE" "$w/author-pkg/"
+cp "$R/examples/native/static-provider.cao" "$w/author-pkg/fragments/"
+printf 'CAO-INDEX\t1\npackage\tcao-check\t1.0.0\nfile\tfragment\tstatic-provider\n' >"$w/author-pkg/cao.index"
+empty "$G1/cao-workspace-build" --sdk-pack "$G1" "$w/author-pkg" "$w/author-pkg/cao.index" "$w/author-pkg/cao.package"
+basepin=$(empty "$G1/cao-integrity" sha256 "$w/author-pkg/cao.package")
+empty "$G1/cao-workspace-build" --sdk-registry "$G1" "$w/reg" "$w/author-pkg" "$basepin" -
 printf 'CAO-WORKSPACE\t1\nrequire\tcao-check\t1.0.0\nuse\tcao-check\tfragment\tstatic-provider\n' >"$w/app.workspace"
-empty "$G1/cao-workspace-range" "$G1/cao-workspace-replay" "$G1/cao-integrity" "$w" "$w/app.workspace" "$w/native-resolve"
+empty "$G1/cao-workspace-range" "$G1/cao-workspace-replay" "$G1/cao-integrity" "$w/reg" "$w/app.workspace" "$w/native-resolve"
 cp "$w/native-resolve/cao.resolved" "$w/approved"
-empty "$m" deps-lock "$w" "$w/app.workspace" "$w/oracle.approved"
+empty "$m" deps-lock "$w/reg" "$w/app.workspace" "$w/oracle.approved"
 cmp "$w/approved" "$w/oracle.approved"
 for count in two three four; do
   d="$w/$count"; mkdir "$d"
@@ -47,7 +48,7 @@ for count in two three four; do
   cmd() {
     local sdk=$1 mode=$2 out=$3 link=$L2; shift 3
     if [[ $sdk == "$G1" ]]; then link=$L1; fi
-    empty "$sdk/cao-workspace-build" "--sdk-cohort-$mode-$count" "$sdk" "$link" "$w" "${COHORT_WORKSPACE:-$w/app.workspace}" "${COHORT_WORKSPACE_LOCK:-$w/approved}" "$out" "$d/bind" "$d/abi" "$d/abi.lock" "$@"
+    empty "$sdk/cao-workspace-build" "--sdk-cohort-$mode-$count" "$sdk" "$link" "${COHORT_REGISTRY:-$w/reg}" "${COHORT_WORKSPACE:-$w/app.workspace}" "${COHORT_WORKSPACE_LOCK:-$w/approved}" "$out" "$d/bind" "$d/abi" "$d/abi.lock" "$@"
   }
   cmd "$G1" author "$d/G1" "${pairs[@]}" cao_spark_provider
   cmd "$G2" replay "$d/G2" "${pairs[@]}" cao_spark_provider "$d/G1/cao.cohort"
@@ -62,7 +63,7 @@ assert Path(sys.argv[1]).read_bytes()==want.encode()
 PY
   printf '\001' | empty "$d/G2/app" >"$d/initial"
   if [[ $count == two ]]; then cmp "$d/initial" <(printf '\201\006\377\377'); else cmp "$d/initial" <(printf '\014\006\377\377'); fi
-  empty "$m" deps-exe "$w" "$w/app.workspace" "$w/approved" "$R" "$d/oracle" "$d/bind" --provider-objects "$d/abi" "$d/abi.lock" "${pairs[@]}" cao_spark_provider
+  empty "$m" deps-exe "$w/reg" "$w/app.workspace" "$w/approved" "$R" "$d/oracle" "$d/bind" --provider-objects "$d/abi" "$d/abi.lock" "${pairs[@]}" cao_spark_provider
   cmp "$d/oracle" "$d/G2/app"
 
   reject() {
@@ -95,16 +96,17 @@ PY
   # Repacking the unchanged source at a higher package version and resolving
   # a valid new workspace lock also requires a new cohort approval.
   if [[ $count == four ]]; then
-    cp -R "$w/pkg" "$w/pkg-next"
-    sed -i 's/1\.0\.0/1.0.1/g' "$w/pkg-next/cao.index"
-    rm "$w/pkg-next/cao.package"
-    empty "$G2/cao-workspace-build" --sdk-pack "$G2" "$w/pkg-next" "$w/pkg-next/cao.index" "$w/pkg-next/cao.package"
-    printf 'package\tcao-check\t1.0.1\tpkg-next\n' >>"$w/cao.registry"
+    cp -R "$w/author-pkg" "$w/author-next"
+    sed -i 's/1\.0\.0/1.0.1/g' "$w/author-next/cao.index"
+    rm "$w/author-next/cao.package"
+    empty "$G2/cao-workspace-build" --sdk-pack "$G2" "$w/author-next" "$w/author-next/cao.index" "$w/author-next/cao.package"
+    pin=$(empty "$G2/cao-integrity" sha256 "$w/author-next/cao.package")
+    empty "$G2/cao-workspace-build" --sdk-registry "$G2" "$w/reg-next" "$w/author-pkg" "$basepin" - "$w/author-next" "$pin" -
     sed 's/1\.0\.0/1.0.1/g' "$w/app.workspace" >"$w/next.workspace"
-    empty "$G2/cao-workspace-range" "$G2/cao-workspace-replay" "$G2/cao-integrity" "$w" "$w/next.workspace" "$w/next-resolve"
+    empty "$G2/cao-workspace-range" "$G2/cao-workspace-replay" "$G2/cao-integrity" "$w/reg-next" "$w/next.workspace" "$w/next-resolve"
     cp "$w/next-resolve/cao.resolved" "$w/next.approved"
-    COHORT_WORKSPACE="$w/next.workspace" COHORT_WORKSPACE_LOCK="$w/next.approved" reject "${pairs[@]}" cao_spark_provider "$approval"
-    COHORT_WORKSPACE="$w/next.workspace" COHORT_WORKSPACE_LOCK="$w/next.approved" cmd "$G2" author "$d/new-workspace" "${pairs[@]}" cao_spark_provider
+    COHORT_REGISTRY="$w/reg-next" COHORT_WORKSPACE="$w/next.workspace" COHORT_WORKSPACE_LOCK="$w/next.approved" reject "${pairs[@]}" cao_spark_provider "$approval"
+    COHORT_REGISTRY="$w/reg-next" COHORT_WORKSPACE="$w/next.workspace" COHORT_WORKSPACE_LOCK="$w/next.approved" cmd "$G2" author "$d/new-workspace" "${pairs[@]}" cao_spark_provider
     cmp "$w/next.approved" "$d/new-workspace/cao.resolved"
     cmp "$d/G2/app" "$d/new-workspace/app"
     if cmp -s "$d/new-workspace/cao.cohort" "$approval"; then exit 1; fi

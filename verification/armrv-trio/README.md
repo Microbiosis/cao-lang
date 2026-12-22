@@ -139,7 +139,7 @@ three-role application, not an unrestricted ELF linker.
 
 ### Provider read-only data pools
 
-A provider can have one non-executable, read-only data pool of 4–4096
+A provider can have a non-executable, read-only data pool of 4–4096
 bytes, aligned to a power of two from 4 through 64. The existing exported
 32-bit `cao_provider_bias` may start at any aligned offset fully inside
 that pool. At most sixteen zero-addend PC-relative records may target
@@ -163,8 +163,7 @@ objects are accepted, with ASCII identifier names up to 63 characters.
 Each of the existing sixteen PREL32 slots resolves its own symbol index;
 two references need not land at the same offset. Duplicate names, aliased
 offsets, reserved function names, wrong symbol types and out-of-bounds
-objects fail both authoring and linking. Other sections and nonzero
-addends are still outside this profile.
+objects fail both authoring and linking. Section-relative aligned array addends are supported by the multi-section extension below.
 
 Run `verify-ro.py --named` and
 `verify-target-objects.py QEMU_BIN_DIR --without-manager --ro-named`.
@@ -173,7 +172,7 @@ the latter builds, upgrades one named constant and replays the new lock.
 
 ### Initialized writable provider data
 
-The provider may also define one initialized RW- data pool, bounded like the
+The provider may also define an initialized RW- data pool, bounded like the
 read-only pool. Text may refer to named data objects in either pool;
 symbol names must be unique across both, while identical offsets in distinct
 pools are valid. Text, R-- data, and RW- data have separate page-aligned load
@@ -188,7 +187,7 @@ only the provider's initial counter and replays the approved lock.
 
 ### Zero-initialized provider storage
 
-A provider can additionally have one bounded NOBITS pool of 4–4096 bytes.
+A provider can additionally have a bounded NOBITS pool of 4–4096 bytes.
 Its aligned zero-initialized storage extends the RW- load segment's memory
 size but does not extend its file size. Code references its named objects
 using the same checked PREL32 slots. The test reads and updates the final
@@ -215,3 +214,41 @@ exercise the guest binaries, not physical hardware. The producer remains
 a bounded three-role ABI, not a generic ELF linker. Development references
 are regenerated using an external compiler, but the distributed tools and
 fixture object bytes replay through Cao emitters, without that toolchain.
+
+### Multiple aligned data sections and bounded array references
+
+The provider can have multiple ALLOC PROGBITS read-only and writable sections,
+and multiple ALLOC WRITE NOBITS sections. The input section order is stable:
+the native linker merges each class into its own bounded 4 KiB pool, preserving
+each section's 4–64-byte power-of-two alignment, emitting zero padding and
+keeping NOBITS outside the file-backed image. Up to sixteen named global
+default-visibility data objects are accepted. Object size must be positive,
+a multiple of four, and contained within its **original** section, not padding
+or a neighbor. Overlapping or duplicate objects are rejected. PREL32 references
+may use a nonnegative, four-byte-aligned addend within the named object, leaving
+at least four bytes accessible. Negative, out-of-object, misaligned, and
+overlapping relocation records fail before authoring or linking.
+
+The provider-sections fixture has two sections of each kind, six named data
+objects and six independent relocations, including a +4 array reference. The
+app calls it twice, reads both read-only values, increments both initialized
+counters and both zero-initialized counters, and observes reset on a new
+process. A single initial counter upgrade yields 99 → 101 for inputs 9, 10.
+
+Run `QEMU_BIN_DIR=... python3 verification/armrv-trio/verify-sections.py` for
+layout, actual runtime and refusal checks. Run
+`python3 verification/workspace-replay/verify-target-objects.py QEMU_BIN_DIR --without-manager --multi-data-sections`
+for fresh and locked workspace builds with the same objects. This is still
+the three-role static ABI; other objects' data, data-to-data relocations,
+arbitrary symbol linking and dynamic loading are not implemented by this step.
+
+Development reproduction for this particular emitter pair used Zig 0.15.2
+`zig cc -target aarch64-linux-musl` and
+`zig cc -target riscv64-linux-musl -mcpu=generic_rv64+m -mabi=lp64`, with
+`-Oz -ffreestanding -fno-builtin -fno-pic -fno-stack-protector -nostdlib -static -ffunction-sections -fdata-sections -Wl,--gc-sections,-s,-T,source/runtime/linux-armrv-pair.reference.ld`
+and the trio reference S/C files; `verification/armrv-pair/emit.py` generated
+the corresponding Cao sources. RV64IM is required by this development reference
+(the generic RV64I-only compiler-rt multiplication path is not a valid build).
+End-user reconstruction is the previous matching Cao SDK's native
+`cao-sdk-rebuild --emit-native SOURCE OUTPUT`; neither the reference compiler
+nor its linker is required by this path.

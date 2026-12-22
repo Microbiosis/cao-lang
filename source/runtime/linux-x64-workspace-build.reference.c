@@ -298,6 +298,22 @@ static long sdk_pack(long argc,char **a){
     char *cmd[]={sdk_paths[0],a[2],a[3],a[4],a[5],0};
     return !child(cmd,-1);
 }
+static long sdk_install(long argc,char **a){
+    if(argc!=7)return 1;
+    for(int i=2;i<=4;i++)if(a[i][0]!='/')return 1;
+    if(!join(sdk_paths[0],a[2],"/cao-package-pack")||!sdk_executable(sdk_paths[0]))return 1;
+    char *cmd[]={sdk_paths[0],"--install",a[2],a[3],a[4],a[5],a[6],0};
+    return !child(cmd,-1);
+}
+static long sdk_registry(long argc,char **a,int build){
+    int first=build?5:4;
+    if(argc<first+3||argc>first+3*48||(argc-first)%3)return 1;
+    for(int i=2;i<first;i++)if(a[i][0]!='/')return 1;
+    if(!join(sdk_paths[0],a[2],"/cao-package-pack")||!sdk_executable(sdk_paths[0]))return 1;
+    char *cmd[6+3*48]={sdk_paths[0],build?"--registry-build":"--registry"};
+    for(int i=2;i<argc;i++)cmd[i]=a[i];
+    return !child(cmd,-1);
+}
 __attribute__((used,noinline)) static long main_entry(long argc,char **a){
     const char *const author[]={"--sdk-cohort-author-two","--sdk-cohort-author-three","--sdk-cohort-author-four"};
     const char *const replay[]={"--sdk-cohort-replay-two","--sdk-cohort-replay-three","--sdk-cohort-replay-four"};
@@ -308,6 +324,9 @@ __attribute__((used,noinline)) static long main_entry(long argc,char **a){
     if(argc>1 && eq(a[1],"--sdk-locked-bound-two"))return sdk_bound(argc,a,2);
     if(argc>1 && eq(a[1],"--sdk-locked-bound-three"))return sdk_bound(argc,a,3);
     if(argc>1 && eq(a[1],"--sdk-locked-bound-four"))return sdk_bound(argc,a,4);
+    if(argc>1 && eq(a[1],"--sdk-registry"))return sdk_registry(argc,a,0);
+    if(argc>1 && eq(a[1],"--sdk-registry-build"))return sdk_registry(argc,a,1);
+    if(argc>1 && eq(a[1],"--sdk-install"))return sdk_install(argc,a);
     if(argc>1 && eq(a[1],"--sdk-pack"))return sdk_pack(argc,a);
     if(argc>1 && eq(a[1],"--sdk-exact"))return sdk_bundle(argc,a,0);
     if(argc>1 && eq(a[1],"--sdk-locked"))return sdk_bundle(argc,a,1);

@@ -29,7 +29,8 @@ static const struct sdk_part suite[]={
     {SDK_PREFIX "trio.cao","/cao-prel-link-trio"},
     {SDK_PREFIX "workspace-registry.cao","/cao-workspace-registry"},
     {SDK_PREFIX "workspace-solve.cao","/cao-workspace-solve"},
-    {SDK_PREFIX "workspace-sdk.cao","/cao-workspace-sdk"}
+    {SDK_PREFIX "workspace-sdk.cao","/cao-workspace-sdk"},
+    {SDK_PREFIX "package-pack.cao","/cao-package-pack"}
 };
 static char suite_in[4096],suite_runtime[4096],suite_out[4096];
 
@@ -65,12 +66,37 @@ cleanup:
     return !ok;
 }
 
+static long package_entry(long argc,char **a,int mode){
+    if(mode==0&&argc!=6)return 1;
+    if(mode==1&&argc!=7)return 1;
+    if(mode>=2){
+        int first=mode==2?4:5;
+        if(argc<first+3||argc>first+3*48||(argc-first)%3)return 1;
+    }
+    if(a[2][0]!='/'||!join(paths[0],a[2],"/cao-package-pack")||!target_helper(paths[0]))return 1;
+    char *args[156];unsigned n=0;
+    if(runner)args[n++]=runner;
+    args[n++]=paths[0];
+    if(runner){args[n++]="--runner";args[n++]=runner;}
+    if(mode==1)args[n++]="--install";
+    if(mode==2)args[n++]="--registry";
+    if(mode==3)args[n++]="--registry-build";
+    for(int i=2;i<argc;i++)args[n++]=a[i];
+    args[n]=0;
+    S(execve,args[0],args,clean_env);
+    return 1;
+}
+
 __attribute__((used,noinline)) static long sdk_entry(long argc,char **a) {
     if(argc>=3&&eq(a[1],"--runner")){
         if(a[2][0]!='/')return 1;
         runner=a[2];a+=2;argc-=2;
     }
     if(argc<2)return 1;
+    if(eq(a[1],"--pack"))return package_entry(argc,a,0);
+    if(eq(a[1],"--install"))return package_entry(argc,a,1);
+    if(eq(a[1],"--registry"))return package_entry(argc,a,2);
+    if(eq(a[1],"--registry-build"))return package_entry(argc,a,3);
     if(eq(a[1],"--rebuild")) {
         if(argc!=5)return 1;
         for(int i=2;i<argc;i++)if(a[i][0]!='/')return 1;

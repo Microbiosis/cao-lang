@@ -26,6 +26,7 @@ p.add_argument('--fresh-only',action='store_true')
 p.add_argument('--target',choices=['arm64','riscv64'],help='run only one target')
 fixtures=p.add_mutually_exclusive_group()
 fixtures.add_argument('--ro-pool',action='store_true',help='exercise a read-only data pool with two internal PREL32 records')
+fixtures.add_argument('--multi-data-sections',action='store_true',help='exercise multiple aligned R--, RW-, and NOBITS sections with a PREL32 array addend')
 fixtures.add_argument('--bss-provider',action='store_true',help='exercise zero-filled provider storage')
 fixtures.add_argument('--writable-provider',action='store_true',help='exercise separate R-- and RW- provider data')
 fixtures.add_argument('--ro-named',action='store_true',help='exercise two named provider data symbols')
@@ -33,8 +34,8 @@ fixtures.add_argument('--repeat-provider',action='store_true',help='provider cal
 fixtures.add_argument('--multi-call-fixture',action='store_true',help='exercise repeated provider calls with a target-specific assembler object')
 p.add_argument('--sdk-entry',type=Path,help='directory with source-rebuilt cao-workspace-sdk-TARGET')
 a=p.parse_args()
-if a.bss_provider:a.writable_provider=True
-bump=39 if a.bss_provider else 38 if a.writable_provider else 29 if a.ro_named else 23 if a.multi_call_fixture or a.ro_pool or a.repeat_provider else 0
+if a.bss_provider or a.multi_data_sections:a.writable_provider=True
+bump=57 if a.multi_data_sections else 39 if a.bss_provider else 38 if a.writable_provider else 29 if a.ro_named else 23 if a.multi_call_fixture or a.ro_pool or a.repeat_provider else 0
 extra=int(a.multi_call_fixture or a.ro_pool or a.writable_provider or a.repeat_provider)
 if a.host_native:
     if a.qemu_bin_dir is not None or sys.platform!='linux' or platform.machine() not in ('aarch64','riscv64'):
@@ -91,7 +92,7 @@ def verify(t,isa,tag,other):
             entry_prefix=target(entry,*(() if q is None else ('--runner',q)))
         reg=d/'registry';reg.mkdir()
         roles=('app','stdlib','provider')
-        kinds=('app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib','provider-repeat' if a.repeat_provider else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
+        kinds=('app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib','provider-repeat' if a.repeat_provider else 'provider-sections' if a.multi_data_sections else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
         ws=d/'trio.workspace'
         dep=d/'trio.resolved'
         rec=[d/f'{x}.cbl3' for x in roles]
@@ -195,6 +196,8 @@ def verify(t,isa,tag,other):
             data=bytearray(objects[-1]);sh=struct.unpack_from('<Q',data,40)[0]
             ro=[x for x in (struct.unpack_from('<IIQQQQIIQQ',data,sh+64*i)
                 for i in range(struct.unpack_from('<H',data,60)[0])) if x[1:3]==(1,3 if a.writable_provider else 2) and x[5]==(16 if a.ro_pool or a.ro_named else 4)]
+            if a.multi_data_sections:
+                ro=[x for x in ro if struct.unpack_from('<I',data,x[4])[0]==23]
             assert len(ro)==1
             at=ro[0][4]+(12 if a.ro_named else 8 if a.ro_pool else 0);struct.pack_into('<I',data,at,struct.unpack_from('<I',data,at)[0]+1)
             obj=d/'next.o';obj.write_bytes(data)

@@ -53,4 +53,6 @@ bash verification/workspace-replay/verify-x64-locked-bound-multi.sh "$a" "$b" "$
 bash verification/workspace-replay/verify-x64-cohort.sh "$a" "$b" "$a" "$b"
 python3 verification/workspace-replay/verify-x64-sdk-entry.py "$b"
 python3 verification/workspace-replay/verify-x64-native-pack.py "$a" "$b"
+python3 verification/workspace-replay/verify-x64-native-install.py "$a" "$b"
+python3 verification/workspace-replay/verify-x64-native-registry.py "$a" "$b"
 echo 'Both rebuilt static profiles combined: 81 linker SDK and 24 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort and three/four direct builds passed.'

@@ -46,6 +46,8 @@ cmp -- "$g2/cao-workspace-build" "$bundle/bin/cao-workspace-build"
 cmp -- "$g2/cao-workspace-range" "$bundle/bin/cao-workspace-range"
 python3 "$root/verification/workspace-replay/verify-x64-sdk-entry.py" "$g2"
 python3 "$root/verification/workspace-replay/verify-x64-native-pack.py" "$g1" "$g2"
+python3 "$root/verification/workspace-replay/verify-x64-native-install.py" "$g1" "$g2"
+python3 "$root/verification/workspace-replay/verify-x64-native-registry.py" "$g1" "$g2"
 solver=(--native-solver "$g2/cao-workspace-solve" --native-registry "$g2/cao-workspace-registry")
 run "$manager" deps-lock "$demo" "$demo/demo.workspace" "$result/fresh.resolved" --native-workspace "$sdk" "${solver[@]}"
 cmp -- "$result/fresh.resolved" "$demo/demo.resolved"
