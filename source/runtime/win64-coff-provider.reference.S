@@ -153,6 +153,50 @@ parse:
 #endif
 #endif
 parse_coff:
+#ifdef WIN64
+    mov qword ptr [rsp+56],0
+    cmp ebx,12
+    jb .ordinary_coff
+    cmp dword ptr [r12],0x31584d43 /* CMX1 */
+    jne .not_multi
+    mov rdi,r12
+    mov esi,ebx
+    call win_multi_parse
+    test rax,rax
+    jz fail
+    mov edi,[rax+4]
+    mov ebp,[rax+8]
+    cmp dword ptr [rax],0x32505743
+    je .writable_frame
+    lea r14,[rax+12]
+    jmp .parsed
+.writable_frame:
+    mov [rsp+56],rax
+    lea r14,[rax+24]
+    jmp .parsed
+.not_multi:
+    cmp ebx,100
+    jb .ordinary_coff
+    movzx eax,word ptr [r12+2]
+    cmp eax,2
+    jb .ordinary_coff
+    ja .writable_coff
+    movabs rax,0x000061746164722e
+    cmp [r12+60],rax
+    je .ordinary_coff
+.writable_coff:
+    mov rdi,r12
+    mov esi,ebx
+    call win_writable_parse
+    test rax,rax
+    jz fail
+    mov [rsp+56],rax
+    mov edi,[rax+4]
+    mov ebp,[rax+8]
+    lea r14,[rax+24]
+    jmp .parsed
+.ordinary_coff:
+#endif
     cmp ebx,100
     jb .legacy
     cmp dword ptr [r12],0x00028664
@@ -659,6 +703,18 @@ parse_coff:
     mov r11d,edi
     jmp make_pe
 #else
+#ifdef WIN64
+    mov r13,[rsp+56]
+    test r13,r13
+    jz .ordinary_carrier
+    mov edx,[r13+8]
+    add edx,[r13+12]
+    add edx,24
+    call write_all
+    xor ecx,ecx
+    jmp terminate
+.ordinary_carrier:
+#endif
     mov eax,edi
 #ifdef WIN64
     lea r13,[rsp+56]

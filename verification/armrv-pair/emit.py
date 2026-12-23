@@ -3,9 +3,11 @@
 from pathlib import Path
 import sys
 
-src, dst = map(Path, sys.argv[1:])
+args=sys.argv[1:]
+bundle=args[0]=='--bundle' if args else False
+src, dst = map(Path, args[1:] if bundle else args)
 code = src.read_bytes()
-assert code[:6] == b'\x7fELF\x02\x01' and len(code) < 65536
+assert (code.startswith(b'CMR1') if bundle else code[:6] == b'\x7fELF\x02\x01') and len(code) < 65536
 current = 0
 lines = []
 for byte in code:

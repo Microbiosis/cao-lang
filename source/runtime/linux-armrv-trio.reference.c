@@ -2,7 +2,7 @@
 /* Development reference. The distributed executable is reconstructed by Cao. */
 #include "linux-armrv-bound-lock.reference.c"
 
-enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, LIMIT_SRC=65536, APP=1, STANDARD=2, PROVIDER=3,
+enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, LIMIT_SRC=65536, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=8, BUNDLE=0x31524d43,
        REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096, MAX_CALLS=16 };
 #if defined(__aarch64__)
 enum { MACHINE=183, RELOC=261, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
@@ -12,9 +12,11 @@ enum { MACHINE=243, RELOC=57, DIRECT=17, CALL=0x000000ef, PAGE_ALIGN=4096 };
 
 static const B trio_contract[]="cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16\nprovider(u16)->u16\n";
 typedef struct { U site,type,target,addend; } Fix;
+typedef struct { U slot,site,cross,target,target_slot,addend; } DataRel;
 typedef struct { const B *name; U len,at,data,size,pool; } Named;
 typedef struct {const B *text,*pool[3]; B data[2][LIMIT_TEXT],code[LIMIT_TEXT]; U pool_len[3], pool_align[3], ndatafix, data_sites[MAX_CALLS], data_targets[MAX_CALLS], data_pool[MAX_CALLS], calls_std, stdsite[MAX_CALLS], stdtype[MAX_CALLS],
-    len, align, entry, span, nfix, nlocal, nimport, nexport, ncross;
+    len, align, entry, span, nfix, nlocal, nimport, nexport, ncross, nrel;
+    DataRel rel[MAX_CALLS];
     Named imports[MAX_CALLS], exports[2*MAX_CALLS]; Fix fixes[MAX_CALLS],local[MAX_CALLS],cross[MAX_CALLS];} Piece;
 static U width(U type){
 #if defined(__riscv)
@@ -58,7 +60,7 @@ static int parse(const B *p,U n,U role,Piece *o){
  U count=read16(p+60),tid=0,syid=0,rid=0;
  U section_slot[256],section_base[256],section_len[256],section_reloc[256];
  for(U i=0;i<256;i++){section_slot[i]=3;section_reloc[i]=0;}
- o->pool_len[0]=o->pool_len[1]=o->pool_len[2]=0;o->pool_align[0]=o->pool_align[1]=o->pool_align[2]=4;o->ndatafix=0;o->calls_std=0;o->nfix=0;o->nlocal=0;o->nimport=0;o->nexport=0;o->ncross=0;o->len=0;o->align=4;
+ o->pool_len[0]=o->pool_len[1]=o->pool_len[2]=0;o->pool_align[0]=o->pool_align[1]=o->pool_align[2]=4;o->ndatafix=0;o->calls_std=0;o->nfix=0;o->nlocal=0;o->nimport=0;o->nexport=0;o->ncross=0;o->nrel=0;o->len=0;o->align=4;o->entry=0;o->span=0;
  if(count<3||count>256||!within(base,64ull*count,n))return 0;
  for(U i=1;i<count;i++){
   const B *s=section(p,base,count,i);
@@ -153,7 +155,7 @@ static int parse(const B *p,U n,U role,Piece *o){
   }
   if(s[5])return 0;
   if(!idx){
-   if(is_start||(role!=APP&&(role!=PROVIDER||!is_std))||undef[ext]||at||sz||(kind!=0x10&&kind!=0x12))return 0;
+   if(is_start||(role!=APP&&(role<PROVIDER||!is_std))||undef[ext]||at||sz||(kind!=0x10&&kind!=0x12))return 0;
    undef[ext]=i;continue;
   }
   if(idx>=count||section_slot[idx]!=4||kind!=0x12||!sz||(at&3)||!within(at,sz,section_len[idx]))return 0;
@@ -161,9 +163,11 @@ static int parse(const B *p,U n,U role,Piece *o){
   else{if(role!=(is_std?STANDARD:PROVIDER)||def)return 0;def=i;}
   o->entry=section_base[idx]+(U)at;o->span=(U)sz;
  }
- if((role==APP&&(!start||!undef[0]||!undef[1]||def))||(role!=APP&&(!def||start||(role!=PROVIDER&&undef[0])||undef[1])))return 0;
+ if(role==EXTRA){
+  if(def||start||undef[1]||!nfunc)return 0;
+ }else if((role==APP&&(!start||!undef[0]||!undef[1]||def))||(role!=APP&&(!def||start||(role!=PROVIDER&&undef[0])||undef[1])))return 0;
  for(U k=0;k<nfunc;k++){
-  if(intersects(func_off[k],func_size[k],o->entry,o->span))return 0;
+  if(o->span&&intersects(func_off[k],func_size[k],o->entry,o->span))return 0;
   for(U j=0;j<ndata;j++)if(func_name_len[k]==data_name_len[j]&&same(p+no+func_key[k],p+no+data_key[j],func_name_len[k]))return 0;
  }
  for(U k=0;k<o->nimport;k++)for(U j=0;j<o->nexport;j++)
@@ -174,9 +178,39 @@ static int parse(const B *p,U n,U role,Piece *o){
   const B *s=section(p,base,count,i); U kind=read32(s+4);
   if((kind!=4&&kind!=9)||!read64(s+32))continue;
   U codeid=read32(s+44);
-  if(codeid>=count||section_slot[codeid]!=4||section_reloc[codeid]++)return 0;
+  if(codeid>=count||section_slot[codeid]==2||section_slot[codeid]==3||section_reloc[codeid]++)return 0;
   Q at=read64(s+24);
-  if(role==PROVIDER){
+  /* Position-relative data entries are serialized into initialized RO/RW
+     pools, never NOBITS. The origin must be a named data cell. */
+  if(section_slot[codeid]<2){
+   Q bytes=read64(s+32);U slot=section_slot[codeid];
+   if(kind!=4||read32(s+40)!=syid||bytes%24||bytes>24ull*MAX_CALLS||
+      read64(s+56)!=24||!within(at,bytes,n))return 0;
+   for(U j=0;j<bytes/24;j++){
+    const B *r=p+at+24*j;Q where=read64(r),addend=read64(r+16);
+    U id=read32(r+12);
+    if(read32(r+8)!=RELOC||(where&3)||!within(where,4,section_len[codeid])||
+       (addend&3)||addend>LIMIT_TEXT-4||o->nrel==MAX_CALLS)return 0;
+    where+=section_base[codeid];
+    if(read32(o->data[slot]+where))return 0;
+    U inside=0;
+    for(U k=0;k<ndata;k++)if(data_slot[k]==slot&&where>=data_off[k]&&within(where-data_off[k],4,data_size[k]))inside=1;
+    if(!inside)return 0;
+    for(U k=0;k<o->nrel;k++)if(o->rel[k].slot==slot&&intersects((U)where,4,o->rel[k].site,4))return 0;
+    U target=0;while(target<ndata&&data_id[target]!=id)target++;
+    U im=find_import(o,id);
+    DataRel *f=&o->rel[o->nrel++];f->slot=slot;f->site=(U)where;f->addend=(U)addend;
+    if(target<ndata){
+     if(addend>data_size[target]-4)return 0;
+     f->cross=0;f->target=data_off[target];f->target_slot=data_slot[target];
+     if(role>=PROVIDER)rid|=1u<<(2*data_slot[target]);else data_seen|=1u<<(2*data_slot[target]);
+    }else if(im<o->nimport&&o->imports[im].data){
+     f->cross=1;f->target=im;used_imports|=1u<<im;
+    }else return 0;
+   }
+   continue;
+  }
+  if(role>=PROVIDER){
    Q bytes=read64(s+32);
    if(kind!=4||read32(s+40)!=syid||bytes%24||
       bytes>48ull*MAX_CALLS||read64(s+56)!=24||!within(at,bytes,n))return 0;
@@ -269,9 +303,26 @@ static int parse(const B *p,U n,U role,Piece *o){
    }else return 0;
   }
  }
- return used_imports==((1u<<o->nimport)-1)&&(role==PROVIDER?rid==needed:(rid==(role==APP?3u:0u)&&data_seen==(needed&~2u)));
+ return used_imports==((1u<<o->nimport)-1)&&(role>=PROVIDER?rid==needed:(rid==(role==APP?3u:0u)&&data_seen==(needed&~2u)));
 }
-static int packet(U role,int mint,Piece *piece){
+/* One provider lock can bind an ordered composite object payload. The
+   first member owns the fixed ABI export; remaining code objects expose
+   independently named symbols. All lengths and the whole packet hash
+   are checked before linking; no external linker or archive extraction. */
+static int provider_bundle(const B *p,U n,Piece *pieces,U *count){
+ if(read32(p)!=BUNDLE){*count=1;return parse(p,n,PROVIDER,pieces);}
+ U members=read32(p+4),at=8;
+ if(members<2||members>MAX_PIECES-2)return 0;
+ for(U i=0;i<members;i++){
+  if(!within(at,4,n))return 0;
+  U len=read32(p+at);at+=4;
+  if(len<64||!within(at,len,n)||!parse(p+at,len,i?EXTRA:PROVIDER,pieces+i))return 0;
+  at+=len;
+ }
+ if(at!=n)return 0;
+ *count=members;return 1;
+}
+static int packet(U role,int mint,Piece *piece,U *count){
  B h[REC_SIZE],dig[192];
  if(read_exact(h,mint?16:REC_SIZE))return 0;
  if(read32(h)!=(mint?REQUEST:RECORD))return 0;
@@ -284,7 +335,7 @@ static int packet(U role,int mint,Piece *piece){
  if(mint&&io(63,0,&tail,1)!=0)return 0;
  hexsha(buf,a,dig);hexsha(abi,b,dig+64);hexsha(elf,c,dig+128);
  if(!mint&&!same(h+24,dig,sizeof dig))return 0;
- if(!parse(elf,c,role,piece))return 0;
+ if(role==PROVIDER){if(!provider_bundle(elf,c,piece,count))return 0;}else if(!parse(elf,c,role,piece))return 0;
  if(!mint)return 1;
  write32(h,RECORD);write32(h+4,MACHINE);write32(h+8,role);
  write32(h+12,a);write32(h+16,b);write32(h+20,c);
@@ -318,21 +369,27 @@ static int apply(B *site,U type,long delta){
  if(!howto(type,delta,&word))return 0;
  write32(site,word);return 1;
 }
-static int link_trio(const Piece *a,const Piece *b,const Piece *c){
- U std=(a->len+b->align-1)&~(b->align-1);
- U off=(std+b->len+c->align-1)&~(c->align-1);
- const Piece *pieces[3]={a,b,c};
- U offsets[3]={0,std,off};
+static int link_trio(const Piece *all,U count){
+ const Piece *pieces[MAX_PIECES];
+ U offsets[MAX_PIECES],code_len=0;
+ for(U i=0;i<count;i++){
+  pieces[i]=all+i;
+  U align=pieces[i]->align;
+  offsets[i]=(code_len+align-1)&~(align-1);
+  code_len=offsets[i]+pieces[i]->len;
+ }
+ const Piece *a=pieces[0],*b=pieces[1],*c=pieces[2];
+ U std=offsets[1],off=offsets[2];
  /* Duplicate definitions are ambiguous even if a particular call does
     not reference them. All named data definitions also reserve names. */
- for(U k=0;k<3;k++)for(U j=0;j<pieces[k]->nexport;j++)
-  for(U h=k+1;h<3;h++)for(U i=0;i<pieces[h]->nexport;i++)
+ for(U k=0;k<count;k++)for(U j=0;j<pieces[k]->nexport;j++)
+  for(U h=k+1;h<count;h++)for(U i=0;i<pieces[h]->nexport;i++)
    if(same_name(&pieces[k]->exports[j],&pieces[h]->exports[i]))return 1;
- U codeend=LOAD_CODE+off+c->len;
+ U codeend=LOAD_CODE+code_len;
  U first=(codeend+PAGE_ALIGN-1)&~(PAGE_ALIGN-1);
  U base[3]={first,0,0},size=codeend,phnum=2,rw_mem=0;
- U data_offsets[3][3],total[3]={0,0,0},max_align[3]={4,4,4};
- for(U slot=0;slot<3;slot++)for(U k=0;k<3;k++){
+ U data_offsets[MAX_PIECES][3],total[3]={0,0,0},max_align[3]={4,4,4};
+ for(U slot=0;slot<3;slot++)for(U k=0;k<count;k++){
   U align=pieces[k]->pool_align[slot];
   if(pieces[k]->pool_len[slot]){
    total[slot]=(total[slot]+align-1)&~(align-1);
@@ -360,23 +417,21 @@ static int link_trio(const Piece *a,const Piece *b,const Piece *c){
  put(p+80,0x400000,8);put(p+88,0x400000,8);
  put(p+96,rx,8);put(p+104,rx,8);put(p+112,PAGE_ALIGN,8);
  write32(p+120,0x6474e551);write32(p+124,6);put(p+168,16,8);
- for(U i=0;i<a->len;i++)code[i]=a->text[i];
- for(U i=0;i<b->len;i++)code[std+i]=b->text[i];
- for(U i=0;i<c->len;i++)code[off+i]=c->text[i];
+ for(U k=0;k<count;k++)for(U i=0;i<pieces[k]->len;i++)code[offsets[k]+i]=pieces[k]->text[i];
  for(U i=0;i<a->nfix;i++){
   const Fix *f=&a->fixes[i];
   long target=f->target==0?(long)std+b->entry:(long)off+c->entry;
   if(!apply(code+f->site,f->type,target-f->site))return 1;
  }
- for(U k=0;k<3;k++)for(U i=0;i<pieces[k]->nlocal;i++){
+ for(U k=0;k<count;k++)for(U i=0;i<pieces[k]->nlocal;i++){
   const Fix *f=&pieces[k]->local[i];
   if(!apply(code+offsets[k]+f->site,f->type,(long)f->target-f->site))return 1;
  }
- for(U k=0;k<3;k++)for(U i=0;i<pieces[k]->ncross;i++){
+ for(U k=0;k<count;k++)for(U i=0;i<pieces[k]->ncross;i++){
   const Fix *f=&pieces[k]->cross[i];
   const Named *im=&pieces[k]->imports[f->target];
   U found=0,target=0;
-  for(U h=0;h<3;h++)if(h!=k)for(U j=0;j<pieces[h]->nexport;j++){
+  for(U h=0;h<count;h++)if(h!=k)for(U j=0;j<pieces[h]->nexport;j++){
    const Named *ex=&pieces[h]->exports[j];
    if(same_name(im,ex)){
     if(ex->data!=im->data||found)return 1;
@@ -390,24 +445,46 @@ static int link_trio(const Piece *a,const Piece *b,const Piece *c){
   U at=offsets[k]+f->site;
   if(!found||!apply(code+at,f->type,(long)target-at))return 1;
  }
- for(U i=0;i<c->calls_std;i++)if(!apply(code+off+c->stdsite[i],c->stdtype[i],(long)std+b->entry-(long)off-c->stdsite[i]))return 1;
+ for(U k=2;k<count;k++)for(U i=0;i<pieces[k]->calls_std;i++){
+  U at=offsets[k]+pieces[k]->stdsite[i];
+  if(!apply(code+at,pieces[k]->stdtype[i],(long)std+b->entry-at))return 1;
+ }
  U ph=176;
  for(U k=0;k<2;k++)if(k?rw_mem:total[0]){
   U at=base[k],len=total[k];
   write32(p+ph,1);write32(p+ph+4,k?6:4);put(p+ph+8,at,8);
   put(p+ph+16,0x400000ull+at,8);put(p+ph+24,0x400000ull+at,8);
   put(p+ph+32,len,8);put(p+ph+40,k?rw_mem:len,8);put(p+ph+48,PAGE_ALIGN,8);ph+=56;
-  for(U h=0;h<3;h++)for(U i=0;i<pieces[h]->pool_len[k];i++)p[at+data_offsets[h][k]+i]=pieces[h]->pool[k][i];
+  for(U h=0;h<count;h++)for(U i=0;i<pieces[h]->pool_len[k];i++)p[at+data_offsets[h][k]+i]=pieces[h]->pool[k][i];
  }
- for(U k=0;k<3;k++)for(U i=0;i<pieces[k]->ndatafix;i++){
+ for(U k=0;k<count;k++)for(U i=0;i<pieces[k]->ndatafix;i++){
   const Piece *piece=pieces[k];U slot=piece->data_pool[i];
   U at=offsets[k]+piece->data_sites[i];
   if(!apply(code+at,RELOC,(long)base[slot]+data_offsets[k][slot]+piece->data_targets[i]-LOAD_CODE-at))return 1;
  }
+ /* Apply initialized-data PREL32 references after copying all data pools.
+    Use image-relative addresses for both ends, including cross-role BSS. */
+ for(U k=0;k<count;k++)for(U i=0;i<pieces[k]->nrel;i++){
+  const DataRel *f=&pieces[k]->rel[i];
+  U at=base[f->slot]+data_offsets[k][f->slot]+f->site,target=0;
+  if(!f->cross)target=base[f->target_slot]+data_offsets[k][f->target_slot]+f->target+f->addend;
+  else{
+   const Named *im=&pieces[k]->imports[f->target];U found=0;
+   for(U h=0;h<count;h++)if(h!=k)for(U j=0;j<pieces[h]->nexport;j++){
+    const Named *ex=&pieces[h]->exports[j];
+    if(same_name(im,ex)){
+     if(found||!ex->data||f->addend>ex->size-4)return 1;
+     found=1;target=base[ex->pool]+data_offsets[h][ex->pool]+ex->at+f->addend;
+    }
+   }
+   if(!found)return 1;
+  }
+  if(!apply(p+at,RELOC,(long)target-at))return 1;
+ }
  return write_exact(p,size)?2:0;
 }
 long trio_main(const long *sp){
- Piece a,b,c;
+ Piece pieces[MAX_PIECES];U count=0;
  if(*sp==2){
   const B *s=(const B*)sp[2];
   const B *x=(const B*)"--author-app",*y=(const B*)"--author-provider";
@@ -419,9 +496,9 @@ long trio_main(const long *sp){
   else{i=0;while(s[i]&&y[i]&&s[i]==y[i])i++;if(!s[i]&&!y[i])role=PROVIDER;}
   if(!role){i=0;while(s[i]&&z[i]&&s[i]==z[i])i++;if(!s[i]&&!z[i])role=STANDARD;}
   if(!role)return 1;
-  int result=packet(role,1,&a);return result==1?0:result==0?1:2;
+  int result=packet(role,1,pieces,&count);return result==1?0:result==0?1:2;
  }
  B tail;
- if(*sp!=1||packet(APP,0,&a)!=1||packet(STANDARD,0,&b)!=1||packet(PROVIDER,0,&c)!=1||io(63,0,&tail,1)!=0)return 1;
- return link_trio(&a,&b,&c);
+ if(*sp!=1||packet(APP,0,pieces,&count)!=1||packet(STANDARD,0,pieces+1,&count)!=1||packet(PROVIDER,0,pieces+2,&count)!=1||io(63,0,&tail,1)!=0)return 1;
+ return link_trio(pieces,count+2);
 }

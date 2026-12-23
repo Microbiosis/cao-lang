@@ -17,11 +17,14 @@ rebuild() {
     if [[ $mode == --reference ]]; then
         local flags=()
         if [[ $arch == riscv64 ]]; then flags=(-march=rv64im -mabi=lp64); fi
-        for role in app app-direct app-multi provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data; do
+        for role in app app-direct app-multi provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data app-data-origin stdlib-data-origin provider-data-origin; do
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -c \
                 "verification/armrv-trio/fixtures/$role.S" \
                 -o "verification/armrv-trio/fixtures/$tag-$role.o"
         done
+        "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_LOCAL_DATA_PTR -c \
+            verification/armrv-trio/fixtures/stdlib-data-origin.S \
+            -o "verification/armrv-trio/fixtures/$tag-stdlib-local-data-origin.o"
         for count in 16 17; do
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_CALL_COUNT="$count" -c \
                 verification/armrv-trio/fixtures/provider-limit.S \
@@ -39,15 +42,18 @@ rebuild() {
             source/runtime/linux-armrv-trio.reference.S source/runtime/linux-armrv-trio.reference.c -o "$stem.reference"
         python3 verification/armrv-pair/emit.py "$stem.reference" "$src"
     fi
-    env -i PATH=/nonexistent ./bootstrap/linux-x64/cao "linux-$arch" "$src" "$stem.emit"
-    env -i PATH=/nonexistent "${QEMU_BIN_DIR:-/usr/bin}/qemu-$isa" "$stem.emit" >"$stem.rebuilt"
+    # Use the already-issued native Cao rebuilder; expanded canonical
+    # linker sources can exceed the small compiler's source-size ceiling.
+    env -i PATH=/nonexistent "${QEMU_BIN_DIR:-/usr/bin}/qemu-$isa" \
+        "$PWD/native-toolchain/experimental/linux-$arch/cao-sdk-rebuild" \
+        --emit-native "$PWD/$src" "$stem.rebuilt"
     if [[ $mode == --reference ]]; then
         cmp "$stem.reference" "$stem.rebuilt"
         install -m 755 "$stem.rebuilt" "$dst"
     else
         cmp "$dst" "$stem.rebuilt"
     fi
-    local roles=(app app-direct app-multi stdlib provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data provider-limit-16 provider-limit-17)
+    local roles=(app app-direct app-multi stdlib provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data app-data-origin stdlib-data-origin provider-data-origin stdlib-local-data-origin provider-limit-16 provider-limit-17)
     if [[ $arch == riscv64 ]]; then roles+=(provider-long); fi
     for role in "${roles[@]}"; do
         local obj="verification/armrv-trio/fixtures/$tag-$role.o"

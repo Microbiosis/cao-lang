@@ -58,7 +58,7 @@ ship = repo / tool_rel
 names = (
     "cao-coff-provider", "cao-coff-pe-link", "cao-coff-build",
     "cao-coff-build-locked", "cao-coff-lock-author", "cao-coff-build-stdlib",
-    "cao-sdk-rebuild", "cao-coff-workspace", "cao-workspace-resolve", "cao-workspace-build",
+    "cao-sdk-rebuild", "cao-coff-workspace", "cao-workspace-resolve", "cao-workspace-build", "cao-coff-multi-link",
 )
 source = repo / "source/compiler.cao"
 seed = repo / "bootstrap/win64/cao.exe"
@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         for name in names:
             tool_source = repo / "source/runtime" / (name.replace("cao-", "win64-", 1) + ".cao")
             binary = tools / (name + ".exe")
-            if name == "cao-workspace-build":
+            if tool_source.stat().st_size > 600_000:
                 # Deliberate native large-source route, not fallback. The
                 # general compiler's input ceiling is smaller than this source.
                 invoke(previous_rebuilder, "--emit-native", tool_source, binary)
@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         }
         previous, reference = compiler, tools
         previous_rebuilder = tools / "cao-sdk-rebuild.exe"
-        print(f"{generation}: compiler and all {len(names)} native tools match; unified large-source rebuilt by previous native rebuilder", flush=True)
+        print(f"{generation}: compiler and all {len(names)} native tools match; large-source tools rebuilt by previous native rebuilder", flush=True)
 
     g2 = root / "G2"
     # Existing manager runs the public build path. In Linux mode it uses
@@ -166,6 +166,10 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
         check=True, timeout=900,
     )
+    for verification in ("verify-writable.py", "verify-multi-link.py"):
+        subprocess.run([sys.executable, here / verification],
+            env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
+            check=True, timeout=900)
     print("PASS:", "Windows x64 OS" if native else "Linux Win64 ABI fixture harness; not Windows OS")
     print("Existing caolib is not rebuilt; not a full Windows SDK closure.")
 
@@ -189,6 +193,8 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_long_symbol_names_verified": True,
             "native_section_aux_records_verified": True,
             "native_section_alignment_verified": True,
+            "native_writable_pe_verified": True,
+            "native_multi_object_workspace_verified": True,
             "unified_rebuild_route": "previous-native-rebuilder",
             "caolib_rebuilt": False,
             "full_sdk_self_hosted": False,

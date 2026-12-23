@@ -360,3 +360,44 @@ same-process writable/BSS communication across objects, a separate
 and replay rejection. The native workspace suite --cross-data test
 adds package resolution, upgrade and locked replay. Matching QEMU is
 not physical ARM/RISC-V hardware.
+
+### Initialized data relocation origins
+
+The three-role static linker now accepts bounded PREL32 / R_RISCV_32_PCREL
+relocations whose origin is an aligned named cell in an initialized RO or RW
+section. Both a local named data target and a named data import resolved in
+another role are supported, including targets in BSS. It writes the signed
+image-relative displacement after copying the input pools. The origin must
+be zero before relocation, cannot overlap another entry, and the target
+addend must stay in the exported symbol. The linker retains the existing
+strict ABI and CBL3 lock boundary, pool and symbol caps, and fixed three roles.
+This does not add dynamic linking or arbitrary ELF relocations.
+
+`verify-data-origin.py` exercises RO→external RO array +4, RW→external
+BSS, and RW→local RW (negative displacement), plus malformed origin,
+invalid type/addend, missing symbol and stale lock. The public native
+workspace verifier `--data-origin` uses the same input family.
+
+### Composite provider objects (CMR1)
+
+The native trio entry accepts a provider payload that contains multiple
+independent ELF relocatable objects. CMR1 is a four-byte magic, a little
+endian u32 member count (2–6), followed by ordered u32 byte lengths and
+member bytes. No trailing bytes are allowed. The first member defines the
+fixed `provider` ABI entry; remaining members define named functions and
+may use named data and import other members' symbols or the standard
+library entry. The resulting executable links 4–8 objects (app, standard
+library, and 2–6 provider members). The provider CBL3 record hashes the
+entire composite payload, including member boundaries and order. This
+does not independently attest each member's package provenance.
+The existing code/RO/RW/NOBITS layout and relative relocation constraints
+apply to each object. Additional members must contain named code, not
+arbitrary ELF data-only or weak/COMDAT/dynamic objects. This is not an
+archive extractor or a general-purpose unrestricted linker.
+
+`verify-provider-bundle.py` exercises every count from 4 to 8 objects, member reordering,
+named calls, mixed RO/RW/BSS, invalid count/length/member roles, missing
+and duplicate exports, and stale records. `build-provider-bundle.sh --replay`
+regenerates the stored three-member provider packet using the Cao compiler.
+`verify-target-objects.py --provider-bundle` exercises the actual native
+workspace entry, source emission, CBL3 lock, library update, and replay.

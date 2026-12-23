@@ -110,9 +110,13 @@ int main(int argc,char **argv){
  if(argc!=2&&(u32(b+0xa8)!=0x2000||u32(b+0x84)!=0x00028664||u32(b+0x1c4)!=0x600))return 112;
  unsigned char*m=mmap((void*)0x400000,0x200000,7,MAP_FIXED_NOREPLACE|MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
  if(m==MAP_FAILED)return 113;
- for(unsigned off=0x188;off<=0x1b0;off+=40){
-   uint32_t va=u32(b+off+12),size=u32(b+off+16),src=u32(b+off+20);
-   if(src>n||size>n-src||va>0x200000||size>0x200000-va)return 114;
+ unsigned sections=b[0x86]|(unsigned)b[0x87]<<8;
+ if(sections!=2&&sections!=3)return 112;
+ if(sections==3&&argc!=2)return 112;
+ for(unsigned i=0;i<sections;i++){
+   unsigned off=0x188+40*i;
+   uint32_t vs=u32(b+off+8),va=u32(b+off+12),size=u32(b+off+16),src=u32(b+off+20);
+   if(src>n||size>n-src||va>0x200000||size>0x200000-va||vs>0x200000-va)return 114;
    memcpy(m+va,b+src,size);
  }
  void *stubs[]={handles,rd,wr,alloc,release,done};
@@ -124,6 +128,17 @@ int main(int argc,char **argv){
    memcpy(m+0x10b0,&call,sizeof call);
    memcpy(m+0x1110,&parse,sizeof parse);
    if(resolve_mode){void *extra[]={get_last_error,get_attributes};memcpy(m+0x10d0,extra,sizeof extra);}
+ }
+ if(sections==3){
+   /* The new application must actually run with RX code, RW/NX data and
+      zero-filled BSS, not merely in a permissive RWX fixture mapping. */
+   for(unsigned i=0;i<sections;i++){
+     unsigned off=0x188+40*i;
+     uint32_t va=u32(b+off+12),vs=u32(b+off+8),raw=u32(b+off+16),ch=u32(b+off+36);
+     uint32_t extent=vs>raw?vs:raw;
+     int prot=(ch&0x40000000?PROT_READ:0)|(ch&0x80000000?PROT_WRITE:0)|(ch&0x20000000?PROT_EXEC:0);
+     if(va%4096||!extent||mprotect(m+va,(extent+4095)&~4095,prot))return 114;
+   }
  }
  ((void(MS *)(void))(m+u32(b+0xa8)))();
  return 115;

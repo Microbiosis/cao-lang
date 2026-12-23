@@ -73,6 +73,27 @@ parse:
     /* Reject all malformed frames before publishing any bytes. */
     cmp ebx,13
     jb fail
+#ifdef WIN64
+    mov qword ptr [rsp+56],0
+    cmp dword ptr [r12],0x32505743
+    jne .ordinary_frame
+    cmp ebx,25
+    jb fail
+    mov ebp,[r12+8]
+    mov eax,[r12+12]
+    cmp ebp,131132
+    ja fail
+    cmp eax,65534
+    ja fail
+    lea eax,[rax+rbp+24]
+    cmp eax,ebx
+    jne fail
+    mov r11d,[r12+4]
+    mov [rsp+56],r12
+    lea r14,[r12+24]
+    jmp make_pe
+.ordinary_frame:
+#endif
     cmp dword ptr [r12],0x31505743
     jne fail
     mov ebp,[r12+8]
@@ -121,6 +142,19 @@ make_pe:
     and eax,-4096
     add eax,0x2000
     mov [r13+0xd0],eax    /* SizeOfImage */
+#ifdef WIN64
+    mov rdx,[rsp+56]
+    test rdx,rdx
+    jz .ordinary_image
+    mov rdi,r13
+    mov rsi,r14
+    call win_writable_pe
+    test eax,eax
+    jz fail
+    mov ebp,eax
+    mov dword ptr [r13+0x700],0
+.ordinary_image:
+#endif
 #ifdef CAO_WIN_WORKSPACE
     lea rdi,[rsp+80]
     mov rsi,r13
@@ -137,7 +171,17 @@ make_pe:
 #ifdef DIRECT_COFF_PE
     mov r13,r14
 #else
+#ifdef WIN64
+    cmp qword ptr [rsp+56],0
+    je .ordinary_payload
+    mov r13,r14
+    jmp .payload_ready
+.ordinary_payload:
+#endif
     lea r13,[r12+12]
+#ifdef WIN64
+.payload_ready:
+#endif
 #endif
     mov edx,ebp
     call write_all
@@ -249,6 +293,6 @@ app_uadd:
 .balign 4
 app_entry: .long 0
 /* Align relative to the copied stub, not the reference link address.
- * CWP1 providers always start at a 64-byte boundary in the PE image. */
-.fill (64-((.-app_stub)%64))%64,1,0
+ * Both provider formats use the fixed 128-byte prefix for identical RX/RW layout. */
+.fill 128-(.-app_stub),1,0
 app_provider:

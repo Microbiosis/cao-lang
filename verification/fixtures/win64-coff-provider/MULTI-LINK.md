@@ -1,0 +1,43 @@
+# Native multi-object AMD64 COFF linking
+
+`cao-coff-multi-link.exe` reads a binary CMX1 packet on stdin:
+four bytes CMX1, little-endian u32 object count (2–8), then a
+little-endian u32 byte length and exact COFF bytes for each object.
+The entire input is at most 1 MiB. There is no trailing data.
+The native tool validates each object and resolves named definitions and
+references across the entire group, lays out code then read-only data with
+section alignment up to 64 bytes, applies REL32 through REL32_5, and
+writes CWP1 (RX-only) or CWP2 (RX plus RW/BSS) only after successful linking. The existing
+`cao-coff-pe-link.exe` consumes either image and emits an executable with
+the standard scalar-pair provider-call entry. The entry is the unique
+external function `cao_pfn`; other object names and ordering are unrestricted.
+The CWP1/CWP2 provider starts at a fixed 128-byte offset from the RX start in the aligned PE
+emitter; all offsets are relative to that provider base.
+
+This bounded native linker also enters the existing CWB3 locked workspace
+through a CMX1 provider packet; the object digest covers the full packet,
+including every constituent byte and order. It supports one nonempty
+section of each .text, .rdata, .data and .bss per object, canonical contiguous
+raw data followed by relocation tables, then symbol/string tables,
+256 symbol rows and 256 relocations per section, 65536 total linked bytes.
+Static and strong external symbols (short or canonical 9–63 character
+long names), ordinary section definition auxiliary rows, forward/backward
+references and cross-object RO data references are accepted. Every
+undefined external row must resolve even when unused. Every duplicate
+strong definition fails; relocation addends must remain within the
+defining section. Invalid frames emit no bytes. It does not implement
+arbitrary COFF layouts, weak definitions, COMDAT,
+absolute relocations, archives, DLL imports, Windows unwind metadata,
+or arbitrary library ABI authoring. Those are distinct remaining tasks.
+The native workspace uses the existing fixed scalar-pair ABI; the composite
+lock authenticates the whole input packet, not individual package provenance.
+
+`verify-multi-link.py` exercises the two native tools and the emitted
+application, all six permutations of three independently formed COFF
+objects, four/eight-object graphs, replacement data, writable globals and BSS across
+separate objects, fresh/reviewed/replay and 28→29 upgrade, malformed packets,
+and native G1/G2 reconstruction with empty PATH. On Linux it uses the
+explicit Win64 ABI fixture harness, not the Windows OS. On Windows it
+runs the PE tools directly. The optional assembly/C reference is only for
+development; the distributed linker is reconstructed from its canonical
+Cao source by the native SDK rebuilder.

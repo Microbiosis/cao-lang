@@ -271,3 +271,20 @@ COFF section alignment profile:
   this bounded profile.
   verify-align.py tests actual code and data addresses, locked/reviewed
   input and unified fresh/reviewed/replay at the 64-byte boundary.
+
+Writable sections and composite provider input:
+  Direct bounded COFF may include canonical .text, optional .rdata,
+  .data and/or .bss. Native layout emits CWP2 with RX text/RO and a
+  separate RW, non-executable PE section. Data is initialized from file;
+  BSS consumes virtual memory without its own on-disk payload. The
+  caller prefix is now exactly 128 bytes. PC-relative REL32-family
+  relocations apply within and across the four supported section kinds.
+  Native CMX1 packets contain 2–8 independent COFF objects and their
+  lengths; named global/static symbols and relocation records resolve
+  across the whole group, including writable/data and BSS symbols.
+  cao-coff-provider.exe, direct/locked/stdlib builders, lock author and
+  unified workspace also accept CMX1. The CWB3 digest authenticates the
+  entire packet. The same native resolver is used, no subprocess or
+  system linker. General ABI, arbitrary COFF layouts, weak/COMDAT,
+  DLL import resolution and recursive archives remain unsupported.
+  See MULTI-LINK.md, verify-writable.py and verify-multi-link.py.

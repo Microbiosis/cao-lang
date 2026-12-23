@@ -28,6 +28,10 @@ with tempfile.TemporaryDirectory() as temp:
     if a.workspace or a.build:
         subprocess.run([a.cc,'-c',runtime/f'win64-{stem}.reference.S','-o',d/'entry.o'],cwd=repo,check=True)
         objects.insert(0,d/'entry.o')
+        subprocess.run([a.cc,'-Os','-fno-pie','-fno-pic','-mno-red-zone','-ffreestanding','-fno-builtin','-fno-stack-protector','-fno-asynchronous-unwind-tables','-fno-unwind-tables','-c',runtime/'win64-coff-writable.reference.c','-o',d/'writable.o'],check=True)
+        objects.append(d/'writable.o')
+        subprocess.run([a.cc,'-Os','-DCAO_MULTI_LIBRARY','-fno-pie','-fno-pic','-mno-red-zone','-ffreestanding','-fno-builtin','-fno-stack-protector','-fno-asynchronous-unwind-tables','-fno-unwind-tables','-c',runtime/'win64-coff-multi-link.reference.c','-o',d/'multi.o'],check=True)
+        objects.append(d/'multi.o')
     if a.build:
         subprocess.run([a.cc,'-Os','-DCAO_WIN_RESOLVER_LIBRARY','-fno-pie','-fno-pic','-mno-red-zone','-ffreestanding','-fno-builtin','-fno-stack-protector','-fno-asynchronous-unwind-tables','-fno-unwind-tables','-c',runtime/'win64-workspace-resolve.reference.c','-o',d/'res.o'],check=True)
         objects.append(d/'res.o')

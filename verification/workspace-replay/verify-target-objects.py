@@ -25,6 +25,8 @@ p.add_argument('--compiler-set',type=Path,help='only use the reconstructed stati
 p.add_argument('--fresh-only',action='store_true')
 p.add_argument('--target',choices=['arm64','riscv64'],help='run only one target')
 fixtures=p.add_mutually_exclusive_group()
+fixtures.add_argument('--provider-bundle',action='store_true',help='exercise a locked provider with three independently linked ELF objects')
+fixtures.add_argument('--data-origin',action='store_true',help='exercise PREL32 entries originating in initialized RO/RW data')
 fixtures.add_argument('--cross-data',action='store_true',help='exercise cross-object named data and RO/RW/BSS pools in all roles')
 fixtures.add_argument('--cross-symbol',action='store_true',help='exercise additional named calls across independent objects')
 fixtures.add_argument('--all-multi-text',action='store_true',help='exercise separate code sections and named helpers in all three ABI roles')
@@ -40,8 +42,9 @@ p.add_argument('--sdk-entry',type=Path,help='directory with source-rebuilt cao-w
 a=p.parse_args()
 if not __debug__:
     p.error("acceptance requires Python assertions (do not use -O)")
+if a.data_origin:a.cross_data=True
 if a.bss_provider or a.multi_data_sections:a.writable_provider=True
-bump=36 if a.cross_data else 12 if a.cross_symbol else 5 if a.multi_text or a.all_multi_text else 57 if a.multi_data_sections else 39 if a.bss_provider else 38 if a.writable_provider else 29 if a.ro_named else 23 if a.multi_call_fixture or a.ro_pool or a.repeat_provider else 0
+bump=-18 if a.provider_bundle else 36 if a.cross_data else 12 if a.cross_symbol else 5 if a.multi_text or a.all_multi_text else 57 if a.multi_data_sections else 39 if a.bss_provider else 38 if a.writable_provider else 29 if a.ro_named else 23 if a.multi_call_fixture or a.ro_pool or a.repeat_provider else 0
 extra=int(a.multi_call_fixture or a.ro_pool or a.writable_provider or a.repeat_provider)
 if a.host_native:
     if a.qemu_bin_dir is not None or sys.platform!='linux' or platform.machine() not in ('aarch64','riscv64'):
@@ -53,10 +56,10 @@ if a.compiler_set is not None:
     if a.rebuilt is None:p.error('--compiler-set requires --rebuilt from a full --suite reconstruction')
     a.without_manager=True
 if a.sdk_entry is not None and a.compiler_set is None:p.error('--sdk-entry requires --compiler-set')
-if a.cross_data or a.cross_symbol or a.multi_text or a.all_multi_text or a.ro_pool or a.ro_named or a.writable_provider or a.repeat_provider:a.without_manager=True
+if a.provider_bundle or a.cross_data or a.cross_symbol or a.multi_text or a.all_multi_text or a.ro_pool or a.ro_named or a.writable_provider or a.repeat_provider:a.without_manager=True
 if a.without_manager:a.fresh_only=True
 def run(*cmd,inp=b'',ok=True):
-    r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=300 if a.cross_data else 150)
+    r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=300 if a.cross_data or a.provider_bundle else 150)
     if ok: assert r.returncode==0,(cmd,r.returncode,r.stderr)
     return r
 def h(data):return sha256(data).hexdigest()
@@ -98,7 +101,7 @@ def verify(t,isa,tag,other):
             entry_prefix=target(entry,*(() if q is None else ('--runner',q)))
         reg=d/'registry';reg.mkdir()
         roles=('app','stdlib','provider')
-        kinds=('app-cross-data' if a.cross_data else 'app-cross-symbol' if a.cross_symbol else 'app-multi-text' if a.all_multi_text else 'app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib-cross-data' if a.cross_data else 'stdlib-cross-symbol' if a.cross_symbol else 'stdlib-multi-text' if a.all_multi_text else 'stdlib','provider-cross-data' if a.cross_data else 'provider-cross-symbol' if a.cross_symbol else 'provider-multi-text' if a.multi_text or a.all_multi_text else 'provider-repeat' if a.repeat_provider else 'provider-sections' if a.multi_data_sections else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
+        kinds=('app-data-origin' if a.data_origin else 'app-cross-data' if a.cross_data else 'app-cross-symbol' if a.cross_symbol else 'app-multi-text' if a.all_multi_text else 'app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib-data-origin' if a.data_origin else 'stdlib-cross-data' if a.cross_data else 'stdlib-cross-symbol' if a.cross_symbol else 'stdlib-multi-text' if a.all_multi_text else 'stdlib','provider-bundle-3' if a.provider_bundle else 'provider-data-origin' if a.data_origin else 'provider-cross-data' if a.cross_data else 'provider-cross-symbol' if a.cross_symbol else 'provider-multi-text' if a.multi_text or a.all_multi_text else 'provider-repeat' if a.repeat_provider else 'provider-sections' if a.multi_data_sections else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
         ws=d/'trio.workspace'
         dep=d/'trio.resolved'
         rec=[d/f'{x}.cbl3' for x in roles]
@@ -118,7 +121,8 @@ def verify(t,isa,tag,other):
             (pkg/'LICENSE').write_bytes(lic)
             src=pkg/'fragments/emit.cao';sources.append(src)
             src.write_bytes((FIX/f'{tag}-{k}-object.cao').read_bytes())
-            obj=(FIX/f'{tag}-{k}.o').read_bytes();objects.append(obj)
+            suffix='cmr' if a.provider_bundle and role=='provider' else 'o'
+            obj=(FIX/f'{tag}-{k}.{suffix}').read_bytes();objects.append(obj)
             manifest(pkg,src.read_bytes())
             deps={'app':['stdlib','provider'],'stdlib':[],'provider':['stdlib']}[role]
             if deps:
@@ -199,15 +203,32 @@ def verify(t,isa,tag,other):
             # rewriting the original workspace or dependency lock.
             higher=reg/'provider-next';shutil.copytree(sources[2].parent.parent,higher)
             new_source=higher/'fragments/emit.cao'
-            data=bytearray(objects[-1]);sh=struct.unpack_from('<Q',data,40)[0]
-            ro=[x for x in (struct.unpack_from('<IIQQQQIIQQ',data,sh+64*i)
-                for i in range(struct.unpack_from('<H',data,60)[0])) if x[1:3]==(1,3 if a.writable_provider else 2) and x[5]==(8 if a.cross_data else 16 if a.ro_pool or a.ro_named else 4)]
-            if a.multi_data_sections:
-                ro=[x for x in ro if struct.unpack_from('<I',data,x[4])[0]==23]
-            assert len(ro)==1
-            at=ro[0][4]+(12 if a.ro_named else 8 if a.ro_pool else 0);struct.pack_into('<I',data,at,struct.unpack_from('<I',data,at)[0]+1)
+            data=bytearray(objects[-1])
+            if a.provider_bundle:
+                assert data[:4]==b'CMR1'
+                at=8
+                for i in range(struct.unpack_from('<I',data,4)[0]):
+                    size=struct.unpack_from('<I',data,at)[0];at+=4
+                    last=at;at+=size
+                assert at==len(data)
+                sh=struct.unpack_from('<Q',data,last+40)[0]+last
+                text=[x for x in (struct.unpack_from('<IIQQQQIIQQ',data,sh+64*i)
+                    for i in range(struct.unpack_from('<H',data,last+60)[0])) if x[1:3]==(1,6) and x[5]]
+                assert len(text)==1
+                at=last+text[0][4]
+                word=struct.unpack_from('<I',data,at)[0]
+                assert word==(0x11000c00 if t=='arm64' else 0x00350513)
+                struct.pack_into('<I',data,at,word+(0x400 if t=='arm64' else 0x100000))
+            else:
+                sh=struct.unpack_from('<Q',data,40)[0]
+                ro=[x for x in (struct.unpack_from('<IIQQQQIIQQ',data,sh+64*i)
+                    for i in range(struct.unpack_from('<H',data,60)[0])) if x[1:3]==(1,3 if a.writable_provider else 2) and x[5]==(8 if a.cross_data else 16 if a.ro_pool or a.ro_named else 4)]
+                if a.multi_data_sections:
+                    ro=[x for x in ro if struct.unpack_from('<I',data,x[4])[0]==23]
+                assert len(ro)==1
+                at=ro[0][4]+(12 if a.ro_named else 8 if a.ro_pool else 0);struct.pack_into('<I',data,at,struct.unpack_from('<I',data,at)[0]+1)
             obj=d/'next.o';obj.write_bytes(data)
-            run(sys.executable,EMIT,obj,new_source)
+            run(sys.executable,EMIT,*(('--bundle',) if a.provider_bundle else ()),obj,new_source)
             manifest(higher,new_source.read_bytes())
             mf=higher/'cao.package';mf.write_text(mf.read_text().replace('provider-next\t1.0.0','trio-provider\t1.1.0'))
             (reg/'cao.registry').write_text(registry+'package\ttrio-provider\t1.1.0\tprovider-next\n')
@@ -216,17 +237,20 @@ def verify(t,isa,tag,other):
             assert (start/'cao.resolved').read_bytes()==initial_lock and tree(start)==before
             replayed=d/'fresh-replay';build(replayed,lock=approved,records=records)
             assert tree(replayed)=={k:v for k,v in tree(next_out).items() if not k.endswith('.cbl3')}
-            if a.cross_symbol or a.cross_data:
+            if a.cross_symbol or a.cross_data or a.provider_bundle:
                 # Mint a legitimate new package manifest and source whose object
                 # contains no definition of the app's additional named import.
                 # Resolution and authoring can pass; the final link must refuse.
                 saved_source=new_source.read_bytes()
                 next_before=tree(next_out)
                 saved_manifest=mf.read_bytes()
-                missing=bytes(data).replace(b'provider_zero\0',b'missing_zeros\0') if a.cross_data else bytes(data).replace(b'provider_extra\0',b'missing_target\0')
+                if a.provider_bundle:
+                    # Only remove the last member's definition; keep both callers.
+                    missing=bytes(data[:last])+bytes(data[last:]).replace(b'helper2\0',b'helperZ\0')
+                else:missing=bytes(data).replace(b'provider_zero\0',b'missing_zeros\0') if a.cross_data else bytes(data).replace(b'provider_extra\0',b'missing_target\0')
                 assert missing!=data and len(missing)==len(data)
                 obj.write_bytes(missing)
-                run(sys.executable,EMIT,obj,new_source)
+                run(sys.executable,EMIT,*(("--bundle",) if a.provider_bundle else ()),obj,new_source)
                 manifest(higher,new_source.read_bytes())
                 mf.write_text(mf.read_text().replace('provider-next\t1.0.0','trio-provider\t1.1.0'))
                 first(bad,ok=False)

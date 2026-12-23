@@ -96,7 +96,7 @@ mode_args = ["--host-native"] if a.host_native else [engines]
 if a.target:
     mode_args += ["--target", a.target]
 object_test = Path(__file__).with_name("verify-target-objects.py")
-for fixture in ([], ["--multi-data-sections"], ["--multi-text"], ["--all-multi-text"], ["--cross-symbol"], ["--cross-data"]):
+for fixture in ([], ["--multi-data-sections"], ["--multi-text"], ["--all-multi-text"], ["--cross-symbol"], ["--cross-data"], ["--data-origin"], ["--provider-bundle"]):
     sp.run([sys.executable, object_test, *mode_args,
             "--rebuilt", out, "--compiler-set", out, "--sdk-entry", out,
             "--without-manager", *fixture], check=True)
@@ -119,7 +119,7 @@ for arch, _ in pairs:
     assert generations["g1"] == generations["g2"]
     receipt["targets"][arch] = {
         "generations": generations, "release_products_match": True,
-        "ordinary_bound_build": True, "multi_data_upgrade_and_replay": True, "multi_text_upgrade_and_replay": True, "all_multi_text_upgrade_and_replay": True, "cross_symbol_upgrade_and_replay": True, "cross_data_upgrade_and_replay": True,
+        "ordinary_bound_build": True, "multi_data_upgrade_and_replay": True, "multi_text_upgrade_and_replay": True, "all_multi_text_upgrade_and_replay": True, "cross_symbol_upgrade_and_replay": True, "cross_data_upgrade_and_replay": True, "data_origin_upgrade_and_replay": True, "provider_bundle_upgrade_and_replay": True,
         "package_registry_and_bound_build": True,
     }
 with (out / "receipt.json").open("x", encoding="utf-8") as f:
