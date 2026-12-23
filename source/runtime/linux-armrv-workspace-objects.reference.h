@@ -5,6 +5,8 @@ static char object_workspace[4096],object_frame[4096],object_emitter[4096],objec
 enum { cbl3_header=216, source_max=65536, abi_max=4096, object_max=65536 };
 static char object_record[cbl3_header+source_max+abi_max+object_max+1];
 static char object_compare[65537],object_abi[abi_max+1],object_source[source_max+1];
+static char bundle_bytes[object_max+1],bundle_source[8+6*(4+64)],bundle_plan[5+8*65+1];
+static unsigned ordered_count,emit_source_len,emit_object_len;
 
 static unsigned le32(const char *p) {
     return (unsigned char)p[0]|(unsigned)(unsigned char)p[1]<<8|
@@ -24,7 +26,7 @@ static int ordered_roles(void) {
     char *w=read_rows(AT_FDCWD,object_workspace,workspace_rows,sizeof workspace_rows);
     char *l=read_rows(AT_FDCWD,res_lock,lock_rows,sizeof lock_rows);
     if(!w||!l)return 0;
-    char *head=row(&w),*fields[6],*names[3],*entries[3];
+    char *head=row(&w),*fields[6],*names[8],*entries[8];
     if(!eq(head,"CAO-WORKSPACE\t1"))return 0;
     unsigned uses=0;
     while(*w){
@@ -32,19 +34,20 @@ static int ordered_roles(void) {
         if(same(line,"require\t",8)){
             if(!columns(line,fields,3)||!word(fields[1],0))return 0;
         }else{
-            if(uses==3||!columns(line,fields,4)||!eq(fields[0],"use")||
+            if(uses==8||!columns(line,fields,4)||!eq(fields[0],"use")||
                !word(fields[1],0)||!eq(fields[2],"fragment")||!word(fields[3],0))return 0;
             for(unsigned i=0;i<uses;i++)if(eq(names[i],fields[1]))return 0;
             names[uses]=fields[1];entries[uses++]=fields[3];
         }
     }
-    if(uses!=3||!eq(row(&l),"CAO-DEPS-LOCK\t1")||!row(&l))return 0;
+    if(uses<3||!eq(row(&l),"CAO-DEPS-LOCK\t1")||!row(&l))return 0;
     while(*l&&!same(l,"use\t",4))if(!row(&l))return 0;
     for(unsigned i=0;i<uses;i++) {
         if(!columns(row(&l),fields,6)||!eq(fields[0],"use")||
            !eq(fields[1],names[i])||!eq(fields[3],"fragment")||!eq(fields[4],entries[i]))return 0;
     }
-    return !*l;
+    if(*l)return 0;
+    ordered_count=uses;return 1;
 }
 static int input_from(int fd) {
     if(fd<0)return 0;
@@ -77,19 +80,53 @@ static int emit_object(char **a,unsigned role) {
 static void set32(char *p,unsigned x) {
     for(unsigned i=0;i<4;i++)p[i]=x>>(8*i);
 }
+/* The replay plan pins every independently resolved package fragment.
+   For a multi-provider bundle, record the ordered source lengths and the
+   exact verified CSP1 SHA-256 rows, then generate CMR1 directly from the
+   per-fragment compiler outputs. No synthetic emitter or external packer. */
+static int prepare_role(char **a,unsigned role) {
+    if(role!=3||ordered_count==3){
+        if(!emit_object(a,role))return 0;
+        int sl=read_fixed(snap,object_source,sizeof object_source);
+        int ol=read_fixed(object_bytes,object_compare,sizeof object_compare);
+        if(sl<1||sl>source_max||ol<64||ol>object_max)return 0;
+        emit_source_len=(unsigned)sl;emit_object_len=(unsigned)ol;
+        return REMOVE_FILE(object_emitter)==0&&REMOVE_FILE(object_bytes)==0;
+    }
+    int pn=read_fixed(res_csp,bundle_plan,sizeof bundle_plan);
+    if(pn!=(int)(5+65*ordered_count)||!same(bundle_plan,"CSP1\n",5))return 0;
+    unsigned count=ordered_count-2,srcat=8,objat=8;
+    for(unsigned j=0;j<4;j++){bundle_source[j]="CMS1"[j];bundle_bytes[j]="CMR1"[j];}
+    set32(bundle_source+4,count);set32(bundle_bytes+4,count);
+    for(unsigned r=3;r<=ordered_count;r++){
+        char *rowhash=bundle_plan+5+65*(r-1);
+        if(rowhash[64]!='\n')return 0;
+        for(unsigned j=0;j<64;j++)if(!((rowhash[j]>='0'&&rowhash[j]<='9')||(rowhash[j]>='a'&&rowhash[j]<='f')))return 0;
+        if(!emit_object(a,r))return 0;
+        int sl=read_fixed(snap,object_source,sizeof object_source);
+        int ol=read_fixed(object_bytes,object_compare,sizeof object_compare);
+        if(sl<1||sl>source_max||ol<64||ol>object_max||objat>object_max-4||
+           (unsigned)ol>object_max-objat-4||!same(object_compare,"\177ELF\2\1\1",7))return 0;
+        set32(bundle_source+srcat,(unsigned)sl);srcat+=4;
+        for(unsigned j=0;j<64;j++)bundle_source[srcat++]=rowhash[j];
+        set32(bundle_bytes+objat,(unsigned)ol);objat+=4;
+        for(int j=0;j<ol;j++)bundle_bytes[objat++]=object_compare[j];
+        if(REMOVE_FILE(object_emitter)||REMOVE_FILE(object_bytes))return 0;
+    }
+    for(unsigned j=0;j<srcat;j++)object_source[j]=bundle_source[j];
+    for(unsigned j=0;j<objat;j++)object_compare[j]=bundle_bytes[j];
+    emit_source_len=srcat;emit_object_len=objat;return 1;
+}
 static int author_object(char **a,unsigned role,unsigned al) {
     static const char *names[]={"/app.cbl3","/stdlib.cbl3","/provider.cbl3"};
     static char *verbs[]={"--author-app","--author-stdlib","--author-provider"};
-    int sl=read_fixed(snap,object_source,sizeof object_source);
-    int ol=read_fixed(object_bytes,object_compare,sizeof object_compare);
-    if(sl<1||sl>source_max||ol<64||ol>object_max||
-       !join(res_record[role-1],res,names[role-1]))return 0;
+    if(!join(res_record[role-1],res,names[role-1]))return 0;
     char h[16]={'C','B','I','3'};
-    set32(h+4,sl);set32(h+8,al);set32(h+12,ol);
+    set32(h+4,emit_source_len);set32(h+8,al);set32(h+12,emit_object_len);
     int fd=create(object_request);
     if(fd<0)return 0;
-    int ok=write_full(fd,h,sizeof h)&&write_full(fd,object_source,sl)&&
-        write_full(fd,object_abi,al)&&write_full(fd,object_compare,ol);
+    int ok=write_full(fd,h,sizeof h)&&write_full(fd,object_source,emit_source_len)&&
+        write_full(fd,object_abi,al)&&write_full(fd,object_compare,emit_object_len);
     if(S(close,fd,0,0)<0||!ok||!input_from(regular(AT_FDCWD,object_request)))return 0;
     fd=create(res_record[role-1]);
     if(fd<0)return 0;
@@ -102,7 +139,7 @@ static int author_object(char **a,unsigned role,unsigned al) {
 // Both verified records and newly authored records must match actual emitter
 // output. The final linker independently checks the ABI, hashes and ELF.
 static int append_object(char **a,unsigned role,int frame,unsigned al_author) {
-    if(!emit_object(a,role)||(al_author&&!author_object(a,role,al_author)))return 0;
+    if(!prepare_role(a,role)||(al_author&&!author_object(a,role,al_author)))return 0;
     const char *lock=al_author?res_record[role-1]:a[8+role];
     int n=read_fixed(lock,object_record,sizeof object_record);
     if(n<cbl3_header||!same(object_record,"CBL3",4)||
@@ -111,11 +148,10 @@ static int append_object(char **a,unsigned role,int frame,unsigned al_author) {
     if(!sl||sl>source_max||!al||al>abi_max||ol<64||ol>object_max||
        (unsigned)n!=cbl3_header+sl+al+ol||
        (al_author&&(al!=al_author||!same(object_abi,object_record+cbl3_header+sl,al))))return 0;
-    if(read_fixed(snap,object_compare,sizeof object_compare)!=(int)sl||
-       !same(object_compare,object_record+cbl3_header,sl)||
-       read_fixed(object_bytes,object_compare,sizeof object_compare)!=(int)ol||
+    if(emit_source_len!=sl||emit_object_len!=ol||
+       !same(object_source,object_record+cbl3_header,sl)||
        !same(object_compare,object_record+cbl3_header+sl+al,ol))return 0;
-    return REMOVE_FILE(object_emitter)==0&&REMOVE_FILE(object_bytes)==0&&write_full(frame,object_record,n);
+    return write_full(frame,object_record,n);
 }
 static int link_objects(char **a,int author,int fresh) {
     unsigned long total=0;

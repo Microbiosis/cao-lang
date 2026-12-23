@@ -354,3 +354,33 @@ The SDK suite now also runs the additional named cross-object fixture
 authoring, real link and upgrade/replay, and a locally valid package
 whose missing external definition is rejected without a build output.
 The receipt records `cross_symbol_upgrade_and_replay` when this has passed.
+
+### Native automatic multi-package provider linking (ARM64/RISC-V64)
+
+A format-1 workspace can select 3–8 **distinct packages** with `use` rows:
+application first, standard library second, provider entry third, then
+additional provider code packages. The existing native resolver chooses
+package versions and the replay tool independently verifies every package,
+dependency and source hash. The native workspace builder compiles each
+selected fragment independently, creates the ordered CMR1 provider object
+bundle in memory, and emits its CBL3 lock, without a hand-built composite
+source or external packer. CMS1 in the provider's source field contains
+magic, member count, and each source length plus 64 lowercase SHA-256
+hex bytes from the verified source plan; the CBL3 payload hashes the
+whole source ledger, ABI and CMR1 bytes. The workspace lock separately
+pins package identity, version, entry and source hash. Replay recomputes
+both ledger and object packet and compares all bytes with the approved
+record. The ordinary three-package single-provider path retains its raw
+source and object record format.
+
+For example, an application depends on standard and provider; provider
+depends on helper1, which depends on helper2. Its ordered uses are
+`app, stdlib, provider, helper1, helper2`. The same `cao-workspace-sdk
+--fresh` / `--replay` / `--build-locked` entry emits and links the packet.
+The test `verify-managed-provider.py` builds five distinct versioned
+packages, upgrades just helper2, replays the new lock, and rebuilds the
+old one. It intentionally rejects modified packets, missing exports,
+duplicate selection and altered use order. The selected use order is
+explicit; unrestricted ELF and automatic archive extraction are not yet
+provided. The object packet limit remains 64 KiB; each emitted fragment
+is limited to 64 KiB.
