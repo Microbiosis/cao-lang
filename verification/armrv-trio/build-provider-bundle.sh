@@ -21,6 +21,13 @@ for arch in arm64 riscv64; do
     "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -DCHAIN="$count" -DPART="$i" -c "$f/provider-bundle.S" -o "$s/$tag-$count-$i.o"
    done
   done
+  for count in 7 10 14 15; do
+   for ((i=0;i<count;i++)); do
+    entry=helper$i; [[ $i != 0 ]] || entry=provider
+    def=(-DCALLEE=helper$((i+1))); [[ $i != $((count-1)) ]] || def=(-DLEAF=3)
+    "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -DENTRY="$entry" "${def[@]}" -c "$f/provider-bundle.S" -o "$s/$tag-$count-$i.o"
+   done
+  done
   for k in entry helper extra; do
    "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c "$f/provider-bundle-$k.S" -o "$s/$tag-$k.o"
   done
@@ -28,7 +35,7 @@ for arch in arm64 riscv64; do
 from pathlib import Path
 import struct,sys
 s,f=map(Path,sys.argv[1:3]);tag=sys.argv[3]
-for n in (2,3,4,5,6,'data'):
+for n in (2,3,4,5,6,7,10,14,15,'data'):
     names=[str(i) for i in range(n)] if isinstance(n,int) else ['entry','helper','extra']
     members=[(s/(f'{tag}-{n}-{k}.o' if isinstance(n,int) else f'{tag}-{k}.o')).read_bytes() for k in names]
     (f/f'{tag}-provider-bundle-{n}.cmr').write_bytes(b'CMR1'+struct.pack('<I',len(members))+b''.join(struct.pack('<I',len(m))+m for m in members))

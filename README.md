@@ -1,37 +1,58 @@
-# 草语言 Cao 2.5.1 · 原生编译器
+# 草语言 Cao 2.5.1
 
-草语言是探索自举、虚拟机和原生机器码的娱乐性编程语言。普通 Cao16 源码可用纯草语言内核直接生成机器码。例如在 Linux x86-64：
+草语言是探索极简语法、自举、原生机器码与标准库扩展的**娱乐性 / 实验性编程语言**。当前编译器以草语言自身实现前端、中端和机器码后端，直接生成 ELF 或 PE，不以 C、LLVM 或 Zig 作为日常编译后端。高级功能通过标准库、ABI 和独立工具链扩展，而不是不断增加专用语法。
 
-    ./bootstrap/linux-x64/cao linux-x64 examples/sixteen.cao ./hello
-    ./hello
+## 快速开始
 
-输出 20。带库源码用 `曹操` 表示原生 ABI 调用，按绑定文件选择库方法。
+16 个合法字符、36 条基础与复合指令；普通源码使用 `.cao`，允许完整指令之间的 ASCII 空白。最小示例 `草·？艹` 输出 1。
 
-## Linux x86-64 原生工具链
+Linux x86-64：
 
-[原生入口](native-toolchain/driver/README.md) 从草语言源码构建标准库应用，也支持锁定的 Linux x86-64 ELF 提供者或草语言机器码文本提供者。锁生成、ABI 与对象校验、符号和重定位、应用镜像写出均可走草语言工具，不需要 C 构建桥或系统链接器。没有旧入口自动回退。
-独立验收可按[原生 SDK 双代重建](verification/linux-x64-sdk-replay/README.md)从源码复查 81 个 Linux x86-64 构建产物。
+```sh
+./bootstrap/linux-x64/cao linux-x64 examples/sixteen.cao ./hello
+./hello
+```
 
-- [编译器源码和自举范围](source/README.md) · [脱离外部依赖的验收标准](docs/BOOTSTRAP-DEPENDENCIES.md)
-- [算术、张量与几何标准库](stdlib/native/SPATIAL.md) · [绑定和显式链接](stdlib/link/README.md) · [提供者 ABI](stdlib/native/PROVIDER.md) · [标准库契约](stdlib/native/SPEC.md)
-- [迁移边界](docs/NO-COMPAT.md) · [CVM2](examples/vm/README.md) · [库管理器](stdlib/manager/README.md) · [MIT](LICENSE)
+Windows x64（PowerShell）：
 
-发布包自带完整性工具。进入包根目录运行 `./linux-x64/cao verify-dist SHA256SUMS`，无需安装 `sha256sum` 或运行脚本；Windows 用 `.\win64\cao.exe`。还可用 `cao sha256 FILE` 对单个文件生成 SHA-256。
+```powershell
+.\bootstrap\win64\cao.exe win64 .\examples\sixteen.cao .\hello.exe
+.\hello.exe
+```
 
-发行目录的 `cao` 是独立校验工具，不是原生 SDK 的构建依赖。跨目标机器码后端不等于在各宿主完成自举；ARM64、RISC-V64、Windows 的完整带库 SDK 不在本轮自举范围内。库管理器另有自己的构建依赖。
+两个示例均输出 `20`。带库源码使用 `曹操` 调用原生 ABI 方法，由锁定绑定声明决定调用目标。见 [Cao16 语法](docs/CAO16.md)、[原生库调用](stdlib/link/README.md)。
 
-## Windows x64 实机验收
+## 当前能力一览
 
-在 Windows x64 原生环境下，草语言编译器从源码连续重建三轮，G0 至 G3 的 EXE 逐字节一致，最后一代编出的示例实跑输出 `20`。CVM2 直接运行及完整嵌套均输出 `321`。详见 [Windows 实机验收记录](verification/windows-x64-native-acceptance.txt)。这验证的是编译器与虚拟机，不包括完整带库 SDK；后者仍只在 Linux x86-64 闭环。
+| 平台 | 原生编译与链接 | 已核验的构建范围 |
+|---|---|---|
+| Linux x86-64 | ELF64；标准库、静态第三方多对象、受限动态链接 | 空 PATH 双代 SDK 重建；四个独立验锁对象；最多八个动态导入与八个 DSO |
+| Linux ARM64 | ELF64；原生锁定静态链接 | 匹配架构 QEMU；应用、标准库与多个独立包；可写/只读/BSS、跨包数据重定位 |
+| Linux RISC-V64 | ELF64；原生锁定静态链接 | 同 ARM64，匹配架构 QEMU 实跑 |
+| Windows x64 | PE32+；COFF、标准库与受限第三方多对象 | 2026-12-23 原生 Windows OS 空 PATH 双代重建，2–8 对象可写节、带库构建及升级 |
 
-受限的 [Windows 带库工作区构建](verification/win64-coff-workspace.txt) 也已接入 `caolib deps-exe`，从已锁工作区及显式提供的 ABI、COFF 生成 PE。此前受限的原生总入口已在真实 Windows x64 上验收；最新 REL32_1 至 REL32_5、最多 64 个短名或长名符号及代码/只读数据混合重定位扩展也接入这条原生构建链，已通过 Linux Win64 ABI 实跑，尚未在真实 Windows OS 上复验。仍不等于通用 COFF 或完整库管理器自举。
+ARM64/RISC-V64 最新原生管理路径可从 3–16 个明确选择的独立对象片段生成对象及组合锁（同一个锁定包可包含多个片段），无需手工拼对象包。16 个独立包的原生构建、升级、旧锁复建均通过（35 → 36，旧锁 35）。七包以及六包七片段实跑中，只升级数据包即可使结果 89 → 90，旧锁仍复现 89。所有平台均有明确功能边界；不将部分 ABI、QEMU 或字节级重建称为通用链接或整个仓库完全自举。
 
-Linux x86-64 支持最多四个分别验锁的 ELF 对象，见[原生驱动](native-toolchain/driver/README.md)。二、三、四对象入口和 `caolib deps-exe` 都可处理同一提供者 ABI 下合计 16384 字节的代码、只读数据和对齐填充，不经旧文本转换。只读数据节支持 [PC32／PC64 相对地址表](verification/ro-relocations/README.md)。[独立 ELF 可执行入口](verification/four-object-large/README.md)可分开映射代码 RX、只读数据 R--，并支持[独立可写数据和零填充 BSS](verification/linux-x64-writable/README.md)。普通带库构建也可使用[跨对象可写数据](verification/linux-x64-bound-writable/README.md)。
+## 架构
 
-Linux x86-64 的[普通带库构建](verification/dynamic-versioned/README.md)可追加 `--shared PATH.so`，从共享库运行时元数据自动匹配最多 8 个动态导入（函数和数据合计，不依赖 ELF 节表）。支持 ELF PIC 代码直接读写 DSO 导出的数据，以及 GNU 符号版本（例如 `name@VER`）；运行时仍由系统加载器装载共享库。
+```text
+草语言源码
+  └─ 原生编译器：解析 Cao16 → 中端降级与优化 → 机器码后端
+       ├─ 普通编译 → ELF64 / PE32+
+       └─ 带库编译 → ABI 绑定 → 原生链接与镜像写出
+库包 / 工作区 → 依赖解析 → 源码、ABI 与对象锁 → 原生构建
+                        └─ 标准库及独立第三方提供者
+```
 
-ARM64 和 RISC-V64 的实验入口已能在各自架构的 QEMU 下生成并核验源码快照、ABI 和对象三项锁，再链接并运行同一对象内的调用。范围仅限一个 ABI 与一种 PREL32 重定位，见[绑定验收](verification/armrv-bound-lock/README.md)，不是完整 SDK。
+目前独立编译器是精简的单体前/中/后端，早期 TypeScript 微内核是历史宿主，并非当前编译器的运行依赖。标准库提供数值、类型、函数、管道、协程、异步、并行、张量及几何等实验能力，具体方法及平台覆盖以契约和实际验证为准。
 
-实验性的 [ARM64/RISC-V64 双对象链接](verification/armrv-pair/README.md) 让应用和提供者分别验锁，再解析跨对象 PREL32 引用并生成可执行文件；两种架构都在 QEMU 实跑。仍限单一 ABI 和一条跨对象重定位。
+## 文档与复现
 
-[ARM64/RISC-V64 三对象链接](verification/armrv-trio/README.md) 另行验锁应用、原生标准库 `number.uadd` 和第三方提供者，处理两条真实的跨对象重定位。库管理器也可从已锁定工作区生成三个新对象锁并链接应用，见[一键构建](stdlib/manager/README.md)。实验性的[原生首次构建](verification/workspace-replay/README-target.md#first-locked-object-build)不需要预先生成锁文件，可一次解析依赖、加锁和链接。实验入口也支持 ARM64 CALL26、RISC-V64 JAL 直接调用、第三方库直接调用标准库及单个提供者常量的只读分段；仍不是完整 SDK。
+- [当前能力、平台验收与缺口](docs/STATUS.md) · [架构与自举](source/README.md) · [项目演进](docs/HISTORY.md)
+- [标准库](stdlib/README.md) · [ABI 数据契约](stdlib/native/SPEC.md) · [原生库管理及一键构建](stdlib/manager/README.md)
+- [Linux x86-64 原生构建入口](native-toolchain/driver/README.md) · [ARM64/RISC-V64 原生 SDK](verification/workspace-replay/README-target.md) · [Windows 多对象 COFF](verification/fixtures/win64-coff-provider/MULTI-LINK.md)
+- [摆脱外部依赖的验收标准](docs/BOOTSTRAP-DEPENDENCIES.md) · [迁移边界](docs/NO-COMPAT.md) · [CVM2 虚拟机](examples/vm/README.md)
+
+发行包根目录可执行 `./linux-x64/cao verify-dist SHA256SUMS`；Windows 用 `.\win64\cao.exe verify-dist SHA256SUMS`。此处的发行完整性工具区别于 `bootstrap/<target>/cao` 编译器；不需要安装外部哈希工具。
+
+许可证：[MIT](LICENSE)。

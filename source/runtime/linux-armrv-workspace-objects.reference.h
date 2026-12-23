@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Included by the ARM/RV bundle dispatcher. Keep private object-build
 // intermediates outside the directory that can be published.
+
+#include "linux-armrv-object-limits.reference.h"
 static char object_workspace[4096],object_frame[4096],object_emitter[4096],object_bytes[4096],object_request[4096];
 enum { cbl3_header=216, source_max=65536, abi_max=4096, object_max=65536 };
 static char object_record[cbl3_header+source_max+abi_max+object_max+1];
 static char object_compare[65537],object_abi[abi_max+1],object_source[source_max+1];
-static char bundle_bytes[object_max+1],bundle_source[8+6*(4+64)],bundle_plan[5+8*65+1];
+static char bundle_bytes[object_max+1],bundle_source[8+(CAO_ARM_RV_MAX_OBJECTS-2)*(4+64)],bundle_plan[5+CAO_ARM_RV_MAX_OBJECTS*65+1];
 static unsigned ordered_count,emit_source_len,emit_object_len;
 
 static unsigned le32(const char *p) {
@@ -26,7 +28,7 @@ static int ordered_roles(void) {
     char *w=read_rows(AT_FDCWD,object_workspace,workspace_rows,sizeof workspace_rows);
     char *l=read_rows(AT_FDCWD,res_lock,lock_rows,sizeof lock_rows);
     if(!w||!l)return 0;
-    char *head=row(&w),*fields[6],*names[8],*entries[8];
+    char *head=row(&w),*fields[6],*names[CAO_ARM_RV_MAX_OBJECTS],*entries[CAO_ARM_RV_MAX_OBJECTS];
     if(!eq(head,"CAO-WORKSPACE\t1"))return 0;
     unsigned uses=0;
     while(*w){
@@ -34,9 +36,13 @@ static int ordered_roles(void) {
         if(same(line,"require\t",8)){
             if(!columns(line,fields,3)||!word(fields[1],0))return 0;
         }else{
-            if(uses==8||!columns(line,fields,4)||!eq(fields[0],"use")||
+            if(uses==CAO_ARM_RV_MAX_OBJECTS||!columns(line,fields,4)||!eq(fields[0],"use")||
                !word(fields[1],0)||!eq(fields[2],"fragment")||!word(fields[3],0))return 0;
-            for(unsigned i=0;i<uses;i++)if(eq(names[i],fields[1]))return 0;
+            // Different fragments from one locked package are independent objects.
+            // Reject only an identical package/fragment selection, not another
+            // object from the same package version.
+            for(unsigned i=0;i<uses;i++)
+                if(eq(names[i],fields[1])&&eq(entries[i],fields[3]))return 0;
             names[uses]=fields[1];entries[uses++]=fields[3];
         }
     }

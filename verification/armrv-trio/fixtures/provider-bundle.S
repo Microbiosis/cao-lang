@@ -7,7 +7,9 @@
 #endif
 .text
 .p2align 2
-#if PART==0
+#if defined(ENTRY)
+/* Explicit unique entry and callee (or LEAF) for scalable chain fixtures. */
+#elif PART==0
 #define ENTRY provider
 #define CALLEE helper1
 #elif PART==1

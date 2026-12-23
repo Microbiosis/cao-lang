@@ -12,7 +12,7 @@
 Windows PowerShell：
 
 ```powershell
-.\win64\cao.exe .\examples\sixteen.cao .\sixteen.exe
+.\bootstrap\win64\cao.exe win64 .\examples\sixteen.cao .\sixteen.exe
 .\sixteen.exe
 ```
 
@@ -31,3 +31,5 @@ Windows PowerShell：
 这不是外部包装器。新版前端内置于编译器，[当前主源码](../source/compiler.cao) 已经使用扩展指令。当前主源码由随包的原生 G0 直接自举；四字符过渡引导仅保存在历史快照里。`caolib` 仍是可选的库管理器：支持校验与拼装 36 条指令，但直接编译一个文件不需要它。`caolib expand` 可查看当前源码的指令展开，不参与编译。
 
 [10 条基础指令](LANGUAGE.md) · [前 16 条复合指令](https://github.com/Microbiosis/cao-lang/tree/1f42dccf68d9eb8385724f804d998383bc563261) · [再加入的 10 条指令](https://github.com/Microbiosis/cao-lang/tree/1f42dccf68d9eb8385724f804d998383bc563261)
+
+带库源码的 `曹操` 由 ABI 绑定声明指定目标；日常普通编译不需要管理器，带库构建看 [平台状态](STATUS.md) 与 [原生库调用](../stdlib/link/README.md)。

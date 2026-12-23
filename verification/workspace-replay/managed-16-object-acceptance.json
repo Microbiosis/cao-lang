@@ -1,0 +1,92 @@
+{
+  "schema": "cao-armrv-managed-16-object-acceptance-v1",
+  "execution": "qemu-user",
+  "physical_hardware_verified": false,
+  "path": "/nonexistent",
+  "targets": {
+    "arm64": {
+      "g1": {
+        "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+        "cao-prel-link-trio": "8545e6080a552485e528fe51f0cbc339470cf8620198463ef404ec0d1716e318",
+        "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "cao-workspace-build": "db1c2083f77a89e2ea1290bd2eddb2c7e1588a78af2e183d612c5583e4b8824e",
+        "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+        "cao-workspace-range": "0a75ec38b363b17731a52f368a4e579ec0ca3588123d43c3447cddf2bfcfaaf3",
+        "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+        "cao-workspace-replay": "8ba5c271225042eea5a908cedcf4b9f81fcd7d538cffb35ef01e306a815c4931",
+        "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+        "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+        "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+      },
+      "g2": {
+        "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+        "cao-prel-link-trio": "8545e6080a552485e528fe51f0cbc339470cf8620198463ef404ec0d1716e318",
+        "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "cao-workspace-build": "db1c2083f77a89e2ea1290bd2eddb2c7e1588a78af2e183d612c5583e4b8824e",
+        "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+        "cao-workspace-range": "0a75ec38b363b17731a52f368a4e579ec0ca3588123d43c3447cddf2bfcfaaf3",
+        "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+        "cao-workspace-replay": "8ba5c271225042eea5a908cedcf4b9f81fcd7d538cffb35ef01e306a815c4931",
+        "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+        "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+        "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+      },
+      "managed_16_package_chain": {
+        "fresh": 35,
+        "updated": 36,
+        "old_lock": 35,
+        "replay_exact": true,
+        "negative_rejected": true
+      },
+      "direct_provider_linker": {
+        "runtime_checks": 108,
+        "refusals": 22,
+        "data_only_runs": 18,
+        "data_only_refusals": 8,
+        "real_17_object_packet_rejected": true
+      }
+    },
+    "riscv64": {
+      "g1": {
+        "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+        "cao-prel-link-trio": "c22de471ed43c056f7d0202a48affb7675964f52a8b325040cbc2d145f8adae8",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "f8fb5e17918dda54cd30e36c111bb56326f97bfb8372f310c987c34a314fb986",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "2455a6855a1dce96990c69775d9b5605cc6c16fa6061e22648a25ba0df267750",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "046235f32000c4cb33252efcdcb77b5a969dfde6f9d6d63db3ab93c4ccab62ec",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      },
+      "g2": {
+        "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+        "cao-prel-link-trio": "c22de471ed43c056f7d0202a48affb7675964f52a8b325040cbc2d145f8adae8",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "f8fb5e17918dda54cd30e36c111bb56326f97bfb8372f310c987c34a314fb986",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "2455a6855a1dce96990c69775d9b5605cc6c16fa6061e22648a25ba0df267750",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "046235f32000c4cb33252efcdcb77b5a969dfde6f9d6d63db3ab93c4ccab62ec",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      },
+      "managed_16_package_chain": {
+        "fresh": 35,
+        "updated": 36,
+        "old_lock": 35,
+        "replay_exact": true,
+        "negative_rejected": true
+      },
+      "direct_provider_linker": {
+        "runtime_checks": 108,
+        "refusals": 22,
+        "data_only_runs": 18,
+        "data_only_refusals": 8,
+        "real_17_object_packet_rejected": true
+      }
+    }
+  }
+}

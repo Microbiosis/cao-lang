@@ -69,7 +69,7 @@ for arch,isa,tag,m in [('arm64','aarch64','arm',183),('riscv64','riscv64','rv',2
                 assert run(exe,struct.pack('<HH',x,y))==(0,struct.pack('<H',(x+y+bias)&65535)),(arch,bias,x,y)
             assert run(exe,struct.pack('<HH',65535,1))==(6,b'')
         return img
-    for n in (2,3,4,5,6):
+    for n in (2,3,4,5,6,7,10,14):
         data=(here/'fixtures'/f'{tag}-provider-bundle-{n}.cmr').read_bytes()
         test(prefix,author(2,source,data),n+2)
         if n>2:
@@ -86,11 +86,15 @@ for arch,isa,tag,m in [('arm64','aarch64','arm',183),('riscv64','riscv64','rv',2
     rec=author(2,source,data)
     assert run(tool,prefix+rec[:-len(data)]+new)==(1,b'')
     test(prefix,author(2,source,new),6)
-    invalid=[mutate(data,4,'I',1),mutate(data,4,'I',7),mutate(data,8,'I',0),mutate(data,8,'I',0xffffffff),data+b'X',data[:-1],bundle([objs[1],objs[0],objs[2]]),bundle([objs[0],objs[0],objs[2]])]
+    invalid=[mutate(data,4,'I',1),mutate(data,4,'I',15),mutate(data,8,'I',0),mutate(data,8,'I',0xffffffff),data+b'X',data[:-1],bundle([objs[1],objs[0],objs[2]]),bundle([objs[0],objs[0],objs[2]])]
     for bad in invalid:
         parts=(source,abi,bad)
         assert run(tool,request(parts),'--author-provider')==(1,b'')
         assert run(tool,prefix+lock(m,3,parts))==(1,b'')
+    too_many=(here/'fixtures'/f'{tag}-provider-bundle-15.cmr').read_bytes()
+    assert len(members(too_many))==15
+    assert run(tool,request((source,abi,too_many)),'--author-provider')==(1,b'')
+    assert run(tool,prefix+lock(m,3,(source,abi,too_many)))==(1,b'')
     for bad in (bundle(objs[:2]),bundle(objs+[objs[-1]]),bundle([objs[0],objs[1],objs[2].replace(b'helper2\0',b'helperZ\0')])):
         assert run(tool,prefix+author(2,source,bad))==(1,b'')
     # Independently split real code/data provider across three ELF members,
@@ -103,7 +107,7 @@ for arch,isa,tag,m in [('arm64','aarch64','arm',183),('riscv64','riscv64','rv',2
     test(prefix,author(2,src,multi),59)
     obj=members(multi)
     test(prefix,author(2,src,bundle(obj[:1]+obj[:0:-1])),59)
-    print(arch,'4–8 independent objects, permutation, mixed RO/RW/BSS, 72 runtime checks / 20 refusals; upgrade 24 -> 25',flush=True)
+    print(arch,'4–16 independent objects, permutation, mixed RO/RW/BSS, 108 runtime checks / 22 refusals; upgrade 24 -> 25',flush=True)
 
     # Split all provider data out of code objects. Constants hold a PREL32
     # pointer into a separate writable/BSS member; std/app also use them.

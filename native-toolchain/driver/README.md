@@ -1,5 +1,7 @@
 # Linux x86-64 原生构建入口
 
+本页聚焦 Linux x86-64 的 CBP8 调度与受限 ELF 链接；其他目标并非此入口的兼容回退：[ARM64/RISC-V64 静态原生 SDK](../../verification/workspace-replay/README-target.md)、[Windows 原生 COFF/PE](../../verification/fixtures/win64-coff-provider/MULTI-LINK.md)。各目标当前验收边界见 [平台状态](../../docs/STATUS.md)。
+
 标准库：
 
 ```sh
@@ -73,7 +75,7 @@ cao-bound-schedule --native-bound-four ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A
 
 四个对象须属于同一个提供者 ABI，每个对象有独立原始文件锁。
 原生预链接器统一布局及查找符号（不是逐对合并），支持跨对象 PC32/PC64 和只指向代码的 PLT32。
-每个对象仍限一个 RX 节及至多一个 RO 节，代码、只读数据和对齐填充合计
+每个对象仍受限于单代码节以及各一个 RO、初始化 RW 与 BSS 节，代码、数据与对齐填充合计
 不超过 16384 字节。二、三、四对象正式入口均先分别验锁并预链接，再把二进制 ELF 对象和新内部锁交给原生提供者加载流程，不需要 `provider-hex` 或 `elf-object-pack`。默认路径为静态链接，仍不包括多 ABI 或任意 ELF；显式动态导入见下文。
 
 端到端验收：`CAO_TEST_LARGE_PROVIDER=15868 bash verification/four-object/verify-entrypoints.sh`。验收夹具含 15868 字节填充，总载荷恰为 16384 字节；在移除了两个文本转换工具的 SDK 中，从普通草语言源码同时调用标准库和四对象提供者，直接入口与 `caolib deps-exe` 输出相同。16385 字节拒绝发布。二、三对象等价覆盖见 `bash verification/multi-object-large/verify.sh`，同样在没有文本转换工具的 SDK 中运行。
@@ -146,7 +148,7 @@ ELF64 可重定位对象，不经单字节长度的十六进制中间格式；�
 
 上述二、三、四对象命令和 `caolib deps-exe --provider-objects` 可链接含
 一个初始化可写节和一个零填充 BSS 节的每个提供者对象。可从代码或只读数据
-跨对象使用相对引用；可写节自身的初始化重定位与 TLS 仍不支持。
+跨对象使用相对引用；受限 RW 节自身的 PC32/PC64、固定地址 ET_EXEC 的绝对重定位及符号大小、绝对符号值亦已扩展。TLS 和任意重定位仍不支持。
 有可写数据时，应用与提供者代码为 RX，只读数据及绑定表为 R--，可写存储为 RW-。
 
 命令末尾追加 `--dynamic SONAME SYMBOL` 可显式导入共享库函数。也可追加 `--shared PATH.so` 自动发现；未声明 SONAME 的库按文件名写入运行时依赖，不写入构建路径。

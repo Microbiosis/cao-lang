@@ -41,3 +41,12 @@ explicit Win64 ABI fixture harness, not the Windows OS. On Windows it
 runs the PE tools directly. The optional assembly/C reference is only for
 development; the distributed linker is reconstructed from its canonical
 Cao source by the native SDK rebuilder.
+
+## Native Windows OS acceptance
+
+On 2026-12-23, the bounded 12-product SDK was independently rebuilt over two
+generations in native Windows AMD64 with empty PATH; the real PE loader ran
+the locked application, writable and multi-object workspace checks. The
+[OS receipt](../../windows-x64-coff-acceptance-20261223.json) records exact tool
+hashes, OS and flags. This does not establish arbitrary COFF/DLL support or
+complete caolib self-hosting.

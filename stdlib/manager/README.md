@@ -1,4 +1,29 @@
-# caolib 2.0：纯草语言源码包的离线工作区
+# 草语言库管理器与原生工作区
+
+## 当前推荐入口
+
+现有 `caolib` 是 Zig 构建的离线管理器，运行不需要 Zig；下文保留其命令和显式预链接配置。原生工作区 SDK 是逐步替代外部工具链的路径，不等于 caolib 全量源码自举。
+
+| 目标 | 原生入口 | 范围 |
+|---|---|---|
+| Linux x86-64 | `cao-workspace-build`，`cao-bound-schedule` | 原生解析/锁/构建、静态多对象及部分动态链接 |
+| ARM64/RISC-V64 | `cao-workspace-sdk --fresh/--replay/--build-locked` | 从 3–16 个明确选择的独立对象片段编译与锁定组合对象；同包多片段、纯数据包均可 |
+| Windows x64 | `cao-workspace-build.exe --fresh` | 原生依赖解析、COFF/CMX1 静态带库构建，固定标量对 ABI |
+
+ARM/RV 正式路径（使用匹配架构 SDK、绝对路径和可信输入）：
+
+```text
+cao-workspace-sdk --fresh SDK REGISTRY WORKSPACE ABI NEW_RESULT
+cao-workspace-sdk --build-locked SDK REGISTRY WORKSPACE APPROVAL ABI NEW_RESULT
+cao-workspace-sdk --replay SDK REGISTRY WORKSPACE APPROVED_RESULT NEW_RESULT
+cao-workspace-sdk --rebuild PREVIOUS_SDK REPOSITORY NEW_SDK
+```
+
+`--fresh` 解析并生成新锁；`--build-locked` 保留审核过的依赖版本并生成对象锁；`--replay` 复现全部审核锁。原生管理器逐包独立编译，组合 CMR1 与 CMS1 源账本，CBL3 校验源码、对象和 ABI；不需要手工打包或外部链接器。当前需显式 `use` 顺序，最多八对象，不自动发现全部依赖对象。纯数据包 RO/RW/BSS 无须伪造函数。两架构七包实跑 89→90，旧锁复现 89，拒绝损坏、重复、缺符号及改序。
+
+Windows 原生入口及跨平台完整验收说明见 [平台状态](../../docs/STATUS.md)。详细 [ARM/RV SDK](../../verification/workspace-replay/README-target.md) 和 [Windows COFF](../../verification/fixtures/win64-coff-provider/MULTI-LINK.md)。
+
+## caolib 2.0 离线源码包命令
 
 使用 cao.registry、cao.package、.workspace 与 .resolved。校验包、固定源码哈希并离线拼装。当前登记的 `cao-source` 含一个单指令的可组合源码片段：
 
@@ -35,7 +60,7 @@ caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-object AB
 caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [C C_LOCK [D D_LOCK]] ENTRY [--shared LIB.so ... | --dynamic SONAME SYMBOL ...]
 ```
 
-依赖锁先由管理器校验，各份对象按数量交给 SDK 的 `--native-bound-two` 、`--native-bound-three` 或 `--native-bound-four` 入口分别验锁并链接。各份对象属于同一个提供者 ABI，不是多个独立包；该命令不会自动重写锁。链接仍受 SDK 当前支持范围限制：每个对象支持一个 RX 代码节与至多一个只读数据节（各自对齐 1、2、4、8 或 16 字节），含填充的总载荷在二、三、四对象入口均可达 16384 字节，统一直接处理二进制 ELF，不经过单字节长度的文本载体。PC32 可跨对象引用只读数据，PLT32 只允许指向代码。只读数据暂与代码同属 RX 段。管理器由 Zig 构建，执行此流程不需要 Zig，也不代表管理器已经自举。
+依赖锁先由管理器校验，各份对象按数量交给 SDK 的 `--native-bound-two` 、`--native-bound-three` 或 `--native-bound-four` 入口分别验锁并链接。各份对象属于同一个提供者 ABI，不是多个独立包；该命令不会自动重写锁。链接仍受 SDK 当前支持范围限制：每个对象支持受限的代码、只读、可写和 BSS 节（对齐 1、2、4、8 或 16 字节），总载荷上限 16384 字节。新版普通带库入口直接处理二进制 ELF，并支持独立 R--/RW- 分段、多个相对重定位；具体限制见原生驱动。管理器由 Zig 构建，执行此流程不需要 Zig，也不代表管理器已经自举。
 
 ## ARM64 / RISC-V64：锁定的三对象构建
 

@@ -1,6 +1,6 @@
 # 链接第三方提供者
 
-使用[原生调度入口](../../native-toolchain/driver/README.md)的 `--native-bound --provider-object` 模式。当前验收范围为 Linux x86-64 单个锁定 ELF 提供者。提供者须满足原生 ABI、静态 RX/RO 节和本地 PC32／PLT32 重定位约束。旧 C 链接入口已移除。
+使用[原生调度入口](../../native-toolchain/driver/README.md)的 `--native-bound --provider-object` 模式。这是 Linux x86-64 单个锁定 ELF 提供者的基础入口，现行多对象功能见下文以及 [平台状态](../../docs/STATUS.md)。提供者须满足原生 ABI、静态 RX/RO 节和本地 PC32／PLT32 重定位约束。旧 C 链接入口已移除。
 
 ABI 锁与 ELF 对象锁必须对应提供者，修改对象后旧锁会拒绝构建。CBP8 由草语言核验 ABI、锁和对象，再直接写出镜像；不调用 C 构建桥。原生锁生成步骤见驱动说明。
 
@@ -14,9 +14,9 @@ PATH=/nonexistent ./native-toolchain/experimental/linux-x64/cao-bound-schedule \
 
 此模式从两个独立对象及其锁直接生成可执行文件。原生调度器在私有目录固定应用、绑定与 ABI 快照，逐个验对象锁后预链接，自动封装和锁定合成对象，再使用 CBP8 构建并发布。原输入产物不会被修改；目标已存在会拒绝覆盖。应用不需要手动生成 `.caohex` 或合成对象锁。
 
-目前只接受同一 ABI 下两个非空单 RX 节的对象，合计机器码最多 255 字节，支持 PC32/PLT32；不是任意 ELF 或多独立 ABI 提供者。
+当前正式模式支持同一提供者 ABI 下 2–4 个独立锁定对象、受限 RX/RO/RW/BSS 布局及合计 16384 字节载荷。三、四对象入口、重定位及动态选项详见 [原生驱动](../../native-toolchain/driver/README.md)，不是任意 ELF 或多独立 ABI 提供者。
 
-## 单独预链接（调试接点）
+## 单独预链接（受限调试接点；非推荐的日常路径）
 
 从仓库根目录运行下列原生工具；`$PWD` 必须是绝对 SDK 根目录：
 

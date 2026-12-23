@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /* Development reference. The distributed executable is reconstructed by Cao. */
 #include "linux-armrv-bound-lock.reference.c"
+#include "linux-armrv-object-limits.reference.h"
 
-enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, LIMIT_SRC=65536, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=8, BUNDLE=0x31524d43,
+enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, LIMIT_SRC=65536, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
        REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096, MAX_CALLS=16 };
 #if defined(__aarch64__)
 enum { MACHINE=183, RELOC=261, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };

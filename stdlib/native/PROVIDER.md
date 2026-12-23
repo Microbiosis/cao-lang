@@ -1,5 +1,7 @@
 # 草语言原生库 ABI v1
 
+本页是 Linux x86-64 通用库调用契约；ARM/RV 固定 ABI 静态对象及 Windows COFF 标量对 ABI 的能力边界分别见 [目标 SDK](../../verification/workspace-replay/README-target.md)、[Windows 多对象](../../verification/fixtures/win64-coff-provider/MULTI-LINK.md)，不应将三种格式混用。
+
 本规范用于**原生进程内静态链接**。库的提供者是一个声明、实现和提供者描述符。编译器不为某个库写专用分支，增加第三方库无需改动草语言内核，也无需重编标准库代码。提供者是受信任的原生 C ABI 代码，与应用拥有同等进程权限；这不是沙箱。没有动态插件发现、网络下载或旧协议回退。
 
 ## 声明与版本

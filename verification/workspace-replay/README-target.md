@@ -1,4 +1,6 @@
-# Linux ARM64 and RISC-V64 workspace replay (experimental)
+# Linux ARM64 and RISC-V64 native workspace SDK
+
+**Current entry:** `cao-workspace-sdk` supports bounded native source builds and locked static multi-object builds; independently selected pure-data packages are supported. See [current platform status](../../docs/STATUS.md) and the latest multi-package sections below. Earlier replay-only sections retain the historical subsystem scope.
 
 This is the same bounded source-fragment replay as the Linux x86-64
 prototype, now also an executable for each Linux target. It consumes format
@@ -357,9 +359,12 @@ The receipt records `cross_symbol_upgrade_and_replay` when this has passed.
 
 ### Native automatic multi-package provider linking (ARM64/RISC-V64)
 
-A format-1 workspace can select 3–8 **distinct packages** with `use` rows:
+A format-1 workspace can select 3–16 **distinct package/fragment pairs** with `use` rows:
 application first, standard library second, provider entry third, then
-additional provider code packages. The existing native resolver chooses
+additional provider code or data-only fragments. Multiple named fragments
+from the same package share its version pin but each has an independent
+source hash and object in the ordered plan. Repeating an identical
+package/fragment pair is rejected. The existing native resolver chooses
 package versions and the replay tool independently verifies every package,
 dependency and source hash. The native workspace builder compiles each
 selected fragment independently, creates the ordered CMR1 provider object
@@ -370,7 +375,7 @@ hex bytes from the verified source plan; the CBL3 payload hashes the
 whole source ledger, ABI and CMR1 bytes. The workspace lock separately
 pins package identity, version, entry and source hash. Replay recomputes
 both ledger and object packet and compares all bytes with the approved
-record. The ordinary three-package single-provider path retains its raw
+record. The ordinary three-fragment single-provider path retains its raw
 source and object record format.
 
 For example, an application depends on standard and provider; provider
@@ -400,3 +405,30 @@ requires no dummy code or synthetic copy of another package.
 lock, rebuilds the older lock, and rejects changed order, missing symbols,
 duplicate selection and corrupted objects. Physical ARM/RISC-V hardware
 and automatic discovery of object dependencies are outside this result.
+
+### Native manager: multiple independent objects from one package
+
+`verify-managed-provider.py --data-only --multi-fragment` combines
+six independently versioned packages containing seven explicitly selected
+object fragments. One package exposes two distinct emitter fragments;
+the dependency resolver pins that package only once while the plan and
+provider ledger bind both fragment hashes and emitted object bytes in
+order. ARM64 and RISC-V64 QEMU runs return 89, then 90 after updating
+only the state package. Replay is byte-identical and the old lock still
+returns 89. Duplicating or reordering either fragment is refused without
+publishing a result. The existing three roles, 3–16 object count, and
+explicit use selection remain; this is not automatic archive extraction
+or unrestricted ELF linking.
+
+### Native manager: expanded object bound (16)
+
+The shared bound covers app, standard library and up to 14 provider
+members, selected as distinct package/fragment pairs. The CMR1 payload
+still has a 64 KiB limit. `verify-managed-provider.py --large-chain`
+uses 16 independently versioned packages. The provider invokes thirteen
+separate named helpers. ARM64 and RISC-V64 QEMU runs return 35; changing
+only the last helper returns 36, replay is byte-identical, and the old
+lock rebuild still returns 35. Corruption, missing exports, duplicates
+and changed order are refused. The lower-level linker additionally
+rejects an actual 17-object packet before publication. This does not
+introduce automatic dependency discovery or unrestricted ELF.

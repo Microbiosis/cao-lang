@@ -22,3 +22,14 @@ examples/vm/testdata/nested-countdown.cvm on the Windows VM also printed
 Scope: Windows compiler and CVM2 only. This does not validate or port the
 full SDK with standard-library and third-party bindings. That SDK's
 source-rebuild and fresh-lock acceptance are Linux x86-64 only.
+
+Later acceptance: 2026-12-23 (UTC+08:00)
+Native Windows x64 OS 10.0.26300 AMD64, child PATH empty. The bounded COFF/PE SDK
+was rebuilt by the previous native generation; G1/G2 each 12 products matched.
+Native workspace, registry resolution, multi-object linked writable PE, alignment
+and symbol acceptance passed. Tests built and ran standard-library and third-party
+applications, including locked workspace upgrade. The 12 executable hashes match
+the current shipped compiler and native Win64 tools. See the separate
+windows-x64-coff-acceptance-20261223.json receipt. This is not full caolib
+self-host or general DLL/COFF support. The original December 17 entry above
+is historical and remains unchanged.

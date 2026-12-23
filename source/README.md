@@ -17,4 +17,11 @@ PATH=/nonexistent "$ROOT/g1/cao-sdk-rebuild" "$ROOT/g1/cao" "$ROOT" "$ROOT/g2"
 
 输出目录必须不存在。第二轮验收时，要在独立安装目录换入第一轮生成的原生工具，移除固定首代、历史 C 完整性工具以及旧 C 构建入口。对照两代同名文件，再安装第二代产物，并用它从源码和新第三方提供者重建、实跑应用。锁准备见[原生驱动说明](../native-toolchain/driver/README.md)。
 
-这条复现路径以 Linux x86-64 为目标。能交叉生成其他目标机器码，并不等于那些宿主已完成同样的 SDK 自举。
+上面的命令是 Linux x86-64 原生 SDK 子集的重建入口；组合工作区验收见 [双代 SDK 复现](../verification/linux-x64-sdk-replay/README.md)。
+
+其他架构现在也有独立的有限原生 SDK 重建路线：
+
+- ARM64/RISC-V64：匹配架构的 `cao-workspace-sdk --rebuild PREVIOUS_SDK REPOSITORY NEW_SDK` 以绝对路径调用上一代编译器和重建器；全套 [目标 SDK 验收](../verification/workspace-replay/README-target.md) 可在对应 QEMU 下运行。
+- Windows x64：[COFF SDK 双代重建](../verification/fixtures/win64-coff-provider/MULTI-LINK.md) 在原生 Windows 上已验证 G1/G2 各 12 个产物逐字节一致；[真实 OS 回执](../verification/windows-x64-coff-acceptance-20261223.json)。
+
+四目标机器码、工具重建、完整管理器自举与实体设备实跑是不同的事实。可读开发参考 `.reference.c/.S` 仍保留，但受验收的原生工具重建不调用它们；不要把 Cao byte emitter 重建描述为全部高层代码已重写。最新边界见 [平台状态](../docs/STATUS.md)。

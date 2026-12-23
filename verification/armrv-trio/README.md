@@ -382,13 +382,13 @@ workspace verifier `--data-origin` uses the same input family.
 
 The native trio entry accepts a provider payload that contains multiple
 independent ELF relocatable objects. CMR1 is a four-byte magic, a little
-endian u32 member count (2–6), followed by ordered u32 byte lengths and
+endian u32 member count (2–14), followed by ordered u32 byte lengths and
 member bytes. No trailing bytes are allowed. The first member defines the
 fixed `provider` ABI entry; remaining members define named functions or data and
 may use named data and import other members' symbols or the standard
-library entry. The resulting executable links 4–8 objects (app, standard
-library, and 2–6 provider members). The provider CBL3 record hashes the
-entire composite payload, including member boundaries and order. This
+library entry. The resulting executable links 4–16 objects (app, standard
+library, and 2–14 provider members). The provider CBL3 record hashes the
+entire composite payload, including member boundaries and order (64 KiB maximum). This
 does not independently attest each member's package provenance.
 The existing code/RO/RW/NOBITS layout and relative relocation constraints
 apply to each object. Additional members may contain named code or solely data. A data-only
@@ -399,7 +399,7 @@ ABI entry functions or have unconsumed imports. Existing ABI and code-member
 checks remain in place. This is not an archive extractor or a general-purpose
 unrestricted linker; weak/COMDAT/dynamic objects are not supported.
 
-`verify-provider-bundle.py` exercises every count from 4 to 8 objects, member reordering,
+`verify-provider-bundle.py` exercises 4, 5, 6, 7, 8, 9, 12 and 16 objects, rejects a complete 17-object packet, member reordering,
 named calls, mixed RO/RW/BSS, invalid count/length/member roles, missing
 and duplicate exports, and stale records. `build-provider-bundle.sh --replay`
 regenerates the stored three-member provider packet using the Cao compiler.
