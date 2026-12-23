@@ -279,14 +279,14 @@ python3 verification/armrv-pair/emit.py /tmp/cao-workspace-rebuild.ref source/ru
 cao-workspace-build --sdk-locked-bound-two WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE APPROVED_LOCK NEW_DIRECTORY BIND ABI ABI_LOCK A A_LOCK B B_LOCK ENTRY
 ```
 
-除符号 `ENTRY` 外，参数用绝对路径。WORKSPACE_SDK 是重建目录，
+除符号 `ENTRY` 外，参数用绝对路径；对象参数也可使用下述归档选择器。WORKSPACE_SDK 是重建目录，
 LINK_SDK 是含 `native-toolchain` 的可信 Linux x86-64 SDK 根目录。
 入口以同一份已审核的工作区锁验证包和片段，在私有目录中按锁拼装源码，
 交给已有双对象链接器核验 ABI、绑定与各对象锁，然后原子发布
 `app`、`cao.resolved` 与 `plan/`。不覆盖现有目录，不调用 caolib 或系统链接器。
 不会自动重锁；仅接受格式 1 工作区和同一 ABI 的两个受支持的 ELF 对象。
 格式 2 的效果限制尚未覆盖外部原生对象，因此此入口拒绝它；
-普通格式 2 源码构建不变。不支持归档、动态库、自动发现或任意 ELF。
+普通格式 2 源码构建不变。支持显式 ELF 归档成员选择；不支持动态库、自动发现或任意 ELF。
 
 验证脚本：`bash verification/workspace-replay/verify-x64-locked-bound-two.sh /abs/G1 /abs/G2`。
 x86-64 replay 的开发参考生成需要在 freestanding GCC 参数中增加
@@ -319,6 +319,11 @@ cao-workspace-build --sdk-cohort-replay-three WORKSPACE_SDK LINK_SDK REGISTRY WO
 SDK 工具目录是受信任输入，组合锁既不是签名也不是来源证明。
 
 入口先私有快照这些输入，组合锁摘要与实际使用的是同一份字节。
+两个、三个或四个对象参数均可用 `ar:/absolute/lib.a:member.o` 或
+`ar-symbol:/absolute/lib.a:defined_symbol`。组合锁路径调用重建的
+`cao-archive` 将所选真实对象一次提取到私有目录，哈希其字节并链接同一快照。
+归档文件名、重新打包的容器顺序不影响内容相同的组合锁；对象顺序和选取结果
+仍锁定。仅允许在对象参数使用选择器，归档本身不是整体签名或来源证明。
 任何不一致均在链接前拒绝；即使替换对象的独立新锁合法，也须明确
 author 新组合才能通过 replay。不覆盖既存目录，失败清理中间文件；
 总输入快照上限 4 MiB。格式 1 和静态 ELF 支持范围与原入口一致。

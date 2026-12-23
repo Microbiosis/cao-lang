@@ -312,7 +312,23 @@ Malformed version tags are rejected. Bounds: 128 registry rows, 48 selected pack
 requirements, and 512 candidate materializations. Format-2 declaration checks
 still run before publication.
 
-### Linux x86-64：从静态库选取已锁定的对象
+### Linux x86-64：原生静态构建直接选取归档成员
+
+原生 SDK 的 `cao-bound-schedule --native-bound-two/three/four` 静态入口的对象参数
+可以直接使用 `ar:/absolute/lib.a:member.o` 或
+`ar-symbol:/absolute/lib.a:defined_symbol`。由草语言源码重建的独立 `cao-archive`
+读取完整 GNU/BSD ELF 归档，按真实 ELF 符号定义唯一选取对象，不把归档索引当作可信定义，
+在私有目录生成所选对象并使用原成员对象锁独立验证。整个路径无需 Zig、ar、nm 或系统链接器。
+每个归档最多 8 MiB、4096 条记录，每个被选对象最多 64 KiB；成员名称限普通 .o 文件名。
+不支持 thin archive、Mach-O/COFF、自动递归抽取或动态共享库构建中的归档选择。
+这不是整个归档的锁。原生工作区 `cao-workspace-build --sdk-locked-bound-two/three/four`
+与 `--sdk-cohort-author-two/three/four`、`--sdk-cohort-replay-two/three/four`
+也接受相同的对象选择参数；组合锁入口在私有目录中仅提取一次，然后对实际对象
+字节和独立对象锁哈希、验锁及链接。重新打包或更改归档路径但对象字节及对象
+顺序相同，旧组合锁可继续使用；改变成员内容须重新批准。禁止将归档选择器用于
+ABI、绑定、对象锁或其他元数据参数。
+
+### Linux x86-64：caolib 从静态库选取已锁定的对象
 
 `deps-exe ... --provider-objects` 的 A/B/C/D 对象参数可写为
 `'ar:/path/libexample.a:member.o'`。对应的 `*_LOCK` 仍是成员对象本身的锁，

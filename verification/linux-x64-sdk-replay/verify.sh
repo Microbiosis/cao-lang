@@ -59,7 +59,7 @@ for dir in "$sdk/native-toolchain/linux-x64" "$sdk/native-toolchain/experimental
     install -m755 -- "$rebuilt" "$target"
   done
 done
-# These optional runtime writers are outside the core 81 products. Rebuild
+# These optional runtime writers are outside the core 83 products. Rebuild
 # them with both generations and actually execute G2's bytes in the isolated SDK.
 mkdir -p "$sdk/source/runtime" "$result/dynamic-g1" "$result/dynamic-g2"
 for spec in 'dynamic-fixture:cao-dyn-call' 'dynamic-bound:cao-dyn-bound'; do
@@ -82,6 +82,7 @@ printf 'G1, G2 and distribution: both dynamic ELF writers match; using rebuilt G
 # resulting processes run in empty PATH. caolib itself is not rebuilt here.
 CAO_TEST_LARGE_PROVIDER=15868 bash "$sdk/verification/four-object/verify-entrypoints.sh" "$sdk"
 bash "$sdk/verification/four-object-large/verify.sh"
+bash "$sdk/verification/four-object/verify-native-archive.sh" "$sdk"
 
 bash "$sdk/verification/ro-relocations/verify.sh"
 bash "$sdk/verification/linux-x64-writable/verify.sh"

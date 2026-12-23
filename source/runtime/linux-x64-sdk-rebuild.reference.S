@@ -704,6 +704,9 @@ s131: .asciz "/cao-bound-two"
 s132: .asciz "/source/runtime/linux-x64-two-object.cao"
 s133: .asciz "/emit-two-object"
 s134: .asciz "/cao-two-object"
+s135: .asciz "/source/runtime/linux-x64-archive.cao"
+s136: .asciz "/emit-archive"
+s137: .asciz "/cao-archive"
 .ifdef CAO_WORKSPACE_REBUILD
 w0: .asciz "/source/tools/workspace-lock-write.cao"
 w1: .asciz "/lock-write"
@@ -816,6 +819,7 @@ compile_jobs:
  .long s126-labels_base,s127-labels_base
  .long s129-labels_base,s130-labels_base
  .long s132-labels_base,s133-labels_base
+ .long s135-labels_base,s136-labels_base
 .endif
  .long 0,0
 .balign 4
@@ -853,6 +857,7 @@ emit_jobs:
  .long s127-labels_base,s128-labels_base
  .long s130-labels_base,s131-labels_base
  .long s133-labels_base,s134-labels_base
+ .long s136-labels_base,s137-labels_base
 .endif
  .long 0,0
 install_jobs:

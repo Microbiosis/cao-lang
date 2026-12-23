@@ -7,8 +7,8 @@ static long sc(long n,long a,long b,long c) {
     __asm__ volatile("syscall":"=a"(out):"a"(n),"D"(a),"S"(b),"d"(c),"r"(d):"rcx","r11","memory");
     return out;
 }
-static char t[11][96], dir[64], exe[6][4096], buf[8192];
-static const char * const names[]={ "source.cao","source.bind","abi.tsv","abi.lock","provider.objlock","provider.o","identity","digest","app","rw-app","dynamic-app" };
+static char t[15][96], dir[64], exe[6][4096], buf[8192];
+static const char * const names[]={ "source.cao","source.bind","abi.tsv","abi.lock","provider.objlock","provider.o","identity","digest","app","rw-app","dynamic-app","archive-0.o","archive-1.o","archive-2.o","archive-3.o" };
 static const char * const tools[] = {
  "/native-toolchain/experimental/linux-x64/cao-two-object",
  "/native-toolchain/experimental/linux-x64/cao-abi-envelope",
@@ -50,7 +50,7 @@ static int temp(void){
  if(sc(318,(long)random,sizeof random,0)!=sizeof random)return 1;
  for(U i=0;i<sizeof random;i++){*p++=hex[random[i]>>4];*p++=hex[random[i]&15];}
  *p=0;if(sc(83,(long)dir,0700,0))return 1;
- for(U i=0;i<11;i++){char suffix[48];if(join(suffix,sizeof suffix,"/",names[i])||join(t[i],sizeof t[i],dir,suffix))return 1;}
+ for(U i=0;i<15;i++){char suffix[48];if(join(suffix,sizeof suffix,"/",names[i])||join(t[i],sizeof t[i],dir,suffix))return 1;}
  return 0;
 }
 // The trailer comes only from the native lock-verifying prelinker. It is
@@ -195,6 +195,10 @@ static int equal(const char*a,const char*b) {
  return *a==*b;
 }
 #include "linux-x64-dso-discovery.reference.h"
+static int ar_prefix(const char *s,const char *prefix){
+ while(*prefix)if(*s++!=*prefix++)return 0;
+ return 1;
+}
 __attribute__((used)) void start(U* sp) {
  const char * const *v=(const char* const*)(sp+1);
  int fail=1;int made=0;
@@ -226,9 +230,25 @@ __attribute__((used)) void start(U* sp) {
  }
  if(count&&dynamic>=0&&v[2][0]=='/'){
   U need=dynamic?6:5;U i=0;for(;i<need;i++)if(join(exe[i],sizeof exe[i],v[2],tools[i]))break;
-  if(i==need&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(copy(v[i+4],t[i])){fail=1;break;}if(!fail)fail=build(v,count,dynamic,pnames,imports,shared);}
+  if(i==need&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(copy(v[i+4],t[i])){fail=1;break;}if(!fail){
+      const char *inputs[26];
+      for(U j=0;j<base;j++)inputs[j]=v[j];
+      // Scope: ordinary static locked build. Archive selectors are rejected
+      // for dynamic/shared discovery until that path has its own snapshot.
+      for(int j=0;j<count;j++){
+       U arg=8+2*j;
+       if(ar_prefix(v[arg],"ar:")||ar_prefix(v[arg],"ar-symbol:")){
+        char archiver[4096];
+        const char *const args[]={archiver,v[arg],t[11+j],0};
+        if(dynamic||join(archiver,sizeof archiver,v[2],"/native-toolchain/experimental/linux-x64/cao-archive")||
+           run(archiver,args,0,0)){fail=1;break;}
+        inputs[arg]=t[11+j];
+       }
+      }
+      if(!fail)fail=build(dynamic?v:inputs,count,dynamic,pnames,imports,shared);
+  }}
  }
- if(made){for(U i=0;i<11;i++)sc(87,(long)t[i],0,0);sc(84,(long)dir,0,0);}
+ if(made){for(U i=0;i<15;i++)sc(87,(long)t[i],0,0);sc(84,(long)dir,0,0);}
  if(fail){static const char msg[]="cao-bound-two: locked multi-object build rejected\n";(void)write_all(2,msg,sizeof msg-1);}
  sc(60,fail,0,0);__builtin_unreachable();
 }

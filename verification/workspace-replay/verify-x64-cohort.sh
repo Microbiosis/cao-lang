@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
-# Object fixture construction uses as and caolib is a development oracle.
+# Object fixture construction uses as/ar and caolib is a development oracle.
 # Manifest authoring, resolution and cohort author/replay use the selected native SDK.
 set -euo pipefail
 [[ ( $# == 2 || $# == 4 ) && $1 == /* && $2 == /* ]]
@@ -71,6 +71,44 @@ PY
     test ! -e "$d/absent"
   }
   approval="$d/G1/cao.cohort"
+  # Object bytes, not the external archive location or its index, determine
+  # cohort identity. The selected private objects are used by the linker.
+  cp "$d/helper.o" "$d/long_independent_helper_member.o"
+  members=("$d/spark.o" "$d/long_independent_helper_member.o")
+  archive_pairs=("ar:$d/objects.a:spark.o" "$d/spark.o.lock"
+                 "ar-symbol:$d/objects.a:cao_test_bias" "$d/helper.o.lock")
+  if [[ $count != two ]]; then
+    members+=("$d/constants.o")
+    archive_pairs+=("ar:$d/objects.a:constants.o" "$d/constants.o.lock")
+  fi
+  if [[ $count == four ]]; then
+    members+=("$d/return.o")
+    archive_pairs+=("ar-symbol:$d/objects.a:cao_return_core" "$d/return.o.lock")
+  fi
+  ar rcs "$d/objects.a" "${members[@]}"
+  cmd "$G1" author "$d/archive-author" "${archive_pairs[@]}" cao_spark_provider
+  diff -qr "$d/G1" "$d/archive-author"
+  cmd "$G2" replay "$d/archive-replay" "${archive_pairs[@]}" cao_spark_provider "$approval"
+  diff -qr "$d/G2" "$d/archive-replay"
+  empty "$G2/cao-workspace-build" "--sdk-locked-bound-$count" "$G2" "$L2" "$w/reg" "$w/app.workspace" "$w/approved" "$d/archive-direct" "$d/bind" "$d/abi" "$d/abi.lock" "${archive_pairs[@]}" cao_spark_provider
+  cmp "$d/G2/app" "$d/archive-direct/app"
+  cmp "$w/approved" "$d/archive-direct/cao.resolved"
+  printf '\001' | empty "$d/archive-direct/app" | cmp "$d/initial" -
+  reversed=();for ((i=${#members[@]}-1;i>=0;i--)); do reversed+=("${members[i]}");done
+  ar rcs "$d/repacked.a" "${reversed[@]}"
+  repacked=("${archive_pairs[@]}")
+  for ((i=0;i<${#repacked[@]};i+=2)); do repacked[i]=${repacked[i]/objects.a/repacked.a};done
+  cmd "$G2" replay "$d/archive-repacked" "${repacked[@]}" cao_spark_provider "$approval"
+  diff -qr "$d/G2" "$d/archive-repacked"
+  bad_archive=("${archive_pairs[@]}");bad_archive[2]="ar-symbol:$d/objects.a:unknown_export"
+  reject "${bad_archive[@]}" cao_spark_provider "$approval"
+  cp "$d/helper.o" "$d/duplicate.o"
+  ar rcs "$d/ambiguous.a" "${members[@]}" "$d/duplicate.o"
+  bad_archive[2]="ar-symbol:$d/ambiguous.a:cao_test_bias"
+  reject "${bad_archive[@]}" cao_spark_provider "$approval"
+  # Archive selectors are not permitted in a lock, ABI or other metadata slot.
+  bad_archive=("${archive_pairs[@]}");bad_archive[3]="ar:$d/objects.a:spark.o"
+  reject "${bad_archive[@]}" cao_spark_provider "$approval"
   reject "${pairs[@]}" not_exported "$approval"
   reject "${pairs[@]}" cao_spark_provider "$d/missing"
   cp "$approval" "$d/altered"; printf X >>"$d/altered"
@@ -93,6 +131,21 @@ PY
   if cmp -s "$d/initial" "$d/updated"; then exit 1; fi
   cmd "$G1" replay "$d/newreplay" "${altered[@]}" cao_spark_provider "$d/new/cao.cohort"
   diff -qr "$d/new" "$d/newreplay"
+  # Replace just one archived object: old object/cohort locks must reject;
+  # explicitly author the updated lock with an archive and replay raw bytes.
+  updated_members=("${members[@]}")
+  updated_members[1]="$d/new.o"
+  ar rcs "$d/updated.a" "${updated_members[@]}"
+  updated_archive=("${archive_pairs[@]}")
+  for ((i=0;i<${#updated_archive[@]};i+=2)); do updated_archive[i]=${updated_archive[i]/objects.a/updated.a};done
+  reject "${updated_archive[@]}" cao_spark_provider "$approval"
+  updated_archive[3]="$d/new.o.lock"
+  reject "${updated_archive[@]}" cao_spark_provider "$approval"
+  cmd "$G1" author "$d/archive-new" "${updated_archive[@]}" cao_spark_provider
+  diff -qr "$d/new" "$d/archive-new"
+  cmd "$G2" replay "$d/archive-new-replay" "${altered[@]}" cao_spark_provider "$d/archive-new/cao.cohort"
+  diff -qr "$d/new" "$d/archive-new-replay"
+  echo "$count archive: identical raw/selected/repacked cohort and direct build; changed object, wrong metadata and ambiguous/absent symbols refused; upgraded archive replayed."
   # Repacking the unchanged source at a higher package version and resolving
   # a valid new workspace lock also requires a new cohort approval.
   if [[ $count == four ]]; then

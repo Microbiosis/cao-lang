@@ -115,11 +115,36 @@ static int cohort_append(const char *p,int n) {
     for(int i=0;i<n;i++)cohort_record[cohort_len++]=p[i];
     return 1;
 }
-static int cohort_snapshot(char **path,unsigned long *total) {
+static int sdk_executable(const char *path);
+static int selector_prefix(const char *s,const char *prefix){
+    while(*prefix)if(*s++!=*prefix++)return 0;
+    return 1;
+}
+static int archive_selector(const char *s){
+    return selector_prefix(s,"ar:")||selector_prefix(s,"ar-symbol:");
+}
+static int cohort_snapshot(char **path,unsigned long *total,const char *link_root) {
     if(cohort_n==13)return 0;
     char name[]="/input-000";number_name(name+7,cohort_n);
     char *dst=cohort_paths[cohort_n++];
-    if(!join(dst,stage,name)||!snapshot(regular(AT_FDCWD,*path),dst,total))return 0;
+    if(!join(dst,stage,name))return 0;
+    if(link_root&&archive_selector(*path)){
+        // Resolve each explicit archive selection once, then hash and
+        // link the very same private object snapshot (not the archive path).
+        char helper[4096];
+        if(!join(helper,link_root,"/native-toolchain/experimental/linux-x64/cao-archive")||
+           !sdk_executable(helper))return 0;
+        char *cmd[]={helper,*path,dst,0};
+        if(!child(cmd,-1))return 0;
+        int fd=regular(AT_FDCWD,dst);
+        if(fd<0)return 0;
+        struct stat st;
+        int ok=S(fstat,fd,&st,0)==0&&st.st_size>0&&
+            (unsigned long)st.st_size<=65536&&(unsigned long)st.st_size<=4*1024*1024-*total;
+        S(close,fd,0,0);
+        if(!ok)return 0;
+        *total+=(unsigned long)st.st_size;
+    }else if(!snapshot(regular(AT_FDCWD,*path),dst,total))return 0;
     *path=dst;
     return 1;
 }
@@ -142,8 +167,11 @@ static int cohort_prepare(long argc,char **a,int count) {
     // Order: workspace, resolved lock, binding, ABI, ABI lock,
     // then object/lock pairs. Registry contents remain bound by the resolved lock.
     if(!join(cohort_digest,stage,"/digest")||
-       !cohort_snapshot(&a[6],&total)||!cohort_snapshot(&a[7],&total))return 0;
-    for(int i=11;i<argc-1;i++)if(!cohort_snapshot(&a[i],&total))return 0;
+       !cohort_snapshot(&a[6],&total,0)||!cohort_snapshot(&a[7],&total,0))return 0;
+    for(int i=11;i<argc-1;i++){
+        int object=i>=14&&!((i-14)&1);
+        if(!cohort_snapshot(&a[i],&total,object?a[9]:0))return 0;
+    }
     const char *head="CAO-COHORT\t1\tx86-64\t";
     char arity[2]={'0'+count,'\n'};
     const char *entry=a[argc-1];
@@ -270,7 +298,10 @@ static long sdk_bound(long argc,char **a,int count) {
         approved_cohort=a[--argc];
     }
     if(argc!=12+2*count || !*a[argc-1])return 1;
-    for(int i=2;i<argc-1;i++)if(a[i][0]!='/')return 1;
+    for(int i=2;i<argc-1;i++){
+        int object=i>=11&&!((i-11)&1);
+        if(a[i][0]!='/'&&!(object&&archive_selector(a[i])))return 1;
+    }
     const char *const names[]={"/cao-workspace-replay","/cao-integrity"};
     for(int i=0;i<2;i++)if(!join(sdk_paths[i],a[2],names[i])||!sdk_executable(sdk_paths[i]))return 1;
     if(!join(sdk_paths[2],a[3],"/native-toolchain/experimental/linux-x64/cao-bound-schedule")||

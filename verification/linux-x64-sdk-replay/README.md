@@ -28,11 +28,11 @@ the independent relocatable-output check. The packaged caolib is exercised
 as a caller, not self-hosted or rebuilt here. This is a Linux x86-64
 verification, not Windows, ARM64 or RISC-V64 SDK acceptance.
 
-The reference catalogue `linux-x64-g2.sha256` records the 81 expected
+The reference catalogue `linux-x64-g2.sha256` records the 83 expected
 products. For the shared-library discovery update, the changed bound
 scheduler and bound driver were independently rebuilt from the Cao
 emitters and compared byte for byte. The DSO scanner's readable C
-development reference is not an input to the SDK replay.
+development reference is not an input to the SDK replay. The added native archive helper and its emitter are now part of the fixed-point catalogue. `verify-native-archive.sh` selects GNU short/long names, BSD inline names and actual ELF symbols, including an archive without an index; four selected objects link to the identical runnable image as four separate objects. Wrong object locks and malformed/ambiguous archives are rejected. This is an explicit selector, not recursive archive extraction.
 
 Run verification/linux-x64-sdk-replay/verify-catalogue-gate.sh with Bash
 to test rejection of empty, stale, mismatched and non-regular generations.
@@ -50,7 +50,7 @@ Use the release `cao-sdk-rebuild` to start the linker profile and compile
 described in the workspace lock guide. This harness checks the release link
 catalogue and both generation pairs, combines only the rebuilt executables
 with the static ABI metadata, and runs locked three/four-object workspaces
-against their respective generation's link SDK. It omits the old provider
+against their respective generation's link SDK. Both rebuilt profiles also exercise two/three/four explicit archive selections, native cohort author/replay with raw/selected/repacked objects, direct locked build, rejection of altered archive content and mismatched metadata, and reapproval of upgraded archives. It omits the old provider
 text conversion tools. Newly reconstructed G2 also runs exact, range and
 pinned source builds. No packaged manager is installed in the combined SDK;
 the external oracle verifies fixture locks and expected artifacts only.
