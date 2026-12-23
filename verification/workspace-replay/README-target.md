@@ -384,3 +384,19 @@ duplicate selection and altered use order. The selected use order is
 explicit; unrestricted ELF and automatic archive extraction are not yet
 provided. The object packet limit remains 64 KiB; each emitted fragment
 is limited to 64 KiB.
+
+
+### Native manager: independently locked data-only packages
+
+The same explicit ordered `use` workflow accepts provider packages that
+export only typed RO/RW/BSS data, including PREL32 data-to-data references
+across packages. Seven independently locked packages (app, standard
+library, provider entry, two executable helpers, constants, and state)
+are compiled separately, combined by the existing native manager, and
+linked with their CMS1/CBL3 provenance intact. The data-only package
+requires no dummy code or synthetic copy of another package.
+`verify-managed-provider.py --data-only` upgrades only the state package
+(89 → 90), checks exact object and source ledger, replays the approved
+lock, rebuilds the older lock, and rejects changed order, missing symbols,
+duplicate selection and corrupted objects. Physical ARM/RISC-V hardware
+and automatic discovery of object dependencies are outside this result.

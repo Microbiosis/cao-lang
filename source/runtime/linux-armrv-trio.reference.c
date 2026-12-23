@@ -96,7 +96,8 @@ static int parse(const B *p,U n,U role,Piece *o){
   }
   if(kind==2){if(syid)return 0;syid=i;}
  }
- if(!tid||!syid)return 0;
+ if(!syid||(!tid&&role!=EXTRA))return 0;
+ U data_only=!tid;
  const B *sy=section(p,base,count,syid);
  const B *strings=section(p,base,count,read32(sy+40));
  Q so=read64(sy+24),sl=read64(sy+32);
@@ -164,7 +165,7 @@ static int parse(const B *p,U n,U role,Piece *o){
   o->entry=section_base[idx]+(U)at;o->span=(U)sz;
  }
  if(role==EXTRA){
-  if(def||start||undef[1]||!nfunc)return 0;
+  if(def||start||undef[1]||(data_only?(!ndata||undef[0]):!nfunc))return 0;
  }else if((role==APP&&(!start||!undef[0]||!undef[1]||def))||(role!=APP&&(!def||start||(role!=PROVIDER&&undef[0])||undef[1])))return 0;
  for(U k=0;k<nfunc;k++){
   if(o->span&&intersects(func_off[k],func_size[k],o->entry,o->span))return 0;
@@ -173,6 +174,14 @@ static int parse(const B *p,U n,U role,Piece *o){
  for(U k=0;k<o->nimport;k++)for(U j=0;j<o->nexport;j++)
   if(same_name(&o->imports[k],&o->exports[j]))return 0;
  if(needed&&!ndata)return 0;
+ /* Pure data members export their pools to other objects, so local
+    self-references are not required. Every nonempty pool must nonetheless
+    have a named definition. The three ABI roles retain their old rules. */
+ if(data_only){
+  U exported=0;
+  for(U k=0;k<ndata;k++)exported|=1u<<(2*data_slot[k]);
+  if(exported!=needed)return 0;
+ }
  if(undef[0])needed|=2;
  for(U i=1;i<count;i++){
   const B *s=section(p,base,count,i); U kind=read32(s+4);
@@ -303,10 +312,10 @@ static int parse(const B *p,U n,U role,Piece *o){
    }else return 0;
   }
  }
- return used_imports==((1u<<o->nimport)-1)&&(role>=PROVIDER?rid==needed:(rid==(role==APP?3u:0u)&&data_seen==(needed&~2u)));
+ return used_imports==((1u<<o->nimport)-1)&&(data_only?1:role>=PROVIDER?rid==needed:(rid==(role==APP?3u:0u)&&data_seen==(needed&~2u)));
 }
 /* One provider lock can bind an ordered composite object payload. The
-   first member owns the fixed ABI export; remaining code objects expose
+   first member owns the fixed ABI export; remaining code or data objects expose
    independently named symbols. All lengths and the whole packet hash
    are checked before linking; no external linker or archive extraction. */
 static int provider_bundle(const B *p,U n,Piece *pieces,U *count){

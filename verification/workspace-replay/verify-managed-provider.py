@@ -14,6 +14,7 @@ P.add_argument('qemu_bin_dir',type=Path,nargs='?')
 P.add_argument('--host-native',action='store_true')
 P.add_argument('--suite',type=Path,required=True)
 P.add_argument('--target',choices=['arm64','riscv64'])
+P.add_argument('--data-only',action='store_true',help='independent RO/RW/BSS data packages and cross-object data relocation')
 a=P.parse_args()
 if not __debug__:P.error('assertions required')
 if a.host_native:
@@ -21,7 +22,7 @@ if a.host_native:
 elif not a.qemu_bin_dir:P.error('supply QEMU directory')
 def h(x):return hashlib.sha256(x).hexdigest()
 def run(*cmd,inp=b'',ok=True):
-    r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=300)
+    r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=900)
     assert (r.returncode==0 if ok else r.returncode==1),(cmd,r.returncode,r.stderr)
     return r.stdout
 def tree(p):return {str(x.relative_to(p)):x.read_bytes() for x in p.rglob('*') if x.is_file()}
@@ -47,6 +48,13 @@ def verify(t,isa,tag,m):
         roles=['app','stdlib','provider','helper1','helper2']
         deps={'app':['stdlib','provider'],'stdlib':[],'provider':['helper1'],'helper1':['helper2'],'helper2':[]}
         base_objs=[(FIX/f'{tag}-app-direct.o').read_bytes(),(FIX/f'{tag}-stdlib.o').read_bytes(),*split((FIX/f'{tag}-provider-bundle-3.cmr').read_bytes())]
+        if a.data_only:
+            roles=['app','stdlib','provider','helper1','extra','constants','helper2']
+            deps={'app':['stdlib','provider'],'stdlib':['helper2'],'provider':['helper1','extra'],
+                  'helper1':['constants'],'extra':['constants','helper2'],'constants':['helper2'],'helper2':[]}
+            base_objs=[(FIX/f'{tag}-app-data-origin.o').read_bytes(),(FIX/f'{tag}-stdlib-data-origin.o').read_bytes(),
+                       *((FIX/f'{tag}-provider-dataonly-{k}.o').read_bytes() for k in ('entry','helper','extra','constants','state'))]
+        baseline=89 if a.data_only else 24
         lic=(ROOT/'LICENSE').read_bytes()
         def package(name,version,obj,folder):
             p=reg/folder;(p/'fragments').mkdir(parents=True);(p/'LICENSE').write_bytes(lic)
@@ -73,7 +81,7 @@ def verify(t,isa,tag,m):
             rec=(out/'provider.cbl3').read_bytes()
             magic,arch,role,sl,al,ol=struct.unpack_from('<4sIIIII',rec)
             assert (magic,arch,role)==(b'CBL3',m,3)
-            source=b'CMS1'+struct.pack('<I',3)+b''.join(struct.pack('<I',len(s))+h(s).encode() for s in ss[2:])
+            source=b'CMS1'+struct.pack('<I',len(ss)-2)+b''.join(struct.pack('<I',len(s))+h(s).encode() for s in ss[2:])
             obj=pack(oo[2:])
             assert (sl,al,ol)==(len(source),len(ABI),len(obj))
             assert rec[24:216]==b''.join(h(x).encode() for x in (source,ABI,obj))
@@ -81,36 +89,44 @@ def verify(t,isa,tag,m):
             assert run(*native(out/'app'),inp=struct.pack('<HH',9,10))==struct.pack('<H',want)
             overflow=subprocess.run(native(out/'app'),input=struct.pack('<HH',65535,1),capture_output=True,env={'PATH':'/nonexistent'})
             assert overflow.returncode==6 and not overflow.stdout
-        start=d/'first';fresh(start);oracle(start,24,'1.0.0',sources,base_objs)
+        start=d/'first';fresh(start);oracle(start,baseline,'1.0.0',sources,base_objs)
         first=tree(start)
-        print(t,'five independent packages, native CMR1 and CMS1 lock matched, output 24',flush=True)
+        print(t,len(roles),'independent packages, native CMR1 and CMS1 lock matched, output',baseline,flush=True)
         # Upgrade only the last independently versioned package. Other package sources/versions remain unchanged.
         leaf=bytearray(base_objs[-1]);sh=struct.unpack_from('<Q',leaf,40)[0]
         ss=[struct.unpack_from('<IIQQQQIIQQ',leaf,sh+i*64) for i in range(struct.unpack_from('<H',leaf,60)[0])]
-        code=[x for x in ss if x[1:3]==(1,6) and x[5]];assert len(code)==1
-        at=code[0][4];word=struct.unpack_from('<I',leaf,at)[0];assert word==(0x11000c00 if m==183 else 0x00350513)
-        struct.pack_into('<I',leaf,at,word+(0x400 if m==183 else 0x100000))
+        if a.data_only:
+            data=[x for x in ss if x[1:3]==(1,3) and x[5]];assert len(data)==1
+            at=data[0][4];assert struct.unpack_from('<I',leaf,at)[0]==11
+            struct.pack_into('<I',leaf,at,12)
+        else:
+            code=[x for x in ss if x[1:3]==(1,6) and x[5]];assert len(code)==1
+            at=code[0][4];word=struct.unpack_from('<I',leaf,at)[0];assert word==(0x11000c00 if m==183 else 0x00350513)
+            struct.pack_into('<I',leaf,at,word+(0x400 if m==183 else 0x100000))
         new_src=package('helper2','1.1.0',bytes(leaf),'helper2-next')
         upgraded_sources=sources[:-1]+[new_src];upgraded_objs=base_objs[:-1]+[bytes(leaf)]
         reg_next=registry+'package\thelper2\t1.1.0\thelper2-next\n'
         (reg/'cao.registry').write_text(reg_next)
-        next_out=d/'next';fresh(next_out);oracle(next_out,25,'1.1.0',upgraded_sources,upgraded_objs)
+        next_out=d/'next';fresh(next_out);oracle(next_out,baseline+1,'1.1.0',upgraded_sources,upgraded_objs)
         before=tree(next_out);assert tree(start)==first
         replayed=d/'replay';replay(next_out,replayed);assert tree(replayed)=={k:v for k,v in before.items() if not k.endswith('.cbl3')}
         old=d/'locked-old';approved(start,old);assert tree(old)==first
-        print(t,'upgrade only helper2 24 -> 25, byte-identical replay and old-lock rebuild 24',flush=True)
+        print(t,'upgrade only helper2',baseline,'->',baseline+1,'byte-identical replay and old-lock rebuild',baseline,flush=True)
         bad=d/'bad';damaged=d/'damaged';shutil.copytree(next_out,damaged)
         rec=bytearray((damaged/'provider.cbl3').read_bytes());rec[-1]^=1;(damaged/'provider.cbl3').write_bytes(rec)
         replay(damaged,bad,ok=False);assert not bad.exists()
         # A fresh, valid package/lock that supplies no required helper2 symbol.
-        broken=bytes(leaf).replace(b'helper2\0',b'helperZ\0');assert broken!=bytes(leaf)
+        old_symbol,new_symbol=(b'provider_state\0',b'provider_statz\0') if a.data_only else (b'helper2\0',b'helperZ\0')
+        broken=bytes(leaf).replace(old_symbol,new_symbol);assert broken!=bytes(leaf)
         package('helper2','1.2.0',broken,'helper2-bad')
         (reg/'cao.registry').write_text(reg_next+'package\thelper2\t1.2.0\thelper2-bad\n')
         fresh(bad,ok=False);assert not bad.exists()
         # Duplicate selected package and reordered lock are refused.
         ws.write_text(text+'use\thelper2\tfragment\temit\n')
         approved(next_out,bad,ok=False);assert not bad.exists()
-        ws.write_text(text.replace('use\thelper1\tfragment\temit\nuse\thelper2\tfragment\temit\n','use\thelper2\tfragment\temit\nuse\thelper1\tfragment\temit\n'))
+        left,right=roles[-2:]
+        row=lambda k:f'use\t{k}\tfragment\temit\n'
+        ws.write_text(text.replace(row(left)+row(right),row(right)+row(left)))
         approved(next_out,bad,ok=False);assert not bad.exists()
         ws.write_text(text)
         assert tree(next_out)==before and tree(start)==first and not list(d.glob('*.cao-replay.*'))

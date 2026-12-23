@@ -33,6 +33,11 @@ for n in (2,3,4,5,6,'data'):
     members=[(s/(f'{tag}-{n}-{k}.o' if isinstance(n,int) else f'{tag}-{k}.o')).read_bytes() for k in names]
     (f/f'{tag}-provider-bundle-{n}.cmr').write_bytes(b'CMR1'+struct.pack('<I',len(members))+b''.join(struct.pack('<I',len(m))+m for m in members))
 PY
+  for k in entry helper extra constants state; do
+   src="$f/provider-dataonly-$k.S"
+   [[ $k != entry ]] || src="$f/provider-bundle-entry.S"
+   "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c "$src" -o "$f/$tag-provider-dataonly-$k.o"
+  done
   python3 verification/armrv-pair/emit.py --bundle "$f/$tag-provider-bundle-3.cmr" "$f/$tag-provider-bundle-3-object.cao"
  fi
  env -i PATH=/nonexistent ./bootstrap/linux-x64/cao "linux-$arch" "$f/$tag-provider-bundle-3-object.cao" "$s/$tag-emitter"

@@ -104,3 +104,30 @@ for arch,isa,tag,m in [('arm64','aarch64','arm',183),('riscv64','riscv64','rv',2
     obj=members(multi)
     test(prefix,author(2,src,bundle(obj[:1]+obj[:0:-1])),59)
     print(arch,'4–8 independent objects, permutation, mixed RO/RW/BSS, 72 runtime checks / 20 refusals; upgrade 24 -> 25',flush=True)
+
+    # Split all provider data out of code objects. Constants hold a PREL32
+    # pointer into a separate writable/BSS member; std/app also use them.
+    objs=[(here/'fixtures'/f'{tag}-provider-dataonly-{k}.o').read_bytes()
+          for k in ('entry','helper','extra','constants','state')]
+    pkt=bundle(objs)
+    rec=author(2,source,pkt)
+    test(prefix,rec,70)
+    test(prefix,author(2,source,bundle(objs[:1]+objs[:0:-1])),70)
+    # An unchanged old lock rejects the data-only member update.
+    state=objs[-1];at=sections(state)['.data.provider'][1][4]
+    assert struct.unpack_from('<I',state,at)[0]==11
+    new=bundle(objs[:-1]+[mutate(state,at,'I',12)])
+    assert run(tool,prefix+rec[:-len(pkt)]+new)==(1,b'')
+    test(prefix,author(2,source,new),71)
+    # Missing data, duplicate data, or mismatched type cannot link.
+    for bad in [bundle(objs[:-1]),bundle(objs+[state]),
+                bundle(objs[:-1]+[state.replace(b'provider_state\0',b'provider_statz\0')])]:
+        assert run(tool,prefix+author(2,source,bad))==(1,b'')
+    # A pure-data member may not silently allocate an unnamed pool,
+    # define a function in data, or relocate an uninitialised section.
+    sym=symbol_offset(state,sections(state),'provider_zero')
+    for bad in [mutate(state,sym+4,'B',0x01),mutate(state,sym+4,'B',0x12)]:
+        parts=(source,abi,bundle(objs[:-1]+[bad]))
+        assert run(tool,request(parts),'--author-provider')==(1,b'')
+        assert run(tool,prefix+lock(m,3,parts))==(1,b'')
+    print(arch,'pure RO/RW/BSS objects, data-origin PREL32, permutation, 18 runtime checks / 8 refusals; upgrade 89 -> 90',flush=True)

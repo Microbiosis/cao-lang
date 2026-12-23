@@ -102,6 +102,8 @@ for fixture in ([], ["--multi-data-sections"], ["--multi-text"], ["--all-multi-t
             "--without-manager", *fixture], check=True)
 sp.run([sys.executable, Path(__file__).with_name("verify-managed-provider.py"),
         *mode_args, "--suite", out], check=True)
+sp.run([sys.executable, Path(__file__).with_name("verify-managed-provider.py"),
+        *mode_args, "--suite", out, "--data-only"], check=True)
 sp.run([sys.executable, Path(__file__).with_name("verify-target-native-package.py"),
         *mode_args, "--suite", out, "--bound"], check=True)
 receipt = {
@@ -121,7 +123,7 @@ for arch, _ in pairs:
     assert generations["g1"] == generations["g2"]
     receipt["targets"][arch] = {
         "generations": generations, "release_products_match": True,
-        "ordinary_bound_build": True, "multi_data_upgrade_and_replay": True, "multi_text_upgrade_and_replay": True, "all_multi_text_upgrade_and_replay": True, "cross_symbol_upgrade_and_replay": True, "cross_data_upgrade_and_replay": True, "data_origin_upgrade_and_replay": True, "provider_bundle_upgrade_and_replay": True, "managed_provider_packages_upgrade_and_replay": True,
+        "ordinary_bound_build": True, "multi_data_upgrade_and_replay": True, "multi_text_upgrade_and_replay": True, "all_multi_text_upgrade_and_replay": True, "cross_symbol_upgrade_and_replay": True, "cross_data_upgrade_and_replay": True, "data_origin_upgrade_and_replay": True, "provider_bundle_upgrade_and_replay": True, "managed_provider_packages_upgrade_and_replay": True, "managed_data_only_packages_upgrade_and_replay": True,
         "package_registry_and_bound_build": True,
     }
 with (out / "receipt.json").open("x", encoding="utf-8") as f:
