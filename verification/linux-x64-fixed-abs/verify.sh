@@ -114,3 +114,233 @@ printf '\n.reloc ptr+4,R_X86_64_32,datum\n' >> "$w/table.S"
 as --64 "$w/table.S" -o "$w/table.o"; lock "$w/table.o"
 reject --locked-exec-four
 echo 'fixed ET_EXEC: R_X86_64_32/32S/64 executed including .data pointer, deterministic bytes; overflows, overlap and ET_REL refused'
+
+if [[ ${CAO_TEST_WEAK_ZERO:-0} == 1 ]]; then
+  # All four inputs are re-locked. PC weak zero uses real fixed VM address.
+  cat >"$w/start-optional.S" <<'ASM'
+.text
+.globl cao_spark_provider
+.type cao_spark_provider,@function
+cao_spark_provider:
+    call check_optional
+    mov %eax,%edi
+    mov $60,%eax
+    syscall
+ASM
+  cat >"$w/read-optional.S" <<'ASM'
+.text
+.globl check_optional
+.weak optional_feature
+check_optional:
+    movabs $optional_feature,%rax
+    test %rax,%rax
+    jne error_optional
+    mov $optional_feature,%eax
+    test %eax,%eax
+    jne error_optional
+    cmpq $0,optional_ptr(%rip)
+    jne error_optional
+    leaq optional_pc32(%rip),%rax
+    movslq (%rax),%rdx
+    add %rdx,%rax
+    jne error_optional
+    leaq optional_pc64(%rip),%rax
+    mov (%rax),%rdx
+    add %rdx,%rax
+    jne error_optional
+    mov $42,%eax
+    ret
+error_optional:
+    mov $9,%eax
+    ret
+ASM
+  cat >"$w/table-optional.S" <<'ASM'
+.text
+ret
+.weak optional_feature
+.section .rodata,"a",@progbits
+.p2align 3
+.globl optional_ptr,optional_pc32,optional_pc64
+optional_ptr: .quad optional_feature
+optional_pc32: .long optional_feature - .
+.p2align 3
+optional_pc64: .quad optional_feature - .
+ASM
+  for item in start read table; do as --64 "$w/$item-optional.S" -o "$w/$item.o"; lock "$w/$item.o"; done
+  readelf -Wr "$w/table.o" >"$w/optional-relocs"
+  grep -E 'R_X86_64_PC32[[:space:]].*optional_feature' "$w/optional-relocs"
+  grep -E 'R_X86_64_PC64[[:space:]].*optional_feature' "$w/optional-relocs"
+  for section in ro rw; do
+    if [[ $section == rw ]]; then
+      sed 's/^\.section \.rodata,"a",@progbits$/.data/' "$w/table-optional.S" | as --64 -o "$w/table.o"
+      lock "$w/table.o"
+    fi
+    emit --locked-exec-four "$w/optional-$section"
+    emit --locked-exec-four "$w/optional-$section-replay"
+    cmp "$w/optional-$section" "$w/optional-$section-replay"
+    chmod +x "$w/optional-$section"
+    status=0; run "$w/optional-$section" || status=$?
+    test "$status" = 42
+    echo "fixed ET_EXEC weak-zero PC32/PC64 ($section) returned 42 and replay matched"
+  done
+  # A relative reference to zero is not load-address independent.
+  as --64 "$w/table-optional.S" -o "$w/table.o"; lock "$w/table.o"
+  sed 's/^\.data$/.section .rodata,"a",@progbits/' "$w/data.S" | as --64 -o "$w/data.o"; lock "$w/data.o"
+  reject --locked-rel-four
+  echo 'ET_REL rejects PC-relative weak zero (unknown final load address)'
+fi
+
+if [[ ${CAO_TEST_COMMON:-0} == 1 ]]; then
+  sed '/^cao_spark_provider:/a\    movabs $datum,%rax\n    test $15,%al\n    jne error\n    cmpq $0,(%rax)\n    jne error\n    movl $42,4(%rax)' "$w/start.S" | as --64 -o "$w/start.o"
+  lock "$w/start.o"
+  as --64 "$w/read.S" -o "$w/read.o"; lock "$w/read.o"
+  # Recreate the original pointer table (prior negative appended a relocation).
+  printf '.text\nret\n.section .rodata,"a",@progbits\n.p2align 3\n.globl ptr\nptr: .quad datum+4\n.comm datum,4,4\n' | as --64 -o "$w/table.o"; lock "$w/table.o"
+  printf '.text\nret\n.comm datum,16,16\n' | as --64 -o "$w/data.o"; lock "$w/data.o"
+  emit --locked-exec-four "$w/common"
+  emit --locked-exec-four "$w/common-replay"
+  cmp "$w/common" "$w/common-replay"
+  chmod +x "$w/common"
+  for attempt in 1 2; do
+    status=0; run "$w/common" || status=$?
+    test "$status" = 42
+  done
+  reject --locked-rel-four
+  echo 'fixed ET_EXEC COMMON: merged aligned BSS and absolute references run twice, ET_REL refused'
+fi
+
+if [[ ${CAO_TEST_SIZE:-0} == 1 ]]; then
+  cat >"$w/start-size.S" <<'ASM'
+.text
+.globl cao_spark_provider
+.type cao_spark_provider,@function
+cao_spark_provider:
+    call size_check
+    mov %eax,%edi
+    mov $60,%eax
+    syscall
+ASM
+  cat >"$w/read-size.S" <<'ASM'
+.text
+.globl size_check
+size_check:
+    mov $0,%eax
+    .reloc .-4,R_X86_64_SIZE32,recorded_data+38
+    cmp $42,%eax
+    jne bad
+    movabs $0,%r10
+    .reloc .-8,R_X86_64_SIZE64,recorded_data+0x7fffffffffffffff
+    movabs $0x8000000000000003,%r11
+    cmp %r10,%r11
+    jne bad
+    cmpl $4,table(%rip)
+    jne bad
+    ret
+bad:
+    mov $3,%eax
+    ret
+ASM
+  cat >"$w/table-size.S" <<'ASM'
+.text
+ret
+.section .rodata,"a",@progbits
+.globl table
+table: .long 0
+.reloc table,R_X86_64_SIZE32,recorded_data
+ASM
+  cat >"$w/data-size.S" <<'ASM'
+.text
+ret
+.section .rodata,"a",@progbits
+.globl recorded_data
+.type recorded_data,@object
+recorded_data: .long 123
+.size recorded_data,4
+ASM
+  for item in start read table data; do as --64 "$w/$item-size.S" -o "$w/$item.o"; lock "$w/$item.o"; done
+  readelf -Wr "$w/read.o" | grep -E 'R_X86_64_SIZE(32|64)'
+  emit --locked-exec-four "$w/size-app"
+  emit --locked-exec-four "$w/size-replay"
+  cmp "$w/size-app" "$w/size-replay"
+  chmod +x "$w/size-app"
+  status=0; run "$w/size-app" || status=$?
+  test "$status" = 42
+  # The resolved size is independent of load address, including ET_REL.
+  emit --locked-rel-four "$w/size-rel.o"
+  ld -e cao_spark_provider "$w/size-rel.o" -o "$w/size-rel-run"
+  status=0; run "$w/size-rel-run" || status=$?
+  test "$status" = 42
+  echo 'ELF SIZE32/SIZE64 fixed ET_EXEC + independently linked ET_REL execute; full unsigned 64-bit result retained'
+fi
+
+if [[ ${CAO_TEST_ABS_SYMBOL:-0} == 1 ]]; then
+  cat >"$w/start-abs.S" <<'ASM'
+.text
+.globl cao_spark_provider
+.type cao_spark_provider,@function
+cao_spark_provider:
+    call absolute_check
+    mov %eax,%edi
+    mov $60,%eax
+    syscall
+.weak constant_weak
+.set constant_weak,4
+ASM
+  cat >"$w/read-abs.S" <<'ASM'
+.text
+.globl absolute_check
+absolute_check:
+    mov $constant_abs+2,%eax
+    cmp $42,%eax
+    jne bad
+    movabs $constant_high,%r10
+    cmp $-1,%r10
+    jne bad
+    cmpq $-7,constant_table(%rip)
+    jne bad
+    cmpl $42,constant_table+8(%rip)
+    jne bad
+    ret
+bad:
+    mov $3,%eax
+    ret
+ASM
+  cat >"$w/table-abs.S" <<'ASM'
+.text
+ret
+.section .rodata,"a",@progbits
+.globl constant_table
+constant_table: .quad constant_signed
+.long constant_weak
+ASM
+  # Reference separate weak and strong definitions; strong must win.
+  cat >"$w/data-abs.S" <<'ASM'
+.text
+ret
+.global constant_abs,constant_high,constant_signed,constant_weak
+.set constant_abs,40
+.set constant_high,-1
+.set constant_signed,-7
+.set constant_weak,42
+ASM
+  for item in start read table data; do as --64 "$w/$item-abs.S" -o "$w/$item.o"; lock "$w/$item.o"; done
+  emit --locked-exec-four "$w/abs-symbol-app"
+  emit --locked-exec-four "$w/abs-symbol-replay"
+  cmp "$w/abs-symbol-app" "$w/abs-symbol-replay"
+  chmod +x "$w/abs-symbol-app"
+  status=0; run "$w/abs-symbol-app" || status=$?
+  test "$status" = 42
+  emit --locked-rel-four "$w/abs-symbol-rel.o"
+  ld -e cao_spark_provider "$w/abs-symbol-rel.o" -o "$w/abs-symbol-rel-run"
+  status=0; run "$w/abs-symbol-rel-run" || status=$?
+  test "$status" = 42
+  ld -e cao_spark_provider "$w/start.o" "$w/read.o" "$w/table.o" "$w/data.o" -o "$w/abs-symbol-gnu"
+  status=0; run "$w/abs-symbol-gnu" || status=$?
+  test "$status" = 42
+  sed 's/^\.weak constant_weak$/.global constant_weak/' "$w/start-abs.S" | as --64 -o "$w/start.o"
+  lock "$w/start.o"; reject --locked-exec-four
+  # A constant cannot be the ABI code entry, even if its value is small.
+  sed 's/^cao_spark_provider:$/\.set cao_spark_provider,0\nother_start:/' "$w/start-abs.S" | as --64 -o "$w/start.o"
+  lock "$w/start.o"; reject --locked-exec-four
+  echo 'SHN_ABS fixed ET_EXEC, independently linked ET_REL and GNU reference execute; absolute ABI entry refused'
+fi

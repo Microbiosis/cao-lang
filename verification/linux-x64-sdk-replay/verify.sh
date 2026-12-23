@@ -96,6 +96,9 @@ bash "$sdk/verification/dynamic-two/verify.sh" "$g2/cao"
 bash "$sdk/verification/dynamic-auto/verify.sh" "$g2/cao"
 bash "$sdk/verification/dynamic-versioned/verify.sh" "$g2/cao"
 # Mandatory regressions that otherwise run only when explicitly selected.
+CAO_TEST_VISIBILITY=1 CAO_TEST_ABS_SYMBOL=1 CAO_TEST_SIZE=1 CAO_TEST_COMMON=1 \
+  CAO_TEST_WEAK_ZERO=1 CAO_TEST_WEAK=1 bash "$sdk/verification/four-object/verify-entrypoints.sh" "$sdk"
+CAO_TEST_VISIBILITY=1 bash "$sdk/verification/dynamic-versioned/verify.sh" "$g2/cao"
 CAO_TEST_PC64=1 bash "$sdk/verification/four-object/verify-entrypoints.sh" "$sdk"
 CAO_TEST_DYNAMIC_NO_PLT=1 bash "$sdk/verification/dynamic-auto/verify.sh" "$g2/cao"
 CAO_TEST_WIDE=1 CAO_TEST_BRANCH_GOT=1 CAO_TEST_SECTIONLESS=1 \

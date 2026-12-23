@@ -121,6 +121,17 @@ make_pe:
     and eax,-4096
     add eax,0x2000
     mov [r13+0xd0],eax    /* SizeOfImage */
+#ifdef CAO_WIN_WORKSPACE
+    lea rdi,[rsp+80]
+    mov rsi,r13
+    mov edx,0x600+app_provider-app_stub
+    mov rcx,r14
+    mov r8d,ebp
+    mov r9d,[r13+0x700]
+    call workspace_publish
+    mov ecx,eax
+    jmp terminate
+#endif
     mov edx,0x600+app_provider-app_stub
     call write_all
 #ifdef DIRECT_COFF_PE
@@ -237,4 +248,7 @@ app_uadd:
 #endif
 .balign 4
 app_entry: .long 0
+/* Align relative to the copied stub, not the reference link address.
+ * CWP1 providers always start at a 64-byte boundary in the PE image. */
+.fill (64-((.-app_stub)%64))%64,1,0
 app_provider:

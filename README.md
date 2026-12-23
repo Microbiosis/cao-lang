@@ -24,7 +24,7 @@
 
 在 Windows x64 原生环境下，草语言编译器从源码连续重建三轮，G0 至 G3 的 EXE 逐字节一致，最后一代编出的示例实跑输出 `20`。CVM2 直接运行及完整嵌套均输出 `321`。详见 [Windows 实机验收记录](verification/windows-x64-native-acceptance.txt)。这验证的是编译器与虚拟机，不包括完整带库 SDK；后者仍只在 Linux x86-64 闭环。
 
-受限的 [Windows 带库工作区构建](verification/win64-coff-workspace.txt) 也已接入 `caolib deps-exe`，从已锁工作区及显式提供的 ABI、COFF 生成 PE。这条新入口仅通过 Linux 上的 Win64 ABI 测试，Windows 版已交叉编译，未在 Windows 上实跑。
+受限的 [Windows 带库工作区构建](verification/win64-coff-workspace.txt) 也已接入 `caolib deps-exe`，从已锁工作区及显式提供的 ABI、COFF 生成 PE。此前受限的原生总入口已在真实 Windows x64 上验收；最新 REL32_1 至 REL32_5、最多 64 个短名或长名符号及代码/只读数据混合重定位扩展也接入这条原生构建链，已通过 Linux Win64 ABI 实跑，尚未在真实 Windows OS 上复验。仍不等于通用 COFF 或完整库管理器自举。
 
 Linux x86-64 支持最多四个分别验锁的 ELF 对象，见[原生驱动](native-toolchain/driver/README.md)。二、三、四对象入口和 `caolib deps-exe` 都可处理同一提供者 ABI 下合计 16384 字节的代码、只读数据和对齐填充，不经旧文本转换。只读数据节支持 [PC32／PC64 相对地址表](verification/ro-relocations/README.md)。[独立 ELF 可执行入口](verification/four-object-large/README.md)可分开映射代码 RX、只读数据 R--，并支持[独立可写数据和零填充 BSS](verification/linux-x64-writable/README.md)。普通带库构建也可使用[跨对象可写数据](verification/linux-x64-bound-writable/README.md)。
 

@@ -25,6 +25,10 @@ p.add_argument('--compiler-set',type=Path,help='only use the reconstructed stati
 p.add_argument('--fresh-only',action='store_true')
 p.add_argument('--target',choices=['arm64','riscv64'],help='run only one target')
 fixtures=p.add_mutually_exclusive_group()
+fixtures.add_argument('--cross-data',action='store_true',help='exercise cross-object named data and RO/RW/BSS pools in all roles')
+fixtures.add_argument('--cross-symbol',action='store_true',help='exercise additional named calls across independent objects')
+fixtures.add_argument('--all-multi-text',action='store_true',help='exercise separate code sections and named helpers in all three ABI roles')
+fixtures.add_argument('--multi-text',action='store_true',help='exercise provider with two separately aligned code sections and a helper function')
 fixtures.add_argument('--ro-pool',action='store_true',help='exercise a read-only data pool with two internal PREL32 records')
 fixtures.add_argument('--multi-data-sections',action='store_true',help='exercise multiple aligned R--, RW-, and NOBITS sections with a PREL32 array addend')
 fixtures.add_argument('--bss-provider',action='store_true',help='exercise zero-filled provider storage')
@@ -34,8 +38,10 @@ fixtures.add_argument('--repeat-provider',action='store_true',help='provider cal
 fixtures.add_argument('--multi-call-fixture',action='store_true',help='exercise repeated provider calls with a target-specific assembler object')
 p.add_argument('--sdk-entry',type=Path,help='directory with source-rebuilt cao-workspace-sdk-TARGET')
 a=p.parse_args()
+if not __debug__:
+    p.error("acceptance requires Python assertions (do not use -O)")
 if a.bss_provider or a.multi_data_sections:a.writable_provider=True
-bump=57 if a.multi_data_sections else 39 if a.bss_provider else 38 if a.writable_provider else 29 if a.ro_named else 23 if a.multi_call_fixture or a.ro_pool or a.repeat_provider else 0
+bump=36 if a.cross_data else 12 if a.cross_symbol else 5 if a.multi_text or a.all_multi_text else 57 if a.multi_data_sections else 39 if a.bss_provider else 38 if a.writable_provider else 29 if a.ro_named else 23 if a.multi_call_fixture or a.ro_pool or a.repeat_provider else 0
 extra=int(a.multi_call_fixture or a.ro_pool or a.writable_provider or a.repeat_provider)
 if a.host_native:
     if a.qemu_bin_dir is not None or sys.platform!='linux' or platform.machine() not in ('aarch64','riscv64'):
@@ -47,10 +53,10 @@ if a.compiler_set is not None:
     if a.rebuilt is None:p.error('--compiler-set requires --rebuilt from a full --suite reconstruction')
     a.without_manager=True
 if a.sdk_entry is not None and a.compiler_set is None:p.error('--sdk-entry requires --compiler-set')
-if a.ro_pool or a.ro_named or a.writable_provider or a.repeat_provider:a.without_manager=True
+if a.cross_data or a.cross_symbol or a.multi_text or a.all_multi_text or a.ro_pool or a.ro_named or a.writable_provider or a.repeat_provider:a.without_manager=True
 if a.without_manager:a.fresh_only=True
 def run(*cmd,inp=b'',ok=True):
-    r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=150)
+    r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=300 if a.cross_data else 150)
     if ok: assert r.returncode==0,(cmd,r.returncode,r.stderr)
     return r
 def h(data):return sha256(data).hexdigest()
@@ -92,7 +98,7 @@ def verify(t,isa,tag,other):
             entry_prefix=target(entry,*(() if q is None else ('--runner',q)))
         reg=d/'registry';reg.mkdir()
         roles=('app','stdlib','provider')
-        kinds=('app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib','provider-repeat' if a.repeat_provider else 'provider-sections' if a.multi_data_sections else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
+        kinds=('app-cross-data' if a.cross_data else 'app-cross-symbol' if a.cross_symbol else 'app-multi-text' if a.all_multi_text else 'app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib-cross-data' if a.cross_data else 'stdlib-cross-symbol' if a.cross_symbol else 'stdlib-multi-text' if a.all_multi_text else 'stdlib','provider-cross-data' if a.cross_data else 'provider-cross-symbol' if a.cross_symbol else 'provider-multi-text' if a.multi_text or a.all_multi_text else 'provider-repeat' if a.repeat_provider else 'provider-sections' if a.multi_data_sections else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
         ws=d/'trio.workspace'
         dep=d/'trio.resolved'
         rec=[d/f'{x}.cbl3' for x in roles]
@@ -195,7 +201,7 @@ def verify(t,isa,tag,other):
             new_source=higher/'fragments/emit.cao'
             data=bytearray(objects[-1]);sh=struct.unpack_from('<Q',data,40)[0]
             ro=[x for x in (struct.unpack_from('<IIQQQQIIQQ',data,sh+64*i)
-                for i in range(struct.unpack_from('<H',data,60)[0])) if x[1:3]==(1,3 if a.writable_provider else 2) and x[5]==(16 if a.ro_pool or a.ro_named else 4)]
+                for i in range(struct.unpack_from('<H',data,60)[0])) if x[1:3]==(1,3 if a.writable_provider else 2) and x[5]==(8 if a.cross_data else 16 if a.ro_pool or a.ro_named else 4)]
             if a.multi_data_sections:
                 ro=[x for x in ro if struct.unpack_from('<I',data,x[4])[0]==23]
             assert len(ro)==1
@@ -210,6 +216,23 @@ def verify(t,isa,tag,other):
             assert (start/'cao.resolved').read_bytes()==initial_lock and tree(start)==before
             replayed=d/'fresh-replay';build(replayed,lock=approved,records=records)
             assert tree(replayed)=={k:v for k,v in tree(next_out).items() if not k.endswith('.cbl3')}
+            if a.cross_symbol or a.cross_data:
+                # Mint a legitimate new package manifest and source whose object
+                # contains no definition of the app's additional named import.
+                # Resolution and authoring can pass; the final link must refuse.
+                saved_source=new_source.read_bytes()
+                next_before=tree(next_out)
+                saved_manifest=mf.read_bytes()
+                missing=bytes(data).replace(b'provider_zero\0',b'missing_zeros\0') if a.cross_data else bytes(data).replace(b'provider_extra\0',b'missing_target\0')
+                assert missing!=data and len(missing)==len(data)
+                obj.write_bytes(missing)
+                run(sys.executable,EMIT,obj,new_source)
+                manifest(higher,new_source.read_bytes())
+                mf.write_text(mf.read_text().replace('provider-next\t1.0.0','trio-provider\t1.1.0'))
+                first(bad,ok=False)
+                assert tree(next_out)==next_before
+                new_source.write_bytes(saved_source);mf.write_bytes(saved_manifest)
+                print(t,'valid newly locked package with absent cross-object symbol refused without output',flush=True)
             if a.sdk_entry is not None:
                 # No fallback when the short entry's SDK is wrong or incomplete.
                 linker_bytes=link.read_bytes()

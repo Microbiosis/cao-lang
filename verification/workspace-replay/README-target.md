@@ -299,3 +299,58 @@ ARM64 and RISC-V64: `cao-package-pack SDK ROOT INDEX NEW_MANIFEST`,
 `cao-package-pack --registry-build SDK WORKSPACE DEST ROOT M D [...]`.
 Only the matching QEMU test uses the optional `--runner` prefix. The target
 SDK's short commands are convenience entrances to the same package tool.
+
+## Matching Linux host acceptance (ARM64 or RISC-V64)
+
+On a matching Linux host, use the same two-generation acceptance without QEMU
+or a child runner:
+
+```text
+python3 verification/workspace-replay/verify-native-sdk-suite.py --host-native NEW_OUTPUT
+```
+
+The verifier selects only the host ISA and rejects x86-64, a contradictory
+`--target` or a simultaneously supplied QEMU directory before creating
+NEW_OUTPUT. It removes the original seed before G2, checks all eleven
+artifacts against both generations and their released bytes, and exercises
+the rebuilt G2 public SDK entry with ordinary and multi-data-section objects,
+native package authoring, upgrade and locked replay. The multi-data fixture
+runs 99 -> 101; the native registry fixture runs 2 -> 3 and its bound
+standard-library plus third-party program returns 65. All product child
+processes receive PATH=/nonexistent. The Python harness is only test
+orchestration; it is not an SDK dependency.
+
+The existing QEMU command still accepts both architectures; pass
+`--target arm64` or `--target riscv64` to isolate one. A successful full run
+creates NEW_OUTPUT/receipt.json with mode, host ISA/kernel, and SHA-256 of
+all G1/G2 tools. A failure does not write a successful receipt. Direct
+execution on a matching host establishes that the harness does not launch
+QEMU; it does not itself establish that the host is physical hardware
+rather than a VM or another externally emulated environment.
+
+To check just the package flow directly on a matching Linux host:
+
+```text
+python3 verification/workspace-replay/verify-target-native-package.py --host-native --bound
+```
+
+This remains a bounded static three-role ELF SDK, not a general linker or
+a complete self-hosted caolib. Keep physical-board provenance separate from
+the matching-host receipt.
+
+The full suite also checks the provider multi-code-section fixture
+(`--multi-text`), including separately aligned internal helper calls,
+fresh locks, upgrade/replay and rejection. The receipt includes
+`multi_text_upgrade_and_replay` only after this test passes.
+
+The full native SDK suite now additionally runs the all-role multi-code
+fixture (`--all-multi-text`), where the app, standard library and provider
+each carry two aligned executable sections and an internal function
+relocation. Its receipt records `all_multi_text_upgrade_and_replay` after
+fresh build, upgrade and locked replay have passed.
+
+The SDK suite now also runs the additional named cross-object fixture
+(`--cross-symbol`), including fresh package resolution, native object
+authoring, real link and upgrade/replay, and a locally valid package
+whose missing external definition is rejected without a build output.
+The receipt records `cross_symbol_upgrade_and_replay` when this has passed.

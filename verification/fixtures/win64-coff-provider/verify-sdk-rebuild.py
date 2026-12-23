@@ -58,7 +58,7 @@ ship = repo / tool_rel
 names = (
     "cao-coff-provider", "cao-coff-pe-link", "cao-coff-build",
     "cao-coff-build-locked", "cao-coff-lock-author", "cao-coff-build-stdlib",
-    "cao-sdk-rebuild",
+    "cao-sdk-rebuild", "cao-coff-workspace", "cao-workspace-resolve", "cao-workspace-build",
 )
 source = repo / "source/compiler.cao"
 seed = repo / "bootstrap/win64/cao.exe"
@@ -92,22 +92,28 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         equal(compiler, seed)
         for name in names:
             tool_source = repo / "source/runtime" / (name.replace("cao-", "win64-", 1) + ".cao")
-            emitter = sdk / (name + "-emitter.exe")
-            invoke(compiler, "win64", tool_source, emitter)
             binary = tools / (name + ".exe")
-            with binary.open("xb") as out:
-                invoke(emitter, stdout=out)
-            equal(binary, reference / binary.name)
-            direct = sdk / (name + "-direct.exe")
-            invoke(previous_rebuilder, "--emit-native", tool_source, direct)
-            equal(direct, binary)
+            if name == "cao-workspace-build":
+                # Deliberate native large-source route, not fallback. The
+                # general compiler's input ceiling is smaller than this source.
+                invoke(previous_rebuilder, "--emit-native", tool_source, binary)
+                equal(binary, reference / binary.name)
+            else:
+                emitter = sdk / (name + "-emitter.exe")
+                invoke(compiler, "win64", tool_source, emitter)
+                with binary.open("xb") as out:
+                    invoke(emitter, stdout=out)
+                equal(binary, reference / binary.name)
+                direct = sdk / (name + "-direct.exe")
+                invoke(previous_rebuilder, "--emit-native", tool_source, direct)
+                equal(direct, binary)
         generations[generation] = {
             artifact.name: hashlib.sha256(artifact.read_bytes()).hexdigest()
             for artifact in (compiler, *(tools / (name + ".exe") for name in names))
         }
         previous, reference = compiler, tools
         previous_rebuilder = tools / "cao-sdk-rebuild.exe"
-        print(f"{generation}: compiler and all {len(names)} native tools match; direct rebuild parity", flush=True)
+        print(f"{generation}: compiler and all {len(names)} native tools match; unified large-source rebuilt by previous native rebuilder", flush=True)
 
     g2 = root / "G2"
     # Existing manager runs the public build path. In Linux mode it uses
@@ -122,6 +128,41 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         raise RuntimeError("G2-compiled application returned unexpected output")
     subprocess.run(
         [sys.executable, here / "verify-workspace.py"],
+        env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
+        check=True, timeout=900,
+    )
+    subprocess.run(
+        [sys.executable, here / "verify-native-workspace.py"],
+        env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
+        check=True, timeout=900,
+    )
+    subprocess.run(
+        [sys.executable, here / "verify-native-resolver.py"],
+        env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
+        check=True, timeout=900,
+    )
+    subprocess.run(
+        [sys.executable, here / "verify-rel32.py"],
+        env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
+        check=True, timeout=900,
+    )
+    subprocess.run(
+        [sys.executable, here / "verify-named.py"],
+        env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
+        check=True, timeout=900,
+    )
+    subprocess.run(
+        [sys.executable, here / "verify-long-names.py"],
+        env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
+        check=True, timeout=900,
+    )
+    subprocess.run(
+        [sys.executable, here / "verify-aux.py"],
+        env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
+        check=True, timeout=900,
+    )
+    subprocess.run(
+        [sys.executable, here / "verify-align.py"],
         env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
         check=True, timeout=900,
     )
@@ -140,6 +181,15 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "g2_application_stdout": "20",
             "g2_workspace_verified": True,
             "native_emitter_rebuild_verified": True,
+            "native_file_workspace_verified": True,
+            "native_registry_resolution_verified": True,
+            "native_unified_workspace_verified": True,
+            "native_rel32_family_verified": True,
+            "native_named_mixed_symbols_verified": True,
+            "native_long_symbol_names_verified": True,
+            "native_section_aux_records_verified": True,
+            "native_section_alignment_verified": True,
+            "unified_rebuild_route": "previous-native-rebuilder",
             "caolib_rebuilt": False,
             "full_sdk_self_hosted": False,
         }

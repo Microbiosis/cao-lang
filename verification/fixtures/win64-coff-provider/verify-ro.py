@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as work:
  raw=(f/'provider-ro.obj').read_bytes()
  rel=struct.unpack_from('<I',raw,44)[0]
  sym=struct.unpack_from('<I',raw,8)[0]
- for offset,fmt,value in [(96,'I',0xc0100040),(96,'I',0x40200040),(80,'I',109),(84,'I',1),(92,'I',1),(rel+8,'H',5),(rel+4,'I',0),(rel,'I',7),(105,'i',-1),(105,'i',4),(sym+26,'I',4),(sym+30,'I',1)]:
+ for offset,fmt,value in [(96,'I',0xc0100040),(96,'I',0x40800040),(80,'I',109),(84,'I',1),(92,'I',1),(rel+8,'H',10),(rel+4,'I',0),(rel,'I',7),(105,'i',-1),(105,'i',4),(sym+26,'I',4),(sym+30,'I',3)]:
   b=bytearray(raw);struct.pack_into('<'+fmt,b,offset,value)
   r=run(parser,b);assert r.returncode==1 and not r.stdout,(offset,value,r.returncode)
  for size in range(len(raw)):
@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as work:
  raw=(f/'provider-multi-ro.obj').read_bytes()
  rel=struct.unpack_from('<I',raw,44)[0]
  sym=struct.unpack_from('<I',raw,8)[0]
- for offset,fmt,value in [(12,'I',10),(rel+14,'I',3),(sym+36,'8s',b'cao_ro'),(sym+44,'I',8),(sym+48,'H',1)]:
+ for offset,fmt,value in [(12,'I',10),(rel+14,'I',3),(sym+36,'8s',b'cao_ro'),(sym+44,'I',8),(sym+48,'H',3)]:
   b=bytearray(raw);struct.pack_into('<'+fmt,b,offset,value)
   r=run(parser,b);assert r.returncode==1 and not r.stdout
  print('4 native PE/Win64 ABI fixtures passed; 17 invalid fields and',len(raw),'truncations rejected without output')

@@ -47,10 +47,10 @@ binaries. Replays and bad name/offset/format checks are part of the suite.
 
 Bounded two-generation rebuild:
   python verification/fixtures/win64-coff-provider/verify-sdk-rebuild.py
-G0 compiles G1; G1 and G2 each rebuild the six COFF tools and the native
-SDK rebuilder from Cao sources. Each tool is also reproduced by the prior
+G0 compiles G1; G1 and G2 each rebuild the six COFF tools, the native workspace file driver, the
+registry resolver and the SDK rebuilder from Cao sources. Each tool is also reproduced by the prior
 generation's native rebuilder and compared byte-for-byte. The verifier checks
-the compiler and all seven tools against the distribution and runs the
+the compiler and all nine tools against the distribution and runs the
 normal workspace suite with only the G2 native tools staged in its test SDK. Linux uses the limited Win64 ABI fixture
 and tests actual Win64 compiler instructions, not the Windows loader.
 Running on Windows instead launches those PE files directly. The
@@ -96,9 +96,178 @@ wrong-target, trailing, oversized and occupied inputs fail with no new
 output. A failed write deletes the output it created. This is not an arbitrary
 PE validator or a complete source-language compiler; the existing compiler
 still rebuilds source/compiler.cao. The helper is itself a Cao-emitter source
-and can rebuild itself and the other six COFF tools. Linux Win64 ABI tests
+and can rebuild itself and the other eight native helpers. Linux Win64 ABI tests
 use the trusted fixture harness; actual Windows OS verification remains
 separate. Run verify-native-rebuilder.py and verify-sdk-rebuild.py for the
 two-generation runtime/byte comparison. The optional development reference
 generator uses GCC/ld/objcopy only to regenerate the reviewed source emitter;
 none is required for native end-user reconstruction.
+
+Native file entry for the existing fixed CWB3 scalar-pair ABI:
+  cao-coff-workspace.exe --fresh SOURCE ABI OBJECT NEW_LOCK NEW_APP.exe
+  cao-coff-workspace.exe --reviewed SOURCE ABI OBJECT APPROVED_LOCK NEW_APP.exe
+  cao-coff-workspace.exe --replay APPROVED_LOCK NEW_APP.exe
+
+The source binding, ABI hash and object hash are authored inside the same
+PE process; the assembler-derived native COFF parser applies relocations and
+emits the executable without any subprocess, stdin/stdout framing, caolib,
+Python, C compiler or system linker. --reviewed rebuilds the canonical
+record against the present files and refuses a mismatch before output;
+--replay uses the approved embedded source/ABI/object snapshot. --fresh
+writes CWB3 and PE using CREATE_NEW after all validation and relocation.
+Both destination files are opened exclusively, and failure closes and
+removes only newly created files. Existing outputs are never replaced.
+This is not crash-atomic multi-file publication.
+
+The native file entry has an intentionally limited scope: it accepts an
+explicit source binding, specific ABI descriptor and direct COFF object.
+It is not a package registry resolver, arbitrary ABI, generic COFF linker,
+or a substitute for the still-shipped manager on wider package workflows.
+The same standard-library and third-party invocation checks remain active.
+Run verify-native-workspace.py (or the expanded verify-sdk-rebuild.py) on
+the matching Windows OS; the Linux fixture runs actual Win64 ABI machine
+instructions but is not Windows OS validation. Review source, ABI, and
+provider inputs before freshly authorizing new lock contents.
+
+Native Windows local registry resolution and approved source composition:
+  cao-workspace-resolve.exe --resolve REGISTRY_DIRECTORY WORKSPACE NEW_RESOLVED
+  cao-workspace-resolve.exe --check REGISTRY_DIRECTORY WORKSPACE APPROVED_RESOLVED
+  cao-workspace-resolve.exe --compose REGISTRY_DIRECTORY WORKSPACE APPROVED_RESOLVED NEW_SOURCE
+
+The native PE command reads canonical CAO-REGISTRY, CAO-WORKSPACE v1/v2,
+package manifests and dependency manifests directly; hashes each selected
+package license and declared file, selects up to 48 package versions from
+128 candidates, backtracks stable SemVer caret/tilde ranges with transitive
+constraints, allows exact tagged versions, rejects cycles and checks effect
+declarations when workspace format 2 is used. Relative registry package
+paths are bounded lowercase ASCII segments without traversal or device names;
+named reparse points are refused. The explicit local root is trusted.
+This is an offline bounded local registry, not remote package acquisition.
+Each relevant metadata file is bounded to 64 KiB, each package file and
+the composed source to 1 MiB; search has finite load and visit limits.
+
+The canonical CAO-DEPS-LOCK is checked against the previous caolib oracle.
+--check pins previously approved versions, so adding a newer version does
+not alter the reviewed lock. --compose verifies the reviewed lock and hashes
+the selected source fragments again while composing exact bytes in declared
+order. New lock/source outputs use CREATE_NEW, not overwrite. It accepts
+explicit Windows filesystem paths; no subprocess or external hashing tool.
+It is not a sandbox against concurrent mutation of an untrusted registry.
+
+The composed source is accepted by the existing native
+cao-coff-workspace.exe --fresh SOURCE ABI OBJECT NEW_LOCK NEW_APP.exe.
+Both resolver and builder run without caolib. This is a sequence of native
+commands, not yet a unified one-command all-ABI SDK. verify-native-resolver.py
+compares seven lock/composition cases to caolib, checks reviewed old locks,
+runs real composed standard/third-party COFF apps (32 -> 19), and checks
+22 invalid cases plus symlink refusal in the Linux harness. The resolver
+uses the actual Win32 GetLastError/GetFileAttributesW imports; the trusted
+Linux ABI fixture supplies them for testing, not an OS test.
+
+Unified native Windows workspace entry (bounded scalar-pair ABI):
+  cao-workspace-build.exe --fresh REGISTRY WORKSPACE ABI OBJECT NEW_DEPS NEW_PROVIDER_LOCK NEW_APP.exe
+  cao-workspace-build.exe --reviewed REGISTRY WORKSPACE ABI OBJECT APPROVED_DEPS APPROVED_PROVIDER_LOCK NEW_APP.exe
+  cao-workspace-build.exe --replay APPROVED_PROVIDER_LOCK NEW_APP.exe
+
+One PE process resolves and checks package versions, file hashes and effects,
+composes the exact source, authors or checks CWB3, validates COFF AMD64,
+applies its supported relocations and emits the PE. No intermediate source
+file, external manager, C compiler, assembler or linker executes at runtime.
+Both locks and the executable use exclusive CREATE_NEW and roll back files
+created by this invocation on detected failure. This is not crash-atomic.
+The same 4 KiB composed-source and specific standard-library/third-party
+scalar-pair binding limits apply; this is not unrestricted COFF linking.
+The distributed tool is rebuilt from its Cao byte-emitter source; C and
+assembly references here are development-only, not high-level Cao sources.
+verify-native-resolver.py now runs five one-command output parity checks,
+including reviewed old version after registry upgrade and replay, and eight
+refusals including occupied output paths and modified source/ABI/object.
+verify-sdk-rebuild.py reconstructs the compiler and ten helper tools for
+two consecutive generations, then tests the unified entry using G2.
+Use --require-windows for actual Windows x64 OS acceptance.
+
+Windows x64 OS acceptance, 2026-12-22: native AMD64 Windows 10.0.26300,
+empty child PATH; G1 and G2 each match all 11 distribution artifacts.
+The unified tool's 800,429-byte Cao emitter exceeds the general compiler's
+input ceiling, so the SDK explicitly reconstructs it using the previous
+generation's native cao-sdk-rebuild --emit-native. The compiler and other
+nine helpers retain their existing compiler/direct-rebuild parity checks.
+The old frame baseline tests use ordinary files for Windows stdin, matching
+the production manager's input handle; anonymous Win32 pipes report broken
+pipe rather than regular file EOF. This is a test correction, not a change
+to the old binary's pipe behavior. All actual OS regressions passed.
+
+AMD64 REL32-family extension: the shared native parser supports
+IMAGE_REL_AMD64_REL32 and REL32_1 through REL32_5, for both its canonical
+same-section .text and cross-section .text-to-.rdata paths. Compute
+S+A-(P+4+N) from the type, with signed addends, validate the adjusted
+place within .text, the target section extent, and the original
+four-byte relocation span/non-overlap. Other relocation types remain
+refused. Seven PE tools using this parser are rebuilt from their Cao
+emitters; compiler and unaffected tools retain the same bytes.
+Run verify-rel32.py for all six types across staged, direct, reviewed,
+stdlib and native unified workspace entrances; actual CMP with trailing
+1-, 2- and 4-byte immediates, and malformed type/place refusals.
+The current extension is tested in the Linux Win64 ABI harness only;
+the earlier Windows OS receipt predates this extension. It does not
+support arbitrary COFF symbols, multi-object COFF, or unrestricted ABI.
+
+Short named-symbol extension: the canonical one- or two-section AMD64 COFF reader
+now accepts up to 64 total symbol rows in its relocated path (one cao_pfn
+external entry, up to 63 static symbols). Static names are unique inline
+ASCII identifiers of 1..8 bytes with canonical zero padding. Text symbols
+may be typed functions or untyped labels; .rdata symbols are untyped data.
+REL32 through REL32_5 may reference any valid internal symbol by COFF row
+index, allowing mixed code-to-code and code-to-read-only-data relocation
+records in one object. The original section-relative range and relocation
+write span are checked independently. No auxiliary records, external imports, additional sections, data-to-code relocations or
+multiple COFF objects are supported. The unrelocated one-section profile
+still requires only the entry. Existing scalar-pair ABI remains unchanged.
+
+Run verification/fixtures/win64-coff-provider/verify-named.py: actual
+provider calls two internal leaf functions, one of which reads a read-only
+constant. Staged/direct PE, reviewed CWB3 and standard+third-party routes
+run with minimal and 64-row objects; 65 rows and malformed identifiers,
+duplicates, classes, indices, section types and relocations are refused.
+The unified package-to-build command runs fresh/reviewed/replay with
+64 symbols. Linux mode executes real PE code via the Win64 ABI harness;
+only --require-windows on the full suite establishes a Windows OS receipt.
+
+Long-symbol extension: the relocated one- and two-section profiles also
+accept standard COFF zero-prefix/string-table-offset names of 9..63 ASCII
+identifier bytes, in addition to the original canonical inline 1..8 bytes.
+The table has an exact declared size (4..4096 bytes, including its length
+word) and ends in NUL. A reference must point to a name boundary within
+the table, not a suffix, and a name must be NUL terminated within the
+table and its limit. Names are compared by content, including duplicates
+at distinct offsets. Short names cannot be encoded via the long form
+in this bounded profile. The one-section no-relocation path still has
+only cao_pfn and an empty table. Other COFF format/ABI limits remain.
+
+Run verify-long-names.py: standalone and mixed code/data objects with
+9-byte, 63-byte and 64-symbol positive cases (including a 4036-byte
+string table), malformed size, truncation, incorrect offsets, noncanonical
+name lengths, duplicate offsets and duplicate contents, and the same
+unified workspace fresh/reviewed/replay. This is long *symbol* name
+support, not long section names, auxiliary symbols or a general COFF
+object linker.
+
+COFF section alignment profile:
+  The provider base in generated PE images is 64-byte aligned. The
+  single .text and optional .rdata section may declare 1/2/4/8/16/32/64
+  byte alignment; zero (unspecified) is accepted with a 16-byte RO
+  default. The parser computes aligned RO placement, patches REL32
+  through REL32_5 against that placement, and emits explicit zero
+  padding only after consuming the original COFF symbol/relocation rows.
+  CWP1 retains its format and includes the padded provider image.
+  Existing original-object locks still authenticate the input bytes.
+  Larger or reserved alignment flags reject before output. The caller
+  prefix is padded to preserve code alignment for both staged and direct
+  assembly, including the standard-library path. This changes PE bytes
+  but not the existing CWB3 lock format or ABI.
+  .rdata is still contained in the executable provider segment, not a
+  separate R-- mapping. Writable sections, arbitrary COFF section order,
+  external/multiple-object resolution and dynamic imports remain outside
+  this bounded profile.
+  verify-align.py tests actual code and data addresses, locked/reviewed
+  input and unified fresh/reviewed/replay at the 64-byte boundary.

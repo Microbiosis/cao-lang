@@ -33,7 +33,16 @@ def provider_source(raw):
     return ('\n'.join(lines)+'\n').encode()
 
 def invoke(argv, data=b'', code=0):
-    r = sp.run(argv, input=data, capture_output=True, env=env, timeout=120)
+    # Native Win32 ReadFile on an anonymous pipe signals ERROR_BROKEN_PIPE
+    # at EOF. The manager's production frame path uses an ordinary file.
+    # Exercise that same input handle type in the direct baseline on Windows.
+    if native:
+        with tempfile.TemporaryFile() as stream:
+            stream.write(data)
+            stream.seek(0)
+            r = sp.run(argv, stdin=stream, capture_output=True, env=env, timeout=120)
+    else:
+        r = sp.run(argv, input=data, capture_output=True, env=env, timeout=120)
     assert (r.returncode != 0 if code is None else r.returncode == code), (argv,r.returncode,r.stderr)
     return r.stdout
 

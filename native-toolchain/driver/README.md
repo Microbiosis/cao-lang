@@ -96,6 +96,39 @@ PC64 是 8 字节有符号相对重定位（S + A − P），源位置和目的�
 GOT 或 PLT；指令和位移的全部字节都不能与别的重定位重叠。其他无 REX 的
 GOT 取址形式仍未支持。
 
+静态弱符号（受限）：对于已定义、默认可见的 ELF `STB_WEAK` 函数及数据，
+同名唯一强定义优先；其次为合并的 COMMON 暂定定义；均没有时按输入对象及符号表顺序选择首个弱定义。
+两个强定义仍拒绝。支持代码、只读、可写和 BSS 节中的常规已定义符号，
+沿用既有重定位限制。弱 ABI 入口和匹配的未支持定义节（例如 SHN_ABS）拒绝。
+静态且无动态导入时，默认可见的未定义弱符号以 S=0 处理：
+绝对 R_X86_64_64/32/32S 写入 S+A（宽度仍检查），可用于正式带库应用的代码立即数及
+RO/RW 可选指针；若符号实际上已定义，仍不能将其未知装载地址固化到 ET_REL 中。
+固定基址 ET_EXEC 还支持 RO/RW 中 PC32/PC64 的 S+A-P；可重定位载体没有确定 P，拒绝。
+未解析弱引用用于 PLT、GOT、代码相对跳转、动态导入或其他未支持形式时仍拒绝。
+验收：`CAO_TEST_WEAK_ZERO=1 bash verification/four-object/verify-entrypoints.sh` 与
+`CAO_TEST_WEAK_ZERO=1 bash verification/linux-x64-fixed-abs/verify.sh`。
+验收：`CAO_TEST_WEAK=1 bash verification/four-object/verify-entrypoints.sh`。
+本例经过 SDK 与 caolib 两个正式入口，独立锁定四个对象，并验证强符号覆盖弱定义
+与无歧义的纯强符号对照结果相同。
+
+静态 COMMON：带库镜像与固定地址可执行文件支持最多 64 个默认可见的
+全局对象型 SHN_COMMON 名字，按最大尺寸及最大对齐（1–16 字节）合并，
+分配零初始化的 BSS 存储。强定义覆盖 COMMON，COMMON 覆盖弱定义；
+被强定义覆盖的暂定空间仍计入容量上限。普通纯 ET_REL 导出不支持 COMMON。
+隐藏、错误对齐、超容量、作为 ABI 入口或分支目标的 COMMON 拒绝。
+验收：`CAO_TEST_COMMON=1 bash verification/four-object/verify-entrypoints.sh` 与
+`CAO_TEST_COMMON=1 bash verification/linux-x64-fixed-abs/verify.sh`。
+
+ELF 符号大小重定位：支持 `R_X86_64_SIZE32`、`R_X86_64_SIZE64`，
+使用已解析定义的精确 `st_size`（COMMON 使用合并后的最大尺寸），
+而非符号地址或推测的节长度。接受代码立即数、只读表和可写表，
+含普通局部、全局、已定义弱符号；静态未定义弱符号的尺寸为零。
+计算无符号 Z+A，拒绝负结果、32 位溢出、越节声明和重定位重叠。
+无动态未定义尺寸支持。固定地址 ET_EXEC 和纯 ET_REL 均可处理确定尺寸；
+普通 ET_REL 仍拒绝 COMMON。验收：
+`CAO_TEST_SIZE=1 bash verification/four-object/verify-entrypoints.sh` 与
+`CAO_TEST_SIZE=1 bash verification/linux-x64-fixed-abs/verify.sh`。
+
 ### 16 KiB 原生预链接对象（实验入口）
 
 ```text
@@ -121,3 +154,12 @@ ELF64 可重定位对象，不经单字节长度的十六进制中间格式；�
 链接器会把已验锁对象里的受支持外部函数调用转换为链接器生成的跳板，或沿用显式跳板。运行依赖宿主的 glibc ELF 装载器；动态库文件
 由可信运行环境提供，原对象锁不包含它。用法与测试见
 [动态带库构建](../../verification/dynamic-bound/README.md)。
+
+静态 ELF 符号可见性：普通带库构建的已引用、强全局函数及对象（含 NOTYPE）
+支持 HIDDEN / PROTECTED 定义，隐藏引用可绑定同一静态链接组内的定义。
+代码、只读数据、可写数据、BSS 与 SIZE32/SIZE64 使用统一选择与重定位规则。
+非默认可见的 ABI 入口、弱定义、COMMON、ABS、INTERNAL、保留可见性位以及
+动态导入路径仍拒绝；不将非默认符号升级为动态导入或默认为零。
+已引用同名重复强定义仍拒绝；不承诺未引用符号的全局重复扫描。
+验收：`CAO_TEST_VISIBILITY=1 bash verification/four-object/verify-entrypoints.sh`；
+`CAO_TEST_VISIBILITY=1 bash verification/dynamic-versioned/verify.sh`。

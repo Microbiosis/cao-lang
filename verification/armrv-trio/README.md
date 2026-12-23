@@ -252,3 +252,111 @@ the corresponding Cao sources. RV64IM is required by this development reference
 End-user reconstruction is the previous matching Cao SDK's native
 `cao-sdk-rebuild --emit-native SOURCE OUTPUT`; neither the reference compiler
 nor its linker is required by this path.
+
+### Multi-section provider code
+
+The bounded provider now accepts multiple executable PROGBITS sections with
+power-of-two alignment between 4 and 64 and a combined padded extent of at
+most 4096 bytes. It resolves up to 16 additional named default-visibility
+defined global function symbols in those sections. A function's extent must
+fit its original section and not overlap another declared function. Direct
+CALL26 (AArch64), JAL and non-relaxable CALL/CALL_PLT (RV64) can target these
+internal helpers; the helpers may themselves call the standard library.
+Relocation offsets and widths are checked against the originating section,
+before translation to the merged executable pool. Data and call relocations
+continue to reject overlaps, wrong target symbols, or nonzero call addends.
+
+The provider-multi-text fixture places its helper at a 32-byte aligned section
+and its public entry at a separate 16-byte aligned section; the entry calls
+back to the helper, which calls the standard library and reads PREL32 data.
+Input 9,10 yields 47, then 48 after a newly locked bias upgrade. Run
+`QEMU_BIN_DIR=... python3 verification/armrv-trio/verify-multi-text.py` for
+author/replay and malformed records, and the matching workspace suite with
+`--multi-text` for fresh and locked SDK builds. The canonical Cao byte-emitter
+is rebuilt by the previous native SDK's `--emit-native` command with empty
+PATH. The C/assembly files are development references, not runtime dependencies.
+This is not yet arbitrary ELF linking: still three fixed ABI roles, with
+additional functions confined to the provider; arbitrary cross-object
+symbols, section-symbol relocations and dynamic loading are not supported.
+
+### Multiple code sections in all three ABI roles
+
+The application and standard-library object now use the same bounded
+aligned code pool and named internal function resolution as the provider.
+The app's ABI calls may originate in different valid code sections, and
+its internal helper calls can resolve to other sections in that object.
+The standard-library entry can call separately placed helper functions.
+Each role has the same 4096-byte merged code and 16 additional named
+function limits; app external calls and internal calls have separate
+16-record caps. Each relocation section is tied to its original code
+section, and the relocation source and target function extents are
+checked before translating to the merged pool. The two external ABI
+entry symbols remain required for the application; the standard library
+does not accept external imports. Internal helper names resolve in the
+same object, not across the three objects.
+
+The app-multi-text, stdlib-multi-text and provider-multi-text fixtures place
+all public entries after independently aligned helper code. The app
+calls its helper, which calls the standard library; the standard library
+wrapper calls its own implementation; and the provider calls its own
+helper and the standard library. ELF entry point and relative layout,
+normal and overflow execution, fresh lock and upgrade 47 -> 48 are tested.
+Run `QEMU_BIN_DIR=... python3 verification/armrv-trio/verify-all-text.py`
+for all-role linking and negative records, and the workspace test with
+`--all-multi-text` for native SDK fresh/locked/replay. Still not a general
+ELF linker: arbitrary cross-object symbols, additional ABI roles, local
+section-symbol relocations, data outside the provider and dynamic loading
+remain unsupported.
+
+### Additional named cross-object function calls
+
+The three-role static ELF linker now records up to 16 additional named
+undefined global function/NOTYPE symbols per object and up to 16 associated
+branch relocations, independently of the fixed ABI and internal-call caps.
+All additional imports must be referenced by a checked CALL26 (AArch64),
+JAL or non-relaxable CALL/CALL_PLT (RV64), within the caller's original
+code section and a declared function, with zero addend and canonical
+instruction placeholder. They resolve by name to exactly one defined
+default-visible global function in a *different* locked object; the
+result is applied relative to the final merged image. Duplicate function
+or named data definitions between roles, a missing definition, or
+call-to-data are refused before any output. Weak symbols, external data
+imports, unsupported relocations, and additional object roles remain out
+of scope. The per-object CBL3 author can validate an unresolved name
+locally; only the final link can check its definition. The fixed ABI
+contract is retained; the additional native machine-code calls do not
+provide type/signature inference.
+
+The cross-symbol fixtures have the app call provider_extra and the
+provider call std_extra, in addition to the existing ABI entry calls.
+Both new calls affect the resulting arithmetic. After a fresh provider
+bias upgrade the same input 9,10 returns 54 -> 55. Run
+`QEMU_BIN_DIR=... python3 verification/armrv-trio/verify-cross-symbol.py`
+for real execution and negative records, including independently valid
+individual locks with missing/duplicate/wrong-kind definitions. The
+workspace test `--cross-symbol` additionally builds from source through
+the public native SDK, changes the package and replays the approved lock;
+a fresh well-formed package missing the required symbol must publish no
+output. This expands cross-object resolution within three fixed ABI
+roles, not arbitrary ELF or dynamic linking.
+
+### Cross-role data symbols
+The three-role static linker accepts individually aligned RO, RW, and BSS
+data sections in APP, STANDARD, and PROVIDER, merges their permission
+pools, and resolves explicitly typed, default-visible global STT_OBJECT
+imports by name across objects. PREL32 / R_RISCV_32_PCREL refer to a
+zero placeholder in code and a nonnegative four-byte aligned addend
+within the original symbol extent. The final link guards missing,
+duplicate, wrong-kind, and out-of-bounds targets. Each nonempty pool
+still requires a local reference and each imported name must be used;
+weak/implicit data imports, relocations in data sections, arbitrary
+object counts, dynamic linking, and inferred package dependencies are
+not supported. Code-level cross references between the three selected
+objects do not introduce arbitrary cycles in the package resolver.
+
+verify-cross-data.py exercises all three roles, read-only array offsets,
+same-process writable/BSS communication across objects, a separate
+32-byte aligned placement, overflow and restart behavior, and author
+and replay rejection. The native workspace suite --cross-data test
+adds package resolution, upgrade and locked replay. Matching QEMU is
+not physical ARM/RISC-V hardware.

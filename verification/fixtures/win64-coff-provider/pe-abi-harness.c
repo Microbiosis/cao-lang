@@ -4,6 +4,8 @@
  */
 #define _GNU_SOURCE
 #include <stdint.h>
+#include <errno.h>
+#include <sys/stat.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
@@ -17,56 +19,95 @@ static MS int rd(intptr_t fd,void *p,uint32_t n,uint32_t *out,void *ov){(void)ov
 static MS int wr(intptr_t fd,void *p,uint32_t n,uint32_t *out,void *ov){(void)ov;ssize_t k=write((int)fd,p,n);*out=k<0?0:(uint32_t)k;return k>=0;}
 static MS void *alloc(void *p,size_t n,uint32_t type,uint32_t prot){(void)type;(void)prot;p=mmap(p,n,3,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);return p==MAP_FAILED?NULL:p;}
 static MS void done(unsigned code){_exit(code);}
-/* Optional file arguments for the built-in Cao bootstrap fixture only.
- * Translate the two test paths and the literal target, not a shell string. */
+/* Known SDK test file arguments only. Translate explicit fixture paths,
+ * never a shell command or arbitrary native PE. */
 static uint16_t cmdline[]={'e','m','i','t',0};
-static uint16_t strings[3][PATH_MAX];
-static uint16_t *winargs[]={cmdline,NULL,NULL,NULL,NULL};
+static uint16_t strings[8][PATH_MAX];
+static uint16_t *winargs[10]={cmdline};
 static int winargc=1;
-static const char *source_path, *output_path;
-static int created_output;
+static const char *paths[9];
+static int input_arg[9], output_arg[9], created_output[9], resolve_mode;
+static uint32_t fixture_error;
 static MS uint16_t *cmd(void){return cmdline;}
 static MS uint16_t **argv_w(uint16_t *line,int *n){
  if(line!=cmdline)_exit(116);
  *n=winargc;return winargs;
 }
+/* Resolver test: allow composed read-only paths strictly under the explicit
+ * fixture registry, or the explicit workspace/lock path. */
+static int resolver_path(const uint16_t *p,char *out){
+ if(!resolve_mode)return 0;
+ unsigned n=0;for(;p[n];n++){
+  if(n>=PATH_MAX-1||p[n]<32||p[n]>126)return 0;
+  out[n]=p[n]=='\\'?'/':p[n];
+ }out[n]=0;
+ size_t root=strlen(paths[2]);
+ if(!strncmp(out,paths[2],root)&&(out[root]=='/'||!out[root]))return 1;
+ for(int i=3;i<winargc;i++)if(input_arg[i]&&!strcmp(out,paths[i]))return 1;
+ return 0;
+}
+static MS uint32_t get_attributes(const uint16_t *p){
+ char path[PATH_MAX];struct stat st;
+ if(!resolver_path(p,path)){fixture_error=5;return UINT32_MAX;}
+ if(lstat(path,&st)<0){fixture_error=errno==ENOENT?2:5;return UINT32_MAX;}
+ fixture_error=0;
+ return S_ISLNK(st.st_mode)?0x400:S_ISDIR(st.st_mode)?0x10:S_ISREG(st.st_mode)?0x80:0x40;
+}
+static MS uint32_t get_last_error(void){return fixture_error;}
 static MS intptr_t create(const uint16_t *p,uint32_t access,uint32_t share,
                          void *security,uint32_t mode,uint32_t attr,void *template){
  (void)share;(void)security;(void)attr;(void)template;
- if(winargc!=4)return -1;
- if(p==winargs[2]&&access==0x80000000&&mode==3)
-   return open(source_path,O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
- if(p==winargs[3]&&access==0x40000000&&mode==1){
-   int fd=open(output_path,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);
-   if(fd>=0)created_output=1;
-   return fd;
+ if(resolve_mode&&access==0x80000000&&mode==3){char path[PATH_MAX];if(resolver_path(p,path))return open(path,O_RDONLY|O_CLOEXEC|O_NOFOLLOW);return -1;}
+ for(int i=2;i<winargc;i++)if(p==winargs[i]){
+   if(input_arg[i]&&access==0x80000000&&mode==3)
+     return open(paths[i],O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
+   if(output_arg[i]&&access==0x40000000&&mode==1){
+     int fd=open(paths[i],O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);
+     if(fd>=0)created_output[i]=1;
+     return fd;
+   }
  }
  return -1;
 }
 static MS int close_handle(intptr_t h){return h>2&&close((int)h)==0;}
-static MS int delete_file(const uint16_t *p){return p==winargs[3]&&created_output&&unlink(output_path)==0;}
+static MS int delete_file(const uint16_t *p){
+ for(int i=2;i<winargc;i++)if(p==winargs[i]&&created_output[i])return unlink(paths[i])==0;
+ return 0;
+}
 static MS int release(void *p,size_t n,uint32_t t){(void)p;(void)n;(void)t;return 1;}
 static uint32_t u32(unsigned char *p){uint32_t v;memcpy(&v,p,4);return v;}
 int main(int argc,char **argv){
- if(argc!=2&&argc!=5)return 110;
- if(argc==5){
-   if((strcmp(argv[2],"win64")&&strcmp(argv[2],"--emit-native"))||argv[3][0]!='/'||argv[4][0]!='/')return 110;
-   winargc=4;source_path=argv[3];output_path=argv[4];
-   for(int i=0;i<3;i++){
-     size_t len=strlen(argv[i+2]);
-     if(len>=PATH_MAX)return 110;
+ if(argc!=2&&argc!=5&&argc!=6&&argc!=7&&argc!=8&&argc!=10)return 110;
+ if(argc!=2){
+   winargc=argc-1;
+   if(argc==5&&(!strcmp(argv[2],"win64")||!strcmp(argv[2],"--emit-native")||!strcmp(argv[2],"--replay"))){
+     input_arg[2]=1;output_arg[3]=1;
+   }else if(argc==6&&(!strcmp(argv[2],"--resolve")||!strcmp(argv[2],"--check"))){
+     resolve_mode=1;input_arg[3]=1;
+     if(!strcmp(argv[2],"--resolve"))output_arg[4]=1;else input_arg[4]=1;
+   }else if(argc==7&&!strcmp(argv[2],"--compose")){
+     resolve_mode=1;input_arg[3]=input_arg[4]=1;output_arg[5]=1;
+   }else if(argc==8&&(!strcmp(argv[2],"--fresh")||!strcmp(argv[2],"--reviewed"))){
+     input_arg[2]=input_arg[3]=input_arg[4]=1;output_arg[6]=1;
+     if(!strcmp(argv[2],"--fresh"))output_arg[5]=1;else input_arg[5]=1;
+   }else if(argc==10&&(!strcmp(argv[2],"--fresh")||!strcmp(argv[2],"--reviewed"))){
+     resolve_mode=1;input_arg[3]=input_arg[4]=input_arg[5]=1;output_arg[8]=1;
+     if(!strcmp(argv[2],"--fresh"))output_arg[6]=output_arg[7]=1;else input_arg[6]=input_arg[7]=1;
+   }else return 110;
+   for(int i=1;i<winargc;i++){
+     const char *arg=argv[i+1];size_t len=strlen(arg);
+     if((i>=2&&arg[0]!='/')||len>=PATH_MAX)return 110;
      for(size_t j=0;j<len;j++){
-       unsigned char ch=argv[i+2][j];
-       if(ch<32||ch>126)return 110;
-       strings[i][j]=ch;
+       unsigned char ch=arg[j];if(ch<32||ch>126)return 110;
+       strings[i-1][j]=ch;
      }
-     winargs[i+1]=strings[i];
+     winargs[i]=strings[i-1];paths[i]=arg;
    }
  }
  FILE*f=fopen(argv[1],"rb"); if(!f)return 111;
  unsigned char*b=malloc(2097152);size_t n=fread(b,1,2097152,f);fclose(f);
  if(n<0x600||u32(b+0x3c)!=0x80||u32(b+0x80)!=0x4550)return 112;
- if(argc==5&&(u32(b+0xa8)!=0x2000||u32(b+0x84)!=0x00028664||u32(b+0x1c4)!=0x600))return 112;
+ if(argc!=2&&(u32(b+0xa8)!=0x2000||u32(b+0x84)!=0x00028664||u32(b+0x1c4)!=0x600))return 112;
  unsigned char*m=mmap((void*)0x400000,0x200000,7,MAP_FIXED_NOREPLACE|MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
  if(m==MAP_FAILED)return 113;
  for(unsigned off=0x188;off<=0x1b0;off+=40){
@@ -82,6 +123,7 @@ int main(int argc,char **argv){
    memcpy(m+0x10b8,files,sizeof files);
    memcpy(m+0x10b0,&call,sizeof call);
    memcpy(m+0x1110,&parse,sizeof parse);
+   if(resolve_mode){void *extra[]={get_last_error,get_attributes};memcpy(m+0x10d0,extra,sizeof extra);}
  }
  ((void(MS *)(void))(m+u32(b+0xa8)))();
  return 115;

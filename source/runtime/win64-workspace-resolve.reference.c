@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: MIT
+/* Native bounded registry/workspace lock resolution. Development reference;
+ * the distributed executable is reproduced from the corresponding Cao source. */
+#define CAO_WIN_STDLIB
+#ifdef CAO_WIN_RESOLVER_LIBRARY
+#define check_cwb3 resolver_unused_check_cwb3
+#endif
+#include "win64-coff-lock.reference.c"
+#include "linux-workspace-version.reference.h"
+typedef unsigned short W;
+#define MS __attribute__((ms_abi))
+#define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
+enum { ROW=65536, FILECAP=1048576, PATHCAP=4096, MAXC=128, MAXP=48, MAXR=2048 };
+typedef struct {char *name,*v,*path;struct parsed_version ver;} Candidate;
+typedef struct {char name[65],raw[66];struct parsed_version ver;U mode;int parent;} Req;
+typedef struct {Candidate *c;char manifest[65],deps[65];B edge[MAXP],state;} Pin;
+typedef struct {char *name,*entry;char hash[65];int effect;} Use;
+typedef struct {char *name,*v;} Approved;
+typedef struct {
+ const W *root; U nc,np,nr,nu,na,visits,loads;int exhausted,budget,reviewed;
+ Candidate cs[MAXC];Req rs[MAXR];Pin ps[MAXP];Use use[MAXC];Approved approved[MAXP];
+ char registry[ROW+1],workspace[ROW+1],manifest[ROW+1],deps[ROW+1],review[ROW+1],out[ROW+1],digest[65];
+ B data[FILECAP+1],composed[FILECAP+1];W path[PATHCAP];U outn,composedn;
+} State;
+static int rank(const char *a,const char *b){while(*a&&*a==*b){a++;b++;}return (B)*a-(B)*b;}
+static int eq(const char *a,const char *b){return a&&b&&!rank(a,b);}
+static U len(const char *s){U n=0;while(s[n])n++;return n;}
+static int eqn(const char *a,const char *b,U n){for(U i=0;i<n;i++)if(a[i]!=b[i])return 0;return 1;}
+static void copystr(char *d,const char *s){while((*d++=*s++));}
+static int verb(const W *a,const char *b){while(*b&&*a==(B)*b){a++;b++;}return !*a&&!*b;}
+static int ident(const char *s){
+ if(!s||*s<'a'||*s>'z')return 0;
+ for(U i=0;*s;i++,s++)if(i==64||!((*s>='a'&&*s<='z')||digit(*s)||*s=='-'))return 0;
+ return 1;
+}
+static int hash64(const char *s){if(!s||len(s)!=64)return 0;for(U i=0;i<64;i++)if(!digit(s[i])&&!(s[i]>='a'&&s[i]<='f'))return 0;return 1;}
+static int safe_part(const char *p,U n){
+ if(!n||n>128||p[0]=='.'||p[n-1]=='.')return 0;
+ U k=0;
+ for(U i=0;i<n;i++){
+  char c=p[i];if(!((c>='a'&&c<='z')||digit(c)||c=='-'||c=='_'||c=='.'))return 0;
+  if(!k&&c=='.')k=i;
+ }
+ if(!k)k=n;
+ if((k==3&&(eqn(p,"con",3)||eqn(p,"prn",3)||eqn(p,"aux",3)||eqn(p,"nul",3)))||
+    (k==4&&(eqn(p,"com",3)||eqn(p,"lpt",3))&&digit(p[3])))return 0;
+ return 1;
+}
+static int safe_path(const char *p){
+ for(;;){const char *s=p;while(*p&&*p!='/')p++;if(!safe_part(s,p-s))return 0;if(!*p)return 1;p++;}
+}
+static int wide_base(State *s,const W *r,U *n){
+ *n=0;while(r[*n]){if(*n==PATHCAP-1)return 0;s->path[*n]=r[*n];(*n)++;}
+ s->path[*n]=0;return *n>0;
+}
+static int add_path(State *s,U *n,const char *p){
+ if(*n&&s->path[*n-1]!='/'&&s->path[*n-1]!='\\'){if(*n==PATHCAP-1)return 0;s->path[(*n)++]='\\';}
+ while(*p){if(*n==PATHCAP-1)return 0;s->path[(*n)++]=*p=='/'?'\\':(B)*p;p++;}
+ s->path[*n]=0;return 1;
+}
+static U attr(const W *p){return API(0x4010d8,U,const W*)(p);}
+static U last_error(void){return API(0x4010d0,U,void)();}
+static int dir_attr(U a){return a!=~0u&&(a&0x10)&&!(a&0x400);}
+static int dir_path(State *s,const char *base,U *n){
+ if(!wide_base(s,s->root,n)||!dir_attr(attr(s->path)))return 0;
+ if(!base)return 1;
+ while(*base){
+  char seg[129];U i=0;while(*base&&*base!='/'){if(i==128)return 0;seg[i++]=*base++;}seg[i]=0;
+  if(!safe_part(seg,i)||!add_path(s,n,seg)||!dir_attr(attr(s->path)))return 0;
+  if(*base)base++;
+ }
+ return 1;
+}
+/* Returns byte length, -1 for invalid/unreadable, -2 only for a truly missing
+   optional leaf. Explicit root is local/trusted, named reparse points refused. */
+static int read_file(const W *p,B *buf,U cap){
+ U a=attr(p);if(a==~0u)return last_error()==2?-2:-1;
+ if(a&(0x10|0x400|0x40))return -1;
+ Q h=API(0x4010b8,Q,const W*,U,U,void*,U,U,void*)(p,0x80000000u,1,0,3,0x00200080u,0);
+ if(h==~0ull)return -1;
+ U at=0,ok=0;
+ while(at<=cap){
+  U r=0,remain=cap+1-at;
+  if(!API(0x401088,int,Q,void*,U,U*,void*)(h,buf+at,remain,&r,0)||r>remain)break;
+  if(!r){ok=1;break;}at+=r;
+ }
+ return API(0x4010c0,int,Q)(h)&&ok?(int)at:-1;
+}
+static int pkg_file(State *s,const char *base,const char *dir,const char *file,const char *ext,B *buf,U cap){
+ U n=0;if(!dir_path(s,base,&n))return -1;
+ if(dir&&(!add_path(s,&n,dir)||!dir_attr(attr(s->path))))return -1;
+ if(!add_path(s,&n,file))return -1;
+ if(ext){while(*ext){if(n==PATHCAP-1)return -1;s->path[n++]=(B)*ext++;}s->path[n]=0;}
+ return read_file(s->path,buf,cap);
+}
+static int rows(char *p,int n,char *hash){
+ if(n<=0||p[n-1]!='\n')return 0;
+ for(int i=0;i<n;i++)if(((B)p[i]<32&&p[i]!='\t'&&p[i]!='\n')||(B)p[i]>126)return 0;
+ if(hash){hexsha((B*)p,n,(B*)hash);hash[64]=0;}
+ p[n]=0;return 1;
+}
+static char *row(char **p){
+ char *s=*p;if(!*s)return 0;while(*s&&*s!='\n')s++;
+ if(!*s)return 0;char *r=*p;*s=0;*p=s+1;return r;
+}
+static int columns(char *p,char **r,U n){
+ if(!p)return 0;
+ for(U i=0;i<n;i++){r[i]=p;while(*p&&*p!='\t')p++;if(p==r[i])return 0;
+  if(i+1==n)return !*p;if(!*p)return 0;*p++=0;}
+ return 0;
+}
+static int effects(char *s){
+ if(eq(s,"pure"))return 0;int mask=0;
+ for(;;){char *end=s;while(*end&&*end!=',')end++;int more=*end!=0;*end=0;
+ int bit=eq(s,"read")?1:eq(s,"write")?2:eq(s,"spawn")?4:0;
+ if(!bit||(mask&bit))return -1;mask|=bit;if(!more)return mask;s=end+1;}
+}
+static int require(State *s,const char *name,const char *v,int parent){
+ if(s->nr==MAXR){s->exhausted=1;return 0;}
+ if(!ident(name)||len(v)>65)return 0;
+ Req *r=s->rs+s->nr;r->mode=*v=='^'?1:*v=='~'?2:0;
+ if(!parse_version(v+(r->mode!=0),&r->ver)||(r->mode&&(r->ver.pre||r->ver.build)))return 0;
+ copystr(r->name,name);copystr(r->raw,v);r->parent=parent;s->nr++;return 1;
+}
+static int registry(State *s){
+ int n=pkg_file(s,0,0,"cao.registry",0,(B*)s->registry,ROW);
+ if(!rows(s->registry,n,0))return 0;
+ char *p=s->registry,*r[4];if(!eq(row(&p),"CAO-REGISTRY\t1"))return 0;
+ while(*p){
+  if(s->nc==MAXC||!columns(row(&p),r,4)||!eq(r[0],"package")||!ident(r[1])||len(r[2])>64||!safe_path(r[3]))return 0;
+  Candidate *c=s->cs+s->nc;if(!parse_version(r[2],&c->ver))return 0;
+  for(U i=0;i<s->nc;i++)if((eq(s->cs[i].name,r[1])&&eq(s->cs[i].v,r[2]))||eq(s->cs[i].path,r[3]))return 0;
+  c->name=r[1];c->v=r[2];c->path=r[3];s->nc++;
+ }return s->nc>0;
+}
+static int workspace(State *s,const W *file){
+ int n=read_file(file,(B*)s->workspace,ROW);if(!rows(s->workspace,n,s->digest))return 0;
+ char *p=s->workspace,*r[4],*h=row(&p);s->budget=-1;
+ if(eq(h,"CAO-WORKSPACE\t2")){
+  if(!columns(row(&p),r,2)||!eq(r[0],"allow")||(s->budget=effects(r[1]))<0)return 0;
+ }else if(!eq(h,"CAO-WORKSPACE\t1"))return 0;
+ for(U nrow=0;*p;nrow++){
+  if(nrow==MAXC)return 0;char *r0=row(&p);
+  if(eqn(r0,"require\t",8)){if(!columns(r0,r,3)||!require(s,r[1],r[2],-1))return 0;}
+  else{
+   if(!columns(r0,r,4)||!eq(r[0],"use")||!ident(r[1])||!eq(r[2],"fragment")||!ident(r[3]))return 0;
+   s->use[s->nu].name=r[1];s->use[s->nu++].entry=r[3];
+  }
+ }return s->nr&&s->nu;
+}
+static int kind(const char *p){return eq(p,"fragment")?0:eq(p,"tool")?1:eq(p,"example")?2:-1;}
+static int digest_matches(State *s,int n,const char *hash){
+ B h[64];if(n<0)return 0;hexsha(s->data,n,h);return eqn((char*)h,hash,64);
+}
+static int load_pin(State *s,Pin *b,int slot){
+ Candidate *c=b->c;int n=pkg_file(s,c->path,0,"cao.package",0,(B*)s->manifest,ROW);
+ if(!rows(s->manifest,n,b->manifest))return 0;
+ char *p=s->manifest,*r[4];if(!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||!eq(r[0],"package")||
+    !eq(r[1],c->name)||!eq(r[2],c->v)||!columns(row(&p),r,2)||!eq(r[0],"license")||!hash64(r[1])||!*p)return 0;
+ if(!digest_matches(s,pkg_file(s,c->path,0,"LICENSE",0,s->data,FILECAP),r[1]))return 0;
+ const char *const dirs[]={"fragments","tools","examples"};
+ char *entries[MAXC];int kinds[MAXC],seen[MAXC];U count=0;
+ for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)){s->use[u].hash[0]=0;s->use[u].effect=-1;}
+ while(*p){
+  if(count==MAXC||!columns(row(&p),r,4)||!eq(r[0],"file")||!ident(r[2])||!safe_part(r[2],len(r[2]))||!hash64(r[3]))return 0;
+  int k=kind(r[1]);if(k<0)return 0;
+  for(U i=0;i<count;i++)if(kinds[i]==k&&eq(entries[i],r[2]))return 0;
+  if(!digest_matches(s,pkg_file(s,c->path,dirs[k],r[2],".cao",s->data,FILECAP),r[3]))return 0;
+  kinds[count]=k;entries[count]=r[2];seen[count++]=0;
+  if(!k)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&eq(s->use[u].entry,r[2]))copystr(s->use[u].hash,r[3]);
+ }
+ for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&!s->use[u].hash[0])return 0;
+ n=pkg_file(s,c->path,0,"cao.deps",0,(B*)s->deps,ROW);
+ if(n==-2){copystr(b->deps,"-");goto policy;}
+ if(!rows(s->deps,n,b->deps))return 0;
+ p=s->deps;char *h=row(&p);int v2=eq(h,"CAO-DEPS\t2");
+ if(!v2&&!eq(h,"CAO-DEPS\t1"))return 0;
+ for(U i=0;*p;i++){
+  if(i==MAXC)return 0;char *line=row(&p);
+  if(v2&&eqn(line,"effect\t",7)){
+   if(!columns(line,r,4))return 0;int k=kind(r[1]),mask=effects(r[3]);if(k<0||mask<0)return 0;
+   U j=0;while(j<count&&(kinds[j]!=k||!eq(entries[j],r[2])))j++;
+   if(j==count||seen[j])return 0;seen[j]=1;
+   if(!k)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&eq(s->use[u].entry,r[2]))s->use[u].effect=mask;
+  }else if(!columns(line,r,3)||!eq(r[0],"require")||!require(s,r[1],r[2],slot))return 0;
+ }
+policy:
+ if(s->budget>=0)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&(s->use[u].effect<0||(s->use[u].effect&~s->budget)))return 0;
+ return 1;
+}
+static int pin(State *s,const char *name){for(U i=0;i<s->np;i++)if(eq(s->ps[i].c->name,name))return i;return -1;}
+static int compare(const struct parsed_version *a,const struct parsed_version *b){
+ for(U i=0;i<3;i++)if(a->core[i]!=b->core[i])return a->core[i]<b->core[i]?-1:1;return 0;
+}
+static int matches(const Req *r,const Candidate *c){
+ if(!r->mode)return eq(r->raw,c->v);
+ if(c->ver.pre||compare(&c->ver,&r->ver)<0||c->ver.core[0]!=r->ver.core[0])return 0;
+ if(r->mode==2||!r->ver.core[0]){
+  if(c->ver.core[1]!=r->ver.core[1])return 0;
+  if(r->mode==1&&!r->ver.core[1]&&c->ver.core[2]!=r->ver.core[2])return 0;
+ }return 1;
+}
+static int better(const Candidate *a,const Candidate *b){
+ int k=compare(&a->ver,&b->ver);return k>0||(!k&&rank(a->v,b->v)<0);
+}
+static int acyclic(State *s,U i){
+ Pin *p=s->ps+i;if(p->state)return p->state==2;p->state=1;
+ for(U j=0;j<s->np;j++)if(p->edge[j]&&!acyclic(s,j))return 0;
+ p->state=2;return 1;
+}
+static int complete(State *s){
+ if(s->reviewed&&s->np!=s->na)return 0;
+ for(U u=0;u<s->nu;u++)if(pin(s,s->use[u].name)<0)return 0;
+ for(U i=0;i<s->np;i++){s->ps[i].state=0;for(U j=0;j<s->np;j++)s->ps[i].edge[j]=0;}
+ for(U i=0;i<s->nr;i++)if(s->rs[i].parent>=0){int j=pin(s,s->rs[i].name);if(j<0)return 0;s->ps[s->rs[i].parent].edge[j]=1;}
+ for(U i=0;i<s->np;i++)if(!acyclic(s,i))return 0;return 1;
+}
+static int solve(State *s){
+ if(s->exhausted||++s->visits>12000){s->exhausted=1;return 0;}
+ const char *need=0;
+ for(U i=0;i<s->nr;i++){
+  Req *r=s->rs+i;int p=pin(s,r->name);
+  if(p>=0){if(!matches(r,s->ps[p].c))return 0;}
+  else if(!need||rank(r->name,need)<0)need=r->name;
+ }
+ if(!need)return complete(s);
+ if(s->np==MAXP){s->exhausted=1;return 0;}
+ const char *fixed=0;
+ if(s->reviewed){for(U i=0;i<s->na;i++)if(eq(s->approved[i].name,need))fixed=s->approved[i].v;if(!fixed)return 0;}
+ int ceiling=-1;
+ while(!s->exhausted){
+  int best=-1;
+  for(U j=0;j<s->nc;j++){
+   Candidate *c=s->cs+j;
+   if(!eq(c->name,need)||(fixed&&!eq(c->v,fixed))||(ceiling>=0&&!better(s->cs+ceiling,c))||(best>=0&&!better(c,s->cs+best)))continue;
+   int fits=1;for(U i=0;i<s->nr;i++)if(eq(s->rs[i].name,need)&&!matches(s->rs+i,c))fits=0;
+   if(fits)best=j;
+  }
+  if(best<0)return 0;ceiling=best;
+  if(++s->loads>512){s->exhausted=1;return 0;}
+  U cursor=s->nr,slot=s->np++;s->ps[slot].c=s->cs+best;
+  if(load_pin(s,s->ps+slot,slot)&&solve(s))return 1;
+  s->np=slot;s->nr=cursor;
+ }
+ return 0;
+}
+static int record(State *s,const char **r,U n){
+ for(U i=0;i<n;i++){
+  const char *p=r[i];while(*p){if(s->outn==ROW)return 0;s->out[s->outn++]=*p++;}
+  if(s->outn==ROW)return 0;s->out[s->outn++]=i+1==n?'\n':'\t';
+ }return 1;
+}
+static int make_lock(State *s){
+ if(!record(s,(const char*[]){"CAO-DEPS-LOCK","1"},2)||!record(s,(const char*[]){"workspace",s->digest},2))return 0;
+ B done[MAXP]={0};
+ for(U i=0;i<s->np;i++){
+  int best=-1;for(U j=0;j<s->np;j++)if(!done[j]&&(best<0||rank(s->ps[j].c->name,s->ps[best].c->name)<0))best=j;
+  Pin *p=s->ps+best;done[best]=1;
+  if(!record(s,(const char*[]){"package",p->c->name,p->c->v,p->manifest,p->deps},5))return 0;
+ }
+ for(U i=0;i<s->nu;i++){
+  Use *u=s->use+i;int j=pin(s,u->name);
+  if(j<0||!hash64(u->hash)||!record(s,(const char*[]){"use",u->name,s->ps[j].c->v,"fragment",u->entry,u->hash},6))return 0;
+ }return 1;
+}
+static int review(State *s,const W *path){
+ int n=read_file(path,s->data,ROW);if(n<=0)return 0;
+ for(int i=0;i<n;i++)s->review[i]=s->data[i];
+ if(!rows(s->review,n,0))return 0;
+ char *p=s->review,*r[5];
+ if(!eq(row(&p),"CAO-DEPS-LOCK\t1")||!columns(row(&p),r,2)||!eq(r[0],"workspace")||!eq(r[1],s->digest))return 0;
+ while(*p&&!eqn(p,"use\t",4)){
+  if(s->na==MAXP||!columns(row(&p),r,5)||!eq(r[0],"package")||!ident(r[1]))return 0;
+  for(U i=0;i<s->na;i++)if(eq(s->approved[i].name,r[1]))return 0;
+  s->approved[s->na++]=(Approved){r[1],r[2]};
+ }return s->na>0;
+}
+static int compose(State *s){
+ for(U i=0;i<s->nu;i++){
+  Use *u=s->use+i;int j=pin(s,u->name);if(j<0)return 0;
+  int n=pkg_file(s,s->ps[j].c->path,"fragments",u->entry,".cao",s->data,FILECAP);
+  if(!digest_matches(s,n,u->hash)||(U)n>FILECAP-s->composedn)return 0;
+  for(int k=0;k<n;k++)s->composed[s->composedn++]=s->data[k];
+ }return s->composedn>0;
+}
+static int publish(const W *path,const B *data,U size){
+ Q h=API(0x4010b8,Q,const W*,U,U,void*,U,U,void*)(path,0x40000000u,0,0,1,0x80,0);
+ if(h==~0ull)return 0;U at=0;
+ while(at<size){U n=0;if(!API(0x401090,int,Q,const void*,U,U*,void*)(h,data+at,size-at,&n,0)||!n||n>size-at)break;at+=n;}
+ int ok=API(0x4010c0,int,Q)(h)&&at==size;
+ if(!ok)API(0x4010c8,int,const W*)(path);return ok;
+}
+#ifdef CAO_WIN_RESOLVER_LIBRARY
+/* One process: resolve, check approved dependency lock, then compose. */
+int resolver_prepare(const W *root,const W *ws,const W *approved,
+                     const B **src,U *srcn,const B **lock,U *lockn){
+ State *s=API(0x401098,State*,void*,Q,U,U)(0,sizeof(State),0x3000,4);
+ if(!s)return 0;
+ s->root=root;s->reviewed=approved!=0;
+ if(!registry(s)||!workspace(s,ws)||(approved&&!review(s,approved))||!solve(s)||!make_lock(s))return 0;
+ if(approved){
+  int n=read_file(approved,s->data,ROW);
+  if(n!=(int)s->outn||!eqn(s->out,(char*)s->data,s->outn))return 0;
+ }
+ if(!compose(s))return 0;
+ *src=s->composed;*srcn=s->composedn;*lock=(B*)s->out;*lockn=s->outn;
+ return 1;
+}
+#else
+__attribute__((used,noinline)) static int main_entry(void){
+ W *line=API(0x4010b0,W*,void)();int argc=0;
+ W **a=API(0x401110,W**,W*,int*)(line,&argc);
+ if(!a||(argc!=5&&argc!=6))return 1;
+ int composing=argc==6&&verb(a[1],"--compose");
+ int reviewed=composing||(argc==5&&verb(a[1],"--check"));
+ if(!reviewed&&(argc!=5||!verb(a[1],"--resolve")))return 1;
+ State *s=API(0x401098,State*,void*,Q,U,U)(0,sizeof(State),0x3000,4);
+ if(!s)return 1;s->root=a[2];s->reviewed=reviewed;
+ if(!registry(s)||!workspace(s,a[3])||(reviewed&&!review(s,a[4]))||!solve(s)||!make_lock(s))return 1;
+ if(reviewed){
+  int n=read_file(a[4],s->data,ROW);
+  if(n!=(int)s->outn||!eqn(s->out,(char*)s->data,s->outn))return 1;
+  return composing?!(compose(s)&&publish(a[5],s->composed,s->composedn)):0;
+ }
+ return !publish(a[4],(const B*)s->out,s->outn);
+}
+
+__asm__(".section .text.entry,\"ax\"\n.globl _start\n_start:\nand $-16,%rsp\ncall main_entry\nsub $32,%rsp\nmov %eax,%ecx\ncall *0x4010a8\nud2\n");
+
+#endif

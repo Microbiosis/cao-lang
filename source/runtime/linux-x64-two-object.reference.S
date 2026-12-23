@@ -8,7 +8,9 @@
 .equ CLAIMS, 0x37000
 .equ OUTPUT, 0x38000
 .equ CAP, 0x8000
-.equ ARENA_SIZE,0x42000
+.equ COMMON_TABLE,0x42000
+.equ COMMON_COUNT,0x42800
+.equ ARENA_SIZE,0x43000
 .equ BINARY_LIMIT,0x4000
 .equ IMAGE_LIMIT,BINARY_LIMIT+8190
 // Keep the code, one-bit-per-byte relocation map, and ELF output disjoint.
@@ -30,6 +32,7 @@ _start:
     jae fail
     mov r15,rax
     call locked_init
+    call collect_common
     xor eax,eax
     mov r13,r15
 .layout_code:
@@ -64,6 +67,8 @@ _start:
     je .find_readonly_begin
     cmp byte ptr [r15+0x268],3
     jne .data_ready
+    cmp qword ptr [r15+COMMON_COUNT],0
+    jne .find_readonly_begin
     mov r13,r15
 .find_writable_before_ro:
     mov rdx,[r13+0x1848]
@@ -103,6 +108,8 @@ _start:
     jb .layout_data
     // Layout nonempty writable sections only in the freestanding image.
     // Track packed bytes independently of segment-alignment gaps.
+    cmp qword ptr [r15+COMMON_COUNT],0
+    jne .align_rw
     mov r13,r15
 .find_rw:
     mov rdx,[r13+0x1848]
@@ -146,6 +153,25 @@ _start:
     add r13,128
     cmp r13,[r15+0x270]
     jb .layout_bss
+    xor ecx,ecx
+.layout_common:
+    cmp rcx,[r15+COMMON_COUNT]
+    jae .bounds
+    mov rsi,rcx
+    shl rsi,5
+    lea rsi,[r15+rsi+COMMON_TABLE]
+    mov rdx,[rsi+16]
+    dec rdx
+    add rax,rdx
+    add r9,rdx
+    not rdx
+    and rax,rdx
+    and r9,rdx
+    mov [rsi+24],rax
+    add rax,[rsi+8]
+    add r9,[rsi+8]
+    inc ecx
+    jmp .layout_common
 .bounds:
     cmp byte ptr [r15+0x268],0
     jne .large_bound
@@ -614,7 +640,137 @@ extent:
     ja fail
     add rax,r14
     ret
-// rdi bounded NUL-terminated name; unique global strong definition in either object.
+// Collect tentative definitions into zero-filled storage. 64 distinct
+// names, each with the greatest declared size and alignment. All input
+// strings remain live in the read-only snapshots for the entire link.
+collect_common:
+    mov r13,r15
+.cc_object:
+    mov rbp,[r13+24]
+    mov r14,[r13+32]
+    add rbp,24
+    dec r14
+.cc_symbol:
+    test r14,r14
+    jz .cc_next_object
+    cmp word ptr [rbp+6],0xfff2
+    jne .cc_next_symbol
+    cmp byte ptr [r15+0x268],2
+    jb fail
+    cmp byte ptr [rbp+4],0x11
+    jne fail
+    cmp byte ptr [rbp+5],0
+    jne fail
+    mov rdx,[rbp+8]
+    lea rax,[rdx-1]
+    cmp rax,15
+    ja fail
+    test rax,rdx
+    jnz fail
+    mov rdx,[rbp+16]
+    lea rax,[rdx-1]
+    cmp rax,BINARY_LIMIT-1
+    ja fail
+    mov eax,[rbp]
+    add rax,[r13+40]
+    cmp rax,[r13+48]
+    jae fail
+    cmp byte ptr [rax],0
+    je fail
+    mov r11,rax
+    mov rsi,rax
+    mov ecx,64
+.cc_name:
+    cmp rsi,[r13+48]
+    jae fail
+    lodsb
+    test al,al
+    jz .cc_find
+    loop .cc_name
+    jmp fail
+.cc_find:
+    call common_find
+    jnc .cc_merge
+    cmp r10,64
+    jae fail
+    inc qword ptr [r15+COMMON_COUNT]
+    mov [r9],r11
+.cc_merge:
+    mov rax,[rbp+16]
+    cmp [r9+8],rax
+    jbe .cc_size
+    jmp .cc_align
+.cc_size:
+    mov [r9+8],rax
+.cc_align:
+    mov rax,[rbp+8]
+    cmp [r9+16],rax
+    jae .cc_next_symbol
+    mov [r9+16],rax
+.cc_next_symbol:
+    add rbp,24
+    dec r14
+    jmp .cc_symbol
+.cc_next_object:
+    add r13,128
+    cmp r13,[r15+0x270]
+    jb .cc_object
+    ret
+// r11 validated name; return r9 slot and r10 index; CF=1 if not found.
+common_find:
+    xor r10d,r10d
+.cf_slot:
+    mov r9,r10
+    shl r9,5
+    lea r9,[r15+r9+COMMON_TABLE]
+    cmp r10,[r15+COMMON_COUNT]
+    jae .cf_missing
+    mov rsi,r11
+    mov rdi,[r9]
+    mov ecx,64
+.cf_compare:
+    lodsb
+    scasb
+    jne .cf_next
+    test al,al
+    jz .cf_found
+    loop .cf_compare
+    jmp fail
+.cf_next:
+    inc r10
+    jmp .cf_slot
+.cf_found:
+    clc
+    ret
+.cf_missing:
+    stc
+    ret
+
+// Exact ELF st_size for SIZE relocations: never infer a size from the
+// remainder of the section or use the definition's address.
+// rsi = selected symbol row, rdx = containing section extent.
+record_size:
+    cmp byte ptr [r15+0x2d1],32
+    je .rs_check
+    cmp byte ptr [r15+0x2d1],33
+    jne .rs_done
+.rs_check:
+    // Visibility and binding have already been checked at symbol selection.
+    movzx ecx,byte ptr [rsi+4]
+    and ecx,15
+    cmp ecx,2
+    ja fail
+    sub rdx,[rsi+8]
+    jc fail
+    cmp [rsi+16],rdx
+    ja fail
+    mov rdx,[rsi+16]
+    mov [r15+0x2d8],rdx
+.rs_done:
+    ret
+
+// rdi bounded NUL-terminated name; strong > common > default-visible weak.
+// First weak in object/symbol order wins when no strong definition exists.
 resolve:
     push r13
     push r14
@@ -622,6 +778,8 @@ resolve:
     push rbx
     mov r11,rdi
     mov r10,-1
+    xor r8d,r8d
+    mov byte ptr [r15+0x2d2],0
     mov r13,r15
 .ob:
     mov rbp,[r13+24]
@@ -634,18 +792,13 @@ resolve:
     movzx eax,byte ptr [rbp+4]
     shr eax,4
     cmp eax,1
+    je .binding_candidate
+    cmp eax,2
     jne .nextsi
-    movzx eax,word ptr [rbp+6]
-    cmp rax,[r13+72]
-    je .candidate
-    test eax,eax
-    jz .nextsi
-    cmp rax,[r13+0x1818]
-    je .candidate
-    cmp rax,[r13+0x1858]
-    je .candidate
-    cmp rax,[r13+0x1878]
-    jne .nextsi
+.binding_candidate:
+    mov r9d,eax
+    cmp word ptr [rbp+6],0
+    je .nextsi
 .candidate:
     mov eax,[rbp]
     add rax,[r13+40]
@@ -665,14 +818,99 @@ resolve:
     loop .eq
     jmp fail
 .found:
-    cmp r10,-1
+    // Reject matching unsupported definitions; SHN_ABS constants are
+    // distinct from image addresses and cannot supply the ABI entry.
+    movzx eax,word ptr [rbp+6]
+    cmp eax,0xfff2
+    je .common_definition
+    cmp eax,0xfff1
+    je .abs_definition
+    cmp rax,[r13+72]
+    je .supported_definition
+    cmp rax,[r13+0x1818]
+    je .supported_definition
+    cmp rax,[r13+0x1858]
+    je .supported_definition
+    cmp rax,[r13+0x1878]
     jne fail
+    jmp .supported_definition
+.abs_definition:
+    cmp byte ptr [r15+0x2b8],1
+    jne fail
+    cmp qword ptr [r15+0x2c8],0
+    jne fail
+    cmp byte ptr [rbp+5],0
+    jne fail
+    movzx eax,byte ptr [rbp+4]
+    and eax,15
+    cmp eax,1
+    ja fail
+    jmp .supported_definition
+.common_definition:
+    // This branch is reached only for SHN_COMMON; the collector already
+    // validated all declarations. Preserve a winning strong definition.
+    cmp r8d,1
+    je .nextsi
+    cmp r8d,3
+    je .nextsi
+    call common_find
+    jc fail
+    mov r10,[r9+24]
+    mov rdx,[r9+8]
+    mov [r15+0x2d8],rdx
+    mov r8d,3
+    mov byte ptr [r15+0x2d2],0
+    jmp .nextsi
+.supported_definition:
+    // Ignore later weak definitions when another candidate has won.
+    // Reject duplicate strong definitions even when a weak preceded them.
+    cmp r9d,2
+    jne .strong_definition
+    cmp byte ptr [rbp+5],0
+    jne fail
+    movzx eax,byte ptr [rbp+4]
+    and eax,15
+    cmp eax,2
+    ja fail
+    test r8d,r8d
+    jnz .nextsi
+    jmp .select_definition
+.strong_definition:
+    // A non-preemptible strong definition can participate in a fully
+    // static image. Do not silently export it as an ABI entry or use it
+    // in the dynamic import path. INTERNAL and reserved bits stay rejected.
+    cmp byte ptr [rbp+5],0
+    je .strong_visibility_ok
+    cmp byte ptr [rbp+5],2
+    je .strong_nondefault
+    cmp byte ptr [rbp+5],3
+    jne fail
+.strong_nondefault:
+    cmp byte ptr [r15+0x2b8],1
+    jne fail
+    cmp qword ptr [r15+0x2c8],0
+    jne fail
+    movzx eax,byte ptr [rbp+4]
+    and eax,15
+    cmp eax,2
+    ja fail
+.strong_visibility_ok:
+    cmp r8d,1
+    je fail
+.select_definition:
+    mov r8d,r9d
     movzx eax,word ptr [rbp+6]
     mov r10,[rbp+8]
+    mov byte ptr [r15+0x2d2],0
+    cmp eax,0xfff1
+    je .found_absolute
     cmp rax,[r13+72]
     jne .found_ro
     cmp r10,[r13+16]
     jae fail
+    mov rsi,rbp
+    mov rdx,[r13+16]
+    call record_size
     mov rdx,[r13+16]
     sub rdx,r10
     mov rcx,[rbp+16]
@@ -685,11 +923,19 @@ resolve:
     mov [r15+0x288],rdx
     add r10,[r13+80]
     jmp .nextsi
+.found_absolute:
+    mov byte ptr [r15+0x2d2],1
+    mov rdx,[rbp+16]
+    mov [r15+0x2d8],rdx
+    jmp .nextsi
 .found_ro:
     cmp rax,[r13+0x1818]
     jne .found_rw
     cmp r10,[r13+0x1808]
     jae fail
+    mov rsi,rbp
+    mov rdx,[r13+0x1808]
+    call record_size
     add r10,[r13+0x1810]
     jmp .nextsi
 .found_rw:
@@ -697,11 +943,17 @@ resolve:
     jne .found_bss
     cmp r10,[r13+0x1848]
     jae fail
+    mov rsi,rbp
+    mov rdx,[r13+0x1848]
+    call record_size
     add r10,[r13+0x1850]
     jmp .nextsi
 .found_bss:
     cmp r10,[r13+0x1868]
     jae fail
+    mov rsi,rbp
+    mov rdx,[r13+0x1868]
+    call record_size
     add r10,[r13+0x1870]
 .nextsi:
     add rbp,24
@@ -711,11 +963,18 @@ resolve:
     add r13,128
     cmp r13,[r15+0x270]
     jb .ob
-    cmp r10,-1
-    jne .resolved
+    test r8d,r8d
+    jnz .resolved
     cmp byte ptr [r15+0x2b8],1
     jne fail
 .resolved:
+    // The ABI entry still requires a strong named definition. Weak
+    // definitions are eligible only as relocation targets, never entrypoints.
+    cmp byte ptr [r15+0x2b8],0
+    jne .return_resolution
+    cmp r8d,1
+    jne fail
+.return_resolution:
     mov rax,r10
     pop rbx
     pop rbp
@@ -747,11 +1006,15 @@ patch:
     cmp ebx,15
     je .kind
     cmp ebx,1
-    je .absolute_kind
+    je .kind
     cmp ebx,10
-    je .absolute_kind
+    je .kind
     cmp ebx,11
-    je .absolute_kind
+    je .kind
+    cmp ebx,32
+    je .kind
+    cmp ebx,33
+    je .kind
     cmp byte ptr [r15+0x298],0
     jne fail
     cmp ebx,4
@@ -763,13 +1026,9 @@ patch:
     cmp ebx,42
     jne fail
     jmp .kind
-.absolute_kind:
-    // Absolute addresses are valid only for our final, fixed-base ELF.
-    // Relocatable provider carriers must not bake in their old location.
-    cmp byte ptr [r15+0x268],2
-    jne fail
 .kind:
     mov byte ptr [r15+0x2d0],0
+    mov byte ptr [r15+0x2d2],0
     mov byte ptr [r15+0x2d1],bl
     mov rbx,[r14]
     mov rax,[r13+16]
@@ -791,6 +1050,8 @@ patch:
     je .check_patch_extent
     mov edx,4
     cmp byte ptr [r15+0x2d1],24
+    je .wide_place
+    cmp byte ptr [r15+0x2d1],33
     je .wide_place
     cmp byte ptr [r15+0x2d1],1
     jne .check_patch_extent
@@ -873,10 +1134,28 @@ patch:
     imul rax,rax,24
     add rax,[r13+24]
     cmp byte ptr [rax+5],0
+    je .reference_visibility_ok
+    cmp byte ptr [rax+5],2
+    je .reference_nondefault
+    cmp byte ptr [rax+5],3
     jne fail
+.reference_nondefault:
+    cmp qword ptr [r15+0x2c8],0
+    jne fail
+    cmp byte ptr [rax+4],0x10
+    jb fail
+    cmp byte ptr [rax+4],0x12
+    ja fail
+    cmp word ptr [rax+6],0xfff1
+    jae fail
+.reference_visibility_ok:
     movzx ecx,word ptr [rax+6]
     test ecx,ecx
     jz .named
+    cmp ecx,0xfff2
+    je .common_reference
+    cmp ecx,0xfff1
+    je .abs_reference
     cmp rcx,[r13+72]
     je .local_check
     cmp rcx,[r13+0x1818]
@@ -889,12 +1168,15 @@ patch:
     movzx ecx,byte ptr [rax+4]
     test cl,0xf0
     jnz .named
+    mov rsi,rax
     movzx ecx,word ptr [rax+6]
     mov rax,[rax+8]
     cmp rcx,[r13+72]
     jne .local_ro
     cmp rax,[r13+16]
     jae fail
+    mov rdx,[r13+16]
+    call record_size
     add rax,[r13+80]
     jmp .target
 .local_ro:
@@ -902,6 +1184,8 @@ patch:
     jne .local_rw
     cmp rax,[r13+0x1808]
     jae fail
+    mov rdx,[r13+0x1808]
+    call record_size
     add rax,[r13+0x1810]
     jmp .target
 .local_rw:
@@ -909,18 +1193,42 @@ patch:
     jne .local_bss
     cmp rax,[r13+0x1848]
     jae fail
+    mov rdx,[r13+0x1848]
+    call record_size
     add rax,[r13+0x1850]
     jmp .target
 .local_bss:
     cmp rax,[r13+0x1868]
     jae fail
+    mov rdx,[r13+0x1868]
+    call record_size
     add rax,[r13+0x1870]
     jmp .target
+.abs_reference:
+    cmp qword ptr [r15+0x2c8],0
+    jne fail
+    movzx ecx,byte ptr [rax+4]
+    test cl,0xf0
+    jnz .named
+    and ecx,15
+    cmp ecx,1
+    ja fail
+    mov byte ptr [r15+0x2d2],1
+    mov rdx,[rax+16]
+    mov [r15+0x2d8],rdx
+    mov rax,[rax+8]
+    jmp .target
+.common_reference:
+    cmp byte ptr [rax+4],0x11
+    jne fail
 .named:
     cmp byte ptr [rax+4],0x10
     jb fail
     cmp byte ptr [rax+4],0x1f
+    jbe .named_binding_ok
+    cmp byte ptr [rax+4],0x22
     ja fail
+.named_binding_ok:
     mov edi,[rax]
     add rdi,[r13+40]
     cmp rdi,[r13+48]
@@ -939,18 +1247,71 @@ patch:
     mov byte ptr [r15+0x2b8],1
     call resolve
     mov byte ptr [r15+0x2b8],0
+    cmp byte ptr [r15+0x2d2],1
+    je .target
     cmp rax,-1
     jne .target
-    cmp byte ptr [r15+0x298],0
-    jne fail
-    cmp qword ptr [r14+16],-4
-    jne fail
     mov eax,[r14+12]
     imul rax,rax,24
     add rax,[r13+24]
     cmp word ptr [rax+6],0
     jne fail
+    // Non-default references must be provided by the static link set.
+    cmp byte ptr [rax+5],0
+    jne fail
     mov dl,[rax+4]
+    cmp dl,0x20
+    jb .dynamic_undefined
+    // Undefined weak, static only. An absent optional symbol's absolute
+    // value is zero, not the provider's base. Control transfers and GOT
+    // relaxations remain refused. PC-relative zero requires a known P.
+    cmp qword ptr [r15+0x2c8],0
+    jne fail
+    cmp byte ptr [r15+0x268],0
+    je fail
+    cmp byte ptr [r11],0
+    je fail
+    cmp qword ptr [rax+8],0
+    jne fail
+    cmp qword ptr [rax+16],0
+    jne fail
+    cmp byte ptr [r15+0x2d1],32
+    je .weak_size
+    cmp byte ptr [r15+0x2d1],33
+    je .weak_size
+    cmp byte ptr [r15+0x2d1],1
+    je .weak_absolute
+    cmp byte ptr [r15+0x2d1],10
+    je .weak_absolute
+    cmp byte ptr [r15+0x2d1],11
+    je .weak_absolute
+    // Only data-section PC32/PC64 can express a fixed-address weak zero.
+    cmp byte ptr [r15+0x268],2
+    jne fail
+    cmp byte ptr [r15+0x298],0
+    je fail
+    cmp byte ptr [r15+0x2d1],2
+    je .weak_pc
+    cmp byte ptr [r15+0x2d1],24
+    jne fail
+.weak_pc:
+    mov rax,-0x401000
+    jmp .addend
+.weak_size:
+    xor eax,eax
+    jmp .size_value
+.weak_absolute:
+    xor eax,eax
+    jmp .absolute_value
+.dynamic_undefined:
+    cmp byte ptr [r15+0x2d1],32
+    je fail
+    cmp byte ptr [r15+0x2d1],33
+    je fail
+    cmp byte ptr [r15+0x298],0
+    jne fail
+    cmp qword ptr [r14+16],-4
+    jne fail
     xor r10d,r10d
 .dyn_match:
     cmp r10,[r15+0x2c8]
@@ -1025,6 +1386,12 @@ patch:
     rep movsb
     add byte ptr [rdi-1],r10b
 .target:
+    cmp byte ptr [r15+0x2d1],32
+    je .symbol_size
+    cmp byte ptr [r15+0x2d1],33
+    je .symbol_size
+    cmp byte ptr [r15+0x2d2],1
+    je .absolute_constant
     cmp byte ptr [r15+0x2d1],4
     je .branch_target
     cmp byte ptr [r15+0x2d1],41
@@ -1078,11 +1445,60 @@ patch:
     jo fail
     mov edx,8
     jmp .claim_patch
+.symbol_size:
+    mov rax,[r15+0x2d8]
+.size_value:
+    // Z+A is independent of image base. Signed addend with unsigned result.
+    // Reject underflow and SIZE32 truncation; SIZE64 preserves all 64 bits.
+    mov rdx,[r14+16]
+    test rdx,rdx
+    js .size_negative
+    add rax,rdx
+    jc fail
+    jmp .size_width
+.size_negative:
+    add rax,rdx
+    jnc fail
+.size_width:
+    mov edx,8
+    cmp byte ptr [r15+0x2d1],33
+    je .claim_patch
+    mov edx,eax
+    cmp rax,rdx
+    jne fail
+    mov edx,4
+    jmp .claim_patch
+.absolute_constant:
+    // A true SHN_ABS constant is independent of the image base, including
+    // in ET_REL output. Reject PC/GOT/control targets; preserve all 64 bits.
+    cmp byte ptr [r15+0x2d1],1
+    je .constant_add
+    cmp byte ptr [r15+0x2d1],10
+    je .constant_add
+    cmp byte ptr [r15+0x2d1],11
+    jne fail
+.constant_add:
+    mov rdx,[r14+16]
+    test rdx,rdx
+    js .constant_negative
+    add rax,rdx
+    jc fail
+    jmp .absolute_width
+.constant_negative:
+    add rax,rdx
+    jnc fail
+    jmp .absolute_width
 .absolute:
-    // S is a checked offset in the fixed executable's PT_LOAD layout.
+    // A resolved address is valid only in the final, fixed-base ELF.
+    // Unlike unresolved static weak zero, an address in a relocatable
+    // provider carrier cannot be baked in before its load address exists.
+    cmp byte ptr [r15+0x268],2
+    jne fail
     add rax,0x401000
+.absolute_value:
     add rax,[r14+16]
     jo fail
+.absolute_width:
     mov edx,8
     cmp byte ptr [r15+0x2d1],1
     je .claim_patch

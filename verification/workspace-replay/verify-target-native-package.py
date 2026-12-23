@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 """Native target package authoring and one-command workspace registry/bundle."""
 import argparse
+import platform
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
@@ -11,22 +13,27 @@ import tempfile
 
 repo=Path(__file__).resolve().parents[2]
 p=argparse.ArgumentParser(description=__doc__)
-p.add_argument('qemu',type=Path)
+p.add_argument('qemu',type=Path,nargs='?')
+p.add_argument('--host-native',action='store_true',help='run directly on matching Linux ARM64/RISC-V64 without QEMU')
 p.add_argument('--target',choices=('arm64','riscv64'))
 p.add_argument('--bound',action='store_true',help='also exercise real standard and third-party object links from native registry')
 p.add_argument('--suite',type=Path,help='optional rebuilt suite root with TARGET/g1 and TARGET/g2')
 a=p.parse_args()
+if not __debug__:
+    p.error("acceptance requires Python assertions (do not use -O)")
 def test(pair):
-    arch,isa=pair;q=(a.qemu/f'qemu-{isa}').resolve()
+    arch,isa=pair;q=None if a.host_native else (a.qemu/f'qemu-{isa}').resolve()
+    runner=() if q is None else (q,)
+    child_runner=() if q is None else ('--runner',q)
     dist=repo/'native-toolchain/experimental'/f'linux-{arch}'
     tools=('cao-workspace-sdk','cao-package-pack','cao-workspace-build','cao-workspace-range','cao-workspace-replay','cao-workspace-integrity','cao-prel-link-trio')
     env={'PATH':'/nonexistent'}
     def run(*args,ok=True,inp=None):
-        r=subprocess.run([q,*args],env=env,capture_output=True,timeout=300,input=inp)
+        r=subprocess.run([*runner,*args],env=env,capture_output=True,timeout=300,input=inp)
         assert (r.returncode==0)==ok,(arch,args,r.returncode,r.stderr)
         return r.stdout
     def call(sdk,verb,*args,ok=True):
-        return run(sdk/'cao-workspace-sdk','--runner',q,verb,sdk,*args,ok=ok)
+        return run(sdk/'cao-workspace-sdk',*child_runner,verb,sdk,*args,ok=ok)
     def tree(path):return {str(x.relative_to(path)):x.read_bytes() for x in path.rglob('*') if x.is_file()}
     def hash(b):return sha256(b).hexdigest()
     with tempfile.TemporaryDirectory(prefix=f'cao-{arch}-package ') as td:
@@ -136,8 +143,18 @@ def test(pair):
             call(s2,'--fresh',br,bw,wrong,bad,ok=False)
             assert not bad.exists() and not list(root.rglob('*.cao-replay.*'))
             print(arch,'native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused',flush=True)
-        print(arch,'native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH',flush=True)
+        print(arch,'native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals;', 'matching Linux host' if a.host_native else 'matching QEMU', 'empty PATH',flush=True)
 
 pairs=[('arm64','aarch64'),('riscv64','riscv64')]
 if a.target:pairs=[x for x in pairs if x[0]==a.target]
+if a.host_native:
+    if a.qemu is not None or sys.platform!='linux':
+        p.error('--host-native requires matching Linux and no QEMU directory')
+    pairs=[x for x in pairs if x[1]==platform.machine()]
+    if not pairs:p.error('--host-native requires a matching Linux AArch64 or RISC-V64 host')
+elif a.qemu is None:
+    p.error('supply a QEMU directory or --host-native')
+else:
+    for _,isa in pairs:
+        if not (a.qemu/f'qemu-{isa}').is_file():p.error(f'missing QEMU executable for {isa}')
 with ThreadPoolExecutor(len(pairs)) as pool:list(pool.map(test,pairs))

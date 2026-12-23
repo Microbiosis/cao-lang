@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(prefix='Cao Win64 native emitter ') as td:
         assert (p.returncode==0)==ok and not p.stdout,(tool,source,p.returncode,p.stdout,p.stderr)
     prior=dist/'cao-sdk-rebuild.exe'
     names=sorted(x.name for x in dist.glob('cao-*.exe'))
-    assert len(names)==7
+    assert len(names)==10
     for gen in ['g1','g2']:
         dest=d/gen;dest.mkdir()
         for name in names:
@@ -58,5 +58,5 @@ with tempfile.TemporaryDirectory(prefix='Cao Win64 native emitter ') as td:
     run(prior,d/'missing.cao',absent,ok=False);assert not absent.exists()
     occupied=d/'occupied.exe';occupied.write_bytes(b'preserve')
     run(prior,src/'win64-sdk-rebuild.cao',occupied,ok=False);assert occupied.read_bytes()==b'preserve'
-    print('7 native PE helper products across two generations, 12 refusals; '+
+    print('10 native PE helper products across two generations, 12 refusals; '+
           ('Windows OS' if native else 'Linux Win64 ABI fixture, not Windows OS'),flush=True)

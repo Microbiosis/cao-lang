@@ -319,6 +319,34 @@ p.write_bytes(b)
 PYBAD
   reject "$w/unmapped-dynamic-pointer" formal --shared "$w/bad-phdr.so" --shared "$w/libcao_b.so"
 fi
+# A static-only non-default visibility declaration must not be satisfied
+# by a dynamic import even when the shared object provides that name.
+if [[ ${CAO_TEST_VISIBILITY:-0} == 1 ]]; then
+  for vis in 2 3; do
+    python3 - "$w/helper.o" "$w/nondefault-$vis.o" "$vis" <<'PYVIS'
+from pathlib import Path
+import sys,struct
+b=bytearray(Path(sys.argv[1]).read_bytes()); sh=struct.unpack_from('<Q',b,40)[0]
+for i in range(struct.unpack_from('<H',b,60)[0]):
+ s=sh+64*i
+ if struct.unpack_from('<I',b,s+4)[0]!=2:continue
+ off,n=struct.unpack_from('<QQ',b,s+24); st=struct.unpack_from('<I',b,s+40)[0]; strings=struct.unpack_from('<Q',b,sh+64*st+24)[0]
+ for r in range(off+24,off+n,24):
+  name=strings+struct.unpack_from('<I',b,r)[0]
+  if b[name:b.index(0,name)]==b'first_cao':
+   assert struct.unpack_from('<H',b,r+6)[0]==0
+   b[r+5]=int(sys.argv[3]);Path(sys.argv[2]).write_bytes(b);sys.exit(0)
+raise SystemExit('symbol missing')
+PYVIS
+    lock "$w/nondefault-$vis.o"
+    keep=( "${objects[@]}" )
+    objects[2]=$w/nondefault-$vis.o; objects[3]=$w/nondefault-$vis.o.lock
+    reject "$w/nondefault-$vis" formal "${pair[@]}"
+    reject "$w/nondefault-managed-$vis" managed "${pair[@]}"
+    objects=( "${keep[@]}" )
+  done
+  echo 'Hidden and protected undefined references refused in dynamic builds'
+fi
 # Wrong version is rejected both for a fresh link and by the system loader.
 if [[ $default_version == 1 ]]; then
   cat > "$w/wrong.c" <<'SRC'
