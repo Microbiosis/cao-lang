@@ -17,9 +17,14 @@ static int write_all(long fd,const char *b,U n) {
    Index records are not trusted as symbol authority: inspect every ET_REL
    symbol table for an explicit, unique definition. */
 #include <sys/stat.h>
-enum { ARCHIVE_LIMIT=8*1024*1024, ARCHIVE_MEMBER_MAX=4096, ARCHIVE_OBJECT_MAX=65536 };
+enum { ARCHIVE_LIMIT=8*1024*1024, ARCHIVE_MEMBER_MAX=4096, ARCHIVE_OBJECT_MAX=65536, ARCHIVE_FILES_MAX=8, ARCHIVE_REF_MAX=256 };
 static unsigned char ar_bytes[ARCHIVE_LIMIT+1];
 static char ar_path[4096];
+struct member { U off,len; };
+static struct member members[ARCHIVE_MEMBER_MAX];
+static U member_count, ar_used, ar_records, archive_count;
+static U archive_dev[ARCHIVE_FILES_MAX], archive_ino[ARCHIVE_FILES_MAX];
+static char symbol_name[256], output_name[4096];
 static int ar_prefix(const char *s,const char *prefix){
  while(*prefix)if(*s++!=*prefix++)return 0;
  return 1;
@@ -53,7 +58,8 @@ static int ar_elf(const unsigned char *p,U n){
 }
 /* Return -1 for a malformed ELF, 0 for absent, 1 for one global/weak definition.
    Reject ambiguous within-object exports rather than relying on symbol index. */
-static int ar_export(const unsigned char *p,U n,const char *wanted){
+struct symtab { U at,len,str,tl,count,index; };
+static int ar_symtab(const unsigned char *p,U n,struct symtab *v){
  if(!ar_elf(p,n))return -1;
  U sh=g(p+40,8),count=g(p+60,2),sym=0,str=0;
  if(!count||count>256||!ar_range(sh,count*64,n))return -1;
@@ -68,52 +74,137 @@ static int ar_export(const unsigned char *p,U n,const char *wanted){
  const unsigned char *tab=p+sh+link*64;
  U tl=g(tab+32,8);str=g(tab+24,8);
  if(g(tab+4,4)!=3||!tl||!ar_range(str,tl,n)||p[str]||p[str+tl-1])return -1;
+ v->at=at;v->len=len;v->str=str;v->tl=tl;v->count=count;v->index=sym;
+ return 0;
+}
+static int ar_export(const unsigned char *p,U n,const char *wanted){
+ struct symtab v;
+ if(ar_symtab(p,n,&v))return -1;
  int found=0;
- for(U i=24;i<len;i+=24){
-  const unsigned char *x=p+at+i;U key=g(x,4),sec=g(x+6,2),bind=x[4]>>4;
-  if(key>=tl)return -1;
-  U k=key;while(k<tl&&p[str+k])k++;
-  if(k==tl)return -1;
-  if(sec&& (bind==1||bind==2)){
-   if(sec>=count&&sec!=0xfff1&&sec!=0xfff2)return -1;
-   if(ar_equal(p+str+key,k-key,wanted)){if(found)return -1;found=1;}
+ for(U i=24;i<v.len;i+=24){
+  const unsigned char *x=p+v.at+i;U key=g(x,4),sec=g(x+6,2),bind=x[4]>>4;
+  if(key>=v.tl)return -1;
+  U k=key;while(k<v.tl&&p[v.str+k])k++;
+  if(k==v.tl)return -1;
+  if(sec&&(bind==1||bind==2)){
+   if(sec>=v.count&&sec!=0xfff1&&sec!=0xfff2)return -1;
+   if(ar_equal(p+v.str+key,k-key,wanted)){if(found)return -1;found=1;}
   }
  }
  return found;
+}
+/* Resolve one unique definition, ignoring archive index order. Strictly reject
+   ambiguity, including weak/strong alternatives, rather than silently selecting. */
+static int member_for(const char *wanted){
+ int found=-1;
+ for(U j=0;j<member_count;j++){
+  int hit=ar_export(ar_bytes+members[j].off,members[j].len,wanted);
+  if(hit<0)return -2;
+  if(hit){if(found>=0)return -2;found=(int)j;}
+ }
+ return found;
+}
+static int output_path(const char *dir,int index){
+ U n=0;while(dir[n]){if(n>=sizeof output_name-16)return 1;output_name[n]=dir[n];n++;}
+ const char suffix[]="/archive-0.o";
+ for(U j=0;j<sizeof suffix;j++)output_name[n+j]=suffix[j];
+ output_name[n+9]=(char)('0'+index);
+ return 0;
+}
+static int write_member(const char *path,U off,U len){
+ long fd=sc(2,(long)path,0x800c1,0600);if(fd<0)return 1;
+ int fail=write_all(fd,(const char*)ar_bytes+off,len);
+ if(sc(3,fd,0,0))fail=1;
+ if(fail)sc(87,(long)path,0,0);
+ return fail;
+}
+/* GNU as and GCC PIC commonly emit an undefined synthetic GOT marker
+   with no relocation referring to that row. It is not an archive demand.
+   Only skip the canonical unreferenced marker; a real relocation is not
+   supported by this shortcut and we fail closed. */
+static int unused_got_marker(const unsigned char *p,U n,const struct symtab *v,U index){
+ U sh=g(p+40,8);
+ for(U i=1;i<v->count;i++){
+  const unsigned char *s=p+sh+i*64;U kind=g(s+4,4);
+  if(kind!=4&&kind!=9)continue;
+  U width=kind==4?24:16,off=g(s+24,8),len=g(s+32,8);
+  if(g(s+40,4)!=v->index||!g(s+44,4)||g(s+44,4)>=v->count||
+     g(s+56,8)!=width||len%width||!ar_range(off,len,n))return 0;
+  for(U j=0;j<len;j+=width){
+   U sym=g(p+off+j+12,4);
+   if(sym>=v->len/24||sym==index)return 0;
+  }
+ }
+ return 1;
+}
+/* Strong undefined symbols of each chosen member are resolved in symbol-table
+   order. Already-selected definitions close cycles; weak undefineds do not
+   pull members. All selections must fit the locked arity before any write. */
+static int ar_closure(const char *wanted,const char *dir,int expected){
+ int chosen[8],count=0,refs=0;
+ int first=member_for(wanted);if(first<0)return 1;
+ chosen[count++]=first;
+ for(int i=0;i<count;i++){
+  const unsigned char *p=ar_bytes+members[chosen[i]].off;
+  struct symtab v;if(ar_symtab(p,members[chosen[i]].len,&v))return 1;
+  for(U k=24;k<v.len;k+=24){
+   const unsigned char *x=p+v.at+k;
+   if(g(x+6,2)||(x[4]>>4)!=1)continue;
+   U key=g(x,4),end=key;
+   if(key>=v.tl)return 1;
+   while(end<v.tl&&p[v.str+end])end++;
+   if(end==v.tl||!ar_name(p+v.str+key,end-key,1))return 1;
+   if(ar_equal(p+v.str+key,end-key,"_GLOBAL_OFFSET_TABLE_")){
+    if(x[4]!=0x10||x[5]||g(x+8,8)||g(x+16,8)||
+       !unused_got_marker(p,members[chosen[i]].len,&v,k/24))return 1;
+    continue;
+   }
+   if(++refs>ARCHIVE_REF_MAX)return 1;
+   for(U n=0;n<end-key;n++)symbol_name[n]=(char)p[v.str+key+n];
+   symbol_name[end-key]=0;
+   int found=member_for(symbol_name);if(found<0)return 1;
+   int exists=0;for(int j=0;j<count;j++)if(chosen[j]==found)exists=1;
+   if(!exists){if(count==expected)return 1;chosen[count++]=found;}
+  }
+ }
+ if(count!=expected)return 1;
+ int written=0;
+ for(;written<count;written++){
+  struct member m=members[chosen[written]];
+  if(output_path(dir,written)||write_member(output_name,m.off,m.len))break;
+ }
+ if(written==count)return 0;
+ while(written){if(!output_path(dir,--written))sc(87,(long)output_name,0,0);}
+ return 1;
 }
 /* Accept common BSD metadata records, including inline padded names. */
 static int ar_bsd_index(const unsigned char *p,U n){
  return ar_equal(p,n,"__.SYMDEF")||ar_equal(p,n,"__.SYMDEF SORTED")||
         ar_equal(p,n,"__.SYMDEF_64")||ar_equal(p,n,"__.SYMDEF_64 SORTED");
 }
-static int ar_select(const char *spec,const char *out){
- int symbol=ar_prefix(spec,"ar-symbol:");
- const char *p=spec+(symbol?10:3),*last=0;
- U pathlen=0;
- for(const char *x=p;*x;x++){ if(*x==':')last=x; if(++pathlen>4096+256)return 1; }
- if(!last||last==p||*p!='/'||(U)(last-p)>=sizeof ar_path)return 1;
- U wlen=0;const char *wanted=last+1;
- while(wanted[wlen])wlen++;
- if(!ar_name((const unsigned char*)wanted,wlen,symbol))return 1;
- for(U i=0;i<(U)(last-p);i++)ar_path[i]=p[i];
- ar_path[last-p]=0;
- long fd=sc(2,(long)ar_path,0xa0800,0);if(fd<0)return 1; // no symlink, no blocking special file
+/* Read each archive exactly once into a disjoint slice. Reject duplicate
+   inode/device pairs, truncated/growing snapshots, and aggregate excess. */
+static int ar_read(const char *path,const char *wanted,const char *out,int symbol,int expected){
+ long fd=sc(2,(long)path,0xa0800,0);if(fd<0)return 1;
  struct stat st;
- if(sc(5,fd,(long)&st,0)<0||!S_ISREG(st.st_mode)||st.st_size<8||st.st_size>ARCHIVE_LIMIT){sc(3,fd,0,0);return 1;}
- U n=0;long k;
- do{k=sc(0,fd,(long)(ar_bytes+n),sizeof ar_bytes-n);if(k>0)n+=(U)k;}while((k>0||k==-4)&&n<sizeof ar_bytes);
- if(sc(3,fd,0,0)||k!=0||n<8||n>ARCHIVE_LIMIT||!ar_equal(ar_bytes,8,"!<arch>\n"))return 1;
- U at=8,table=0,tablelen=0,selected=0,selected_len=0,count=0;
+ if(sc(5,fd,(long)&st,0)<0||!S_ISREG(st.st_mode)||st.st_size<8||
+    (U)st.st_size>ARCHIVE_LIMIT-ar_used||archive_count==ARCHIVE_FILES_MAX){sc(3,fd,0,0);return 1;}
+ for(U i=0;i<archive_count;i++)if(archive_dev[i]==(U)st.st_dev&&archive_ino[i]==(U)st.st_ino){sc(3,fd,0,0);return 1;}
+ archive_dev[archive_count]=(U)st.st_dev;archive_ino[archive_count++]=(U)st.st_ino;
+ unsigned char *bytes=ar_bytes+ar_used;U cap=sizeof ar_bytes-ar_used,n=0;long k;
+ do{k=sc(0,fd,(long)(bytes+n),cap-n);if(k>0)n+=(U)k;}while((k>0||k==-4)&&n<cap);
+ if(sc(3,fd,0,0)||k!=0||n!=(U)st.st_size||n>ARCHIVE_LIMIT-ar_used||!ar_equal(bytes,8,"!<arch>\n"))return 1;
+ U at=8,table=0,tablelen=0,selected=0,selected_len=0;
  while(at<n){
-  if(++count>ARCHIVE_MEMBER_MAX||!ar_range(at,60,n))return 1;
-  const unsigned char *h=ar_bytes+at;U width=10,size=0,nn=16;
+  if(++ar_records>ARCHIVE_MEMBER_MAX||!ar_range(at,60,n))return 1;
+  const unsigned char *h=bytes+at;U width=10,size=0,nn=16;
   while(width&&h[48+width-1]==' ')width--;
   while(nn&&h[nn-1]==' ')nn--;
   if(!nn||h[58]!=96||h[59]!=10||!ar_decimal(h+48,width,&size))return 1;
   at+=60;
   if(!ar_range(at,size,n))return 1;
   U obj=at,len=size;at+=size;
-  if(size&1){if(at>=n||ar_bytes[at++]!=10)return 1;}
+  if(size&1){if(at>=n||bytes[at++]!=10)return 1;}
   if(ar_equal(h,nn,"/")||ar_equal(h,nn,"/SYM64/")||ar_bsd_index(h,nn))continue;
   if(ar_equal(h,nn,"//")){
    if(table)return 1;
@@ -122,34 +213,63 @@ static int ar_select(const char *spec,const char *out){
   const unsigned char *name=h;
   if(nn>3&&h[0]=='#'&&h[1]=='1'&&h[2]=='/'){
    U in=0;if(!ar_decimal(h+3,nn-3,&in)||!in||in>len)return 1;
-   name=ar_bytes+obj;nn=0;while(nn<in&&name[nn])nn++;
+   name=bytes+obj;nn=0;while(nn<in&&name[nn])nn++;
    for(U j=nn;j<in;j++)if(name[j])return 1;
    obj+=in;len-=in;if(ar_bsd_index(name,nn))continue;
   }else if(h[0]=='/'){
    U off=0;if(!table||!ar_decimal(h+1,nn-1,&off)||off>=tablelen||
-      (off&&(off<2||ar_bytes[table+off-2]!='/'||ar_bytes[table+off-1]!=10)))return 1;
-   name=ar_bytes+table+off;nn=0;
+      (off&&(off<2||bytes[table+off-2]!='/'||bytes[table+off-1]!=10)))return 1;
+   name=bytes+table+off;nn=0;
    while(nn+1<tablelen-off&&(name[nn]!='/'||name[nn+1]!=10))nn++;
    if(nn+1>=tablelen-off)return 1;
   }else if(h[nn-1]=='/')nn--;
-  if(!ar_name(name,nn,0)||!ar_elf(ar_bytes+obj,len))return 1;
-  int hit=symbol?ar_export(ar_bytes+obj,len,wanted):ar_equal(name,nn,wanted);
+  if(!ar_name(name,nn,0)||!ar_elf(bytes+obj,len))return 1;
+  if(expected){
+   if(member_count==ARCHIVE_MEMBER_MAX||ar_export(bytes+obj,len,wanted)<0)return 1;
+   members[member_count++]=(struct member){ar_used+obj,len};continue;
+  }
+  int hit=symbol?ar_export(bytes+obj,len,wanted):ar_equal(name,nn,wanted);
   if(hit<0)return 1;
   if(hit){if(selected)return 1;selected=obj;selected_len=len;}
  }
- if(at!=n||!selected)return 1;
- fd=sc(2,(long)out,0x800c1,0600);if(fd<0)return 1;
- int fail=write_all(fd,(const char*)ar_bytes+selected,selected_len);
- if(sc(3,fd,0,0))fail=1;
- if(fail)sc(87,(long)out,0,0);
- return fail;
+ if(at!=n)return 1;
+ U base=ar_used;ar_used+=n;
+ if(expected)return 0;
+ return !selected||write_member(out,base+selected,selected_len);
+}
+static int ar_select(const char *spec,const char *out,int expected){
+ int symbol=ar_prefix(spec,"ar-symbol:");
+ const char *p=spec+(symbol?10:3),*last=0;
+ U pathlen=0;
+ for(const char *x=p;*x;x++){if(*x==':')last=x;if(++pathlen>4096+256)return 1;}
+ if(!last||last==p||*p!='/'||(U)(last-p)>=sizeof ar_path)return 1;
+ U wlen=0;const char *wanted=last+1;
+ while(wanted[wlen])wlen++;
+ if(!ar_name((const unsigned char*)wanted,wlen,symbol))return 1;
+ // In recursive mode only, | separates explicit absolute archive paths.
+ // No search path, implicit archive, or member-order preference is used.
+ const char *start=p;
+ for(const char *x=p;x<=last;x++){
+  if(x!=last&&(!expected||*x!='|'))continue;
+  U len=(U)(x-start);
+  if(!len||*start!='/'||len>=sizeof ar_path)return 1;
+  for(U i=0;i<len;i++)ar_path[i]=start[i];
+  ar_path[len]=0;
+  if(ar_read(ar_path,wanted,out,symbol,expected))return 1;
+  if(x==last)break;
+  start=x+1;
+ }
+ return expected?ar_closure(wanted,out,expected):0;
 }
 
 __attribute__((used)) void start(U *sp){
  const char *const *v=(const char *const *)(sp+1);
  int rc=1;
  if(*sp==3&&(ar_prefix(v[1],"ar:")||ar_prefix(v[1],"ar-symbol:"))&&v[2][0]=='/')
-    rc=ar_select(v[1],v[2]);
+    rc=ar_select(v[1],v[2],0);
+ if(*sp==5&&ar_prefix(v[1],"--closure")&&!v[1][9]&&ar_prefix(v[2],"ar-symbol:")&&
+    v[3][0]>='2'&&v[3][0]<='8'&&!v[3][1]&&v[4][0]=='/')
+    rc=ar_select(v[2],v[4],v[3][0]-'0');
  sc(60,rc,0,0);__builtin_unreachable();
 }
 __asm__(".global _start\n_start:\n mov %rsp,%rdi\n and $-16,%rsp\n call start\n ud2\n");

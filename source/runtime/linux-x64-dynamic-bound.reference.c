@@ -33,7 +33,7 @@ static int emit(const char*src,I*imp,W ni){
  const U lim=0x400000;
  const char*libs[8];W libcount=0,liboff[8],stri=1,versioned=0;
  for(W i=0;i<ni;i++){
-  if(!name(imp[i].lib)||!name(imp[i].sym)||(imp[i].ver&&!name(imp[i].ver)))return 1;
+  if(!name(imp[i].lib)||!name(imp[i].sym)||(imp[i].ver&&(!name(imp[i].ver)||imp[i].data>=3)))return 1;
   W j=0;while(j<libcount&&!eq(libs[j],imp[i].lib))j++;
   if(j==libcount)libs[libcount++]=imp[i].lib;
   imp[i].d=j;
@@ -59,14 +59,14 @@ static int emit(const char*src,I*imp,W ni){
   int object=match(b+i,data_mark,17);
   if(!object&&!match(b+i,mark,sizeof mark))continue;
   unsigned n=(unsigned)b[i+17]-'1';
-  if(n>=ni||where[n]||object!=(imp[n].data==2))return 1;
+  if(n>=ni||where[n]||object!=(imp[n].data>=2))return 1;
   U width=object?148:18;
   if(width>rx-i)return 1;
   where[n]=i;i+=width-1;
  }
  for(W i=0;i<ni;i++)if(!where[i])return 1;
  U claims[256];W nc=0;
- for(W i=0;i<ni;i++)if(imp[i].data==2){
+ for(W i=0;i<ni;i++)if(imp[i].data>=2){
   U at=where[i];W n=*(H*)(b+at+18);
   if(!n||n>32)return 1;
   for(W j=0;j<32;j++){
@@ -74,7 +74,7 @@ static int emit(const char*src,I*imp,W ni){
    if(j>=n){if(off)return 1;continue;}
    long f=(long)at+off;
    if(f<4099||(U)f>rx-4||(b[f-3]&0xf8)!=0x48||b[f-2]!=0x8b||(b[f-1]&0xc7)!=5||*(int*)(b+f)!=(long)at-f-4)return 1;
-   for(W k=0;k<ni;k++)if((U)f+4>where[k]&&(U)f-3<where[k]+(imp[k].data==2?148:18))return 1;
+   for(W k=0;k<ni;k++)if((U)f+4>where[k]&&(U)f-3<where[k]+(imp[k].data>=2?148:18))return 1;
    for(W k=0;k<nc;k++)if((U)f+4>claims[k]-3&&(U)f-3<claims[k]+4)return 1;
    claims[nc++]=(U)f;
   }
@@ -90,10 +90,10 @@ static int emit(const char*src,I*imp,W ni){
  for(W i=0;i<ni;i++){
   I *a=&imp[i];a->so=addstr(str,&stri,a->sym);
   if(a->ver)a->vo=addstr(str,&stri,a->ver);
-  B*sy=r+0x800+24*(i+1);*(W*)sy=a->so;sy[4]=(B)(a->data?0x11:0x12);
+  B*sy=r+0x800+24*(i+1);*(W*)sy=a->so;sy[4]=(B)(a->data>=3?0x20+(a->data==3?1:a->data==4?2:0):a->data?0x11:0x12);
   U slot=wva+0x300+i*8;rela[i*3]=slot;rela[i*3+1]=((U)(i+1)<<32)|6;
   vs[i+1]=(H)(a->ver?i+2:1);U at=where[i];
-  if(a->data==2){
+  if(a->data>=2){
    W n=*(H*)(b+at+18);
    for(W j=0;j<n;j++){U f=(U)((long)at+*(int*)(b+at+20+4*j));*(W*)(b+f)=(W)(slot-(0x400000+f+4));}
    for(W j=0;j<148;j++)b[at+j]=0;
@@ -136,7 +136,7 @@ __attribute__((used)) void start(U*sp){
  }
  else if(argc>=7&&argc<=35&&(argc-3)%4==0&&eq(v[2],"--imports")){
   n=(W)(argc-3)/4;
-  for(W i=0;i<n;i++){const char*const*a=v+3+4*i;int data=eq(a[2],"object")?2:eq(a[2],"data");if(!data&&!eq(a[2],"func")){n=0;break;}imp[i]=(I){a[0],a[1],eq(a[3],"-")?0:a[3],0,0,0,data};}
+  for(W i=0;i<n;i++){const char*const*a=v+3+4*i;int data=eq(a[2],"weak-object")?3:eq(a[2],"weak-func")?4:eq(a[2],"weak-notype")?5:eq(a[2],"object")?2:eq(a[2],"data");if(!data&&!eq(a[2],"func")){n=0;break;}imp[i]=(I){a[0],a[1],eq(a[3],"-")?0:a[3],0,0,0,data};}
  }
  call(60,n?emit(v[1],imp,n):1,0,0,0,0,0);__builtin_unreachable();
 }

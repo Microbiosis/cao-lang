@@ -1,0 +1,103 @@
+{
+  "schema": "cao-armrv-declared-object-acceptance-v1",
+  "execution": "qemu-user",
+  "physical_hardware_verified": false,
+  "path": "/nonexistent",
+  "previous_accepted_tree": "5371ea10adf516f188571ec7d2e9c4a54105a138",
+  "object_workspace_header": "CAO-OBJECT-WORKSPACE\t1",
+  "discovery": "manifest-declared obj-* fragments in resolved packages, lexicographic package/fragment, exclude explicit three role selections",
+  "object_limit": 16,
+  "cmr1_bytes": 65536,
+  "targets": {
+    "arm64": {
+      "g1": {
+        "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+        "cao-prel-link-trio": "8545e6080a552485e528fe51f0cbc339470cf8620198463ef404ec0d1716e318",
+        "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "cao-workspace-build": "ed73bd21141cb47e63f8a92fadb1a7b987507349404af46aec265c3fedb67560",
+        "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+        "cao-workspace-range": "60742a3019f04e9ff3e5670434d79d7b96babddbe7647f4126237b8139b98f6e",
+        "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+        "cao-workspace-replay": "0097ec6fbed439fc094b817222facb369016e6a55336f003f106ec91216de78b",
+        "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+        "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+        "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+      },
+      "g2": {
+        "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+        "cao-prel-link-trio": "8545e6080a552485e528fe51f0cbc339470cf8620198463ef404ec0d1716e318",
+        "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "cao-workspace-build": "ed73bd21141cb47e63f8a92fadb1a7b987507349404af46aec265c3fedb67560",
+        "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+        "cao-workspace-range": "60742a3019f04e9ff3e5670434d79d7b96babddbe7647f4126237b8139b98f6e",
+        "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+        "cao-workspace-replay": "0097ec6fbed439fc094b817222facb369016e6a55336f003f106ec91216de78b",
+        "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+        "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+        "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+      },
+      "full_dual_source_rebuild_passed": true,
+      "test_sdk_bytes_equal_g2": true,
+      "six_packages_seven_objects": true,
+      "fresh_output": 89,
+      "upgrade_output": 90,
+      "old_lock_output": 89,
+      "exact_replay": true,
+      "registry_reorder": true,
+      "explicit_use_profile_regression": true,
+      "untracked_unreachable_and_17_object_limit_refused": true,
+      "negative_cases": 9,
+      "scope": "ARM64 8 full executable-script negatives plus separately run G2 17-object resolve-only negative; RISC-V64 complete 9-case test. Other full prior fixture regressions remain previous baseline evidence.",
+      "log_sha256": {
+        "quick.log": "eccfda3996b3e8c59260c2b5427d36a6c02d54391f270d363cd6f01a6d471846",
+        "legacy-arm64.log": "328245e438a591c841c2e8295446fa28452908d2182317802f5335765d7f2935",
+        "resolve-final-arm64.log": "d5325081733c667694e0c7aa73e197f3acc1e7459a1736903a9a3c7065c2190d"
+      }
+    },
+    "riscv64": {
+      "g1": {
+        "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+        "cao-prel-link-trio": "c22de471ed43c056f7d0202a48affb7675964f52a8b325040cbc2d145f8adae8",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "f36d90a392a5baec0bf3de61a63a9b64d9ab2e3a803cbb272069c8963ab5fcd8",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "86daefaff25a824aae4df26888f8c258ae44d10ec4ed9953027c24876b33324b",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "4b09edb2beea52a17bb10cfee60f63ff6bb673dad3bcbaee59d43899feb03fa5",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      },
+      "g2": {
+        "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+        "cao-prel-link-trio": "c22de471ed43c056f7d0202a48affb7675964f52a8b325040cbc2d145f8adae8",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "f36d90a392a5baec0bf3de61a63a9b64d9ab2e3a803cbb272069c8963ab5fcd8",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "86daefaff25a824aae4df26888f8c258ae44d10ec4ed9953027c24876b33324b",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "4b09edb2beea52a17bb10cfee60f63ff6bb673dad3bcbaee59d43899feb03fa5",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      },
+      "full_dual_source_rebuild_passed": true,
+      "test_sdk_bytes_equal_g2": true,
+      "six_packages_seven_objects": true,
+      "fresh_output": 89,
+      "upgrade_output": 90,
+      "old_lock_output": 89,
+      "exact_replay": true,
+      "registry_reorder": true,
+      "explicit_use_profile_regression": true,
+      "untracked_unreachable_and_17_object_limit_refused": true,
+      "negative_cases": 9,
+      "scope": "ARM64 8 full executable-script negatives plus separately run G2 17-object resolve-only negative; RISC-V64 complete 9-case test. Other full prior fixture regressions remain previous baseline evidence.",
+      "log_sha256": {
+        "quick-rv.log": "f629cd4fddfe912d8ddee2e21cbf9562e6f23f90cf11d30ddbc9b64d9e53dc52",
+        "legacy-riscv64.log": "1a8547f3441a060a46662217b0591ae6ac849e73c09b65882747727b8ced8cd8",
+        "resolve-final-riscv64.log": "3800e763d2511172be737a4883df57a9ca158c272f962c4a9cf406acd9efb32f"
+      }
+    }
+  }
+}

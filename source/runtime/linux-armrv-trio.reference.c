@@ -500,6 +500,26 @@ long trio_main(const long *sp){
   const B *x=(const B*)"--author-app",*y=(const B*)"--author-provider";
   const B *z=(const B*)"--author-stdlib";
   U i=0;
+  const B *classify=(const B*)"--classify";
+  while(s[i]&&classify[i]&&s[i]==classify[i])i++;
+  if(!s[i]&&!classify[i]){
+   B raw[LIMIT_OBJ+1];
+   U at=0;
+   while(at<sizeof raw){
+    long n=io(63,0,raw+at,sizeof raw-at);
+    if(n<0)return 1;
+    if(!n)break;
+    at+=(U)n;
+   }
+   if(at<64||at>LIMIT_OBJ)return 1;
+   B found=0;
+   for(U k=STANDARD;k<=EXTRA;k++)if(parse(raw,at,k,pieces)){
+    if(found)return 1;
+    found=(B)k;
+   }
+   return !found||write_exact(&found,1);
+  }
+  i=0;
   while(s[i]&&x[i]&&s[i]==x[i])i++;
   U role=0;
   if(!s[i]&&!x[i])role=APP;

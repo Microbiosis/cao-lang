@@ -7,8 +7,8 @@
 | 目标 | 原生入口 | 范围 |
 |---|---|---|
 | Linux x86-64 | `cao-workspace-build`，`cao-bound-schedule` | 原生解析/锁/构建、静态多对象及部分动态链接 |
-| ARM64/RISC-V64 | `cao-workspace-sdk --fresh/--replay/--build-locked` | 从 3–16 个明确选择的独立对象片段编译与锁定组合对象；同包多片段、纯数据包均可 |
-| Windows x64 | `cao-workspace-build.exe --fresh` | 原生依赖解析、COFF/CMX1 静态带库构建，固定标量对 ABI |
+| ARM64/RISC-V64 | `cao-workspace-sdk --fresh/--replay/--build-locked` | 从 3–16 个显式选择或包清单声明的独立对象片段编译与锁定组合对象；同包多片段、纯数据包均可 |
+| Windows x64 | `cao-workspace-build.exe --fresh-managed` | 原生依赖解析、按清单自动合并 COFF、静态带库构建，固定标量对 ABI |
 
 ARM/RV 正式路径（使用匹配架构 SDK、绝对路径和可信输入）：
 
@@ -19,7 +19,7 @@ cao-workspace-sdk --replay SDK REGISTRY WORKSPACE APPROVED_RESULT NEW_RESULT
 cao-workspace-sdk --rebuild PREVIOUS_SDK REPOSITORY NEW_SDK
 ```
 
-`--fresh` 解析并生成新锁；`--build-locked` 保留审核过的依赖版本并生成对象锁；`--replay` 复现全部审核锁。原生管理器逐包独立编译，组合 CMR1 与 CMS1 源账本，CBL3 校验源码、对象和 ABI；不需要手工打包或外部链接器。当前需显式 `use` 顺序，最多八对象，不自动发现全部依赖对象。纯数据包 RO/RW/BSS 无须伪造函数。两架构七包实跑 89→90，旧锁复现 89，拒绝损坏、重复、缺符号及改序。
+`--fresh` 解析并生成新锁；`--build-locked` 保留审核过的依赖版本并生成对象锁；`--replay` 复现全部审核锁。原生管理器逐包独立编译，组合 CMR1 与 CMS1 源账本，CBL3 校验源码、对象和 ABI；不需要手工打包或外部链接器。普通工作区使用显式 `use` 顺序，最多 16 对象。新 `CAO-OBJECT-WORKSPACE	1` 对象工作区在前三个 ABI 角色之外，自动发现锁定依赖包中明确声明的 `obj-*` 片段。纯数据包 RO/RW/BSS 无须伪造函数。两架构七包实跑 89→90，旧锁复现 89，拒绝损坏、重复、缺符号及改序。
 
 Windows 原生入口及跨平台完整验收说明见 [平台状态](../../docs/STATUS.md)。详细 [ARM/RV SDK](../../verification/workspace-replay/README-target.md) 和 [Windows COFF](../../verification/fixtures/win64-coff-provider/MULTI-LINK.md)。
 
@@ -115,6 +115,21 @@ caolib.exe deps-exe REGISTRY WORKSPACE - SDK NEW_DIRECTORY --win64-bundle ABI CO
 已有目录不覆盖。下次可用 `deps-exe ... --win64-locked` 和这两份锁复现，无需重新签锁。
 仍限格式 1 和现有 Win64 ABI，ABI/COFF 是显式提供的可信输入。管理器目前仍由 Zig
 构建；新命令不需要现场安装 Zig 或 C 工具链。
+
+### Windows x64：原生管理器自动收集独立对象
+
+```text
+cao-workspace-build.exe --fresh-managed REGISTRY WORKSPACE ABI NEW_DEPS_LOCK NEW_CWB3 NEW_EXE
+cao-workspace-build.exe --reviewed-managed REGISTRY WORKSPACE ABI DEPS_LOCK CWB3 NEW_EXE
+```
+
+此入口不调用 caolib，也无需调用方手工拼 CMX1。Windows 专用包清单增加
+`file object ENTRY SHA256`（四列以 Tab 分隔），对象位于 `objects/ENTRY.obj`。
+也可声明 `file object-source ENTRY SHA256`，对应 `objects/ENTRY.cao` 中的七指令 Cao 字节发射源码。管理器在进程内核验源码哈希、解码 COFF，并锁定实际生成的对象字节，不调用外部编译器或执行发射程序。只收集选中依赖包的声明对象，按包名和对象名排序，将实际字节和清单哈希绑定到两份锁。同包不得以预构建对象和源码重复声明同名入口。
+格式 2 还要求每个对象以对应类型 `effect object ENTRY MASK` 或 `effect object-source ENTRY MASK` 声明效果并符合允许集合，不推断机器码实际效果。
+当前支持预构建和源码发射的 AMD64 COFF 对象（2–8 个、总输入 1 MiB、固定标量对 ABI），
+不是任意源代码的 COFF 编译路径，也不是 Zig caolib 的跨平台包安装扩展。
+源码四对象、混合八对象、旧锁复现和八种拒绝通过 Linux Win64 ABI fixture 实跑，待真实 Windows OS 验收。
 
 ### Windows x64：直接使用静态库成员
 
@@ -253,14 +268,19 @@ recover the snapshot directly from the registry without invoking caolib:
 cao-workspace-replay --locked ABS_CAO_INTEGRITY ABS_REGISTRY_DIR ABS_WORKSPACE ABS_CAO_RESOLVED ABS_NEW_PLAN_DIR
 ```
 
-It uses exact pinned versions and fragment order from the trusted lock, checks
-the workspace, every pinned package manifest and dependency manifest (including
-expected absence), and checks each selected fragment after copying it. It does
-not solve a new version graph, authorize an untrusted replacement lock, audit
-unselected files or licenses. For format 2 it verifies that the locked fragment
-order matches the workspace and that each selected fragment has one valid
-effect declaration within the workspace budget. Maximum:
-128 pinned packages, 128 selected fragments and 4 MiB of selected source.
+It checks the pinned dependency graph against the hashed workspace and
+package dependency manifests (including expected absence). Exact, caret and
+tilde constraints are checked against the pinned versions; every pinned
+package must be reachable and the graph must be acyclic. For both source
+workspace formats, the lock's uses must match the workspace's explicit order
+and the selected package manifest's declared fragment name and hash; the
+copied fragment bytes must match that hash. Format 2 additionally checks the
+selected effect declarations against the workspace budget. This does not
+solve a newer graph, authorize an untrusted replacement lock, or audit
+unselected files or licenses. Native bounds: 48 pinned packages, 2048
+requirements, 128 selected fragments and 4 MiB of selected source.
+Linux x86-64, ARM64 and RISC-V64 share this validation; see the
+[source lock acceptance](../../verification/workspace-replay/source-lock-graph-acceptance.json).
 
 A bounded native first-lock path is available for fragment workspaces whose
 root and transitive requirements all name exact numeric versions:
@@ -320,13 +340,35 @@ still run before publication.
 读取完整 GNU/BSD ELF 归档，按真实 ELF 符号定义唯一选取对象，不把归档索引当作可信定义，
 在私有目录生成所选对象并使用原成员对象锁独立验证。整个路径无需 Zig、ar、nm 或系统链接器。
 每个归档最多 8 MiB、4096 条记录，每个被选对象最多 64 KiB；成员名称限普通 .o 文件名。
-不支持 thin archive、Mach-O/COFF、自动递归抽取或动态共享库构建中的归档选择。
+不支持 thin archive、Mach-O/COFF 或动态共享库构建中的归档选择。
 这不是整个归档的锁。原生工作区 `cao-workspace-build --sdk-locked-bound-two/three/four`
 与 `--sdk-cohort-author-two/three/four`、`--sdk-cohort-replay-two/three/four`
 也接受相同的对象选择参数；组合锁入口在私有目录中仅提取一次，然后对实际对象
 字节和独立对象锁哈希、验锁及链接。重新打包或更改归档路径但对象字节及对象
 顺序相同，旧组合锁可继续使用；改变成员内容须重新批准。禁止将归档选择器用于
 ABI、绑定、对象锁或其他元数据参数。
+
+同一原生入口也支持递归自动抽取：第一个对象参数写
+`ar-closure:/absolute/lib.a:root_symbol`，其余对象参数写 `ar-next`；
+各自的独立对象锁参数仍保留。例如三对象参数为：
+
+```text
+ar-closure:/absolute/lib.a:cao_spark_provider ROOT_LOCK ar-next DEP1_LOCK ar-next DEP2_LOCK cao_spark_provider
+```
+
+从根定义出发，按已选成员及其符号表中的强未定义符号顺序寻找唯一真实定义，
+已选成员封闭循环；弱未定义符号不抽取。精确匹配 2/3/4 对象入口的锁槽数量，
+缺少定义、歧义、超出槽位或锁不一致均拒绝。重新打包顺序不影响解析；不曾需要的
+成员不会进入链接。组合锁哈希的是一次读取归档后提取的对象快照，不是归档名称或索引。
+跨归档时，用 `|` 分隔显式绝对路径（在 shell 中将整个参数加引号）：
+```text
+'ar-closure:/absolute/root.a|/absolute/dep.a:root_symbol'
+```
+最多八个归档，合计最多 8 MiB、4096 条记录、256 个强未定义引用，每个对象仍限 64 KiB。
+重复文件身份、缺失、格式不符、超过上限均拒绝。依赖顺序由根符号及引用顺序决定，而非归档顺序。
+单个归档路径中的 `|` 仅在递归选择器保留为分隔符；明确成员选择器不变。
+此能力仅适用于原生静态入口，不是 caolib 的 Zig 归档模式，不自动发现归档路径，也不是无限制链接。
+
 
 ### Linux x86-64：caolib 从静态库选取已锁定的对象
 
@@ -340,3 +382,42 @@ ABI、绑定、对象锁或其他元数据参数。
 GNU 和 LLVM BSD 格式的 ELF .a 也可用 `'ar-symbol:/path/libexample.a:exported_symbol'` 显式选择对象。
 支持 32/64 位 GNU 索引，索引必须唯一指向真实成员，成员 ELF 自己必须
 定义该全局或弱符号；仍须对选中的对象提供匹配的锁。BSD 支持小端 32 位 ranlib 索引。大端、BSD 64 位索引、Mach-O 和递归自动抽取不在此模式范围内，按文件名模式不变。
+
+
+### ARM64/RISC-V64：对象工作区声明式发现
+
+在新工作区中仅指定三个 ABI 角色；以下字段之间使用实际制表符：
+
+```text
+CAO-OBJECT-WORKSPACE    1
+require    app    ^1.0.0
+use    app    fragment    emit
+use    stdlib    fragment    emit
+use    provider    fragment    emit
+```
+
+`cao-workspace-sdk --fresh` 解析依赖后，从选中版本的
+`cao.package` 中发现所有声明为 `file	fragment	obj-...` 的片段，
+按 (包名, 片段名) 排序，排除前三个显式选择，再独立编译、签发组合锁。
+非声明文件、无关包和普通片段不参与；总对象数仍限 16，CMR1 限 64 KiB。
+`--replay` / `--build-locked` 重新核对锁内清单和片段次序与摘要；
+不重新选择依赖版本。并在重放时从已经验过哈希的依赖清单检查锁定图：精确版本（含标签）、^/~ 范围、全部根及其传递依赖、所有锁定包可达、无循环。即使提供一个合法但非依赖图成员的包或错误版本及其真实清单哈希，也拒绝。普通源码构建入口不接受对象工作区。
+这是声明式对象发现，不是自动扫描目录或任意 ABI 链接。
+
+Linux x86-64 原生 SDK 的 `--sdk-locked-bound-many`、`--sdk-cohort-author-many`、`--sdk-cohort-replay-many` 支持 2–8 个独立锁定静态对象（可从明确归档根递归抽取），详见 [原生驱动](../../native-toolchain/driver/README.md)。Zig caolib 原有多对象参数范围不变，原生入口无需调用 caolib。
+
+Linux x86-64 原生管理器还接受 [声明式对象工作区](../../native-toolchain/driver/README.md#linux-x86-64-声明式对象工作区)：一个应用源码，锁定依赖图内的 `obj-*` 发射器片段各自编译、自动加锁及链接（2–8 对象）。使用 `--sdk-managed-author` / `--sdk-managed-replay`，无需 Zig caolib 或手工传对象路径。
+
+原生显式锁定工作区的 `--sdk-locked-bound-many` 支持 2–8 对象，并可在 ENTRY 后追加 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...` 生成动态应用。新增 `--shared-pin LIB.so SHA256 ...` 允许此原生工作区固定每个构建期 DSO 的 SHA-256，通过私有快照完成核验和导出发现；运行时宿主加载器不受该摘要限制。旧 Zig caolib 的直传参数仍为 2–4，声明式自动对象包及组合锁模式仍仅静态。
+
+原生显式锁定动态工作区也支持未版本化可选弱 GOT 数据/函数指针；`--shared-pin` 构建期校验后保留弱运行期查找，未找到时指针为零。版本化及直接弱调用不支持。
+
+ARM64/RISC-V64 单应用选择模式如下（实际制表符分隔）：
+
+```text
+CAO-OBJECT-WORKSPACE	1
+require	app	^1.0.0
+use	app	fragment	emit
+```
+
+只含一个应用 `use`，其余可达依赖包必须在清单明确标记 `obj-*`。原生链接器按实际 ELF 验证结果确定唯一标准库和 provider，补充对象仍按包名、片段名排序；源账本和 CBL3 绑定自动排列后的实际对象，依赖锁仍保持规范声明顺序。缺失或重复 ABI 角色拒绝；不是任意 ABI 或一般链接器。

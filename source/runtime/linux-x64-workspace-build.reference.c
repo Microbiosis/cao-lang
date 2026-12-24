@@ -106,10 +106,10 @@ static int eq(const char *a,const char *b) {
 }
 // One approval pins the ordered interface and object cohort as well as
 // the workspace lock. Hash exactly the private snapshots used by the build.
-static int cohort_mode,cohort_n,cohort_len;
+static int cohort_mode,cohort_n,cohort_len,dynamic_work;
 static const char *approved_cohort;
-static char cohort_paths[13][4096],cohort_digest[4096],cohort_published[4096];
-static char cohort_record[1200],cohort_check[1201];
+static char cohort_paths[21][4096],cohort_digest[4096],cohort_published[4096],closure_paths[8][4096];
+static char cohort_record[1600],cohort_check[1601];
 static int cohort_append(const char *p,int n) {
     if(n<0||n>(int)sizeof cohort_record-cohort_len)return 0;
     for(int i=0;i<n;i++)cohort_record[cohort_len++]=p[i];
@@ -124,7 +124,7 @@ static int archive_selector(const char *s){
     return selector_prefix(s,"ar:")||selector_prefix(s,"ar-symbol:");
 }
 static int cohort_snapshot(char **path,unsigned long *total,const char *link_root) {
-    if(cohort_n==13)return 0;
+    if(cohort_n==21)return 0;
     char name[]="/input-000";number_name(name+7,cohort_n);
     char *dst=cohort_paths[cohort_n++];
     if(!join(dst,stage,name))return 0;
@@ -168,6 +168,23 @@ static int cohort_prepare(long argc,char **a,int count) {
     // then object/lock pairs. Registry contents remain bound by the resolved lock.
     if(!join(cohort_digest,stage,"/digest")||
        !cohort_snapshot(&a[6],&total,0)||!cohort_snapshot(&a[7],&total,0))return 0;
+    if(selector_prefix(a[14],"ar-closure:")){
+        char helper[4096],selector[4352],arity[2]={(char)('0'+count),0};
+        for(int j=1;j<count;j++)if(!eq(a[14+2*j],"ar-next"))return 0;
+        for(int j=0;j<count;j++){
+            char name[]="/archive-0.o";name[9]=(char)('0'+j);
+            if(!join(closure_paths[j],stage,name))return 0;
+        }
+        if(!join(helper,a[9],"/native-toolchain/experimental/linux-x64/cao-archive")||
+           !sdk_executable(helper))return 0;
+        const char *root=a[14]+11;int i=0;const char *prefix="ar-symbol:";
+        while(*prefix)selector[i++]=*prefix++;
+        while(*root){if(i>=4351)return 0;selector[i++]=*root++;}
+        selector[i]=0;
+        char *cmd[]={helper,"--closure",selector,arity,stage,0};
+        if(!child(cmd,-1))return 0;
+        for(int j=0;j<count;j++)a[14+2*j]=closure_paths[j];
+    }
     for(int i=11;i<argc-1;i++){
         int object=i>=14&&!((i-14)&1);
         if(!cohort_snapshot(&a[i],&total,object?a[9]:0))return 0;
@@ -204,13 +221,14 @@ static int cohort_publish(const char *base) {
 }
 static void cohort_cleanup(void) {
     if(*cohort_digest)S(unlink,cohort_digest,0,0);
+    for(int i=0;i<8;i++)if(*closure_paths[i])S(unlink,closure_paths[i],0,0);
     for(int i=0;i<cohort_n;i++)if(*cohort_paths[i])S(unlink,cohort_paths[i],0,0);
 }
 static char fresh_lock[4096],fresh_plan[4096],bundle[4096],bundle_csp[4096],bundle_app[4096],bundle_src[4096];
 static long build_bundle(long argc,char **a,int mode) {
     int end=mode?8:7;
     int bound=mode>=3;
-    if(argc!=(bound?13+2*mode:end+1))return 1;
+    if(argc!=(bound?13+2*mode+dynamic_work:end+1))return 1;
     for(int i=2;i<=end;i++)if(a[i][0]!='/')return 1;
     if(!set_stage(a[end]))return 1;
     int ok=0,owned=0,ready=0;
@@ -247,7 +265,7 @@ static long build_bundle(long argc,char **a,int mode) {
         char *compose[]={a[2],"--compose-source",a[4],bundle_csp,fresh_plan,bundle_src,0};
         if(!child(compose,-1))goto out;
         const char *const verbs[]={"--native-bound-two","--native-bound-three","--native-bound-four"};
-        char *link[18]={a[10],(char*)verbs[mode-3],a[9],bundle_app,bundle_src};
+        char *link[50]={a[10],(char*)(mode>5?"--native-bound-many":verbs[mode-3]),a[9],bundle_app,bundle_src};
         for(int i=11;i<argc;i++)link[i-6]=a[i];
         if(!child(link,-1) || S(unlink,bundle_src,0,0)!=0)goto out;
     } else if(!child(compile,-1))goto out;
@@ -297,16 +315,20 @@ static long sdk_bound(long argc,char **a,int count) {
         if(argc!=13+2*count || a[argc-1][0]!='/')return 1;
         approved_cohort=a[--argc];
     }
-    if(argc!=12+2*count || !*a[argc-1])return 1;
-    for(int i=2;i<argc-1;i++){
+    int base=12+2*count;
+    if(argc!=base+dynamic_work || !*a[base-1])return 1;
+    for(int i=2;i<base-1;i++){
         int object=i>=11&&!((i-11)&1);
-        if(a[i][0]!='/'&&!(object&&archive_selector(a[i])))return 1;
+        if(dynamic_work&&object&&a[i][0]!='/')return 1;
+        if(object&&selector_prefix(a[11],"ar-closure:")){
+            if(i!=11&&!eq(a[i],"ar-next"))return 1;
+        }else if(a[i][0]!='/'&&!(object&&archive_selector(a[i])))return 1;
     }
     const char *const names[]={"/cao-workspace-replay","/cao-integrity"};
     for(int i=0;i<2;i++)if(!join(sdk_paths[i],a[2],names[i])||!sdk_executable(sdk_paths[i]))return 1;
     if(!join(sdk_paths[2],a[3],"/native-toolchain/experimental/linux-x64/cao-bound-schedule")||
        !sdk_executable(sdk_paths[2]))return 1;
-    char *args[24]={a[0],a[1],sdk_paths[0],sdk_paths[0],sdk_paths[1],a[4],a[5],a[6],a[7],
+    char *args[56]={a[0],a[1],sdk_paths[0],sdk_paths[0],sdk_paths[1],a[4],a[5],a[6],a[7],
         a[3],sdk_paths[2]};
     for(int i=8;i<argc;i++)args[i+3]=a[i];
     return build_bundle(argc+3,args,count+1);
@@ -345,7 +367,26 @@ static long sdk_registry(long argc,char **a,int build){
     for(int i=2;i<argc;i++)cmd[i]=a[i];
     return !child(cmd,-1);
 }
+#include "linux-x64-workspace-managed.reference.h"
 __attribute__((used,noinline)) static long main_entry(long argc,char **a){
+    if(argc>1&&eq(a[1],"--sdk-managed-author"))return managed_build(argc,a,0);
+    if(argc>1&&eq(a[1],"--sdk-managed-replay"))return managed_build(argc,a,1);
+    if(argc>1&&(eq(a[1],"--sdk-locked-bound-many")||eq(a[1],"--sdk-cohort-author-many")||eq(a[1],"--sdk-cohort-replay-many"))){
+        if(eq(a[1],"--sdk-cohort-author-many"))cohort_mode=1;
+        if(eq(a[1],"--sdk-cohort-replay-many"))cohort_mode=2;
+        if(!cohort_mode&&argc<=52){
+            for(int base=16;base<=28&&base<argc;base+=2){
+                if(eq(a[base],"--shared")||eq(a[base],"--shared-pin")||eq(a[base],"--dynamic")){
+                    dynamic_work=(int)(argc-base);
+                    if(dynamic_work>24)return 1;
+                    return sdk_bound(argc,a,(base-12)/2);
+                }
+            }
+        }
+        long rest=argc-12-(cohort_mode==2);
+        if(rest<4||rest>16||(rest&1))return 1;
+        return sdk_bound(argc,a,(int)(rest/2));
+    }
     const char *const author[]={"--sdk-cohort-author-two","--sdk-cohort-author-three","--sdk-cohort-author-four"};
     const char *const replay[]={"--sdk-cohort-replay-two","--sdk-cohort-replay-three","--sdk-cohort-replay-four"};
     for(int i=0;argc>1&&i<3;i++){

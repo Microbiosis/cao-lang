@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-24",
+  "base_tree": "babca37ee39aaea08b6f1e1df2a2e6d669cee461",
+  "target": "Linux x86-64 native",
+  "scope": "four changed native tools and their Cao emitters rebuilt incrementally from prior compiler and fresh equivalent generation; 62 shipped link files plus six workspace binaries checked; 83 link catalogue updated, not fresh full 83+24 pair",
+  "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+  "environment": {
+    "PATH": "/nonexistent"
+  },
+  "generation_sha256": {
+    "G1": {
+      "cao-two-object": "e9567b797d8b11624a6a4b5e0a2f0e5d7ca15daa877824688b0cfdb54fa8456a",
+      "emit-two-object": "cf19ec0fecc6230d9529a70d6e49c0c264a83840e06a9cb49a9cbce329d2b6c7",
+      "cao-bound-schedule": "4a37bdec37842bd10813c95047bc0bea8b0bcdd6e4580b7ec7abda9de1338fc8",
+      "emit-bound-schedule": "65cfd1ccbb591151464433132f945e235b92ed6a0f4675b080975d6c5e75f6a5",
+      "cao-bound-two": "d99d3820d96304b1060c4c181c847fd1fb3ec61c6d5dca72e2d0dde678be762d",
+      "emit-bound-two": "68ab49aab022f0c2d3fa2f32551ef0f1fe6b2d7f2f6bcdd51a24a8cbb49ac6d3",
+      "cao-workspace-build": "a5041a68e52da826147d52afacd12955571258eca6645fe6c924b09d64747416",
+      "emit-workspace-build": "4a778244287ff077407985e1dac9715c3d5736071c60fc0fb0ecefb239a3633c"
+    },
+    "G2": {
+      "cao-two-object": "e9567b797d8b11624a6a4b5e0a2f0e5d7ca15daa877824688b0cfdb54fa8456a",
+      "emit-two-object": "cf19ec0fecc6230d9529a70d6e49c0c264a83840e06a9cb49a9cbce329d2b6c7",
+      "cao-bound-schedule": "4a37bdec37842bd10813c95047bc0bea8b0bcdd6e4580b7ec7abda9de1338fc8",
+      "emit-bound-schedule": "65cfd1ccbb591151464433132f945e235b92ed6a0f4675b080975d6c5e75f6a5",
+      "cao-bound-two": "d99d3820d96304b1060c4c181c847fd1fb3ec61c6d5dca72e2d0dde678be762d",
+      "emit-bound-two": "68ab49aab022f0c2d3fa2f32551ef0f1fe6b2d7f2f6bcdd51a24a8cbb49ac6d3",
+      "cao-workspace-build": "a5041a68e52da826147d52afacd12955571258eca6645fe6c924b09d64747416",
+      "emit-workspace-build": "4a778244287ff077407985e1dac9715c3d5736071c60fc0fb0ecefb239a3633c"
+    }
+  },
+  "validated_counts": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "dynamic_imports": 8,
+  "dso_count": 2,
+  "symbol_modes": [
+    "versioned function",
+    "unversioned function",
+    "data GOTPCREL",
+    "indirect branch GOTPCREL"
+  ],
+  "direct_and_workspace_image_parity_counts": [
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "runtime_before": "8f06ffff",
+  "runtime_after_dso_replacement": "8e06ffff",
+  "explicit_function_mode": {
+    "objects": 8,
+    "imports": 2,
+    "result": "8f06ffff"
+  },
+  "negative_cases": [
+    "wrong object lock direct",
+    "wrong object lock workspace",
+    "ninth object direct",
+    "ninth object workspace",
+    "missing DSO direct",
+    "missing DSO workspace",
+    "duplicate DSO",
+    "mixed suffix",
+    "wrong symbol version direct",
+    "wrong symbol version workspace"
+  ],
+  "logs": {
+    "full-native.log": "4 independent objects, native workspace and direct byte-identical, eight versioned/function/data imports\n5 independent objects, native workspace and direct byte-identical, eight versioned/function/data imports\n6 independent objects, native workspace and direct byte-identical, eight versioned/function/data imports\n7 independent objects, native workspace and direct byte-identical, eight versioned/function/data imports\n8 independent objects, native workspace and direct byte-identical, eight versioned/function/data imports\n/tmp/tmp.6yZ73iRoWh/direct8: OK\n/tmp/tmp.6yZ73iRoWh/build8/app: OK\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\nExplicit two-function dynamic mode, eight objects, native direct/workspace identical.\n8 imports, two sectionless DSOs, cross-object RW/BSS, identical G1/G2, replacement changed output; 10 rejection cases.\n",
+    "native-test.log": "8 independent objects, native workspace and direct byte-identical, eight versioned/function/data imports\n/tmp/tmp.Iwgc4cPFZO/direct8: OK\n/tmp/tmp.Iwgc4cPFZO/build8/app: OK\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\nExplicit two-function dynamic mode, eight objects, native direct/workspace identical.\n8 imports, two sectionless DSOs, cross-object RW/BSS, identical G1/G2, replacement changed output; 10 rejection cases.\n",
+    "legacy-dyn.log": "000000000000000c  0000000300000009 R_X86_64_GOTPCREL      0000000000000000 cao_external_bias - 4\n000000000000004c  0000000800000009 R_X86_64_GOTPCREL      0000000000000000 first_cao - 4\n0000000000000054  0000000900000009 R_X86_64_GOTPCREL      0000000000000000 second_cao - 4\n000000000000005c  0000000200000009 R_X86_64_GOTPCREL      0000000000000000 cao_choice@CAO_1 - 4\n0000000000000030  0000000700000009 R_X86_64_GOTPCREL      0000000000000000 external_value - 4\n  Number of section headers:         0\n  Number of section headers:         0\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\n 0x000000006ffffff0 (VERSYM)             0x505a20\n 0x000000006ffffffe (VERNEED)            0x505a40\n 0x000000006fffffff (VERNEEDNUM)         1\n  Number of section headers:         0\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\n  Number of section headers:         0\ncao-bound-two: locked multi-object build rejected\n/tmp/tmp.iVTbWOdNQ6/direct: /tmp/tmp.iVTbWOdNQ6/libcao_b.so: version `CAO_1' not found (required by /tmp/tmp.iVTbWOdNQ6/direct)\n8 imports: direct read/write exported data and functions, GNU version CAO_1.\n",
+    "static-old.log": "  LOAD           0x008000 0x0000000000408000 0x0000000000408000 0x000004 0x000020 RW  0x1000\n8-object locked workspace: RW/BSS across objects, identical raw/archive/approved replay, upgrade and old lock refusal, ninth refused\n 41 06 ff ff f3 06 ff ff\n",
+    "entry-old.log": "x64 SDK: lock exact/range/replay, 2 -> 3, byte-identical replays and caolib lock parity; eight workspace refusals, eleven digest cases and four digest refusals; no caolib available in isolated SDK.\n",
+    "static-small.log": " 81 06 ff ff\ntwo fixed and many equal\n 0c 06 ff ff\nthree fixed and many equal\n 0c 06 ff ff\nfour fixed and many equal\n",
+    "static-fixed.log": "  LOAD           0x002000 0x0000000000402000 0x0000000000402000 0x000004 0x000010 RW  0x1000\n8-object ET_EXEC and ET_REL actual exit 42, deterministic replay; fixed writable/BSS exit 42, relocatable RW refused\n",
+    "managed-old.log": "author\nG1/G2 actual application 4106ffff\nmanaged source 8 objects, deterministic raw parity, old/new lock, eight refusal checks 4106ffff f306ffff\n",
+    "native-bound-schedule.log": "bound-schedule G1 exact\nbound-schedule G2 exact\n",
+    "native-bound-two.log": "bound-two G1 exact\nbound-two G2 exact\n",
+    "native-two-object.log": "two-object G1 exact\ntwo-object G2 exact\n"
+  },
+  "limitations": "explicit static object/lock paths plus dynamic suffix; runtime DSO content not pinned, host ELF loader; no dynamic approval cohort or declared-source dynamic profile, arbitrary TLS/PIE/COPY/dynamic weak remain unsupported; no Windows/ARM/RV new runs"
+}

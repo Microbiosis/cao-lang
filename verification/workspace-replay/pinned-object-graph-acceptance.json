@@ -1,0 +1,109 @@
+{
+  "schema": "cao-armrv-pinned-object-graph-acceptance-v1",
+  "execution": "qemu-user",
+  "physical_hardware_verified": false,
+  "path": "/nonexistent",
+  "previous_accepted_tree": "bccc47b55f8c18c914f3231c70b59bda6cd47d64",
+  "rebuild_scope": "incremental per target: three modified tools independently emitted in two native SDK generations, 8 unchanged tools from previous fully rebuilt paired catalogue; not a fresh full 11-product rebuild",
+  "profile": "CAO-OBJECT-WORKSPACE\\t1 only",
+  "targets": {
+    "arm64": {
+      "g1": {
+        "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+        "cao-prel-link-trio": "8545e6080a552485e528fe51f0cbc339470cf8620198463ef404ec0d1716e318",
+        "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "cao-workspace-build": "55d97335b2b8589d7d98d2408a0c4bd9f74670ee6926950b43b64dcd16476ab7",
+        "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+        "cao-workspace-range": "378ecd20a4d7ca98f6f8f74447598c095555e41f4d5251985ff09ff48df3f67a",
+        "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+        "cao-workspace-replay": "87cde53733dd601bc421247a463d92d35d48cbe5abfc0283efd60bf424a05599",
+        "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+        "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+        "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+      },
+      "g2": {
+        "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+        "cao-prel-link-trio": "8545e6080a552485e528fe51f0cbc339470cf8620198463ef404ec0d1716e318",
+        "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "cao-workspace-build": "55d97335b2b8589d7d98d2408a0c4bd9f74670ee6926950b43b64dcd16476ab7",
+        "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+        "cao-workspace-range": "378ecd20a4d7ca98f6f8f74447598c095555e41f4d5251985ff09ff48df3f67a",
+        "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+        "cao-workspace-replay": "87cde53733dd601bc421247a463d92d35d48cbe5abfc0283efd60bf424a05599",
+        "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+        "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+        "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+      },
+      "changed_products": [
+        "cao-workspace-replay",
+        "cao-workspace-range",
+        "cao-workspace-build"
+      ],
+      "direct_graph_refusals": 14,
+      "public_graph_refusals": 2,
+      "old_pin_replayed_after_new_eligible_version": true,
+      "actual_fresh_output": 89,
+      "actual_upgrade_output": 90,
+      "actual_old_lock_output": 89,
+      "actual_reordered_and_replay_byte_identical": true,
+      "ordinary_explicit_profile_output": 89,
+      "first_app_sha256": "374fd0895e69a45a4d8185d3a1bcd597cd6b459c980786db436eb7fb4f999420",
+      "updated_app_sha256": "09bd304cb734b941e819758fddde32a9290c87f67993e59d0fb11e53760f1f8f",
+      "log_sha256": {
+        "graph-arm64-final.log": "f05be0fb59186673a560082554e85a96e8f9372099117c8812ddcefef4da8ff8",
+        "resume-arm64.log": "7e5ccf20bba3b4f60f28d142a9bbd4146eb19b141d06dbb71d37a1f52a5cfb2a",
+        "public-graph-reject.log": "c6253d0ff2d284f8fa27784059c439759c300c6689e7bc8a13422589d5a3692d"
+      },
+      "scope": "actual positive app verification resumed from retained completed test fixtures after executor interruption; graph negatives tested separately. Previous discovery acceptance records remaining unchanged negative fixtures."
+    },
+    "riscv64": {
+      "g1": {
+        "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+        "cao-prel-link-trio": "c22de471ed43c056f7d0202a48affb7675964f52a8b325040cbc2d145f8adae8",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "5781daaaa778f226469f27a243672c74367ee9b2cccd93ec9dac2aadbbd23d18",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "b70e08601b861650dced32582e3081e02d978c1042550e708e6318bfcb3545cf",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "3f8ffb3013368999824c5015c386cb3f26abd9b3e128cc6820c1bcdc02c8c85a",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      },
+      "g2": {
+        "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+        "cao-prel-link-trio": "c22de471ed43c056f7d0202a48affb7675964f52a8b325040cbc2d145f8adae8",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "5781daaaa778f226469f27a243672c74367ee9b2cccd93ec9dac2aadbbd23d18",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "b70e08601b861650dced32582e3081e02d978c1042550e708e6318bfcb3545cf",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "3f8ffb3013368999824c5015c386cb3f26abd9b3e128cc6820c1bcdc02c8c85a",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      },
+      "changed_products": [
+        "cao-workspace-replay",
+        "cao-workspace-range",
+        "cao-workspace-build"
+      ],
+      "direct_graph_refusals": 14,
+      "public_graph_refusals": 2,
+      "old_pin_replayed_after_new_eligible_version": true,
+      "actual_fresh_output": 89,
+      "actual_upgrade_output": 90,
+      "actual_old_lock_output": 89,
+      "actual_reordered_and_replay_byte_identical": true,
+      "ordinary_explicit_profile_output": 89,
+      "first_app_sha256": "ba6c29ded3de0733f73556361265d5d497d73d80d49d2606404956d4c30044c4",
+      "updated_app_sha256": "c4669ab28badffaf93f5a0b960b753b613bb717038c89688440709d5f5ab603a",
+      "log_sha256": {
+        "graph-riscv64-final.log": "dec2018e2010ac07deb4c37fed7d5afaaa0da2f5532a606edecc92a62073d227",
+        "resume-riscv64.log": "ccf4b78bacdd36fa0e7ad894def13e74756d80fa268b121dc32299d9ace378ca",
+        "public-graph-reject.log": "c6253d0ff2d284f8fa27784059c439759c300c6689e7bc8a13422589d5a3692d"
+      },
+      "scope": "actual positive app verification resumed from retained completed test fixtures after executor interruption; graph negatives tested separately. Previous discovery acceptance records remaining unchanged negative fixtures."
+    }
+  }
+}

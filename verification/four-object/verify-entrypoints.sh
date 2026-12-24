@@ -50,11 +50,18 @@ for f in spark helper constants return; do
       grep -wq '\.rodata' "$w/cfi-sections"
       grep -wq '\.rela.eh_frame' "$w/cfi-sections"
     else
+      helper_source=verification/four-object/helper-pic.c
+      if [[ ${CAO_TEST_WEAK_GOT_C:-0} == 1 ]]; then
+        helper_source=verification/four-object/helper-weak-got.c
+      fi
       cc -c -O2 -fPIC "${extra[@]}" -fno-stack-protector -fno-asynchronous-unwind-tables \
-        -fno-unwind-tables -fcf-protection=none verification/four-object/helper-pic.c -o "$w/$f.o"
+        -fno-unwind-tables -fcf-protection=none "$helper_source" -o "$w/$f.o"
     fi
     readelf -Wr "$w/$f.o" >"$w/pic-relocs"
     grep -q R_X86_64_REX_GOTPCRELX "$w/pic-relocs"
+    if [[ ${CAO_TEST_WEAK_GOT_C:-0} == 1 ]]; then
+      grep -E 'R_X86_64_REX_GOTPCRELX.*optional_feature' "$w/pic-relocs"
+    fi
     if [[ -n $indirect ]]; then
       grep -wq R_X86_64_GOTPCRELX "$w/pic-relocs"
     fi
@@ -359,7 +366,29 @@ ASM
     printf '\001' | run "$w/optional-mgr-$section" | cmp "$w/expected" -
     echo "optional absent weak pointer ($section): $(sha256sum "$w/optional-$section" | cut -d' ' -f1); output 0c06ffff"
   done
-  for case in unsigned-overflow signed-overflow overlap strong-missing weak-pc weak-branch weak-got; do
+  # Canonical GOT loads of absent weak symbol: preserve destination, flags,
+  # and instruction extent in relocatable provider output.
+  sed '/^    add eax,dword ptr/i\    mov rcx,-1\n    mov r11,-1\n    stc\n    mov rcx,[rip+optional_feature@GOTPCREL]\n    jnc bad_alignment\n    mov r11,[rip+optional_feature@GOTPCREL]\n    jnc bad_alignment\n    test rcx,rcx\n    jnz bad_alignment\n    test r11,r11\n    jnz bad_alignment' "$weak_zero/helper.S" >"$weak_zero/got.S"
+  for form in relax plain; do
+    if [[ $form == plain ]]; then
+      as --64 -mrelax-relocations=no "$weak_zero/got.S" -o "$w/helper.o"
+    else
+      as --64 "$weak_zero/got.S" -o "$w/helper.o"
+    fi
+    lock "$w/helper.o"
+    readelf -Wr "$w/helper.o" >"$weak_zero/got-$form.reloc"
+    if [[ $form == plain ]]; then
+      grep -w R_X86_64_GOTPCREL "$weak_zero/got-$form.reloc"
+    else
+      grep -w R_X86_64_REX_GOTPCRELX "$weak_zero/got-$form.reloc"
+    fi
+    formal "$w/got-$form"
+    manager "$w/got-mgr-$form"
+    cmp "$w/got-$form" "$w/got-mgr-$form"
+    printf '\001' | run "$w/got-$form" | cmp "$w/expected" -
+    printf '\001' | run "$w/got-mgr-$form" | cmp "$w/expected" -
+  done
+  for case in unsigned-overflow signed-overflow overlap strong-missing weak-pc weak-branch weak-got-addend weak-got-opcode weak-got-overlap; do
     case $case in
       unsigned-overflow) sed 's/optional_feature+0xffffffff/optional_feature+0x100000000/' "$weak_zero/helper.S" ;;
       signed-overflow) sed 's/optional_feature-1/optional_feature+0x80000000/' "$weak_zero/helper.S" ;;
@@ -367,7 +396,9 @@ ASM
       strong-missing) sed 's/^\.weak optional_feature$/.global optional_feature/' "$weak_zero/helper.S" ;;
       weak-pc) sed 's/optional_ptr: .quad optional_feature/optional_ptr: .quad optional_feature - ./' "$weak_zero/helper.S" ;;
       weak-branch) sed '/^    add eax,dword ptr/i\    call optional_feature' "$weak_zero/helper.S" ;;
-      weak-got) sed '/^    add eax,dword ptr/i\    mov r11,[rip+optional_feature@GOTPCREL]' "$weak_zero/helper.S" ;;
+      weak-got-addend) sed '/^    add eax,dword ptr/i\    mov r11,[rip+optional_feature@GOTPCREL+1]' "$weak_zero/helper.S" ;;
+      weak-got-opcode) sed '/^    add eax,dword ptr/i\    add r11,[rip+optional_feature@GOTPCREL]' "$weak_zero/helper.S" ;;
+      weak-got-overlap) sed '/^    add eax,dword ptr/i\got_start: mov r11,[rip+optional_feature@GOTPCREL]\n    .reloc got_start+2,R_X86_64_32,optional_feature' "$weak_zero/helper.S" ;;
     esac >"$weak_zero/$case.S"
     load_helper "$weak_zero/$case.S"
     reject formal "$w/optional-refuse-$case"
@@ -388,7 +419,16 @@ ASM
   test ! -e "$w/optional-dynamic"
   if run "$m" deps-exe "$w" "$w/workspace" "$w/workspace.lock" "$r" "$w/optional-dynamic-mgr" "${inputs[0]}" --provider-objects "${inputs[@]:1}" "$w/return.o" "$w/return.o.lock" cao_spark_provider --dynamic liboptional.so optional_feature; then exit 1; fi
   test ! -e "$w/optional-dynamic-mgr"
-  echo 'static undefined weak absolute values: RO/RW and code immediate ran through SDK and caolib; nine refusals per entrance'
+  # Isolate the GOT load: dynamic weak imports must still be refused
+  # instead of being prematurely folded to zero by the static rule.
+  sed '/^    add eax,dword ptr/i\    mov r11,[rip+optional_feature@GOTPCREL]' verification/four-object/helper.S >"$weak_zero/got-only.S"
+  printf '\n.weak optional_feature\n' >>"$weak_zero/got-only.S"
+  load_helper "$weak_zero/got-only.S"
+  if run "$n/cao-bound-schedule" --native-bound-four "$r" "$w/optional-got-dynamic" "$s" "${inputs[@]}" "$w/return.o" "$w/return.o.lock" cao_spark_provider --dynamic liboptional.so optional_feature; then exit 1; fi
+  test ! -e "$w/optional-got-dynamic"
+  if run "$m" deps-exe "$w" "$w/workspace" "$w/workspace.lock" "$r" "$w/optional-got-dynamic-mgr" "${inputs[0]}" --provider-objects "${inputs[@]:1}" "$w/return.o" "$w/return.o.lock" cao_spark_provider --dynamic liboptional.so optional_feature; then exit 1; fi
+  test ! -e "$w/optional-got-dynamic-mgr"
+  echo 'static undefined weak absolute values and canonical PIC GOT zero: RO/RW, code immediate, low/high registers and flags ran through SDK and caolib; twelve refusals per entrance'
 fi
 
 if [[ ${CAO_TEST_COMMON:-0} == 1 ]]; then

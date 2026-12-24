@@ -13,7 +13,7 @@ typedef struct {const W *lock,*app;const B *frame;U n;
 #endif
 } Work;
 #ifdef CAO_WIN_UNIFIED
-extern int resolver_prepare(const W*,const W*,const W*,const B**,U*,const B**,U*);
+extern int resolver_prepare(const W*,const W*,const W*,const B**,U*,const B**,U*,const B**,U*);
 #endif
 static int word(const W *a,const char *b){while(*b&&*a==(B)*b){a++;b++;}return !*a&&!*b;}
 static U read_file(const W *path,B *out,U cap){
@@ -36,25 +36,27 @@ U workspace_prepare(B *mem,Work *w){
  w->lock=0;w->app=0;w->frame=orig;w->n=0;
 #ifdef CAO_WIN_UNIFIED
  w->deps=0;w->depsbytes=0;w->depsn=0;
- if(argc==9&&(word(argv[1],"--fresh")||word(argv[1],"--reviewed"))){
-  int fresh=word(argv[1],"--fresh");
-  const B *source=0;U s=0;
-  if(!resolver_prepare(argv[2],argv[3],fresh?0:argv[6],&source,&s,&w->depsbytes,&w->depsn)||!s||s>4096)return 0;
+ int managed=argc==8&&(word(argv[1],"--fresh-managed")||word(argv[1],"--reviewed-managed"));
+ if(managed||(argc==9&&(word(argv[1],"--fresh")||word(argv[1],"--reviewed")))){
+  int fresh=word(argv[1],managed?"--fresh-managed":"--fresh"),di=managed?5:6;
+  const B *source=0,*objects=0;U s=0,o=0;
+  if(!resolver_prepare(argv[2],argv[3],fresh?0:argv[di],&source,&s,&w->depsbytes,&w->depsn,managed?&objects:0,managed?&o:0)||!s||s>4096)return 0;
   copy_bytes(raw+12,source,s);
   U a=read_file(argv[4],raw+12+s,4096);
   if(!a)return 0;
-  U o=read_file(argv[5],raw+12+s+a,CAP-12-s-a);
+  if(managed){if(!o||o>CAP-12-s-a)return 0;copy_bytes(raw+12+s+a,objects,o);}
+  else o=read_file(argv[5],raw+12+s+a,CAP-12-s-a);
   if(!o)return 0;
   put(raw,0x31415743);put(raw+4,s);put(raw+8,a);
   w->n=author_cwa1(raw,12+s+a+o,orig);
   if(!w->n)return 0;
-  if(fresh){w->deps=argv[6];w->lock=argv[7];}
+  if(fresh){w->deps=argv[di];w->lock=argv[di+1];}
   else{
-   U approved=read_file(argv[7],mem,CAP);
+   U approved=read_file(argv[di+1],mem,CAP);
    if(approved!=w->n)return 0;
    for(U i=0;i<approved;i++)if(mem[i]!=orig[i])return 0;
   }
-  w->app=argv[8];
+  w->app=argv[di+2];
  }else
 #endif
  if(argc==4&&word(argv[1],"--replay")){

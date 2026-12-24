@@ -20,7 +20,7 @@ typedef struct {
  const W *root; U nc,np,nr,nu,na,visits,loads;int exhausted,budget,reviewed;
  Candidate cs[MAXC];Req rs[MAXR];Pin ps[MAXP];Use use[MAXC];Approved approved[MAXP];
  char registry[ROW+1],workspace[ROW+1],manifest[ROW+1],deps[ROW+1],review[ROW+1],out[ROW+1],digest[65];
- B data[FILECAP+1],composed[FILECAP+1];W path[PATHCAP];U outn,composedn;
+ B data[FILECAP+1],composed[FILECAP+1],objects[FILECAP+1];W path[PATHCAP];U outn,composedn,objectn;
 } State;
 static int rank(const char *a,const char *b){while(*a&&*a==*b){a++;b++;}return (B)*a-(B)*b;}
 static int eq(const char *a,const char *b){return a&&b&&!rank(a,b);}
@@ -148,7 +148,7 @@ static int workspace(State *s,const W *file){
   }
  }return s->nr&&s->nu;
 }
-static int kind(const char *p){return eq(p,"fragment")?0:eq(p,"tool")?1:eq(p,"example")?2:-1;}
+static int kind(const char *p){return eq(p,"fragment")?0:eq(p,"tool")?1:eq(p,"example")?2:eq(p,"object")?3:eq(p,"object-source")?4:-1;}
 static int digest_matches(State *s,int n,const char *hash){
  B h[64];if(n<0)return 0;hexsha(s->data,n,h);return eqn((char*)h,hash,64);
 }
@@ -158,15 +158,15 @@ static int load_pin(State *s,Pin *b,int slot){
  char *p=s->manifest,*r[4];if(!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||!eq(r[0],"package")||
     !eq(r[1],c->name)||!eq(r[2],c->v)||!columns(row(&p),r,2)||!eq(r[0],"license")||!hash64(r[1])||!*p)return 0;
  if(!digest_matches(s,pkg_file(s,c->path,0,"LICENSE",0,s->data,FILECAP),r[1]))return 0;
- const char *const dirs[]={"fragments","tools","examples"};
- char *entries[MAXC];int kinds[MAXC],seen[MAXC];U count=0;
+ const char *const dirs[]={"fragments","tools","examples","objects","objects"};
+ char *entries[MAXC];int kinds[MAXC],seen[MAXC],object_effect[MAXC];U count=0;
  for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)){s->use[u].hash[0]=0;s->use[u].effect=-1;}
  while(*p){
   if(count==MAXC||!columns(row(&p),r,4)||!eq(r[0],"file")||!ident(r[2])||!safe_part(r[2],len(r[2]))||!hash64(r[3]))return 0;
   int k=kind(r[1]);if(k<0)return 0;
-  for(U i=0;i<count;i++)if(kinds[i]==k&&eq(entries[i],r[2]))return 0;
-  if(!digest_matches(s,pkg_file(s,c->path,dirs[k],r[2],".cao",s->data,FILECAP),r[3]))return 0;
-  kinds[count]=k;entries[count]=r[2];seen[count++]=0;
+  for(U i=0;i<count;i++)if((kinds[i]==k||(kinds[i]>=3&&k>=3))&&eq(entries[i],r[2]))return 0;
+  if(!digest_matches(s,pkg_file(s,c->path,dirs[k],r[2],k==3?".obj":".cao",s->data,FILECAP),r[3]))return 0;
+  kinds[count]=k;entries[count]=r[2];object_effect[count]=-1;seen[count++]=0;
   if(!k)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&eq(s->use[u].entry,r[2]))copystr(s->use[u].hash,r[3]);
  }
  for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&!s->use[u].hash[0])return 0;
@@ -180,11 +180,12 @@ static int load_pin(State *s,Pin *b,int slot){
   if(v2&&eqn(line,"effect\t",7)){
    if(!columns(line,r,4))return 0;int k=kind(r[1]),mask=effects(r[3]);if(k<0||mask<0)return 0;
    U j=0;while(j<count&&(kinds[j]!=k||!eq(entries[j],r[2])))j++;
-   if(j==count||seen[j])return 0;seen[j]=1;
+   if(j==count||seen[j])return 0;seen[j]=1;object_effect[j]=mask;
    if(!k)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&eq(s->use[u].entry,r[2]))s->use[u].effect=mask;
   }else if(!columns(line,r,3)||!eq(r[0],"require")||!require(s,r[1],r[2],slot))return 0;
  }
 policy:
+ if(s->budget>=0)for(U j=0;j<count;j++)if(kinds[j]>=3&&(object_effect[j]<0||(object_effect[j]&~s->budget)))return 0;
  if(s->budget>=0)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&(s->use[u].effect<0||(s->use[u].effect&~s->budget)))return 0;
  return 1;
 }
@@ -291,9 +292,64 @@ static int publish(const W *path,const B *data,U size){
  if(!ok)API(0x4010c8,int,const W*)(path);return ok;
 }
 #ifdef CAO_WIN_RESOLVER_LIBRARY
+/* Object entries are independently pinned by the selected package manifest.
+   Re-read the exact manifest and verify the exact bytes copied into CMX1.
+   Order is lexical package name, then lexical object entry, not registry order. */
+static void object_u32(B *p,U n){for(U i=0;i<4;i++)p[i]=(B)(n>>(8*i));}
+/* Canonical Cao byte-emitter subset, same byte semantics as native SDK
+   rebuild. Never execute a package's arbitrary instructions. Source hash is
+   checked before decoding; generated COFF bytes are pinned in CWB3. */
+static int emit_coff(const B *src,U n,B *out,U cap){
+ static const char *const op[]={"草·","草艹","曹·","操·","曹草","操草","·艹"};
+ static const U lengths[]={5,6,5,5,6,6,5};
+ static const int delta[]={1,-1,10,-10,16,-16};
+ U pos=0,used=0,current=0,pending=0;
+ while(pos<n){
+  B c=src[pos];if(c==' '||c=='\r'||c=='\n'||c=='\t'){pos++;continue;}
+  U k=0;while(k<7&&(lengths[k]>n-pos||!eqn((const char*)src+pos,op[k],lengths[k])))k++;
+  if(k==7)return -1;
+  pos+=lengths[k];pending=k!=6;
+  if(pending)current=(current+delta[k])&255;
+  else{if(used==cap)return -1;out[used++]=(B)current;}
+ }
+ return pending?-1:(int)used;
+}
+static int compose_objects(State *s){
+ B done[MAXP]={0};U at=8,count=0;
+ for(U i=0;i<s->np;i++){
+  int best=-1;
+  for(U j=0;j<s->np;j++)if(!done[j]&&(best<0||rank(s->ps[j].c->name,s->ps[best].c->name)<0))best=j;
+  Pin *b=s->ps+best;done[best]=1;
+  int n=pkg_file(s,b->c->path,0,"cao.package",0,(B*)s->manifest,ROW);
+  char digest[65];if(!rows(s->manifest,n,digest)||!eq(digest,b->manifest))return 0;
+  char *p=s->manifest,*r[4],*entry[8],*hash[8];B source[8];U k=0;
+  if(!row(&p)||!row(&p)||!row(&p))return 0;
+  while(*p){
+   if(!columns(row(&p),r,4)||!eq(r[0],"file"))return 0;
+   int generated=eq(r[1],"object-source");if(!generated&&!eq(r[1],"object"))continue;
+   if(k==8||count+k==8||!ident(r[2])||!hash64(r[3]))return 0;
+   entry[k]=r[2];source[k]=generated;hash[k++]=r[3];
+  }
+  for(U t=0;t<k;t++){
+   int j=-1;for(U u=0;u<k;u++)if(entry[u]&&(j<0||rank(entry[u],entry[j])<0))j=u;
+   n=pkg_file(s,b->c->path,"objects",entry[j],source[j]?".cao":".obj",s->data,FILECAP);
+   if(!digest_matches(s,n,hash[j])||at>FILECAP-4)return 0;
+   B *out=s->objects+at+4;U cap=FILECAP-at-4;
+   if(source[j])n=emit_coff(s->data,(U)n,out,cap);
+   else{if((U)n>cap)return 0;for(int u=0;u<n;u++)out[u]=s->data[u];}
+   if(n<20||out[0]!=0x64||out[1]!=0x86)return 0;
+   object_u32(s->objects+at,(U)n);at+=4+(U)n;
+   entry[j]=0;count++;
+  }
+ }
+ if(count<2)return 0;
+ object_u32(s->objects,0x31584d43);object_u32(s->objects+4,count);s->objectn=at;
+ return 1;
+}
 /* One process: resolve, check approved dependency lock, then compose. */
 int resolver_prepare(const W *root,const W *ws,const W *approved,
-                     const B **src,U *srcn,const B **lock,U *lockn){
+                     const B **src,U *srcn,const B **lock,U *lockn,
+                     const B **objects,U *objectn){
  State *s=API(0x401098,State*,void*,Q,U,U)(0,sizeof(State),0x3000,4);
  if(!s)return 0;
  s->root=root;s->reviewed=approved!=0;
@@ -302,7 +358,8 @@ int resolver_prepare(const W *root,const W *ws,const W *approved,
   int n=read_file(approved,s->data,ROW);
   if(n!=(int)s->outn||!eqn(s->out,(char*)s->data,s->outn))return 0;
  }
- if(!compose(s))return 0;
+ if(!compose(s)||(objects&&!compose_objects(s)))return 0;
+ if(objects){*objects=s->objects;*objectn=s->objectn;}
  *src=s->composed;*srcn=s->composedn;*lock=(B*)s->out;*lockn=s->outn;
  return 1;
 }

@@ -132,6 +132,12 @@ ASM
 .globl check_optional
 .weak optional_feature
 check_optional:
+    mov $-1,%r10
+    stc
+    mov optional_feature@GOTPCREL(%rip),%r10
+    jnc error_optional
+    test %r10,%r10
+    jne error_optional
     movabs $optional_feature,%rax
     test %rax,%rax
     jne error_optional
@@ -168,6 +174,7 @@ optional_pc64: .quad optional_feature - .
 ASM
   for item in start read table; do as --64 "$w/$item-optional.S" -o "$w/$item.o"; lock "$w/$item.o"; done
   readelf -Wr "$w/table.o" >"$w/optional-relocs"
+  readelf -Wr "$w/read.o" | grep -E 'R_X86_64_REX_GOTPCRELX[[:space:]].*optional_feature'
   grep -E 'R_X86_64_PC32[[:space:]].*optional_feature' "$w/optional-relocs"
   grep -E 'R_X86_64_PC64[[:space:]].*optional_feature' "$w/optional-relocs"
   for section in ro rw; do
@@ -181,7 +188,7 @@ ASM
     chmod +x "$w/optional-$section"
     status=0; run "$w/optional-$section" || status=$?
     test "$status" = 42
-    echo "fixed ET_EXEC weak-zero PC32/PC64 ($section) returned 42 and replay matched"
+    echo "fixed ET_EXEC weak-zero GOT/PC32/PC64 ($section) returned 42 and replay matched"
   done
   # A relative reference to zero is not load-address independent.
   as --64 "$w/table-optional.S" -o "$w/table.o"; lock "$w/table.o"

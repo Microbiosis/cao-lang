@@ -16,8 +16,10 @@ P.add_argument('--suite',type=Path,required=True)
 P.add_argument('--target',choices=['arm64','riscv64'])
 P.add_argument('--data-only',action='store_true',help='independent RO/RW/BSS data packages and cross-object data relocation')
 P.add_argument('--multi-fragment',action='store_true',help='select two distinct fragments from one locked package')
+P.add_argument('--auto-large-smoke',action='store_true',help='single application selection and all 15 other objects discovered, classify ABI roles, one real 16-object build')
 P.add_argument('--large-chain',action='store_true',help='16 independent packages and cross-object function calls')
 a=P.parse_args()
+if a.auto_large_smoke and not a.large_chain:P.error("--auto-large-smoke requires --large-chain")
 if a.large_chain and (a.data_only or a.multi_fragment):P.error('--large-chain is a separate fixture')
 if a.multi_fragment and not a.data_only:P.error('--multi-fragment requires --data-only')
 if not __debug__:P.error('assertions required')
@@ -69,21 +71,22 @@ def verify(t,isa,tag,m):
         lic=(ROOT/'LICENSE').read_bytes()
         def package(name,version,obj,folder):
             p=reg/folder;(p/'fragments').mkdir(parents=True);(p/'LICENSE').write_bytes(lic)
-            src=p/'fragments/emit.cao';raw=d/f'{folder}.o';raw.write_bytes(obj)
+            fragment='obj-emit' if a.auto_large_smoke and name!='app' else 'emit'
+            src=p/'fragments'/f'{fragment}.cao';raw=d/f'{folder}.o';raw.write_bytes(obj)
             # Only the verifier generates test source fixtures; runtime compiles them independently.
             subprocess.run([sys.executable,EMIT,raw,src],check=True)
-            (p/'cao.package').write_text(f'CAO-PACKAGE\t1\npackage\t{name}\t{version}\nlicense\t{h(lic)}\nfile\tfragment\temit\t{h(src.read_bytes())}\n')
+            (p/'cao.package').write_text(f'CAO-PACKAGE\t1\npackage\t{name}\t{version}\nlicense\t{h(lic)}\nfile\tfragment\t{fragment}\t{h(src.read_bytes())}\n')
             if deps[name]:
                 (p/'cao.deps').write_text('CAO-DEPS\t1\n'+''.join(f'require\t{k}\t^1.0.0\n' for k in deps[name]))
             return src.read_bytes()
-        selections=[(name,'emit') for name in roles]
+        selections=[(name,'obj-emit' if a.auto_large_smoke and name!='app' else 'emit') for name in roles]
         if a.multi_fragment:
             deps['provider']=['helper1']
             deps['helper1']=['constants','helper2']
             selections[4]=('helper1','extra')
         sources=[]
         for (name,fragment),obj in zip(selections,base_objs):
-            if fragment=='emit':
+            if fragment in ('emit','obj-emit'):
                 sources.append(package(name,'1.0.0',obj,name))
             else:
                 p=reg/name;src=p/'fragments'/f'{fragment}.cao'
@@ -95,7 +98,7 @@ def verify(t,isa,tag,m):
         package_names=list(dict.fromkeys(name for name,entry in selections))
         registry='CAO-REGISTRY\t1\n'+''.join(f'package\t{name}\t1.0.0\t{name}\n' for name in package_names)
         (reg/'cao.registry').write_text(registry)
-        text='CAO-WORKSPACE\t1\nrequire\tapp\t^1.0.0\n'+''.join(f'use\t{name}\tfragment\t{entry}\n' for name,entry in selections)
+        text=('CAO-OBJECT-WORKSPACE' if a.auto_large_smoke else 'CAO-WORKSPACE')+'\t1\nrequire\tapp\t^1.0.0\n'+''.join(f'use\t{name}\tfragment\t{entry}\n' for name,entry in (selections[:1] if a.auto_large_smoke else selections))
         ws.write_text(text)
         def fresh(out,ok=True):run(*entry,'--fresh',sdk,reg,ws,abi,out,ok=ok)
         def replay(lock,out,ok=True):run(*entry,'--replay',sdk,reg,ws,lock,out,ok=ok)
@@ -110,8 +113,12 @@ def verify(t,isa,tag,m):
             rec=(out/'provider.cbl3').read_bytes()
             magic,arch,role,sl,al,ol=struct.unpack_from('<4sIIIII',rec)
             assert (magic,arch,role)==(b'CBL3',m,3)
-            source=b'CMS1'+struct.pack('<I',len(ss)-2)+b''.join(struct.pack('<I',len(s))+h(s).encode() for s in ss[2:])
-            obj=pack(oo[2:])
+            order=[2]+sorted(range(3,len(ss)),key=selections.__getitem__) if a.auto_large_smoke else list(range(2,len(ss)))
+            source=b'CMS1'+struct.pack('<I',len(ss)-2)+b''.join(struct.pack('<I',len(ss[i]))+h(ss[i]).encode() for i in order)
+            obj=pack([oo[i] for i in order])
+            if a.auto_large_smoke:
+                rows=[x.decode().split('\t') for x in lock.splitlines() if x.startswith(b'use\t')]
+                assert [(x[1],x[4]) for x in rows]==selections[:1]+sorted(selections[1:])
             assert (sl,al,ol)==(len(source),len(ABI),len(obj))
             assert rec[24:216]==b''.join(h(x).encode() for x in (source,ABI,obj))
             assert rec[216:]==source+ABI+obj
@@ -121,6 +128,9 @@ def verify(t,isa,tag,m):
         start=d/'first';fresh(start);oracle(start,baseline,'1.0.0',sources,base_objs)
         first=tree(start)
         print(t,len(package_names),'independent packages,',len(selections),'independent fragments, native CMR1 and CMS1 lock matched, output',baseline,flush=True)
+        if a.auto_large_smoke:
+            print(t,'one explicit app, 15 discovered objects, automatic roles and sorted extras; 16-object executable ran',flush=True)
+            return
         # Upgrade only the last independently versioned package. Other package sources/versions remain unchanged.
         leaf=bytearray(base_objs[-1]);sh=struct.unpack_from('<Q',leaf,40)[0]
         ss=[struct.unpack_from('<IIQQQQIIQQ',leaf,sh+i*64) for i in range(struct.unpack_from('<H',leaf,60)[0])]

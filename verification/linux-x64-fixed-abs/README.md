@@ -37,8 +37,7 @@ virtual address is unknown. A genuinely defined symbol's absolute address
 is still rejected in ET_REL. In a static relocatable provider, however,
 an unresolved weak absolute expression is independent of deployment address
 and may be stored as a checked constant. See the ordinary SDK/manager
-four-object weak-zero test. Dynamic weak imports and branch/GOT weak
-zero forms remain unsupported.
+four-object weak-zero test. Canonical REX.W MOV through R_X86_64_REX_GOTPCRELX or GOTPCREL with addend -4 becomes same-length MOV r64,0 (flags preserved), in both ET_EXEC and native bound provider carrier. Dynamic weak imports, GOT transfers and other GOT instruction forms remain unsupported.
 
 ## Absolute symbols (SHN_ABS)
 

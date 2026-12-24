@@ -307,13 +307,160 @@ static int verify_hash(const char *tool,const char *path,const char *expected) {
     int n=f_read(fd,sum,sizeof sum);S(close,fd,0,0);
     return REMOVE_FILE(digest)==0 && n==65 && sum[64]=='\n' && same(sum,expected,64);
 }
-static int metadata(int root,const char *name,const char *hash,const char *tool) {
-    unsigned long size=0;
-    return snapshot(regular(root,name),locked_snapshot,&size) &&
-        verify_hash(tool,locked_snapshot,hash) && REMOVE_FILE(locked_snapshot)==0;
+static char workspace_rows[65537], deps_rows[65537], discovery_rows[65537];
+static struct {char *package,*entry;char hash[65];} requested[128];
+static unsigned requested_count;
+static int ident(const char *s);
+#include "linux-workspace-version.reference.h"
+#ifdef CAO_TARGET_REPLAY
+#include "linux-armrv-object-limits.reference.h"
+#define OBJECT_EXPLICIT 3
+#define OBJECT_DISCOVERED (CAO_ARM_RV_MAX_OBJECTS-1)
+#define OBJECT_BASE discover_explicit
+#define OBJECT_CAP (CAO_ARM_RV_MAX_OBJECTS-discover_explicit)
+#define OBJECT_EXPLICIT_OK(n) ((n)==1||(n)==3)
+#else
+#define OBJECT_EXPLICIT 1
+#define OBJECT_DISCOVERED 8
+#define OBJECT_BASE OBJECT_EXPLICIT
+#define OBJECT_CAP OBJECT_DISCOVERED
+#define OBJECT_EXPLICIT_OK(n) ((n)==OBJECT_EXPLICIT)
+#endif
+// Object workspace discovers explicitly declared obj-* fragments.
+static int discover_mode;
+static unsigned discover_explicit,discovered_count;
+struct discovered_object {char package[65],entry[65],hash[65];};
+static struct discovered_object discovered[OBJECT_DISCOVERED];
+// Recheck the pinned package graph, not the registry's latest versions.
+// The native solver uses at most 48 selected packages / 2048 requirements.
+static unsigned graph_count,graph_requirements;
+static unsigned long graph_roots,graph_edges[48];
+static int effect_mask(char *s);
+static int version_limit(const char *s,unsigned limit){
+    unsigned n=0;while(s[n]&&n<=limit)n++;return n<=limit;
 }
-static char workspace_rows[65537], deps_rows[65537];
-static struct {char *package,*entry;} requested[128];
+static int graph_matches(const char *version,const char *spec){
+    struct parsed_version v,r;
+    int mode=*spec=='^'?1:*spec=='~'?2:0;
+    if(!version_limit(version,64)||!version_limit(spec,65)||
+       !parse_version(version,&v)||!parse_version(spec+(mode!=0),&r))return 0;
+    if(!mode)return eq(version,spec);
+    if(v.pre||r.pre||r.build)return 0;
+    int cmp=0;
+    for(unsigned i=0;i<3;i++)if(v.core[i]!=r.core[i]){
+        cmp=v.core[i]>r.core[i]?1:-1;break;
+    }
+    if(cmp<0||v.core[0]!=r.core[0])return 0;
+    if(mode==2||!r.core[0]){
+        if(v.core[1]!=r.core[1])return 0;
+        if(mode==1&&!r.core[1]&&v.core[2]!=r.core[2])return 0;
+    }
+    return 1;
+}
+static int graph_require(const char *name,const char *spec,int parent){
+    if(++graph_requirements>2048||!ident(name))return 0;
+    for(unsigned i=0;i<graph_count;i++)if(eq(pins[i].name,name)){
+        if(!graph_matches(pins[i].version,spec))return 0;
+        if(parent<0)graph_roots|=1UL<<i;
+        else graph_edges[parent]|=1UL<<i;
+        return 1;
+    }
+    return 0;
+}
+static int graph_deps(int dir,const char *hash,const char *tool,unsigned parent){
+    unsigned long size=0;
+    if(!snapshot(regular(dir,"cao.deps"),locked_snapshot,&size)||!verify_hash(tool,locked_snapshot,hash))return 0;
+    char *p=read_rows(AT_FDCWD,locked_snapshot,deps_rows,sizeof deps_rows),*r[4];
+    if(REMOVE_FILE(locked_snapshot)!=0||!p)return 0;
+    char *head=row(&p);int v2=eq(head,"CAO-DEPS\t2");
+    if(!v2&&!eq(head,"CAO-DEPS\t1"))return 0;
+    for(unsigned n=0;*p;n++){
+        char *line=row(&p);
+        if(n==128)return 0;
+        if(v2&&same(line,"effect\t",7)){
+            if(!columns(line,r,4)||!(eq(r[1],"fragment")||eq(r[1],"tool")||eq(r[1],"example"))||
+               !ident(r[2])||effect_mask(r[3])<0)return 0;
+        }else if(!columns(line,r,3)||!eq(r[0],"require")||!graph_require(r[1],r[2],parent))return 0;
+    }
+    return 1;
+}
+static int graph_complete(void){
+    if(!graph_roots||!graph_count||graph_count>48)return 0;
+    unsigned long reachable=graph_roots;
+    for(;;){
+        unsigned long next=reachable;
+        for(unsigned i=0;i<graph_count;i++)if(reachable&(1UL<<i))next|=graph_edges[i];
+        if(next==reachable)break;
+        reachable=next;
+    }
+    // Every pinned package must be reachable; no hidden extra package,
+    // and every requirement was already matched to its pinned version.
+    if(reachable!=(1UL<<graph_count)-1)return 0;
+    while(reachable){
+        unsigned long leaves=0;
+        for(unsigned i=0;i<graph_count;i++)
+            if((reachable&(1UL<<i))&&!(graph_edges[i]&reachable))leaves|=1UL<<i;
+        if(!leaves)return 0;
+        reachable&=~leaves;
+    }
+    return 1;
+}
+static int string_rank(const char *a,const char *b){
+    while(*a&&*a==*b){a++;b++;}
+    return (unsigned char)*a-(unsigned char)*b;
+}
+static void string_copy(char *to,const char *from){
+    while((*to++=*from++)){}
+}
+static int collect_manifest(int dir,const char *name,const char *version,const char *hash,const char *tool){
+    unsigned long size=0;
+    if(!snapshot(regular(dir,"cao.package"),locked_snapshot,&size)||
+       !verify_hash(tool,locked_snapshot,hash))return 0;
+    char *p=read_rows(AT_FDCWD,locked_snapshot,discovery_rows,sizeof discovery_rows),*r[4];
+    if(REMOVE_FILE(locked_snapshot)!=0||!p||!eq(row(&p),"CAO-PACKAGE\t1")||
+       !columns(row(&p),r,3)||!eq(r[0],"package")||!eq(r[1],name)||!eq(r[2],version)||
+       !ident(name)||!columns(row(&p),r,2)||!eq(r[0],"license")||!hex64(r[1])||!*p)return 0;
+    char *kinds[128],*entries[128];
+    for(unsigned n=0;*p;n++){
+        if(n==128||!columns(row(&p),r,4)||!eq(r[0],"file")||
+           !(eq(r[1],"fragment")||eq(r[1],"tool")||eq(r[1],"example"))||
+           !ident(r[2])||!hex64(r[3]))return 0;
+        for(unsigned j=0;j<n;j++)if(eq(kinds[j],r[1])&&eq(entries[j],r[2]))return 0;
+        kinds[n]=r[1];entries[n]=r[2];
+        if(!eq(r[1],"fragment"))continue;
+        int explicit=0;
+        for(unsigned j=0;j<requested_count;j++){
+            if(eq(requested[j].package,name)&&eq(requested[j].entry,r[2])){
+                for(unsigned k=0;k<65;k++)requested[j].hash[k]=r[3][k];
+                explicit=1;
+            }
+        }
+        if(!discover_mode||explicit||!same(r[2],"obj-",4)||!r[2][4])continue;
+        if(discovered_count>=OBJECT_CAP)return 0;
+        unsigned j=discovered_count++;
+        // Insertion ordering by (package, fragment), independent of manifest
+        // row order and registry enumeration. The manifest hash still pins it.
+        while(j){
+            struct discovered_object *prev=discovered+j-1;
+            int cmp=string_rank(prev->package,name);
+            if(cmp<0||(cmp==0&&string_rank(prev->entry,r[2])<0))break;
+            if(cmp==0&&eq(prev->entry,r[2]))return 0;
+            string_copy(discovered[j].package,prev->package);
+            string_copy(discovered[j].entry,prev->entry);
+            string_copy(discovered[j].hash,prev->hash);j--;
+        }
+        string_copy(discovered[j].package,name);
+        string_copy(discovered[j].entry,r[2]);
+        string_copy(discovered[j].hash,r[3]);
+
+    }
+    return 1;
+}
+static int requested_complete(void){
+    for(unsigned i=0;i<requested_count;i++)if(!hex64(requested[i].hash))return 0;
+    return requested_count!=0;
+}
+
 static int effect_mask(char *s) {
     if(eq(s,"pure"))return 0;
     int mask=0;
@@ -336,24 +483,46 @@ static int workspace_policy(const char *path,const char *hash,const char *tool,i
     char *p=read_rows(AT_FDCWD,locked_snapshot,workspace_rows,sizeof workspace_rows);
     if(REMOVE_FILE(locked_snapshot)!=0 || !p)return 0;
     char *head=row(&p),*r[4];
-    if(eq(head,"CAO-WORKSPACE\t1"))return 1;
-    if(!eq(head,"CAO-WORKSPACE\t2") || !columns(row(&p),r,2) ||
-       !eq(r[0],"allow") || (*budget=effect_mask(r[1]))<0)return 0;
+    int v1=eq(head,"CAO-WORKSPACE\t1");
+    if(eq(head,"CAO-OBJECT-WORKSPACE\t1")){
+        int roots=0;
+        discover_mode=1;
+        if(!graph_count||graph_count>48)return 0;
+        for(int rows=0;*p;rows++){
+            if(rows==128)return 0;
+            char *line=row(&p);
+            if(same(line,"require\t",8)){
+                if(!columns(line,r,3)||!graph_require(r[1],r[2],-1))return 0;
+                roots++;
+            }else{
+                if(discover_explicit==OBJECT_EXPLICIT||!columns(line,r,4)||!eq(r[0],"use")||
+                   !ident(r[1])||!eq(r[2],"fragment")||!ident(r[3]))return 0;
+                for(unsigned j=0;j<discover_explicit;j++)
+                    if(eq(requested[j].package,r[1])&&eq(requested[j].entry,r[3]))return 0;
+                requested[discover_explicit].package=r[1];
+                requested[discover_explicit++].entry=r[3];
+            }
+        }
+        requested_count=discover_explicit;
+        return roots&&OBJECT_EXPLICIT_OK(discover_explicit);
+    }
+    if(!v1&&(!eq(head,"CAO-WORKSPACE\t2") || !columns(row(&p),r,2) ||
+       !eq(r[0],"allow") || (*budget=effect_mask(r[1]))<0))return 0;
     int roots=0,n=0;
     for(int rows=0;*p;rows++) {
         if(rows==128)return 0;
         char *line=row(&p);
         if(same(line,"require\t",8)){
-            if(!columns(line,r,3)||!word(r[1],0))return 0;
+            if(!columns(line,r,3)||!graph_require(r[1],r[2],-1))return 0;
             roots++;
         }else{
-            if(!columns(line,r,4)||!eq(r[0],"use")||!word(r[1],0)||
-               !eq(r[2],"fragment")||!word(r[3],0))return 0;
+            if(!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
+               !eq(r[2],"fragment")||!ident(r[3]))return 0;
             requested[n].package=r[1];
             requested[n++].entry=r[3];
         }
     }
-    *count=n;
+    *count=n;requested_count=(unsigned)n;
     return roots&&n;
 }
 static int declared_allowed(int root,const char *hash,const char *entry,const char *tool,int budget) {
@@ -388,7 +557,7 @@ static int declared_allowed(int root,const char *hash,const char *entry,const ch
 #else
 #define V1_ARG ,int v1_only
 #define V1_DEFAULT ,0
-#define V1_REJECT || (v1_only&&budget>=0)
+#define V1_REJECT || (discover_mode!=(v1_only==2)) || (v1_only==1&&budget>=0)
 #endif
 static long locked(long argc,char **a V1_ARG) {
     int root=-1,manifest=-1,staged=0,n=0,uses=0,written=0,ok=0,budget=-1,count=0;
@@ -410,7 +579,8 @@ static long locked(long argc,char **a V1_ARG) {
         for(int i=0;i<n;i++)if(eq(pins[i].name,r[1]))goto done;
         pins[n++]=(struct pin){r[1],r[2],r[3],r[4],0};
     }
-    if(!n || !*p)goto done;
+    if(!n || n>48 || !*p)goto done;
+    graph_count=(unsigned)n;
     char *q=read_rows(root,"cao.registry",registry_rows,sizeof registry_rows);
     if(!q || !eq(row(&q),"CAO-REGISTRY\t1"))goto done;
     while(*q) {
@@ -429,23 +599,35 @@ static long locked(long argc,char **a V1_ARG) {
         if(!b->path)goto done;
         int dir=subdir(root,b->path);
         if(dir<0)goto done;
-        int verified=metadata(dir,"cao.package",b->manifest,a[2]);
+        int verified=collect_manifest(dir,b->name,b->version,b->manifest,a[2]);
         if(verified) {
             if(eq(b->deps,"-")){
                 int d=S(openat,dir,"cao.deps",O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
                 if(d>=0)S(close,d,0,0);
                 verified=d==-2;
-            }else verified=metadata(dir,"cao.deps",b->deps,a[2]);
+            }else{
+                verified=graph_deps(dir,b->deps,a[2],(unsigned)i);
+            }
         }
         S(close,dir,0,0);
         if(!verified)goto done;
     }
+    if(!requested_complete()||!graph_complete())goto done;
     manifest=create(plan_path);
     if(manifest<0 || !write_full(manifest,"CSP1\n",5))goto done;
     while(*p) {
         if(uses==128||!columns(row(&p),r,6)||!eq(r[0],"use")||
            !eq(r[3],"fragment")||!word(r[4],0)||!hex64(r[5]))goto done;
-        if(budget>=0 && (uses>=count || !eq(requested[uses].package,r[1]) || !eq(requested[uses].entry,r[4])))goto done;
+        if((unsigned)uses<requested_count){
+            if(!eq(requested[uses].package,r[1])||!eq(requested[uses].entry,r[4])||
+               !eq(requested[uses].hash,r[5]))goto done;
+        }else{
+            if(discover_mode){
+                if((unsigned)(uses-OBJECT_BASE)>=discovered_count)goto done;
+                struct discovered_object *o=discovered+uses-OBJECT_BASE;
+                if(!eq(o->package,r[1])||!eq(o->entry,r[4])||!eq(o->hash,r[5]))goto done;
+            }else goto done;
+        }
         int chosen=-1;
         for(int i=0;i<n;i++)if(eq(pins[i].name,r[1])&&eq(pins[i].version,r[2]))chosen=i;
         if(chosen<0)goto done;
@@ -469,7 +651,13 @@ static long locked(long argc,char **a V1_ARG) {
         uses++;
     }
     int closed=S(close,manifest,0,0);manifest=-1;
-    if(uses && (budget<0 || uses==count) && closed==0 && sc(__NR_renameat2,AT_FDCWD,(long)stage,AT_FDCWD,(long)a[6],1)==0)ok=1;
+    if(discover_mode)count=OBJECT_BASE+(int)discovered_count;
+#ifdef CAO_TARGET_REPLAY
+    if(discover_mode&&discover_explicit==1&&discovered_count<2)goto done;
+#else
+    if(discover_mode&&discovered_count<2)goto done;
+#endif
+    if(uses && uses==count && closed==0 && sc(__NR_renameat2,AT_FDCWD,(long)stage,AT_FDCWD,(long)a[6],1)==0)ok=1;
 done:
     S(close,root,0,0);
     if(manifest>=0)S(close,manifest,0,0);
@@ -719,6 +907,9 @@ __attribute__((used, noinline)) static long replay(long argc,char **a) {
     int plan=-1,root=-1,output=-1,staged=0,pass=0;
     unsigned long total=0;
     if(argc>1 && a[1][0]=='-' && same(a[1],"--author",9))return author(argc,a);
+#ifndef CAO_TARGET_REPLAY
+    if(argc==7&&eq(a[1],"--locked-objects"))return locked(argc,a,2);
+#endif
     if(argc>1 && a[1][0]=='-' && same(a[1],"--locked",9))return locked(argc,a V1_DEFAULT);
     if(argc>1 && a[1][0]=='-' && eq(a[1],"--lock-exact"))return first_lock(argc,a);
 #ifndef CAO_TARGET_REPLAY

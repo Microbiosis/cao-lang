@@ -432,3 +432,58 @@ lock rebuild still returns 35. Corruption, missing exports, duplicates
 and changed order are refused. The lower-level linker additionally
 rejects an actual 17-object packet before publication. This does not
 introduce automatic dependency discovery or unrestricted ELF.
+
+
+## Declared object discovery (ARM64/RISC-V64)
+
+An opt-in `CAO-OBJECT-WORKSPACE	1` header declares an object workspace.
+The original three-explicit-row mode uses `use` rows for the app, standard library and
+primary provider. The native range resolver selects the package graph as
+usual, reads the verified manifest snapshots of the selected packages,
+and appends all `file	fragment	obj-*` declarations (except the explicit
+pairs) sorted by package name then fragment name. No filesystem glob,
+unreachable candidate or ordinary non-object fragment is selected. The
+existing 16-object/64-KiB CMR1 bounds apply. The locked replay checks
+that each declared object row, its digest and its position exactly match
+the pinned package manifests; it does not solve versions again. The locked object profile additionally verifies the graph: exact versions including build metadata, caret and tilde ranges, all root and transitive requirements, reachability of every pin, and absence of cycles. The approved old pin is retained even if a newer eligible registry entry exists.
+Source-only build rejects this distinct profile. The actual ABI roles
+remain as before; it is not a general arbitrary-object linker.
+
+`verify-declared-objects.py QEMU_BIN_DIR --suite SDK_GENERATIONS --target arm64`
+(and `riscv64`) builds the six reachable package/seven object data fixture,
+upgrades one leaf, replays exact and old locks, and rejects missing,
+reordered, duplicated or modified object rows, a fourth explicit use,
+source-only calls, a stale fragment and the 17-object boundary.
+A host-native mode is provided for future physical Linux acceptance.
+
+`verify-locked-object-graph.py` exercises 14 pinned-graph mutation refusals (including valid manifest hashes for unrelated or wrong-version packages) and confirms byte-identical replay of the old valid graph after a newer eligible release appears.
+
+The current scoped [declared object acceptance](declared-object-acceptance.json) records complete native G1/G2 rebuild hashes (11 products per architecture), execution on byte-identical SDK products and the matching-QEMU metadata/explicit-build regressions. It does not represent physical hardware or a fresh run of every other older fixture.
+
+The [pinned graph acceptance](pinned-object-graph-acceptance.json) records incremental native dual-generation reconstruction of the three changed tools per architecture, 14 direct mutation refusals plus two through the public author route, and real fresh/upgrade/old/replay/ordinary explicit-object applications. The prior complete two-generation catalogue supplies unchanged products; this update does not claim another fresh compiler rebuild.
+
+
+### Ordinary source lock replay
+
+Both ordinary workspace formats now apply the same pinned dependency graph
+validation as the declaration-driven object profile. The replay tool verifies
+the workspace use order and each requested fragment's identity and digest
+against its hashed package manifest, not just a self-consistent lock and
+file pair. It refuses absent and unrelated dependencies, incompatible
+versions, cycles, undeclared uses, reordered uses and rewritten fragments
+not declared by the pinned manifest. The approved old pin remains unchanged
+after newer eligible registry entries arrive. Format 2 retains declared-effect
+budget checks. Bounds are 48 packages and 2048 requirements.
+
+Run `verify-source-lock-graph.py` with the native SDK (x86-64) or matching
+QEMU engine (ARM64/RISC-V64). The [acceptance receipt](source-lock-graph-acceptance.json)
+records a fresh complete 24-product x86-64 workspace SDK pair and incremental
+native dual-generation regeneration for ARM64/RISC-V64. It distinguishes
+ordinary source tests from object-workspace regression.
+No physical ARM/RISC-V hardware is claimed.
+
+### Single explicit application, automatically classified objects
+
+The same `CAO-OBJECT-WORKSPACE\t1` header now accepts one explicit app `use` on ARM64/RISC-V64. All other members are independently declared `obj-*` fragments in reachable pinned packages. The native linker classifies each compiled ELF using the identical role parser used for record authorization, requiring exactly one standard ABI entry and one provider entry. Extras remain in canonical package/fragment order; the manager caches each compiled member once, derives the actual linking order, then writes the existing CBL3/CMS1/CMR1 records and verifies them on replay. The dependency lock still records canonical discovery order, not ABI ordering. Missing or duplicated ABI roles fail closed. Three-explicit mode remains a valid same-format workspace. Maximum total 16 objects, unchanged fixed ABI and payload bounds.
+
+Run `verify-declared-objects.py QEMU_DIR --suite SDK --target arm64 --auto-roles` (repeat for riscv64) for upgrade, replay, old lock and refusal checks; `verify-managed-provider.py QEMU_DIR --suite SDK --large-chain --auto-large-smoke` verifies the 16-object boundary.

@@ -33,6 +33,11 @@ _start:
     repe cmpsb
     je .bound_four
     mov rdi,[r12+16]
+    lea rsi,[rip+bound_many_word]
+    mov ecx,20
+    repe cmpsb
+    je .bound_many
+    mov rdi,[r12+16]
     cmp word ptr [rdi],0x0072       # r: internal bounded receipts
     je receipts
     cmp qword ptr [r12],3
@@ -62,6 +67,13 @@ _start:
     jb fail
     cmp qword ptr [r12],41
     ja fail
+    jmp .bound_root
+.bound_many:
+    mov rax,[r12]
+    cmp rax,13
+    jb fail
+    cmp rax,49
+    ja fail
 .bound_root:
     mov rsi,[r12+24]
     cmp byte ptr [rsi],'/'
@@ -89,6 +101,7 @@ _start:
 bound_two_word: .asciz "--native-bound-two"
 bound_three_word: .asciz "--native-bound-three"
 bound_four_word: .asciz "--native-bound-four"
+bound_many_word: .asciz "--native-bound-many"
 bound_two_path: .asciz "/native-toolchain/experimental/linux-x64/cao-bound-two"
 bound_two_path_end:
 .allocate:

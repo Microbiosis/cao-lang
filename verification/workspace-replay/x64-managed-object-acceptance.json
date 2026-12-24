@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-24",
+  "base_tree": "6c37c31f3467fd01f745a6e0591b8858313aa567",
+  "scope": "incremental three changed native workspace tools and their emitters; not a fresh full 83+24 reconstruction; previous generation unchanged products reused",
+  "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+  "clean_environment": {
+    "PATH": "/nonexistent"
+  },
+  "target": "Linux x86-64 native",
+  "generation_sha256": {
+    "G1": {
+      "cao-workspace-build": "d4052f46369baa6d3292a859d840dae7e5334e203327bf97be6d787b197f27d1",
+      "cao-workspace-range": "dd8803d2ec27df0b07690561625fce5b3206fbc90478322f567684eb936c88c6",
+      "cao-workspace-replay": "8e1f40d50376b779e3c033b32e40e302e8f4d48726eb915e9220e6a833091c07",
+      "emit-workspace-build": "c5dae48301b5d46f6738d999e6e8ca554f8e5bea75b5a09c763f1665faef6880",
+      "emit-workspace-range": "7a3f49438260dcded68e462ab2eb2eaa433f4bd114ecd3ca5bcf256bbba609a2",
+      "emit-workspace-replay": "474ecf083d29aa285b78d902279cca2688501511219bf29938ce5eed2cb7ee13"
+    },
+    "G2": {
+      "cao-workspace-build": "d4052f46369baa6d3292a859d840dae7e5334e203327bf97be6d787b197f27d1",
+      "cao-workspace-range": "dd8803d2ec27df0b07690561625fce5b3206fbc90478322f567684eb936c88c6",
+      "cao-workspace-replay": "8e1f40d50376b779e3c033b32e40e302e8f4d48726eb915e9220e6a833091c07",
+      "emit-workspace-build": "c5dae48301b5d46f6738d999e6e8ca554f8e5bea75b5a09c763f1665faef6880",
+      "emit-workspace-range": "7a3f49438260dcded68e462ab2eb2eaa433f4bd114ecd3ca5bcf256bbba609a2",
+      "emit-workspace-replay": "474ecf083d29aa285b78d902279cca2688501511219bf29938ce5eed2cb7ee13"
+    }
+  },
+  "selected_objects": 8,
+  "application_fixture": "same bound application invokes standard library and third party; RW/BSS preserved",
+  "initial_bytes": "4106ffff",
+  "upgraded_bytes": "f306ffff",
+  "prior_approved_replay": "4106ffff",
+  "explicit_raw_parity": true,
+  "negative_checks": [
+    "stale cohort",
+    "modified source",
+    "ordinary route object profile",
+    "omitted use",
+    "missing package pin",
+    "reordered use",
+    "ninth object",
+    "existing output"
+  ],
+  "logs": {
+    "native-test.log": "author\nG1/G2 actual application 4106ffff\nmanaged source 8 objects, deterministic raw parity, old/new lock, eight refusal checks 4106ffff f306ffff\n",
+    "native-old-entry.log": "x64 SDK: lock exact/range/replay, 2 -> 3, byte-identical replays and caolib lock parity; eight workspace refusals, eleven digest cases and four digest refusals; no caolib available in isolated SDK.\n",
+    "native-old-graph.log": "x64 workspace 1 19 refusals, original/range/locked app 2; exact old lock preserved after newer version\nx64 workspace 2 19 refusals, original/range/locked app 2; exact old lock preserved after newer version\n",
+    "native-old-many.log": "  LOAD           0x008000 0x0000000000408000 0x0000000000408000 0x000004 0x000020 RW  0x1000\n8-object locked workspace: RW/BSS across objects, identical raw/archive/approved replay, upgrade and old lock refusal, ninth refused\n 41 06 ff ff f3 06 ff ff\n",
+    "native-build.log": "build G1 exact\nbuild G2 exact\n",
+    "redo-range.log": "range G1 exact\nrange G2 exact\n",
+    "redo-replay.log": "replay G1 exact\nreplay G2 exact\n"
+  },
+  "limitations": "one explicit app source; 2–8 obj-* byte-emitter fragments; fixed static ABI and payload cap; no ordinary high-level object compilation or dynamic many; shared ARM/RV reference semantics unchanged, not rebuilt here; Windows not tested here"
+}

@@ -7,8 +7,8 @@ static long sc(long n,long a,long b,long c) {
     __asm__ volatile("syscall":"=a"(out):"a"(n),"D"(a),"S"(b),"d"(c),"r"(d):"rcx","r11","memory");
     return out;
 }
-static char t[15][96], dir[64], exe[6][4096], buf[8192];
-static const char * const names[]={ "source.cao","source.bind","abi.tsv","abi.lock","provider.objlock","provider.o","identity","digest","app","rw-app","dynamic-app","archive-0.o","archive-1.o","archive-2.o","archive-3.o" };
+static char t[36][96], dir[64], exe[6][4096], buf[8192];
+static const char * const names[]={ "source.cao","source.bind","abi.tsv","abi.lock","provider.objlock","provider.o","identity","digest","app","rw-app","dynamic-app","archive-0.o","archive-1.o","archive-2.o","archive-3.o","archive-4.o","archive-5.o","archive-6.o","archive-7.o","dso-0","dso-1","dso-2","dso-3","dso-4","dso-5","dso-6","dso-7","dso-digest","object-0","object-1","object-2","object-3","object-4","object-5","object-6","object-7" };
 static const char * const tools[] = {
  "/native-toolchain/experimental/linux-x64/cao-two-object",
  "/native-toolchain/experimental/linux-x64/cao-abi-envelope",
@@ -31,6 +31,20 @@ static int copy(const char *a,const char*b) {
  total+=(U)n;if(total>=sizeof buf||write_all(out,buf,n))fail=1;}
  sc(3,in,0,0);if(out>=0)sc(3,out,0,0);return fail||!total;
 }
+#include <sys/stat.h>
+// Snapshot the bytes once; discovery and the later linker must use the
+// same object, and pinned DSOs must be parsed from their verified snapshot.
+static int snapshot(const char *a,const char *b,U limit){
+ long in=sc(2,(long)a,0xa0800,0);if(in<0)return 1;
+ struct stat st={0};int bad=sc(5,in,(long)&st,0)||!S_ISREG(st.st_mode)||st.st_size<=0||(U)st.st_size>limit;
+ long out=-1;U total=0;
+ if(!bad){out=sc(2,(long)b,0xa00c1,0600);bad=out<0;}
+ while(!bad){long n=sc(0,in,(long)buf,sizeof buf);if(n==-4)continue;if(n<0){bad=1;break;}if(!n)break;
+  if((U)n>limit-total||write_all(out,buf,(U)n))bad=1;else total+=(U)n;
+ }
+ sc(3,in,0,0);if(out>=0&&sc(3,out,0,0))bad=1;
+ return bad||total!=(U)st.st_size;
+}
 static int run(const char*file,const char* const *args,const char*in,const char*out) {
  long pid=sc(57,0,0,0);
  if(!pid){
@@ -50,7 +64,7 @@ static int temp(void){
  if(sc(318,(long)random,sizeof random,0)!=sizeof random)return 1;
  for(U i=0;i<sizeof random;i++){*p++=hex[random[i]>>4];*p++=hex[random[i]&15];}
  *p=0;if(sc(83,(long)dir,0700,0))return 1;
- for(U i=0;i<15;i++){char suffix[48];if(join(suffix,sizeof suffix,"/",names[i])||join(t[i],sizeof t[i],dir,suffix))return 1;}
+ for(U i=0;i<36;i++){char suffix[48];if(join(suffix,sizeof suffix,"/",names[i])||join(t[i],sizeof t[i],dir,suffix))return 1;}
  return 0;
 }
 // The trailer comes only from the native lock-verifying prelinker. It is
@@ -158,11 +172,13 @@ static int publish_rw(const char*dest){
 static int equal(const char*a,const char*b);
 static int build(const char* const*v,int count,int dynamic,const char **pnames,const char **imports,int shared){
  U last=9+2*(U)count;
- const char *pr[26]={exe[0],count==4?"--locked-bound-four":count==3?"--locked-bound-three":"--locked-bound-two",
+ const char *pr[34]={exe[0],count>4?"--locked-bound-many":count==4?"--locked-bound-four":count==3?"--locked-bound-three":"--locked-bound-two",
                      v[2],t[0],t[1],t[2],t[3]};
  for(U x=8;x<last;x++)pr[x-1]=v[x];
- for(int x=0;x<dynamic;x++)pr[last-1+x]=pnames[x];
- pr[last-1+dynamic]=0;
+ U next=last-1;
+ if(dynamic&&count>4)pr[next++]="--imports";
+ for(int x=0;x<dynamic;x++)pr[next++]=pnames[x];
+ pr[next]=0;
  const char * const abi[]={exe[1],exe[4],t[2],t[6],0};
  const char * const digest[]={exe[2],exe[4],t[2],0};
  // For all arities, use exactly the verified binary object; no text fallback.
@@ -203,13 +219,22 @@ __attribute__((used)) void start(U* sp) {
  const char * const *v=(const char* const*)(sp+1);
  int fail=1;int made=0;
  const U argc=*sp;
+ int many=0;
+ if(argc>=13&&argc<=49&&equal(v[1],"--native-bound-many")){
+  // An explicit suffix begins only at an arity boundary. All earlier
+  // object/lock slots are still independently parsed and locked.
+  for(U j=13;j<=25&&j<argc;j+=2){
+   if(equal(v[j],"--dynamic")||equal(v[j],"--shared")||equal(v[j],"--shared-pin")){many=(int)((j-9)/2);break;}
+  }
+  if(!many&&argc<=25&&(argc&1))many=(int)((argc-9)/2);
+ }
  int count=argc>=13&&equal(v[1],"--native-bound-two")?2:
            argc>=15&&equal(v[1],"--native-bound-three")?3:
-           argc>=17&&equal(v[1],"--native-bound-four")?4:0;
+           argc>=17&&equal(v[1],"--native-bound-four")?4:many;
  U base=9+2*(U)count;
  const U extra=argc>=base?argc-base:99;
  const char *pnames[8]={0},*imports[32]={0};
- int dynamic=-1, shared=0;
+ int dynamic=-1, shared=0,libs=0;
  if(count&&extra<=24){
   if(!extra)dynamic=0;
   else if(!(extra%3)&&equal(v[base],"--dynamic")){
@@ -217,26 +242,38 @@ __attribute__((used)) void start(U* sp) {
    for(int i=0;i<dynamic;i++){
     if(!equal(v[base+3*i],"--dynamic")){dynamic=-1;break;}
     pnames[i]=v[base+3*i+2];
-    if(!*pnames[i]||pnames[i][0]=='+'){dynamic=-1;break;}
+    if(!*pnames[i]||(pnames[i][0]=='+'||pnames[i][0]=='?')){dynamic=-1;break;}
     imports[4*i]=v[base+3*i+1];
     imports[4*i+1]=pnames[i];
     imports[4*i+2]="func";imports[4*i+3]="-";
    }
   }else if(!(extra%2)&&extra<=16&&equal(v[base],"--shared")){
-   shared=1;
-   for(U i=0;i<extra;i+=2)if(!equal(v[base+i],"--shared")){shared=0;break;}
-   if(shared)dynamic=discover(v,base,count,(int)(extra/2),pnames,imports);
+   shared=1;libs=(int)(extra/2);
+  }else if(!(extra%3)&&equal(v[base],"--shared-pin")){
+   shared=2;libs=(int)(extra/3);
+  }
+  if(shared){
+   U stride=shared+1;dynamic=1;
+   for(int i=0;i<libs;i++)if(!equal(v[base+stride*i],shared==2?"--shared-pin":"--shared"))dynamic=-1;
   }
  }
  if(count&&dynamic>=0&&v[2][0]=='/'){
   U need=dynamic?6:5;U i=0;for(;i<need;i++)if(join(exe[i],sizeof exe[i],v[2],tools[i]))break;
   if(i==need&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(copy(v[i+4],t[i])){fail=1;break;}if(!fail){
-      const char *inputs[26];
+      const char *inputs[34];
       for(U j=0;j<base;j++)inputs[j]=v[j];
       // Scope: ordinary static locked build. Archive selectors are rejected
       // for dynamic/shared discovery until that path has its own snapshot.
-      for(int j=0;j<count;j++){
+      if(ar_prefix(v[8],"ar-closure:")){
+        char archiver[4096],selector[4352],arity[2]={(char)('0'+count),0};
+        for(int j=1;j<count;j++)if(!equal(v[8+2*j],"ar-next"))fail=1;
+        const char *const args[]={archiver,"--closure",selector,arity,dir,0};
+        if(dynamic||fail||join(archiver,sizeof archiver,v[2],"/native-toolchain/experimental/linux-x64/cao-archive")||
+           join(selector,sizeof selector,"ar-symbol:",v[8]+11)||run(archiver,args,0,0))fail=1;
+        if(!fail)for(int j=0;j<count;j++)inputs[8+2*j]=t[11+j];
+      }else for(int j=0;j<count;j++){
        U arg=8+2*j;
+       if(ar_prefix(v[arg],"ar-closure:")||equal(v[arg],"ar-next")){fail=1;break;}
        if(ar_prefix(v[arg],"ar:")||ar_prefix(v[arg],"ar-symbol:")){
         char archiver[4096];
         const char *const args[]={archiver,v[arg],t[11+j],0};
@@ -245,10 +282,38 @@ __attribute__((used)) void start(U* sp) {
         inputs[arg]=t[11+j];
        }
       }
-      if(!fail)fail=build(dynamic?v:inputs,count,dynamic,pnames,imports,shared);
+      if(!fail&&shared){
+       const char *original[8],*dso[8];
+       for(int j=0;j<count&&!fail;j++){
+        fail=snapshot(v[8+2*j],t[28+j],32768);
+        inputs[8+2*j]=t[28+j];
+       }
+       for(int j=0;j<libs&&!fail;j++){
+        U pos=base+(shared+1)*j;
+        original[j]=v[pos+1];dso[j]=t[19+j];
+        fail=snapshot(original[j],dso[j],shared==2?0xffffff:DSO_LIMIT);
+        if(!fail&&shared==2){
+         const char *hash=v[pos+2],*hex="0123456789abcdef";
+         U n=0;while(hash[n]&&n<65)n++;
+         const char *const digest[]={exe[2],exe[4],dso[j],0};
+         if(n!=64||run(exe[2],digest,0,t[27]))fail=1;
+         if(!fail){
+          unsigned char bytes[33];long f=sc(2,(long)t[27],0xa0800,0);
+          if(f<0)fail=1;else{
+           long r=sc(0,f,(long)bytes,33);sc(3,f,0,0);
+           if(r!=33||bytes[32]!=0xa6)fail=1;
+           else for(U x=0;x<32;x++)if(hash[2*x]!=hex[bytes[x]>>4]||hash[2*x+1]!=hex[bytes[x]&15])fail=1;
+          }
+         }
+         sc(87,(long)t[27],0,0);
+        }
+       }
+       if(!fail){dynamic=discover(inputs,count,libs,dso,original,pnames,imports);if(dynamic<=0)fail=1;}
+      }
+      if(!fail)fail=build(inputs,count,dynamic,pnames,imports,shared);
   }}
  }
- if(made){for(U i=0;i<15;i++)sc(87,(long)t[i],0,0);sc(84,(long)dir,0,0);}
+ if(made){for(U i=0;i<36;i++)sc(87,(long)t[i],0,0);sc(84,(long)dir,0,0);}
  if(fail){static const char msg[]="cao-bound-two: locked multi-object build rejected\n";(void)write_all(2,msg,sizeof msg-1);}
  sc(60,fail,0,0);__builtin_unreachable();
 }

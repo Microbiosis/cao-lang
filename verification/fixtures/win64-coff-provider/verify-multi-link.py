@@ -125,6 +125,157 @@ with tempfile.TemporaryDirectory() as td:
     oo.write_bytes(frame(app,mutable_helper,counter(7)))
     reject_paths=[d/'bdep',d/'block',d/'bexe'];command('--fresh',reg,ws,aa,oo,*reject_paths,want=1);assert not any(x.exists() for x in reject_paths)
     print('Mixed multi-object .data/.bss and code linked; native workspace fresh/reviewed/replay, 28->29 upgrade, stale/missing refusal, exact lock replay passed')
+    # Independent manifest-declared objects discovered by the native manager.
+    # The caller supplies no assembled CMX1; the approved dependency lock
+    # pins all selected packages including the metadata-only transitive ones.
+    mgr=d/'managed';mgr.mkdir()
+    def package(name,version,objects=(),deps=(),source=None,effect=None,source_objects=(),source_effect=None):
+        rel=f'{name}-{version}';pkg=mgr/rel
+        pkg.mkdir(exist_ok=True);(pkg/'LICENSE').write_bytes(lic)
+        lines=[f'CAO-PACKAGE\t1','package\t'+name+'\t'+version,'license\t'+sha(lic)]
+        if source is not None:
+            (pkg/'fragments').mkdir(exist_ok=True);(pkg/'fragments'/'main.cao').write_bytes(source)
+            lines.append(f'file\tfragment\tmain\t{sha(source)}')
+        if objects:
+            (pkg/'objects').mkdir(exist_ok=True)
+            for entry,raw in objects:
+                (pkg/'objects'/(entry+'.obj')).write_bytes(raw)
+                lines.append(f'file\tobject\t{entry}\t{sha(raw)}')
+        if source_objects:
+            (pkg/'objects').mkdir(exist_ok=True)
+            for entry,raw in source_objects:
+                (pkg/'objects'/(entry+'.cao')).write_bytes(raw)
+                lines.append(f'file\tobject-source\t{entry}\t{sha(raw)}')
+        (pkg/'cao.package').write_bytes(('\n'.join(lines)+'\n').encode())
+        if deps or effect is not None:
+            rows=['CAO-DEPS\t'+('2' if effect is not None else '1')]
+            rows += [f'require\t{n}\t{v}' for n,v in deps]
+            if effect is not None:
+                if source is not None:rows.append('effect\tfragment\tmain\tpure')
+                rows.extend(f'effect\tobject\t{n}\t{effect}' for n,_ in objects)
+                if source_effect != 'missing':
+                    rows.extend(f'effect\tobject-source\t{n}\t{source_effect or effect}' for n,_ in source_objects)
+            (pkg/'cao.deps').write_bytes(('\n'.join(rows)+'\n').encode())
+        return f'package\t{name}\t{version}\t{rel}'
+    entries=[package('app','1.0.0',deps=[('native-provider','^1.0.0')],source=stdlib,effect='pure'),
+             package('native-provider','1.0.0',[('start',app)],deps=[('helper','1.0.0')],effect='pure'),
+             package('helper','1.0.0',[('work',mutable_helper)],deps=[('storage','^1.0.0')],effect='pure'),
+             package('storage','1.0.0',[('z-zero',bss),('a-counter',counter(7))],effect='pure'),
+             package('unused','1.0.0',[('duplicate',app)],effect='pure')]
+    def registry(entries):
+        (mgr/'cao.registry').write_bytes(('CAO-REGISTRY\t1\n'+'\n'.join(entries)+'\n').encode())
+    registry(entries)
+    spec=d/'managed-workspace'
+    spec.write_bytes(b'CAO-WORKSPACE\t2\nallow\tpure\nrequire\tapp\t1.0.0\nuse\tapp\tfragment\tmain\n')
+    mdep=d/'mdep';mlock=d/'mlock';mexe=d/'mexe.exe'
+    command('--fresh-managed',mgr,spec,aa,mdep,mlock,mexe)
+    assert run(mexe).returncode==28
+    assert b'package\tunused\t' not in mdep.read_bytes()
+    # CMX1 in the provider lock is sorted by package, then object name.
+    assert mlock.read_bytes().endswith(frame(mutable_helper,app,counter(7),bss))
+    registry(entries[::-1])
+    reordered=d/'reordered.exe'
+    command('--reviewed-managed',mgr,spec,aa,mdep,mlock,reordered)
+    assert reordered.read_bytes()==mexe.read_bytes()
+    upgraded=package('storage','1.1.0',[('a-counter',counter(8)),('z-zero',bss)],effect='pure')
+    registry([*entries,upgraded])
+    mdep2=d/'mdep2';mlock2=d/'mlock2';mexe2=d/'mexe2.exe'
+    command('--fresh-managed',mgr,spec,aa,mdep2,mlock2,mexe2)
+    assert run(mexe2).returncode==29
+    assert b'package\tstorage\t1.1.0\t' in mdep2.read_bytes()
+    pinned=d/'pinned.exe'
+    command('--reviewed-managed',mgr,spec,aa,mdep,mlock,pinned)
+    assert pinned.read_bytes()==mexe.read_bytes()
+    frozen=d/'managed-frozen.exe'
+    command('--replay',mlock,frozen);assert frozen.read_bytes()==mexe.read_bytes()
+    def refuse_managed():
+        paths=[d/'bad-mdep',d/'bad-mlock',d/'bad-mexe']
+        command('--fresh-managed',mgr,spec,aa,*paths,want=1)
+        assert not any(x.exists() for x in paths)
+    # Changed bytes, missing object, wrong target, duplicate symbol,
+    # count limit, and effect outside approved policy.
+    rawpath=mgr/'storage-1.1.0'/'objects'/'a-counter.obj'
+    registry([e for e in entries if not e.startswith('package\tstorage\t')]+[upgraded])
+    rawpath.write_bytes(counter(9));refuse_managed()
+    rawpath.unlink();refuse_managed()
+    for objects,effect in [
+        ([('a-counter',b'\x7fELF'+counter(8)[4:]),('z-zero',bss)],'pure'),
+        ([('a-counter',counter(8)),('dup',counter(9)),('z-zero',bss)],'pure'),
+        ([('a-counter',counter(8)),('z-zero',bss)]+[(f'extra-{i}',x) for i,x in enumerate(padding)],'pure'),
+        ([('a-counter',counter(8)),('z-zero',bss)],'write'),
+    ]:
+        package('storage','1.1.0',objects,effect=effect)
+        # Remove the old candidate so solver cannot legitimately backtrack.
+        registry([e for e in entries if not e.startswith('package\tstorage\t')]+[upgraded])
+        refuse_managed()
+    # Reach the eight-member native limit through separate manifest entries.
+    package('storage','1.1.0',[('z-zero',bss),('a-counter',counter(8))]+[(f'extra-{i}',x) for i,x in enumerate(padding[:4])],effect='pure')
+    manydep=d/'manydep';manylock=d/'manylock';manyexe=d/'many.exe'
+    command('--fresh-managed',mgr,spec,aa,manydep,manylock,manyexe)
+    assert run(manyexe).returncode==29
+    assert manylock.read_bytes().endswith(frame(mutable_helper,app,counter(8),*padding[:4],bss))
+    # An approved object lock cannot be silently replaced by a new manifest.
+    package('storage','1.1.0',[('a-counter',counter(9)),('z-zero',bss)],effect='pure')
+    bad_review=d/'managed-bad-review'
+    command('--reviewed-managed',mgr,spec,aa,mdep2,mlock2,bad_review,want=1)
+    assert not bad_review.exists()
+    print('Managed independent COFF objects: four/eight objects, transitive pins, deterministic order, 28->29, old approved lock and frozen replay; seven negative cases',flush=True)
+    # Source-only COFF packages: a bounded Cao byte-emitter grammar, not
+    # arbitrary high-level COFF compilation, and no external process.
+    def emitter(raw):
+        current=0;lines=[]
+        for byte in raw:
+            delta=(byte-current+128)%256-128
+            q,r=divmod(abs(delta),16);t,u=divmod(r,10)
+            ops=('曹草','曹·','草·') if delta>=0 else ('操草','操·','草艹')
+            lines.append(ops[0]*q+ops[1]*t+ops[2]*u+'·艹');current=byte
+        return ('\n'.join(lines)+'\n').encode()
+    entries_source=[entries[0],
+        package('native-provider','1.0.0',deps=[('helper','1.0.0')],effect='pure',source_objects=[('start',emitter(app))]),
+        package('helper','1.0.0',deps=[('storage','^1.0.0')],effect='pure',source_objects=[('work',emitter(mutable_helper))]),
+        package('storage','1.0.0',effect='pure',source_objects=[('z-zero',emitter(bss)),('a-counter',emitter(counter(7)))]),
+        entries[-1]]
+    registry(entries_source)
+    sdep=d/'sdep';slock=d/'slock';sexe=d/'sexe.exe'
+    command('--fresh-managed',mgr,spec,aa,sdep,slock,sexe)
+    assert run(sexe).returncode==28
+    assert slock.read_bytes()==mlock.read_bytes()
+    assert sexe.read_bytes()==mexe.read_bytes()
+    assert sdep.read_bytes()!=mdep.read_bytes()
+    sreview=d/'sreview.exe'
+    registry(entries_source[::-1])
+    command('--reviewed-managed',mgr,spec,aa,sdep,slock,sreview)
+    assert sreview.read_bytes()==sexe.read_bytes()
+    # Mixed source and prebuilt, 8 objects, independent source-only upgrade.
+    mixed=package('storage','1.1.0',[('z-zero',bss),('extra-3',padding[3])],effect='pure',
+        source_objects=[('a-counter',emitter(counter(8))),*((f'extra-{i}',emitter(x)) for i,x in enumerate(padding[:3]))])
+    registry([*entries_source,mixed])
+    smdep=d/'smdep';smlock=d/'smlock';smexe=d/'smexe.exe'
+    command('--fresh-managed',mgr,spec,aa,smdep,smlock,smexe)
+    assert run(smexe).returncode==29 and smlock.read_bytes()==manylock.read_bytes()
+    assert smexe.read_bytes()==manyexe.read_bytes()
+    oldsrc=d/'oldsrc.exe';command('--reviewed-managed',mgr,spec,aa,sdep,slock,oldsrc)
+    assert oldsrc.read_bytes()==sexe.read_bytes()
+    frozensrc=d/'frozensrc.exe';command('--replay',slock,frozensrc)
+    assert frozensrc.read_bytes()==sexe.read_bytes()
+    # Refusals: hash mismatch, missing input, invalid canonical grammar,
+    # dangling addition, wrong object, policy, duplicate source/raw labels.
+    registry([e for e in entries_source if not e.startswith('package\tstorage\t')]+[mixed])
+    srcpath=mgr/'storage-1.1.0'/'objects'/'a-counter.cao'
+    srcpath.write_bytes(emitter(counter(9)));refuse_managed()
+    srcpath.unlink();refuse_managed()
+    for raw,effect,extra in [
+        (emitter(counter(8))+b'X','pure',()),
+        (emitter(counter(8))+'草·'.encode(),'pure',()),
+        (emitter(b'\x7fELF'+counter(8)[4:]),'pure',()),
+        (emitter(counter(8)),'write',()),
+        (emitter(counter(8)),'missing',()),
+        (emitter(counter(8)),'pure',[('a-counter',counter(8))]),
+    ]:
+        package('storage','1.1.0',[('z-zero',bss),*extra],effect='pure',
+                source_objects=[('a-counter',raw)],source_effect=effect)
+        refuse_managed()
+    print('Managed Cao COFF emitters: source-only four objects, mixed eight, exact prebuilt parity, 28->29, old lock, eight refusals',flush=True)
     # Two native generations reconstruct the executable from Cao source, with empty PATH.
     old=dist/'cao-sdk-rebuild.exe';source=repo/'source/runtime/win64-coff-multi-link.cao'
     seedsource=repo/'source/runtime/win64-sdk-rebuild.cao'

@@ -14,7 +14,11 @@ library and four independently locked third-party objects on the same build.
 It also checks the direct executable path with separate RX and R-- load
 segments, the ordinary locked path with PC32/PC64 read-only tables,
 and independently mapped writable storage and absolute relocations in the
-freestanding path.
+freestanding path. Missing static weak symbol addresses in canonical 64-bit
+GOT loads are folded to same-size immediate zero without changing flags;
+assembled plain/relaxable forms, GCC PIC fixture and fixed ELF execution are
+checked. Dynamic weak imports, GOT branch-to-undefined and other GOT forms
+remain unsupported.
 Both generations separately reproduce the single-import and bound dynamic
 ELF writers. The dynamic fixture suite then uses those reconstructed tools
 in the isolated SDK and runs different shared-library configurations. Earlier builds may be compared by passing two extra absolute
@@ -32,7 +36,7 @@ The reference catalogue `linux-x64-g2.sha256` records the 83 expected
 products. For the shared-library discovery update, the changed bound
 scheduler and bound driver were independently rebuilt from the Cao
 emitters and compared byte for byte. The DSO scanner's readable C
-development reference is not an input to the SDK replay. The added native archive helper and its emitter are now part of the fixed-point catalogue. `verify-native-archive.sh` selects GNU short/long names, BSD inline names and actual ELF symbols, including an archive without an index; four selected objects link to the identical runnable image as four separate objects. Wrong object locks and malformed/ambiguous archives are rejected. This is an explicit selector, not recursive archive extraction.
+development reference is not an input to the SDK replay. The added native archive helper and its emitter are now part of the fixed-point catalogue. `verify-native-archive.sh` selects GNU short/long names, BSD inline names and actual ELF symbols, including an archive without an index; four selected objects link to the identical runnable image as four separate objects. Wrong object locks and malformed/ambiguous archives are rejected. The static native entry also supports bounded recursive archive closure: root symbol plus exact 2/3/4 lock slots, recursively resolving strong undefined symbols, ignoring weak undefined imports for extraction, rejecting ambiguity, missing dependencies and excess members. GNU, BSD and index-free repacking preserve byte-exact linked output. The explicit recursive archive list supports up to eight archives separated by `|` (8 MiB total, 4096 records, 256 strong undefined references). Unspecified archive path discovery and dynamic archive closure remain unsupported.
 
 Run verification/linux-x64-sdk-replay/verify-catalogue-gate.sh with Bash
 to test rejection of empty, stale, mismatched and non-regular generations.
@@ -50,9 +54,97 @@ Use the release `cao-sdk-rebuild` to start the linker profile and compile
 described in the workspace lock guide. This harness checks the release link
 catalogue and both generation pairs, combines only the rebuilt executables
 with the static ABI metadata, and runs locked three/four-object workspaces
-against their respective generation's link SDK. Both rebuilt profiles also exercise two/three/four explicit archive selections, native cohort author/replay with raw/selected/repacked objects, direct locked build, rejection of altered archive content and mismatched metadata, and reapproval of upgraded archives. It omits the old provider
+against their respective generation's link SDK. Both rebuilt profiles also exercise two/three/four explicit and recursively selected archive closures, native cohort author/replay with raw/selected/repacked objects, direct locked build, rejection of altered archive content and mismatched metadata, and reapproval of upgraded archives. It omits the old provider
 text conversion tools. Newly reconstructed G2 also runs exact, range and
 pinned source builds. No packaged manager is installed in the combined SDK;
 the external oracle verifies fixture locks and expected artifacts only.
 This is a static Linux/x86-64 integration check, not full manager self-host,
 a Windows test, or a new dynamic linker acceptance.
+
+
+The recursive archive update has its own `recursive-archive-acceptance.json`
+receipt. It records an incremental dual-generation rebuild: only the three
+changed source emitters and emitted tools are newly reproduced with the two
+previously verified native compilers, and all unchanged products are taken
+from their corresponding previously fully rebuilt generations. The complete
+83/24 catalogue pair is compared and the full existing SDK replay and isolated
+combined workspace replay are rerun. It is not a claim that all 107 products
+were freshly recompiled in this iteration. The two earlier archive receipts
+describe the historical explicit-selection baseline at commit 00351ed.
+
+
+The cross-archive update is recorded in `cross-archive-acceptance.json`.
+Only the native archive helper and its emitter changed; both were regenerated
+from source by the preceding two native compilers using empty PATH. The
+unchanged products come from the preceding verified paired catalogues.
+The complete 83/24 pair is checked, including direct archive tests and the
+full isolated combined workspace replay. The unchanged generic static and
+dynamic paths retain the preceding recursive-archive regression evidence.
+
+
+Ordinary source workspaces now validate the pinned graph and manifest use
+order for both format 1 and format 2. The workspace closure harness invokes
+`verify-source-lock-graph.py` against the rebuilt x86-64 SDK to reject
+internally consistent but graph-invalid lock rows, and verifies old locks
+and executable output after new registry versions arrive. See
+[the source lock acceptance](../workspace-replay/source-lock-graph-acceptance.json).
+The source-lock update independently rebuilt all 24 workspace products
+G0→G1→G2 with empty PATH; the 13 products used in the native regression
+are byte-identical to that full pair. This does not rebuild the unchanged
+83-product linker profile again.
+
+PIC recursive archive closure now recognizes the canonical undefined GNU
+`_GLOBAL_OFFSET_TABLE_` marker only when no actual REL/RELA row refers to
+it. The marker is not an archive dependency; referenced GOT-base
+relocations remain refused. A weak optional GOT pointer does not pull
+its otherwise unused archive member; the native raw and recursively
+selected provider programs are byte-identical and execute correctly.
+The workspace cohort includes the same weak GOT path with narrow PC
+relocations and its source/object locks.
+
+The count-independent native static link path additionally tests 5–8
+independently locked objects via direct/recursive archive builds and
+independent equivalent four-object fixture output. The direct ET_EXEC and
+ET_REL eight-object outputs run against fixed-address/writable and
+relocatable fixtures; a ninth object is refused. Native workspace cohort
+author/replay has 21 hashes at eight objects, with real RW/BSS updates and
+old-lock rejection. Dynamic entrypoints retain their old bounded arity.
+
+The [eight-object acceptance receipt](eight-object-acceptance.json) records
+the five changed tools and five emitters rebuilt in two generations,
+the actual outputs and the incremental test scope. It does not claim a
+fresh complete 83+24 product pair or unrestricted ELF.
+
+The x86-64 managed source-object profile uses a single application fragment
+and discovers 2–8 independently declared `obj-*` emitter fragments in the
+resolved package graph. It uses the source-lock graph validator, native
+compiler, ABI envelope/object lock author and existing static many-object
+linker without the Zig manager. The approval binds dependency and object
+cohorts; a new version requires fresh approval. No generic C-like
+source-to-object compiler, dynamic linking in this declared-source profile or implicit archive
+search is claimed. Run `verify-x64-managed-objects.py G1 G2 LINK_G1 LINK_G2`
+through the isolated rebuilt SDK. The Python fixture assembles/encodes
+input packages as test setup, not as part of the managed build.
+
+
+The explicit native workspace and bound scheduler many-object routes now
+also accept the existing dynamic suffix (`--shared` / `--dynamic`) after
+the entry symbol. Arity remains 2–8; the private import list is delimited
+and object/lock pairs can never be consumed as imports. The existing
+dynamic writer still supports eight imported symbols and eight DSOs;
+the OS loader resolves the shared libraries at runtime. `verification/dynamic-versioned/verify-many.sh G1 G2 LINK_G1 LINK_G2`
+covers independent object counts, versioned and unversioned imports,
+RW/BSS and replacement DSOs, with explicit locked workspace parity.
+The dynamic suffix remains unsupported on the static approval cohort and
+declared-source managed profile; it does not pin runtime DSO content.
+
+The many-object suffix also accepts repeated `--shared-pin PATH SHA256`.
+Pinned libraries are read once into private snapshots and hashed using the
+native Cao SHA-256 pipeline, including its exact digest receipt, before ELF
+discovery. The same snapshots serve discovery; the ET_REL inputs are
+also snapshotted before discovery and locked linking. Unpinned shared
+discovery uses the same snapshot path. No SONAME means the original
+basename, not the staging filename. The digest does not constrain the
+runtime loader. The pin regression is enabled in the workspace gate.
+
+Bounded undefined weak dynamic GOT imports use WEAK GLOB_DAT for canonical pointer loads only; missing optional exports retain a runtime zero slot rather than becoming a compile-time zero. Pinned workspace and raw direct build, optional export appearance/removal, typed symbols and refusal cases are covered by `dynamic-versioned/verify-weak-imports.sh`. The existing static weak zero and prior DSO approval gates remain separate.

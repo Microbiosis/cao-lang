@@ -1,0 +1,140 @@
+{
+  "date": "2026-12-24",
+  "base_tree": "74a3844212379d672463bce2b1d2d9ac5a191744",
+  "execution": "QEMU user target-native instructions; not physical hardware",
+  "PATH": "/nonexistent",
+  "scope": "four changed tools and native rebuilder per architecture reconstructed twice by native Cao emitter rebuild; previous accepted unchanged compiler and five helper products carried forward, not fresh full compiler/SDK reconstruction",
+  "x64_reference_and_emitters": "byte-identical unchanged",
+  "targets": {
+    "arm64": {
+      "generations": {
+        "g1": {
+          "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+          "cao-prel-link-trio": "87ebaed72444a8c50ede48fe02167cab81f9a13e7c6268fef175007ff9c268b1",
+          "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+          "cao-workspace-build": "22c6c9eb2ce332dc6e99dc322a0d86491a3ec84f844dfa8983fd88563ee26e7b",
+          "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+          "cao-workspace-range": "bd660677fa2ed1fc17ea60c94987391df7bd821528607c8080bcd1f20dff6228",
+          "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+          "cao-workspace-replay": "a7aa52278cfd38d3db5122a555ed55eb977f163f2ba2104f443ee864026ebce3",
+          "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+          "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+          "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+        },
+        "g2": {
+          "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+          "cao-prel-link-trio": "87ebaed72444a8c50ede48fe02167cab81f9a13e7c6268fef175007ff9c268b1",
+          "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+          "cao-workspace-build": "22c6c9eb2ce332dc6e99dc322a0d86491a3ec84f844dfa8983fd88563ee26e7b",
+          "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+          "cao-workspace-range": "bd660677fa2ed1fc17ea60c94987391df7bd821528607c8080bcd1f20dff6228",
+          "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+          "cao-workspace-replay": "a7aa52278cfd38d3db5122a555ed55eb977f163f2ba2104f443ee864026ebce3",
+          "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+          "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+          "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+        }
+      },
+      "changed_tools": [
+        "cao-prel-link-trio",
+        "cao-workspace-build",
+        "cao-workspace-range",
+        "cao-workspace-replay"
+      ],
+      "emitter_hashes": {
+        "trio": "6180c079e243e7d142468aefe42f342066b33139e0597be2bf647496e030fa4c",
+        "workspace-build": "a466d23804401555fb989acd16ec4be58a0d5b5a5b491073defcff7793759c31",
+        "workspace-range": "0ee455d2f612f41a3b00b51f21cf4b17b3ba109382f40123b9a4b275839f28e6",
+        "workspace-replay": "7e7f7d2952e60d54d19ebe481791bb6776ed0ef7a1f99729ac1e74196e9c0a5b"
+      },
+      "explicit_app_uses": 1,
+      "automatic_role_classification": true,
+      "7_objects": {
+        "initial": 89,
+        "upgrade": 90,
+        "old_lock": 89,
+        "negative_cases": 13,
+        "canonical_lock_and_link_order_distinct": true
+      },
+      "16_objects": {
+        "explicit_app": 1,
+        "discovered": 15,
+        "passed_output": 35
+      },
+      "17_objects_rejected": true,
+      "legacy_three_explicit_and_ordinary_explicit": true,
+      "logs": {
+        "incremental": "arm64 4 changed tools and rebuilder G1/G2 exact (unchanged products reused)\n",
+        "native-full": "arm64 first auto-role build passed 89\narm64 auto-role upgrade/replay/old lock passed 89 -> 90 -> 89\narm64 auto roles: duplicate provider and missing stdlib refused; canonical lock order differs from link order\narm64 object discovery: six reachable packages, seven fragments sorted; 89 -> 90, old lock 89; registry reorder, exact replay, eleven negative cases; untracked/unreachable fragments excluded\n",
+        "legacy": "arm64 resolve-only: sorted manifest discovery; unreachable/untracked excluded, 17-object limit refused\narm64 ordinary explicit-use profile still builds seven objects and runs 89\narm64 declaration-driven seven-object workspace built and ran 89\n",
+        "large": "arm64 16 independent packages, 16 independent fragments, native CMR1 and CMS1 lock matched, output 35\narm64 one explicit app, 15 discovered objects, automatic roles and sorted extras; 16-object executable ran\n",
+        "ref": "arm64 declaration-driven seven-object workspace built and ran 89\n"
+      }
+    },
+    "riscv64": {
+      "generations": {
+        "g1": {
+          "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+          "cao-prel-link-trio": "405c47edfa5eac80e09f91c7f7bd28cea6dc7ad5a6f6d823c08f315fa6ab1e0f",
+          "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+          "cao-workspace-build": "7f3814a78695b7b813ddbe50afd4350381b2178ed5d41e2098b6e97c3ecd8e2a",
+          "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+          "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+          "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+          "cao-workspace-replay": "909f168f938736253921ec3bf6f20173ec93292927d74098d4c7cc10a915aadf",
+          "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+          "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+          "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+        },
+        "g2": {
+          "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+          "cao-prel-link-trio": "405c47edfa5eac80e09f91c7f7bd28cea6dc7ad5a6f6d823c08f315fa6ab1e0f",
+          "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+          "cao-workspace-build": "7f3814a78695b7b813ddbe50afd4350381b2178ed5d41e2098b6e97c3ecd8e2a",
+          "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+          "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+          "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+          "cao-workspace-replay": "909f168f938736253921ec3bf6f20173ec93292927d74098d4c7cc10a915aadf",
+          "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+          "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+          "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+        }
+      },
+      "changed_tools": [
+        "cao-prel-link-trio",
+        "cao-workspace-build",
+        "cao-workspace-range",
+        "cao-workspace-replay"
+      ],
+      "emitter_hashes": {
+        "trio": "4d51dcaff23a20322eba0934bee9c2c088ab927737b29a9e75fa4713aa36e145",
+        "workspace-build": "a95cfffaeccbb191906508860cc1c497382a3849377680f5ad1baa91ee1575f9",
+        "workspace-range": "1b1ce68884170b893b916eba4bce94b63fdc722752eee1881389b5ccb9a0c048",
+        "workspace-replay": "9cd0983ddb0104c0abc13ddea6b0ec7f2a8b727c8c943d74a557eacef083df9f"
+      },
+      "explicit_app_uses": 1,
+      "automatic_role_classification": true,
+      "7_objects": {
+        "initial": 89,
+        "upgrade": 90,
+        "old_lock": 89,
+        "negative_cases": 13,
+        "canonical_lock_and_link_order_distinct": true
+      },
+      "16_objects": {
+        "explicit_app": 1,
+        "discovered": 15,
+        "passed_output": 35
+      },
+      "17_objects_rejected": true,
+      "legacy_three_explicit_and_ordinary_explicit": true,
+      "logs": {
+        "incremental": "riscv64 4 changed tools and rebuilder G1/G2 exact (unchanged products reused)\n",
+        "native-full": "riscv64 first auto-role build passed 89\nriscv64 auto-role upgrade/replay/old lock passed 89 -> 90 -> 89\nriscv64 auto roles: duplicate provider and missing stdlib refused; canonical lock order differs from link order\nriscv64 object discovery: six reachable packages, seven fragments sorted; 89 -> 90, old lock 89; registry reorder, exact replay, eleven negative cases; untracked/unreachable fragments excluded\n",
+        "legacy": "riscv64 resolve-only: sorted manifest discovery; unreachable/untracked excluded, 17-object limit refused\nriscv64 ordinary explicit-use profile still builds seven objects and runs 89\nriscv64 declaration-driven seven-object workspace built and ran 89\n",
+        "large": "riscv64 16 independent packages, 16 independent fragments, native CMR1 and CMS1 lock matched, output 35\nriscv64 one explicit app, 15 discovered objects, automatic roles and sorted extras; 16-object executable ran\n",
+        "ref": "riscv64 declaration-driven seven-object workspace built and ran 89\n"
+      }
+    }
+  }
+}

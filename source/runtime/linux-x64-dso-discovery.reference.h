@@ -86,8 +86,9 @@ static int object_names(const char *path,int gather){
   if(gather){
    if(!referenced[k/24])continue;
    if(kind!=STT_FUNC&&kind!=STT_OBJECT&&kind!=STT_NOTYPE)return 1;
-   if(binding!=STB_GLOBAL)return 1;
-   int i=symbol_id(name);if(i<0)return 1;needed[i]=1;
+   unsigned mode=binding==STB_WEAK?2:1;
+   if(mode==2)for(const char *c=name;*c;c++)if(*c=='@')return 1;
+   int i=symbol_id(name);if(i<0||(needed[i]&&needed[i]!=mode))return 1;needed[i]=mode;
    if(kind!=STT_NOTYPE){
     if(types[i]&&types[i]!=kind)return 1;
     types[i]=(unsigned)kind;
@@ -222,7 +223,7 @@ static int loader_view(void){
  }
  sections=view;sh_count=6;return 0;
 }
-static int dso_exports(const char *path,U lib){
+static int dso_exports(const char *path,const char *original,U lib){
  if(open_elf(path,ET_DYN)||loader_view())return 1;
  const Elf64_Shdr *s=one(SHT_DYNSYM),*d=one(SHT_DYNAMIC),*names=strings(s);
  const unsigned char *p=records(s,24),*entries=records(d,16);
@@ -236,8 +237,8 @@ static int dso_exports(const char *path,U lib){
  // A DSO without DT_SONAME uses its supplied filename, never its build path.
  // An invalid or duplicate explicit DT_SONAME is still an error.
  if(!name){
-  name=path;
-  for(const char *c=path;*c;c++)if(*c=='/')name=c+1;
+  name=original;
+  for(const char *c=original;*c;c++)if(*c=='/')name=c+1;
  }
  if(!*name||!terminated||join(soname[lib],128,name,""))return 1;
  for(const char *c=name;*c;c++)
@@ -262,6 +263,9 @@ static int dso_exports(const char *path,U lib){
    U actual=vindex&0x7fff;
    const char *version=actual>1?version_name(vd,names,actual):"-";
    if(!version)return 1;
+   // Optional versioned imports are not supported: do not downgrade their
+   // version requirement to an unversioned runtime lookup.
+   if(needed[i]==2&&actual>1)return 1;
    if(wanted&&(actual<=1||!equal(wanted,version)))continue;
    // A unique weak definition is valid; competing definitions are still ambiguous.
    if(match[i]||(kind!=STT_FUNC&&kind!=STT_OBJECT)||
@@ -272,24 +276,28 @@ static int dso_exports(const char *path,U lib){
  return 0;
 }
 static char link_name[8][129], elf_name[8][128];
-static int discover(const char*const *v,U base,int count,int libs,
+static int discover(const char*const *v,int count,int libs,const char **dso,const char **original,
                     const char **pnames,const char **dynamic){
  for(int phase=1;phase>=0;phase--)for(int i=0;i<count;i++)if(object_names(v[8+2*i],phase))return -1;
- for(int i=0;i<libs;i++)if(dso_exports(v[base+2*i+1],i))return -1;
+ for(int i=0;i<libs;i++)if(dso_exports(dso[i],original[i],i))return -1;
  int dyn=0;unsigned used=0;
  for(U i=0;i<nimports;i++)if(needed[i]&&!defined[i]){
-  if(!match[i]||dyn==8)return -1;
-  used|=1U<<(match[i]-1);
+  const int weak=needed[i]==2;
+  if((!match[i]&&!weak)||dyn==8)return -1;
+  if(match[i])used|=1U<<(match[i]-1);
   const int object=types[i]==STT_OBJECT;
-  if(join(link_name[dyn],129,object?"+":"",imports[i]))return -1;
+  if(join(link_name[dyn],129,weak?"?":object?"+":"",imports[i]))return -1;
   U end=0;
   for(;imports[i][end]&&imports[i][end]!='@';end++)elf_name[dyn][end]=imports[i][end];
   elf_name[dyn][end]=0;
   pnames[dyn]=link_name[dyn];
-  dynamic[4*dyn]=soname[match[i]-1];
+  // An unmatched weak lookup adds no new DT_NEEDED: attach its record
+  // to an already supplied library while the actual lookup is unscoped.
+  // Every supplied library still has to satisfy a real match below.
+  dynamic[4*dyn]=soname[match[i]?match[i]-1:0];
   dynamic[4*dyn+1]=elf_name[dyn];
-  dynamic[4*dyn+2]=object?"object":"func";
-  dynamic[4*dyn+3]=versions[i];
+  dynamic[4*dyn+2]=weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":"func";
+  dynamic[4*dyn+3]=match[i]?versions[i]:"-";
   dyn++;
  }
  if(used!=(1U<<libs)-1)return -1;

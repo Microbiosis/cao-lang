@@ -51,7 +51,9 @@ static int read_workspace(const char *path,const char *tool){
     char *head=row(&p);
     if(eq(head,"CAO-WORKSPACE\t2")){
         if(!columns(row(&p),r,2)||!eq(r[0],"allow")||effect_mask(r[1])<0)return 0;
-    }else if(!eq(head,"CAO-WORKSPACE\t1"))return 0;
+    }
+    else if(eq(head,"CAO-OBJECT-WORKSPACE\t1"))discover_mode=1;
+    else if(!eq(head,"CAO-WORKSPACE\t1"))return 0;
     for(int n=0;*p;n++){
         if(n==128)return 0;
         char *line=row(&p);
@@ -60,9 +62,16 @@ static int read_workspace(const char *path,const char *tool){
         }else{
             if(!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
                !eq(r[2],"fragment")||!ident(r[3]))return 0;
+            if(discover_mode){
+                if(use_len==OBJECT_EXPLICIT)return 0;
+                for(unsigned j=0;j<use_len;j++)if(eq(raw_use[j].name,r[1])&&eq(raw_use[j].entry,r[3]))return 0;
+                requested[use_len].package=r[1];requested[use_len].entry=r[3];
+                discover_explicit++;
+            }
             raw_use[use_len].name=r[1];raw_use[use_len++].entry=r[3];
         }
     }
+    if(discover_mode){if(!OBJECT_EXPLICIT_OK(use_len))return 0;requested_count=use_len;}
     return reqs&&use_len;
 }
 // Reuse the canonical package entry reader. This variant receives unsolved
@@ -174,6 +183,10 @@ __attribute__((used,noinline)) static long range_main(long argc,char **a){
         runner=a[2]; a+=2; argc-=2;
     }
 #endif
+    int object_only=0;
+#ifndef CAO_TARGET_REPLAY
+    if(argc==7&&eq(a[1],"--objects")){object_only=1;a++;argc--;}
+#endif
     if(argc!=6)return 1;
     for(int i=1;i<6;i++)if(a[i][0]!='/')return 1;
     int root=S(openat,AT_FDCWD,a[3],DIRFLAGS),fd=-1,staged=0,ready=0,ok=0;
@@ -188,6 +201,27 @@ __attribute__((used,noinline)) static long range_main(long argc,char **a){
     if(!join(locked_snapshot,stage,"/metadata")||!join(digest,stage,"/digest")||
        !join(fresh_lock,stage,"/cao.resolved")||!join(fresh_plan,stage,"/plan")||
        !read_workspace(a[4],a[2])||!solve(root,a[2]))goto out;
+#ifndef CAO_TARGET_REPLAY
+    if(discover_mode!=object_only)goto out;
+#else
+    (void)object_only;
+#endif
+    if(discover_mode){
+        for(unsigned i=0;i<selected_len;i++){
+            struct fresh_pin *b=fresh_pins+i;
+            int dir=subdir(root,b->c->path);
+            if(dir<0)goto out;
+            int good=collect_manifest(dir,b->c->name,b->c->version,b->manifest,a[2]);
+            S(close,dir,0,0);if(!good)goto out;
+        }
+        if(!requested_complete())goto out;
+        for(unsigned i=0;i<OBJECT_BASE;i++)if(!eq(raw_use[i].digest,requested[i].hash))goto out;
+        for(unsigned i=0;i<discovered_count;i++){
+            raw_use[use_len].name=discovered[i].package;
+            raw_use[use_len].entry=discovered[i].entry;
+            string_copy(raw_use[use_len++].digest,discovered[i].hash);
+        }
+    }
     fd=create(fresh_lock);
     if(fd<0||!write_fresh(fd))goto out;
     int closed=S(close,fd,0,0);fd=-1;
@@ -196,6 +230,7 @@ __attribute__((used,noinline)) static long range_main(long argc,char **a){
     char *wrapped[]={a[1],"--runner",runner,"--locked",a[2],a[3],a[4],fresh_lock,fresh_plan,0};
     if(closed==0)ready=child(runner?wrapped:args,-1);
 #else
+    if(object_only)args[1]="--locked-objects";
     if(closed==0)ready=child(args,-1);
 #endif
     if(ready&&sc(__NR_renameat2,AT_FDCWD,(long)stage,AT_FDCWD,(long)a[5],1)==0)ok=1;

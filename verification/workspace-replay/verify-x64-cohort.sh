@@ -37,7 +37,14 @@ for count in two three four; do
   lock() { empty "$n/cao-sha256" "$t" "$1" --emit-object-lock "$d/id" "$d/digest" >"$1.lock"; }
   pairs=()
   helper="$R/verification/$fixture/helper.S"
-  if [[ $count == four ]]; then helper="$R/verification/$fixture/helper-pcnarrow.S"; fi
+  if [[ $count == four ]]; then
+    helper="$R/verification/$fixture/helper-pcnarrow.S"
+    if [[ ${CAO_TEST_WEAK_GOT:-0} == 1 ]]; then
+      sed '/^    lea r11,\[rip+.Lro\]/i\    mov r11,-1\n    stc\n    mov r11,[rip+optional_feature@GOTPCREL]\n    jnc .Lbad\n    test r11,r11\n    jnz .Lbad' "$helper" >"$d/helper-weak-got.S"
+      printf '\n.weak optional_feature\n' >>"$d/helper-weak-got.S"
+      helper="$d/helper-weak-got.S"
+    fi
+  fi
   for x in "${objects[@]}"; do
     src="$R/verification/$fixture/$x.S"
     if [[ $x == helper ]]; then src="$helper"; fi
@@ -100,6 +107,42 @@ PY
   for ((i=0;i<${#repacked[@]};i+=2)); do repacked[i]=${repacked[i]/objects.a/repacked.a};done
   cmd "$G2" replay "$d/archive-repacked" "${repacked[@]}" cao_spark_provider "$approval"
   diff -qr "$d/G2" "$d/archive-repacked"
+  # Only root export and approved lock slots are supplied, not member names.
+  closure=("ar-closure:$d/repacked.a:cao_spark_provider" "$d/spark.o.lock")
+  for ((i=2;i<${#pairs[@]};i+=2)); do closure+=(ar-next "${pairs[i+1]}"); done
+  cmd "$G1" author "$d/closure-author" "${closure[@]}" cao_spark_provider
+  diff -qr "$d/G1" "$d/closure-author"
+  cmd "$G2" replay "$d/closure-replay" "${closure[@]}" cao_spark_provider "$approval"
+  diff -qr "$d/G2" "$d/closure-replay"
+  empty "$G2/cao-workspace-build" "--sdk-locked-bound-$count" "$G2" "$L2" "$w/reg" "$w/app.workspace" "$w/approved" "$d/closure-direct" "$d/bind" "$d/abi" "$d/abi.lock" "${closure[@]}" cao_spark_provider
+  cmp "$d/G2/app" "$d/closure-direct/app"
+  printf '\001' | empty "$d/closure-direct/app" | cmp "$d/initial" -
+  bad_closure=("${closure[@]}");bad_closure[2]="$d/helper.o"
+  reject "${bad_closure[@]}" cao_spark_provider "$approval"
+  bad_closure=("${closure[@]}");bad_closure[0]="ar-closure:$d/repacked.a:unknown_export"
+  reject "${bad_closure[@]}" cao_spark_provider "$approval"
+  # A single root may now resolve across separately supplied archives.
+  split_paths=()
+  for f in "${members[@]}"; do
+    name="${f##*/}"; lib="$d/split-${name%.o}.a"
+    ar rcs "$lib" "$f"; split_paths+=("$lib")
+  done
+  split_list=$(IFS='|'; echo "${split_paths[*]}")
+  split_closure=("${closure[@]}");split_closure[0]="ar-closure:$split_list:cao_spark_provider"
+  cmd "$G1" author "$d/split-author" "${split_closure[@]}" cao_spark_provider
+  diff -qr "$d/G1" "$d/split-author"
+  cmd "$G2" replay "$d/split-replay" "${split_closure[@]}" cao_spark_provider "$approval"
+  diff -qr "$d/G2" "$d/split-replay"
+  empty "$G2/cao-workspace-build" "--sdk-locked-bound-$count" "$G2" "$L2" "$w/reg" "$w/app.workspace" "$w/approved" "$d/split-direct" "$d/bind" "$d/abi" "$d/abi.lock" "${split_closure[@]}" cao_spark_provider
+  cmp "$d/G2/app" "$d/split-direct/app"
+  printf '\001' | empty "$d/split-direct/app" | cmp "$d/initial" -
+  reverse_split=();for ((i=${#split_paths[@]}-1;i>=0;i--));do reverse_split+=("${split_paths[i]}");done
+  reverse_list=$(IFS='|'; echo "${reverse_split[*]}")
+  split_closure[0]="ar-closure:$reverse_list:cao_spark_provider"
+  cmd "$G2" replay "$d/split-reordered" "${split_closure[@]}" cao_spark_provider "$approval"
+  diff -qr "$d/G2" "$d/split-reordered"
+  bad_split=("${split_closure[@]}");bad_split[0]="ar-closure:$split_list|${split_paths[1]}:cao_spark_provider"
+  reject "${bad_split[@]}" cao_spark_provider "$approval"
   bad_archive=("${archive_pairs[@]}");bad_archive[2]="ar-symbol:$d/objects.a:unknown_export"
   reject "${bad_archive[@]}" cao_spark_provider "$approval"
   cp "$d/helper.o" "$d/duplicate.o"
@@ -141,6 +184,27 @@ PY
   reject "${updated_archive[@]}" cao_spark_provider "$approval"
   updated_archive[3]="$d/new.o.lock"
   reject "${updated_archive[@]}" cao_spark_provider "$approval"
+  updated_closure=("${closure[@]}");updated_closure[0]="ar-closure:$d/updated.a:cao_spark_provider"
+  reject "${updated_closure[@]}" cao_spark_provider "$approval"
+  updated_closure[3]="$d/new.o.lock"
+  reject "${updated_closure[@]}" cao_spark_provider "$approval"
+  cmd "$G1" author "$d/closure-new" "${updated_closure[@]}" cao_spark_provider
+  diff -qr "$d/new" "$d/closure-new"
+  cmd "$G2" replay "$d/closure-new-replay" "${updated_closure[@]}" cao_spark_provider "$d/new/cao.cohort"
+  diff -qr "$d/new" "$d/closure-new-replay"
+  ar rcs "$d/split-new.a" "$d/new.o"
+  split_paths[1]="$d/split-new.a"
+  new_split_list=$(IFS='|'; echo "${split_paths[*]}")
+  updated_split=("${closure[@]}");updated_split[0]="ar-closure:$new_split_list:cao_spark_provider"
+  reject "${updated_split[@]}" cao_spark_provider "$approval"
+  updated_split[3]="$d/new.o.lock"
+  reject "${updated_split[@]}" cao_spark_provider "$approval"
+  cmd "$G2" author "$d/split-new" "${updated_split[@]}" cao_spark_provider
+  diff -qr "$d/new" "$d/split-new"
+  cmd "$G1" replay "$d/split-new-replay" "${updated_split[@]}" cao_spark_provider "$d/new/cao.cohort"
+  diff -qr "$d/new" "$d/split-new-replay"
+  echo "$count cross-archive closure: separate packages, author/replay/direct, reordered, old lock and old cohort refused, upgraded exact replay."
+  echo "$count recursive closure: author/replay/direct byte-equivalent; old lock and old cohort rejected; new closure approved."
   cmd "$G1" author "$d/archive-new" "${updated_archive[@]}" cao_spark_provider
   diff -qr "$d/new" "$d/archive-new"
   cmd "$G2" replay "$d/archive-new-replay" "${altered[@]}" cao_spark_provider "$d/archive-new/cao.cohort"

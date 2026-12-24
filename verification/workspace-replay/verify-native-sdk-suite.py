@@ -108,8 +108,21 @@ sp.run([sys.executable, Path(__file__).with_name("verify-managed-provider.py"),
         *mode_args, "--suite", out, "--data-only", "--multi-fragment"], check=True)
 sp.run([sys.executable, Path(__file__).with_name("verify-managed-provider.py"),
         *mode_args, "--suite", out, "--large-chain"], check=True)
+sp.run([sys.executable, Path(__file__).with_name("verify-managed-provider.py"),
+        *mode_args, "--suite", out, "--large-chain", "--auto-large-smoke"], check=True)
 sp.run([sys.executable, Path(__file__).with_name("verify-target-native-package.py"),
         *mode_args, "--suite", out, "--bound"], check=True)
+for arch, _ in pairs:
+    discovery_args = ["--host-native"] if a.host_native else [engines]
+    sp.run([sys.executable, Path(__file__).with_name("verify-declared-objects.py"),
+            *discovery_args, "--suite", out, "--target", arch], check=True)
+    sp.run([sys.executable, Path(__file__).with_name("verify-declared-objects.py"),
+            *discovery_args, "--suite", out, "--target", arch, "--auto-roles"], check=True)
+    sp.run([sys.executable, Path(__file__).with_name("verify-locked-object-graph.py"),
+            *discovery_args, "--suite", out, "--target", arch], check=True)
+    sp.run([sys.executable, Path(__file__).with_name("verify-source-lock-graph.py"),
+            *(["--host-native"] if a.host_native else ["--qemu-bin-dir", engines]),
+            "--suite", out, "--target", arch], check=True)
 receipt = {
     "schema": "cao-armrv-sdk-acceptance-v1",
     "execution": "matching-linux-host" if a.host_native else "qemu-user",
@@ -127,7 +140,7 @@ for arch, _ in pairs:
     assert generations["g1"] == generations["g2"]
     receipt["targets"][arch] = {
         "generations": generations, "release_products_match": True,
-        "ordinary_bound_build": True, "multi_data_upgrade_and_replay": True, "multi_text_upgrade_and_replay": True, "all_multi_text_upgrade_and_replay": True, "cross_symbol_upgrade_and_replay": True, "cross_data_upgrade_and_replay": True, "data_origin_upgrade_and_replay": True, "provider_bundle_upgrade_and_replay": True, "managed_provider_packages_upgrade_and_replay": True, "managed_data_only_packages_upgrade_and_replay": True, "managed_multi_fragment_packages_upgrade_and_replay": True, "managed_large_chain_upgrade_and_replay": True,
+        "ordinary_bound_build": True, "multi_data_upgrade_and_replay": True, "multi_text_upgrade_and_replay": True, "all_multi_text_upgrade_and_replay": True, "cross_symbol_upgrade_and_replay": True, "cross_data_upgrade_and_replay": True, "data_origin_upgrade_and_replay": True, "provider_bundle_upgrade_and_replay": True, "managed_provider_packages_upgrade_and_replay": True, "managed_data_only_packages_upgrade_and_replay": True, "managed_multi_fragment_packages_upgrade_and_replay": True, "managed_large_chain_upgrade_and_replay": True, "managed_declared_object_discovery": True, "managed_single_app_auto_roles": True, "managed_auto_large_chain": True, "managed_object_locked_graph_validation": True,
         "package_registry_and_bound_build": True,
     }
 with (out / "receipt.json").open("x", encoding="utf-8") as f:

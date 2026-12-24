@@ -106,7 +106,7 @@ GOT 取址形式仍未支持。
 绝对 R_X86_64_64/32/32S 写入 S+A（宽度仍检查），可用于正式带库应用的代码立即数及
 RO/RW 可选指针；若符号实际上已定义，仍不能将其未知装载地址固化到 ET_REL 中。
 固定基址 ET_EXEC 还支持 RO/RW 中 PC32/PC64 的 S+A-P；可重定位载体没有确定 P，拒绝。
-未解析弱引用用于 PLT、GOT、代码相对跳转、动态导入或其他未支持形式时仍拒绝。
+静态缺失弱符号的规范 RIP 相对 64 位 GOT 指针读取（R_X86_64_REX_GOTPCRELX 或 GOTPCREL，addend -4）现在直接变为同长度 MOV r64,0，保留标志位及原寄存器，不依赖装载基址。普通带库载体与固定基址 ET_EXEC 均可使用；完整七字节占用检查。未解析弱引用用于 PLT、间接调用/跳转、非规范 GOT 指令、动态导入及其他未支持形式仍拒绝。
 验收：`CAO_TEST_WEAK_ZERO=1 bash verification/four-object/verify-entrypoints.sh` 与
 `CAO_TEST_WEAK_ZERO=1 bash verification/linux-x64-fixed-abs/verify.sh`。
 验收：`CAO_TEST_WEAK=1 bash verification/four-object/verify-entrypoints.sh`。
@@ -152,7 +152,7 @@ ELF64 可重定位对象，不经单字节长度的十六进制中间格式；�
 有可写数据时，应用与提供者代码为 RX，只读数据及绑定表为 R--，可写存储为 RW-。
 
 命令末尾追加 `--dynamic SONAME SYMBOL` 可显式导入共享库函数。也可追加 `--shared PATH.so` 自动发现；未声明 SONAME 的库按文件名写入运行时依赖，不写入构建路径。
-最多 8 个动态导入和 8 个 DSO；自动发现入口支持 [PIC 数据和 GNU 版本符号](../../verification/dynamic-versioned/README.md)。两种方式不可混用。
+最多 8 个动态导入和 8 个 DSO；自动发现入口支持 [PIC 数据和 GNU 版本符号](../../verification/dynamic-versioned/README.md)。三种方式不可混用。新增 `--shared-pin PATH.so SHA256`：每个库指定 64 位小写十六进制 SHA-256；先将独立对象和 DSO 读入私有快照，原生摘要工具验 DSO 后再从相同快照读取导出；错误摘要或改变的文件拒绝构建。DSO 上限 0xffffff 字节，仍按 SONAME（或原文件名）运行时加载，不对运行时 DSO 做哈希校验。
 链接器会把已验锁对象里的受支持外部函数调用转换为链接器生成的跳板，或沿用显式跳板。运行依赖宿主的 glibc ELF 装载器；动态库文件
 由可信运行环境提供，原对象锁不包含它。用法与测试见
 [动态带库构建](../../verification/dynamic-bound/README.md)。
@@ -165,3 +165,52 @@ ELF64 可重定位对象，不经单字节长度的十六进制中间格式；�
 已引用同名重复强定义仍拒绝；不承诺未引用符号的全局重复扫描。
 验收：`CAO_TEST_VISIBILITY=1 bash verification/four-object/verify-entrypoints.sh`；
 `CAO_TEST_VISIBILITY=1 bash verification/dynamic-versioned/verify.sh`。
+
+原生静态归档递归抽取对 PIC 对象仅忽略无实际重定位引用的规范 GNU `_GLOBAL_OFFSET_TABLE_` 占位符；真正的 GOT-base 重定位仍拒绝。缺失弱符号的规范 GOT 指针读取与此配合，归档中的可选成员不会被隐式抽取。
+
+### 统一静态与动态多对象入口（2–8 对象）
+
+```text
+cao-bound-schedule --native-bound-many SDK EXE SOURCE BIND ABI ABI_LOCK OBJECT OBJECT_LOCK ... ENTRY
+cao-two-object --locked-exec-many SDK SOURCE BIND ABI ABI_LOCK OBJECT OBJECT_LOCK ... ENTRY
+cao-two-object --locked-rel-many SDK SOURCE BIND ABI ABI_LOCK OBJECT OBJECT_LOCK ... ENTRY
+```
+
+前一个正式带库入口根据成对的对象路径与锁数量自动决定 2–8 的对象数；
+无需拼接对象，也可使用原生 `ar-closure:/absolute/archive.a:root` 和
+`ar-next` 锁槽。后两个为固定地址 ET_EXEC 和受限 ET_REL 直接测试入口。
+独立对象描述符、只读/可写布局及跨对象符号解析使用统一循环而非固定四对象。
+对象快照、每对象锁、16 KiB 总有效载荷上限、受限重定位和固定 ABI 不变。
+同一 many 入口也接受在 ENTRY 后的 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...`，最多八个导入、八个 DSO，2–8 个独立对象。动态 many 的原生工作区使用 `--sdk-locked-bound-many` 同样追加后缀；动态路径可追加 `--shared-pin LIB.so SHA256 ...` 批准构建期每个 DSO 的字节，DSO 运行时仍由宿主加载器按 SONAME 解析，可能替换，尚不支持组合锁 author/replay 或自动发现包内 DSO。旧 caolib 参数仍限 2–4 对象。
+
+```text
+cao-workspace-build --sdk-cohort-author-many WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE RESOLVED NEW_DIR BIND ABI ABI_LOCK OBJ LOCK ... ENTRY
+cao-workspace-build --sdk-cohort-replay-many WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE RESOLVED NEW_DIR BIND ABI ABI_LOCK OBJ LOCK ... ENTRY APPROVED_COHORT
+cao-workspace-build --sdk-locked-bound-many WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE RESOLVED NEW_DIR BIND ABI ABI_LOCK OBJ LOCK ... ENTRY
+```
+
+组合锁沿用 CAO-COHORT 1，扩充到 5+2N 个输入哈希，不增加兼容层；
+升级仍需显式生成新锁。Zig caolib 的旧参数入口尚未升级为 many；
+自动发现声明式源码对象使用下面独立的原生入口（不搜索任意目录或归档路径）。
+
+
+### Linux x86-64 声明式对象工作区
+
+```text
+CAO-OBJECT-WORKSPACE	1
+require	app	^1.0.0
+use	app	fragment	app
+```
+
+上面字段之间为实际制表符。必须显式选择一个普通应用源码片段。已解析的根和传递依赖包清单中所有 `file	fragment	obj-名称	SHA256` 行自动按包名、片段名排序并验证。每个 `obj-*` 是可由 Cao 编译成独立字节发射器的源码，发射结果须为 AMD64 ELF ET_REL；不是任意高层函数的目标文件编译。仅选取可达、已锁定的包版本，不扫描目录；无清单或不可达片段不会纳入。2–8 个对象、单对象 32 KiB、总有效载荷 16 KiB、固定提供者 ABI（普通工作区格式 1/2 不进入此路径）。
+
+```text
+cao-workspace-build --sdk-managed-author WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE NEW_DIR BIND ABI ABI_LOCK ENTRY
+cao-workspace-build --sdk-managed-replay WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE NEW_DIR BIND ABI ABI_LOCK ENTRY APPROVED_DEPS_LOCK APPROVED_COHORT
+```
+
+新建入口从清单解析范围、生成依赖锁；重放只使用批准的已锁定包版本，重新验证依赖图及片段哈希。原生驱动分别编译发射器、自动生成每个对象的 ABI 锁、组合锁、链接标准库及第三方代码，并原子发布 `NEW_DIR/app`、`cao.resolved`、`cao.cohort`、`plan/`。组合锁含工作区、依赖锁、绑定、ABI、ABI 锁与按顺序的对象和锁哈希；版本更新必须生成新的批准记录。既有普通源码与显式对象入口保持不变，动态导入及任意归档成员不属于此声明式配置；可通过显式锁定对象的 many 入口构建动态应用。
+
+验证：`python3 verification/workspace-replay/verify-x64-managed-objects.py G1 G2 LINK_G1 LINK_G2`（测试样本的汇编与编码属于开发期，正式入口不调用外部汇编器）。
+
+动态自动发现支持受限的未版本化可选弱数据/函数 GOT 指针读取（`STB_WEAK`、`R_X86_64_GLOB_DAT`）。缺失时由宿主装载器产生零指针，出现时解析真实地址；仍需应用显式检查后再解引用或间接调用。直接弱调用、版本化弱符号、混合强弱未定义声明、类型冲突拒绝。此能力适用于 `--shared` 和 `--shared-pin`，不增加运行时 DSO 内容锁。

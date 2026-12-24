@@ -77,7 +77,7 @@ static MS int delete_file(const uint16_t *p){
 static MS int release(void *p,size_t n,uint32_t t){(void)p;(void)n;(void)t;return 1;}
 static uint32_t u32(unsigned char *p){uint32_t v;memcpy(&v,p,4);return v;}
 int main(int argc,char **argv){
- if(argc!=2&&argc!=5&&argc!=6&&argc!=7&&argc!=8&&argc!=10)return 110;
+ if(argc!=2&&argc!=5&&argc!=6&&argc!=7&&argc!=8&&argc!=9&&argc!=10)return 110;
  if(argc!=2){
    winargc=argc-1;
    if(argc==5&&(!strcmp(argv[2],"win64")||!strcmp(argv[2],"--emit-native")||!strcmp(argv[2],"--replay"))){
@@ -90,6 +90,9 @@ int main(int argc,char **argv){
    }else if(argc==8&&(!strcmp(argv[2],"--fresh")||!strcmp(argv[2],"--reviewed"))){
      input_arg[2]=input_arg[3]=input_arg[4]=1;output_arg[6]=1;
      if(!strcmp(argv[2],"--fresh"))output_arg[5]=1;else input_arg[5]=1;
+   }else if(argc==9&&(!strcmp(argv[2],"--fresh-managed")||!strcmp(argv[2],"--reviewed-managed"))){
+     resolve_mode=1;input_arg[3]=input_arg[4]=1;output_arg[7]=1;
+     if(!strcmp(argv[2],"--fresh-managed"))output_arg[5]=output_arg[6]=1;else input_arg[5]=input_arg[6]=1;
    }else if(argc==10&&(!strcmp(argv[2],"--fresh")||!strcmp(argv[2],"--reviewed"))){
      resolve_mode=1;input_arg[3]=input_arg[4]=input_arg[5]=1;output_arg[8]=1;
      if(!strcmp(argv[2],"--fresh"))output_arg[6]=output_arg[7]=1;else input_arg[6]=input_arg[7]=1;

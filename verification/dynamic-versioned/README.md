@@ -70,8 +70,7 @@ eight independent DSOs.
 A DSO may supply a unique weak function or data definition for a normal
 strong reference. This includes a weak default GNU version. When more than
 one eligible DSO exports the name, Cao still refuses the ambiguous build
-regardless of order or binding strength. Undefined weak imports (optional
-symbols) are not accepted and are not silently replaced with zero.
+regardless of order or binding strength. Direct calls to undefined weak imports remain rejected. The separate optional weak GOT-pointer route below preserves runtime lookup rather than silently fixing a pointer to zero.
 
 The combined regression uses a plain unversioned reference to select
 `cao_choice@@CAO_2`, weak function and writable weak data exports, and
@@ -90,3 +89,11 @@ and passes the native lock to the ordinary `caolib deps-exe` dynamic path.
 Combine this switch with the weak or IFUNC regression above. This tests
 lock interoperability; it does not make the native source-fragment
 `cao-workspace-build` an ELF object or shared library linker.
+
+### Build-time DSO pinning
+
+`--shared-pin /absolute/lib.so SHA256` may be repeated (no mixing with other suffixes). The native driver snapshots each ET_REL input and DSO, validates a lowercase 64-digit SHA-256 for each pinned DSO, then discovers symbols from those same private bytes. The original basename is retained for DSOs lacking SONAME. The native workspace many entry accepts the same suffix. The pin is **build-time only**, not a runtime loader policy. Run `CAO_TEST_DSO_PIN=1 bash verification/dynamic-versioned/verify-many.sh WORK_G1 WORK_G2 LINK_G1 LINK_G2` for pinned parity and rejection fixtures.
+
+### Optional weak GOT imports
+
+The bounded native automatic/pinned DSO routes admit default-visible unversioned undefined weak symbols only through canonical RIP-relative GOT pointer loads. The writer emits WEAK GLOB_DAT records (OBJECT/FUNC/NOTYPE); an absent symbol is zero at runtime, while a replacement DSO may resolve it to real data or code. Unmatched optional references do not add dependencies: each supplied DSO must still match at least one resolved import. Direct weak calls, strong/weak declaration conflicts, weak version requests or versioned matching exports, and conflicting symbol types remain rejected. Run `verify-weak-imports.sh LINK_G1 LINK_G2 [WORK_G1 WORK_G2]` for the object/data and function pointer lifecycle with pinned native workspace parity.

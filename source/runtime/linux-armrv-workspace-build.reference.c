@@ -63,6 +63,12 @@ __attribute__((used,noinline)) static long build_entry(long argc,char **a) {
     for(int i=2;i<=end;i++)if(a[i][0]!='/')return 1;
     for(int i=2;i<=4;i++)if(!target_helper(a[i]))return 1;
     if((objects&&!target_helper(a[8]))||(fresh&&!target_helper(a[7])))return 1;
+    if(!objects){
+        char header[23];int in=regular(AT_FDCWD,a[6]);
+        if(in<0)return 1;
+        int n=f_read(in,header,sizeof header);S(close,in,0,0);
+        if(n>=22&&same(header,"CAO-OBJECT-WORKSPACE\t1",22))return 1;
+    }
     if(!set_stage(a[end]))return 1;
     int ok=0;
     if(!join(res,stage,"/build")||!join(res_lock,res,"/cao.resolved")||

@@ -9,6 +9,9 @@ static char object_record[cbl3_header+source_max+abi_max+object_max+1];
 static char object_compare[65537],object_abi[abi_max+1],object_source[source_max+1];
 static char bundle_bytes[object_max+1],bundle_source[8+(CAO_ARM_RV_MAX_OBJECTS-2)*(4+64)],bundle_plan[5+CAO_ARM_RV_MAX_OBJECTS*65+1];
 static unsigned ordered_count,emit_source_len,emit_object_len;
+static int automatic_roles;
+static unsigned role_order[CAO_ARM_RV_MAX_OBJECTS],cache_len[CAO_ARM_RV_MAX_OBJECTS];
+static char object_cache[CAO_ARM_RV_MAX_OBJECTS][object_max+1];
 
 static unsigned le32(const char *p) {
     return (unsigned char)p[0]|(unsigned)(unsigned char)p[1]<<8|
@@ -29,7 +32,8 @@ static int ordered_roles(void) {
     char *l=read_rows(AT_FDCWD,res_lock,lock_rows,sizeof lock_rows);
     if(!w||!l)return 0;
     char *head=row(&w),*fields[6],*names[CAO_ARM_RV_MAX_OBJECTS],*entries[CAO_ARM_RV_MAX_OBJECTS];
-    if(!eq(head,"CAO-WORKSPACE\t1"))return 0;
+    int discovery=eq(head,"CAO-OBJECT-WORKSPACE\t1");
+    if(!discovery&&!eq(head,"CAO-WORKSPACE\t1"))return 0;
     unsigned uses=0;
     while(*w){
         char *line=row(&w);
@@ -46,14 +50,22 @@ static int ordered_roles(void) {
             names[uses]=fields[1];entries[uses++]=fields[3];
         }
     }
-    if(uses<3||!eq(row(&l),"CAO-DEPS-LOCK\t1")||!row(&l))return 0;
+    if((discovery?(uses!=1&&uses!=3):uses<3)||!eq(row(&l),"CAO-DEPS-LOCK\t1")||!row(&l))return 0;
+    automatic_roles=discovery&&uses==1;
     while(*l&&!same(l,"use\t",4))if(!row(&l))return 0;
     for(unsigned i=0;i<uses;i++) {
         if(!columns(row(&l),fields,6)||!eq(fields[0],"use")||
            !eq(fields[1],names[i])||!eq(fields[3],"fragment")||!eq(fields[4],entries[i]))return 0;
     }
-    if(*l)return 0;
-    ordered_count=uses;return 1;
+    if(discovery)while(*l){
+        if(uses==CAO_ARM_RV_MAX_OBJECTS||!columns(row(&l),fields,6)||!eq(fields[0],"use")||
+           !word(fields[1],0)||!eq(fields[3],"fragment")||!word(fields[4],0)||
+           !same(fields[4],"obj-",4)||!fields[4][4]||!hex64(fields[5]))return 0;
+        for(unsigned i=0;i<uses;i++)if(eq(names[i],fields[1])&&eq(entries[i],fields[4]))return 0;
+        names[uses]=fields[1];entries[uses++]=fields[4];
+    }
+    if(*l||uses<3)return 0;
+    ordered_count=uses;for(unsigned i=0;i<uses;i++)role_order[i]=i+1;return 1;
 }
 static int input_from(int fd) {
     if(fd<0)return 0;
@@ -83,6 +95,53 @@ static int emit_object(char **a,unsigned role) {
     if(S(close,fd,0,0)<0)ok=0;
     return ok;
 }
+// Classify the private, verified ELF outputs through the same native parser
+// which will authorize and link them. No package names encode the ABI role.
+// Cache each discovered output exactly once; only the application remains
+// explicit. Supplemental objects retain their canonical lock order.
+static int classify_roles(char **a){
+    unsigned extra=3;
+    role_order[1]=role_order[2]=0;
+    for(unsigned r=2;r<=ordered_count;r++){
+        if(!emit_object(a,r))return 0;
+        int n=read_fixed(object_bytes,object_cache[r-1],sizeof object_cache[r-1]);
+        if(n<64||n>object_max||!input_from(regular(AT_FDCWD,object_bytes)))return 0;
+        cache_len[r-1]=(unsigned)n;
+        int fd=create(object_request);
+        if(fd<0)return 0;
+        char *cmd[]={a[8],"--classify",0};
+        int ok=child(cmd,fd);
+        if(S(close,fd,0,0)<0)ok=0;
+        unsigned char code[2];
+        if(!ok||read_fixed(object_request,code,sizeof code)!=1||
+           REMOVE_FILE(object_request)||REMOVE_FILE(object_emitter)||REMOVE_FILE(object_bytes))return 0;
+        if(code[0]==2||code[0]==3){
+            unsigned at=code[0]-1;
+            if(role_order[at])return 0;
+            role_order[at]=r;
+        }else if(code[0]==4&&extra<ordered_count)role_order[extra++]=r;
+        else return 0;
+    }
+    return role_order[1]&&role_order[2]&&extra==ordered_count;
+}
+static int load_role_object(char **a,unsigned position){
+    unsigned role=role_order[position-1];
+    if(automatic_roles&&role>1){
+        char name[]="/000.cao";number_name(name+1,role-1);
+        if(!join(snap,res_plan,name))return 0;
+        int sl=read_fixed(snap,object_source,sizeof object_source);
+        unsigned ol=cache_len[role-1];
+        if(sl<1||sl>source_max||ol<64||ol>object_max)return 0;
+        for(unsigned j=0;j<ol;j++)object_compare[j]=object_cache[role-1][j];
+        emit_source_len=(unsigned)sl;emit_object_len=ol;return 1;
+    }
+    if(!emit_object(a,role))return 0;
+    int sl=read_fixed(snap,object_source,sizeof object_source);
+    int ol=read_fixed(object_bytes,object_compare,sizeof object_compare);
+    if(sl<1||sl>source_max||ol<64||ol>object_max)return 0;
+    emit_source_len=(unsigned)sl;emit_object_len=(unsigned)ol;
+    return REMOVE_FILE(object_emitter)==0&&REMOVE_FILE(object_bytes)==0;
+}
 static void set32(char *p,unsigned x) {
     for(unsigned i=0;i<4;i++)p[i]=x>>(8*i);
 }
@@ -91,33 +150,23 @@ static void set32(char *p,unsigned x) {
    exact verified CSP1 SHA-256 rows, then generate CMR1 directly from the
    per-fragment compiler outputs. No synthetic emitter or external packer. */
 static int prepare_role(char **a,unsigned role) {
-    if(role!=3||ordered_count==3){
-        if(!emit_object(a,role))return 0;
-        int sl=read_fixed(snap,object_source,sizeof object_source);
-        int ol=read_fixed(object_bytes,object_compare,sizeof object_compare);
-        if(sl<1||sl>source_max||ol<64||ol>object_max)return 0;
-        emit_source_len=(unsigned)sl;emit_object_len=(unsigned)ol;
-        return REMOVE_FILE(object_emitter)==0&&REMOVE_FILE(object_bytes)==0;
-    }
+    if(role!=3||ordered_count==3)return load_role_object(a,role);
     int pn=read_fixed(res_csp,bundle_plan,sizeof bundle_plan);
     if(pn!=(int)(5+65*ordered_count)||!same(bundle_plan,"CSP1\n",5))return 0;
     unsigned count=ordered_count-2,srcat=8,objat=8;
     for(unsigned j=0;j<4;j++){bundle_source[j]="CMS1"[j];bundle_bytes[j]="CMR1"[j];}
     set32(bundle_source+4,count);set32(bundle_bytes+4,count);
     for(unsigned r=3;r<=ordered_count;r++){
-        char *rowhash=bundle_plan+5+65*(r-1);
+        char *rowhash=bundle_plan+5+65*(role_order[r-1]-1);
         if(rowhash[64]!='\n')return 0;
         for(unsigned j=0;j<64;j++)if(!((rowhash[j]>='0'&&rowhash[j]<='9')||(rowhash[j]>='a'&&rowhash[j]<='f')))return 0;
-        if(!emit_object(a,r))return 0;
-        int sl=read_fixed(snap,object_source,sizeof object_source);
-        int ol=read_fixed(object_bytes,object_compare,sizeof object_compare);
-        if(sl<1||sl>source_max||ol<64||ol>object_max||objat>object_max-4||
-           (unsigned)ol>object_max-objat-4||!same(object_compare,"\177ELF\2\1\1",7))return 0;
+        if(!load_role_object(a,r))return 0;
+        unsigned sl=emit_source_len,ol=emit_object_len;
+        if(objat>object_max-4||ol>object_max-objat-4||!same(object_compare,"\177ELF\2\1\1",7))return 0;
         set32(bundle_source+srcat,(unsigned)sl);srcat+=4;
         for(unsigned j=0;j<64;j++)bundle_source[srcat++]=rowhash[j];
         set32(bundle_bytes+objat,(unsigned)ol);objat+=4;
-        for(int j=0;j<ol;j++)bundle_bytes[objat++]=object_compare[j];
-        if(REMOVE_FILE(object_emitter)||REMOVE_FILE(object_bytes))return 0;
+        for(unsigned j=0;j<ol;j++)bundle_bytes[objat++]=object_compare[j];
     }
     for(unsigned j=0;j<srcat;j++)object_source[j]=bundle_source[j];
     for(unsigned j=0;j<objat;j++)object_compare[j]=bundle_bytes[j];
@@ -172,13 +221,16 @@ static int link_objects(char **a,int author,int fresh) {
     // Both modes then consume a plan from this private workspace snapshot.
     if(fresh) {
         char *w=read_rows(AT_FDCWD,object_workspace,workspace_rows,sizeof workspace_rows);
-        if(!w||!eq(row(&w),"CAO-WORKSPACE\t1"))return 0;
+        if(!w)return 0;
+        char *head=row(&w);
+        if(!eq(head,"CAO-WORKSPACE\t1")&&!eq(head,"CAO-OBJECT-WORKSPACE\t1"))return 0;
         char *resolve[]={a[7],a[2],a[4],a[5],object_workspace,res,0};
         if(!run_replay(resolve)||!ordered_roles())return 0;
     } else {
         char *cmd[]={a[2],"--locked",a[4],a[5],object_workspace,res_lock,res_plan,0};
         if(!ordered_roles()||!run_replay(cmd))return 0;
     }
+    if(automatic_roles&&!classify_roles(a))return 0;
     int frame=create(object_frame);
     if(frame<0)return 0;
     int ready=1;
