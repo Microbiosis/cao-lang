@@ -25,6 +25,16 @@ rebuild() {
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_LOCAL_DATA_PTR -c \
             verification/armrv-trio/fixtures/stdlib-data-origin.S \
             -o "verification/armrv-trio/fixtures/$tag-stdlib-local-data-origin.o"
+        for role in app stdlib; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_ABSOLUTE_PTR -DCAO_LOCAL_DATA_PTR -c \
+                "verification/armrv-trio/fixtures/$role-data-origin.S" \
+                -o "verification/armrv-trio/fixtures/$tag-$role-absolute-data.o"
+        done
+        for role in app provider; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_FUNCTION_PTR -DCAO_ABSOLUTE_PTR -c \
+                "verification/armrv-trio/fixtures/$role-data-origin.S" \
+                -o "verification/armrv-trio/fixtures/$tag-$role-function-pointer.o"
+        done
         for count in 16 17; do
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_CALL_COUNT="$count" -c \
                 verification/armrv-trio/fixtures/provider-limit.S \
@@ -53,7 +63,7 @@ rebuild() {
     else
         cmp "$dst" "$stem.rebuilt"
     fi
-    local roles=(app app-direct app-multi stdlib provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data app-data-origin stdlib-data-origin provider-data-origin stdlib-local-data-origin provider-limit-16 provider-limit-17)
+    local roles=(app app-direct app-multi stdlib provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data app-data-origin stdlib-data-origin provider-data-origin stdlib-local-data-origin app-absolute-data stdlib-absolute-data app-function-pointer provider-function-pointer provider-limit-16 provider-limit-17)
     if [[ $arch == riscv64 ]]; then roles+=(provider-long); fi
     for role in "${roles[@]}"; do
         local obj="verification/armrv-trio/fixtures/$tag-$role.o"

@@ -1,0 +1,88 @@
+{
+  "execution": "qemu-user",
+  "full_sdk_reconstruction": false,
+  "limits": "fixed ABI roles; no PIE, dynamic linking, or function pointer relocations",
+  "native_build_path": "/nonexistent",
+  "old_fixtures_unchanged": true,
+  "old_regressions": [
+    "data-origin",
+    "cross-data",
+    "cross-symbol",
+    "provider-bundle",
+    "all-text",
+    "sections"
+  ],
+  "other_tools_from_previously_accepted_distribution": true,
+  "physical_hardware_verified": false,
+  "public_sdk_entry": "verify-target-objects.py --absolute-data --rebuilt SUITE --compiler-set SUITE --sdk-entry SUITE --without-manager",
+  "public_sdk_exit_code": 0,
+  "schema": "cao-armrv-absolute-data-incremental-v1",
+  "scope": "initialized named RO/RW data ABS64 to local or cross-object RO/RW/BSS, fixed-address ET_EXEC",
+  "target_tool_rebuild_path": "/nonexistent",
+  "targets": {
+    "arm64": {
+      "direct_g1_g2_refusals_each": 25,
+      "direct_g1_g2_runtime_cases_each": 21,
+      "direct_results": [
+        78,
+        79,
+        78
+      ],
+      "generations": {
+        "g1": {
+          "cao-prel-link-trio": "90e8c95bee2c60919c279300ce200352371e0c92d15340eff035d4716c9287fd",
+          "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65"
+        },
+        "g2": {
+          "cao-prel-link-trio": "90e8c95bee2c60919c279300ce200352371e0c92d15340eff035d4716c9287fd",
+          "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65"
+        }
+      },
+      "public_first_image_sha256": "6032b495045c02bea12710bd6bb3617db56c8972d0e59c00fd17618b97a3aff4",
+      "public_missing_symbol_refused": true,
+      "public_old_lock_replay_byte_identical": true,
+      "public_resolve_and_source_replay_passed": true,
+      "public_reviewed_upgrade_replay_byte_identical": true,
+      "public_sdk_results": [
+        78,
+        79,
+        78
+      ],
+      "public_stale_and_occupied_refused": true,
+      "public_upgrade_image_sha256": "8bfbf589044fd0952958aeaa0465d446c5f0a6c80aaa33658a8629d8aa098252",
+      "public_wrong_target_and_missing_linker_refused": true
+    },
+    "riscv64": {
+      "direct_g1_g2_refusals_each": 25,
+      "direct_g1_g2_runtime_cases_each": 21,
+      "direct_results": [
+        78,
+        79,
+        78
+      ],
+      "generations": {
+        "g1": {
+          "cao-prel-link-trio": "fb1b03468c92a62dd0292d838fdbf5d37be44cca49dadb86d94bdf6f2502a575",
+          "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6"
+        },
+        "g2": {
+          "cao-prel-link-trio": "fb1b03468c92a62dd0292d838fdbf5d37be44cca49dadb86d94bdf6f2502a575",
+          "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6"
+        }
+      },
+      "public_first_image_sha256": "f104274d06f28e14dc4fd61ebdcf25084be49a25becf4063f2888e8f69d64b99",
+      "public_missing_symbol_refused": true,
+      "public_old_lock_replay_byte_identical": true,
+      "public_resolve_and_source_replay_passed": true,
+      "public_reviewed_upgrade_replay_byte_identical": true,
+      "public_sdk_results": [
+        78,
+        79,
+        78
+      ],
+      "public_stale_and_occupied_refused": true,
+      "public_upgrade_image_sha256": "c43e188a3c60ed6973fc1b7628c2c43836e9c98105689ca4dabe0e55cc5f1560",
+      "public_wrong_target_and_missing_linker_refused": true
+    }
+  }
+}

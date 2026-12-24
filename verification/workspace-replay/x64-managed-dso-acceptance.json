@@ -1,0 +1,61 @@
+{
+  "empty_path": true,
+  "full_sdk_rebuilt": false,
+  "generation_scope": "4 changed tools emitted twice using native G1/G2 compiler from previous verified stage; other SDK products reused",
+  "generations": {
+    "g1": {
+      "cao-bound-two": "42d2aa7dfeb32b08dd1823ce8b2966317865a9701f608993a2bbd56eef97515a",
+      "cao-bound-two.emit": "d35a98d256f650e339aa3df1ee21e844bdfc9687c4265273b4c9d47bca731b33",
+      "cao-workspace-build": "2c4092957294c97f9990a9a31079d8e18f93c08d2ce4fe0aba9d66ed85be53c2",
+      "cao-workspace-build.emit": "622a7205b879ebc47a6385f2ff3c4c90fbbe752e5d02535dff39ea2c0e1b3c2c",
+      "cao-workspace-range": "500a429dd88becbdccaf54e1af1392bd1cf34e9a3f3eb0e95e1907a60d35754b",
+      "cao-workspace-range.emit": "117121a23c11584e4be69a32df2225f72e4a7cda04dbfaf5d3aa7b087939ef62",
+      "cao-workspace-replay": "8efcafb368fae48afb213b78fc569ed1db93e9521e54bf82b68566fda69a6a28",
+      "cao-workspace-replay.emit": "2726cf32a0535de73b66e8143af2685f906cd49aaf23ff6fd351282c0729f038",
+      "cao_previous_verified": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990"
+    },
+    "g2": {
+      "cao-bound-two": "42d2aa7dfeb32b08dd1823ce8b2966317865a9701f608993a2bbd56eef97515a",
+      "cao-bound-two.emit": "d35a98d256f650e339aa3df1ee21e844bdfc9687c4265273b4c9d47bca731b33",
+      "cao-workspace-build": "2c4092957294c97f9990a9a31079d8e18f93c08d2ce4fe0aba9d66ed85be53c2",
+      "cao-workspace-build.emit": "622a7205b879ebc47a6385f2ff3c4c90fbbe752e5d02535dff39ea2c0e1b3c2c",
+      "cao-workspace-range": "500a429dd88becbdccaf54e1af1392bd1cf34e9a3f3eb0e95e1907a60d35754b",
+      "cao-workspace-range.emit": "117121a23c11584e4be69a32df2225f72e4a7cda04dbfaf5d3aa7b087939ef62",
+      "cao-workspace-replay": "8efcafb368fae48afb213b78fc569ed1db93e9521e54bf82b68566fda69a6a28",
+      "cao-workspace-replay.emit": "2726cf32a0535de73b66e8143af2685f906cd49aaf23ff6fd351282c0729f038",
+      "cao_previous_verified": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990"
+    }
+  },
+  "logs": {
+    "dynamic-many.log": "8 independent objects, native workspace and direct byte-identical, eight versioned/function/data imports\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\nDSO SHA-256 pins, private snapshots, exact dual generation and five rejections; runtime loader replacement still intentional.\n/tmp/tmp.4Dkpq2bAK6/direct8: OK\n/tmp/tmp.4Dkpq2bAK6/build8/app: OK\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\nExplicit two-function dynamic mode, eight objects, native direct/workspace identical.\n8 imports, two sectionless DSOs, cross-object RW/BSS, identical G1/G2, replacement changed output; 10 rejection cases.\n",
+    "native.log": "G1 author/G2 replay: three source objects, two source DSOs, 8f06ffff, exact bundle\nUpgrade 8f06ffff -> 8e06ffff, old replay exact, raw parity; seven refusals\n",
+    "pointer.log": "cao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\n     1: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND first_cao\n     2: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND cao_choice@CAO_1 (3)\nFunction pointers: two strong GLOB_DAT slots, one versioned; four objects, dual generations, direct/GOT/indirect calls and pointer equality; DSO replacement 8d06ffff->8b06ffff; workspace parity and four refusals.\n",
+    "static-cohort.log": "  LOAD           0x008000 0x0000000000408000 0x0000000000408000 0x000004 0x000020 RW  0x1000\n8-object locked workspace: RW/BSS across objects, identical raw/archive/approved replay, upgrade and old lock refusal, ninth refused\n 41 06 ff ff f3 06 ff ff\n",
+    "static.log": "author\nG1/G2 actual application 4106ffff\nmanaged source 8 objects, deterministic raw parity, old/new lock, eight refusal checks 4106ffff f306ffff\n",
+    "weak.log": "Native pinned workspace matches direct weak imports.\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\n     1: 0000000000000000     0 OBJECT  WEAK   DEFAULT  UND optional_data\n     2: 0000000000000000     0 FUNC    WEAK   DEFAULT  UND optional_fn\nWeak GOT data/function imports: missing->present->missing 9706ffff->8f06ffff->9706ffff; same executable; NOTYPE runtime lookup; 5 refusals.\n"
+  },
+  "native_static_eight_object_regression": true,
+  "negative_cases": 7,
+  "object_and_dso_sources_automatically_discovered": true,
+  "old_and_new_bundle_replay_exact": true,
+  "old_lock_output": "8f06ffff",
+  "old_static_cohort_version": 1,
+  "other_platforms_retested": false,
+  "prior_dynamic_eight_imports_dso_pin_regression": true,
+  "prior_strong_pointer_regression": true,
+  "prior_weak_regression": true,
+  "published_cohort_version": 2,
+  "raw_native_pinned_oracle_parity": true,
+  "runtime": "linux-x86-64-native",
+  "runtime_bundle_libs": true,
+  "runtime_dso_bytes_pinned": false,
+  "schema": "cao-linux-x64-managed-dso-source-v1",
+  "source_dsos": 2,
+  "source_objects": 3,
+  "static_eight_cohort_regression": true,
+  "upgrade_output": [
+    "8f06ffff",
+    "8e06ffff"
+  ],
+  "versioned_function": true
+}

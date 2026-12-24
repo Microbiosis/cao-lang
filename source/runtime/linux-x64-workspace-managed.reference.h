@@ -2,8 +2,9 @@
 // Native managed object workspace: one explicit app source, independently
 // discovered and verified obj-* source emitters, all in pinned lexical order.
 static char managed_paths[8][4096],managed_locks[8][4096],managed_inputs[4][4096];
-static char managed_tools[6][4096],managed_target[4096],managed_emitter[4096],managed_id[4096],managed_digest[4096];
-static char managed_plan[5+9*65+1];
+static char managed_tools[7][4096],managed_target[4096],managed_emitter[4096],managed_id[4096],managed_digest[4096];
+static char managed_plan[5+17*65+5+1];
+static char managed_libdir[4096],managed_dso_temp[4096],managed_dso_identity[4096];
 static int managed_run_output(char **cmd,const char *path){
     int fd=create(path);
     if(fd<0)return 0;
@@ -25,7 +26,7 @@ static int managed_header(const char *path,int type){
     if(fd<0)return 0;
     struct stat st;
     int ok=f_read(fd,h,sizeof h)==sizeof h&&S(fstat,fd,&st,0)==0&&
-        st.st_size<=32768&&h[0]==127&&h[1]=='E'&&h[2]=='L'&&h[3]=='F'&&
+        st.st_size<=(type==3?0xffffff:32768)&&h[0]==127&&h[1]=='E'&&h[2]=='L'&&h[3]=='F'&&
         h[4]==2&&h[5]==1&&h[6]==1&&h[16]==type&&!h[17]&&h[18]==62&&!h[19];
     S(close,fd,0,0);return ok;
 }
@@ -41,7 +42,8 @@ static long managed_build(long argc,char **a,int replay_mode){
        !join(managed_tools[5],a[3],"/native-toolchain/experimental/linux-x64/cao-abi-envelope")||
        !join(sdk_paths[2],a[3],"/native-toolchain/experimental/linux-x64/cao-bound-schedule")||
        !join(managed_target,a[3],"/native-toolchain/linux-x64")||
-       !sdk_executable(managed_tools[4])||!sdk_executable(managed_tools[5])||
+       !join(managed_tools[6],a[3],"/native-toolchain/experimental/linux-x64/cao-bound-two")||
+       !sdk_executable(managed_tools[4])||!sdk_executable(managed_tools[5])||!sdk_executable(managed_tools[6])||
        !sdk_executable(sdk_paths[2])||!set_stage(a[6]))return 1;
     int ok=0,count=0,owned=0;
     unsigned long total=0;
@@ -71,8 +73,20 @@ static long managed_build(long argc,char **a,int replay_mode){
     int fd=regular(AT_FDCWD,bundle_csp);
     int n=fd<0?-1:f_read(fd,managed_plan,sizeof managed_plan);
     if(fd>=0)S(close,fd,0,0);
-    if(n<5+3*65||n>5+9*65||(n-5)%65)goto done;
-    count=(n-5)/65-1;
+    if(n<5+3*65||n>(int)sizeof managed_plan-1)goto done;
+    if(managed_plan[0]!='C'||managed_plan[1]!='S'||managed_plan[2]!='P'||managed_plan[3]!='1'||managed_plan[4]!='\n')goto done;
+    int at=5;
+    while(at+65<=n&&managed_plan[at]!='D'){
+        if(managed_plan[at+64]!='\n')goto done;
+        at+=65;
+    }
+    count=(at-5)/65-1;
+    if(count<2||count>8)goto done;
+    if(at<n){
+        if(n-at<5+65||managed_plan[at]!='D'||managed_plan[at+1]!='S'||managed_plan[at+2]!='O'||managed_plan[at+3]!='1'||managed_plan[at+4]!='\n'||(n-at-5)%65)goto done;
+        managed_dso_count=(n-at-5)/65;
+        if(managed_dso_count>8)goto done;
+    }
     // The verified plan holds one application followed by sorted object
     // emitters. Compile each verified source once and capture its actual bytes.
     char *digest_cmd[]={managed_tools[4],managed_target,managed_inputs[2],0};
@@ -94,6 +108,37 @@ static long managed_build(long argc,char **a,int replay_mode){
         char *lock_cmd[]={managed_tools[4],managed_target,managed_paths[i],"--emit-object-lock",managed_id,managed_digest,0};
         if(!managed_run_output(lock_cmd,managed_locks[i]))goto done;
     }
+    if(managed_dso_count){
+        if(!join(managed_libdir,bundle,"/lib")||S(mkdir,managed_libdir,0700,0)||
+           !join(managed_dso_identity,stage,"/soname"))goto done;
+        for(unsigned i=0;i<managed_dso_count;i++){
+            char leaf[]="/dso-0.so",source[]="/000.cao";leaf[5]='0'+i;number_name(source+1,count+1+i);
+            if(!join(managed_dso_temp,stage,leaf)||!join(snap,fresh_plan,source))goto done;
+            char *compile[]={managed_tools[2],"linux-x64",snap,managed_emitter,0};
+            char *emit[]={managed_emitter,0};
+            if(!child(compile,-1)||!managed_run_output(emit,managed_dso_temp)||
+               !managed_header(managed_dso_temp,3)||S(unlink,managed_emitter,0,0))goto done;
+            char *identity[]={managed_tools[6],"--dso-identity",managed_dso_temp,0};
+            if(!managed_run_output(identity,managed_dso_identity))goto done;
+            int fd=regular(AT_FDCWD,managed_dso_identity);
+            int n=fd<0?-1:f_read(fd,managed_dso_names[i],128);
+            if(fd>=0)S(close,fd,0,0);
+            if(S(unlink,managed_dso_identity,0,0)||n<=0||n>=128)goto done;
+            managed_dso_names[i][n]=0;
+            char local[129]="/";
+            for(int j=0;j<n;j++){
+                char c=managed_dso_names[i][j];
+                if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||(j&&(c=='.'||c=='-'))))goto done;
+                local[j+1]=c;
+            }
+            local[n+1]=0;
+            if(!join(managed_dso_paths[i],managed_libdir,local)||
+               sc(__NR_renameat2,AT_FDCWD,(long)managed_dso_temp,AT_FDCWD,(long)managed_dso_paths[i],1)){
+                managed_dso_paths[i][0]=0;goto done;
+            }
+            managed_dso_temp[0]=0;
+        }
+    }
     // Reuse the existing ordered cohort record, covering all inputs and the
     // exact emitted object/lock snapshots, before consuming them.
     char *args[33]={0};
@@ -103,18 +148,25 @@ static long managed_build(long argc,char **a,int replay_mode){
     args[14+2*count]=a[10];
     cohort_mode=replay_mode?2:1;
     if(!cohort_prepare(15+2*count,args,count))goto done;
-    char *link[27]={sdk_paths[2],"--native-bound-many",a[3],bundle_app,bundle_src};
+    char *link[50]={sdk_paths[2],"--native-bound-many",a[3],bundle_app,bundle_src};
     for(int i=11;i<15+2*count;i++)link[i-6]=args[i];
+    int end=9+2*count;
+    for(unsigned i=0;i<managed_dso_count;i++){
+        link[end++]="--shared-pin";
+        link[end++]=managed_dso_paths[i];link[end++]=managed_dso_hashes[i];
+    }
     if(!child(link,-1)||!cohort_publish(bundle)||
        sc(__NR_renameat2,AT_FDCWD,(long)bundle,AT_FDCWD,(long)a[6],1))goto done;
     ok=1;
 done:
     if(!ok&&owned){
-        for(int i=0;i<9;i++){
+        for(int i=0;i<17;i++){
             char name[]="/000.cao";number_name(name+1,i);
             if(join(snap,fresh_plan,name))S(unlink,snap,0,0);
         }
         S(unlink,bundle_csp,0,0);S(rmdir,fresh_plan,0,0);
+        for(unsigned i=0;i<managed_dso_count;i++)if(*managed_dso_paths[i])S(unlink,managed_dso_paths[i],0,0);
+        if(*managed_libdir)S(rmdir,managed_libdir,0,0);
         S(unlink,bundle_app,0,0);S(unlink,fresh_lock,0,0);
         if(*cohort_published)S(unlink,cohort_published,0,0);
         S(rmdir,bundle,0,0);
@@ -124,6 +176,8 @@ done:
         if(*managed_paths[i])S(unlink,managed_paths[i],0,0);
         if(*managed_locks[i])S(unlink,managed_locks[i],0,0);
     }
+    if(*managed_dso_temp)S(unlink,managed_dso_temp,0,0);
+    if(*managed_dso_identity)S(unlink,managed_dso_identity,0,0);
     if(*managed_emitter)S(unlink,managed_emitter,0,0);
     if(*managed_id)S(unlink,managed_id,0,0);
     if(*managed_digest)S(unlink,managed_digest,0,0);

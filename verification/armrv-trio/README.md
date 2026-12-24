@@ -378,6 +378,39 @@ BSS, and RW→local RW (negative displacement), plus malformed origin,
 invalid type/addend, missing symbol and stale lock. The public native
 workspace verifier `--data-origin` uses the same input family.
 
+### Fixed-address absolute data pointers
+
+The same locked native linker supports R_AARCH64_ABS64 and R_RISCV_64
+in initialized RO and RW sections of a fixed-address ET_EXEC image. A named
+data cell contains an aligned, zero-filled eight-byte slot; local or named
+cross-object RO/RW/BSS data targets are resolved before writing the actual
+virtual address. Addends must be four-byte aligned and stay within the
+target's named extent. Mixed-width overlap, nonzero placeholder, invalid
+alignment, bad target extent and stale lock fail without output.
+PIE, dynamic relocations and unrestricted ELF remain
+outside this profile.
+
+Use `QEMU_BIN_DIR=/path/to/qemu/bin python3 verification/armrv-trio/verify-absolute-data.py`
+and `verification/workspace-replay/verify-target-objects.py QEMU_DIR --absolute-data --without-manager`.
+The [incremental acceptance](absolute-data-acceptance.json) distinguishes
+target QEMU execution from physical hardware and the two changed/replayed
+tools from a fresh full SDK reconstruction.
+
+### Fixed-address ABS64 function pointers
+
+Initialized RO/RW slots may also point at an ordinary local or other object's
+named function, or the fixed standard-library/provider ABI entry. Function
+addends must be zero. The linker verifies the imported kind against the
+definition and rejects missing or ambiguous names, malformed slots and stale
+locks. The app calls four distinct function pointers, and its provider calls
+the same standard-library pointer as the app; the encoded addresses agree.
+Fixed ABI roles still constrain the executable. No PIE, dynamic relocation
+or arbitrary machine-specific instruction relocation is added.
+
+Run `verify-function-pointer.py` with `QEMU_BIN_DIR` and the public native SDK
+fixture `verify-target-objects.py QEMU_DIR --function-pointer --without-manager`.
+See the [incremental receipt](function-pointer-acceptance.json).
+
 ### Composite provider objects (CMR1)
 
 The native trio entry accepts a provider payload that contains multiple

@@ -38,7 +38,11 @@ provider_helper:
     ldrsw x2,[x1]
     ldr w19,[x1,x2]
     mov w1,w19
+#ifdef CAO_FUNCTION_PTR
+    bl provider_indirect_std
+#else
     bl cao_number_uadd
+#endif
     cbz w1,1f
     add w0,w0,w19
     uxth w0,w0
@@ -63,7 +67,11 @@ provider_helper:
 #ifdef CAO_LONG_CALL
     call cao_number_uadd
 #else
+#ifdef CAO_FUNCTION_PTR
+    jal ra,provider_indirect_std
+#else
     jal ra,cao_number_uadd
+#endif
 #endif
     beqz a1,20
     lwu t0,0(sp)
@@ -143,3 +151,35 @@ provider_extra:
 .type provider_zero,%object
 provider_zero: .zero 4
 .size provider_zero,.-provider_zero
+
+#ifdef CAO_FUNCTION_PTR
+.section .text.indirect_std,"ax",@progbits
+.p2align 2
+.globl provider_indirect_std
+.type provider_indirect_std,%function
+provider_indirect_std:
+#if defined(__aarch64__)
+    adr x9,1f
+    ldrsw x10,[x9]
+    add x9,x9,x10
+    ldr x9,[x9]
+    br x9
+1:  .reloc 1b,R_AARCH64_PREL32,provider_std_ptr
+#else
+    auipc t0,0
+    addi t0,t0,24
+    lw t1,0(t0)
+    add t0,t0,t1
+    ld t0,0(t0)
+    jalr zero,0(t0)
+1:  .reloc 1b,R_RISCV_32_PCREL,provider_std_ptr
+#endif
+    .word 0
+.size provider_indirect_std,.-provider_indirect_std
+.section .data.indirect_std,"aw",@progbits
+.p2align 3
+.globl provider_std_ptr
+.type provider_std_ptr,%object
+provider_std_ptr: .quad cao_number_uadd
+.size provider_std_ptr,.-provider_std_ptr
+#endif

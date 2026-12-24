@@ -195,6 +195,8 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_section_alignment_verified": True,
             "native_writable_pe_verified": True,
             "native_multi_object_workspace_verified": True,
+            "native_coff_absolute_rva_relocations_verified": True,
+            "native_coff_weak_search_alias_verified": True,
             "native_managed_object_packages_verified": True,
             "native_managed_coff_emitter_sources_verified": True,
             "unified_rebuild_route": "previous-native-rebuilder",

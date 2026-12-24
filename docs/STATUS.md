@@ -1,6 +1,6 @@
 # 草语言：当前实现与验收范围
 
-更新：2026-12-24。对应原生工具链基线 [00351ed](https://github.com/Microbiosis/cao-lang/commit/00351ed905349ad6f6b589ef1331f5d85337c5c3)。语言名称是“草语言（Cao）”。本项目仍是娱乐性研究项目，不承诺生产级通用编译器或操作系统兼容。
+更新：2026-12-24。对应原生工具链基线 [382ae50](https://github.com/Microbiosis/cao-lang/commit/382ae50fbf3f852a8db117f07bb685d049a09d41)。语言名称是“草语言（Cao）”。本项目仍是娱乐性研究项目，不承诺生产级通用编译器或操作系统兼容。
 
 ## 1. 架构与自举
 
@@ -13,9 +13,9 @@
 | 能力 | Linux x86-64 | Linux ARM64 / RISC-V64 | Windows x64 |
 |---|---|---|---|
 | 普通编译 | ELF64，原生 | ELF64，匹配架构 QEMU | PE32+，原生 Windows |
-| SDK 双代重建 | 83 项链接目录、24 项工作区产物双代一致；本次四个链接/工作区工具增量双代重建，组合工作区实跑 | 上一轮完整双代 11 项；本轮三项工具增量双代重建，目录逐字节一致（QEMU） | 2026-12-23 旧版实机双代各 12 项；新版本 Linux Win64 ABI 完整双代各 12 项，待 OS 复验 |
+| SDK 双代重建 | 83 项链接目录、24 项工作区产物双代一致；本次一链接工具及三工作区工具增量双代重建，原生锁定工作区实跑 | 此前完整双代 11 项；此次链接器和重建器增量双代逐字节一致（QEMU） | 2026-12-23 旧版实机双代各 12 项；新版本 Linux Win64 ABI 完整双代各 12 项，待 OS 复验 |
 | 静态多对象 | 同提供者 ABI，统一 2–8 对象；总载荷 16 KiB | 应用、标准库和 provider 固定角色；总计 3–16 ELF | 2–8 COFF，对象组合 CMX1 |
-| 数据节 | RX、RO、RW、BSS，受限重定位 | RO/RW/BSS、独立纯数据包、跨节及跨对象 PREL32 | 独立 RW/NX 与 BSS，受限 .text/.rdata/.data/.bss |
+| 数据节 | RX、RO、RW、BSS，受限重定位 | RO/RW/BSS、独立纯数据包、跨节及跨对象 PREL32、初始化数据 ABS64（含函数指针） | 独立 RW/NX 与 BSS，受限 .text/.rdata/.data/.bss；CMX1 ADDR64/ADDR32/ADDR32NB、SEARCH_ALIAS 弱外部别名 |
 | 动态链接 | 2–8 对象，最多 8 导入与 8 DSO，含数据/GNU 版本、动态可选弱 GOT 指针与构建期 DSO SHA-256 固定；使用宿主 ELF 装载器 | 未支持通用动态链接 | 未支持通用 DLL 导入 |
 | 一键锁定构建 | 原生解析、锁定工作区、声明式对象自动发现/编译/加锁，以及带库构建入口；caolib 可作为调用方 | 原生 SDK 直接解析、锁定、分别编译包、组合对象和链接 | 原生依赖解析、COFF 清单自动发现、组合及双锁重放；固定标量对 ABI |
 | 实机证据 | Linux x86-64 原生 | QEMU 实跑，不是实体板卡 | Windows 10.0.26300 AMD64 实机；[独立验收回执](../verification/windows-x64-coff-acceptance-20261223.json) |
@@ -44,7 +44,7 @@ Linux x86-64 的动态和静态链接是两个不同配置。静态路径支持�
 ## 4. 还未完成
 
 - 完整通用链接能力：任意 ELF/COFF 重定位、TLS、PIE、完整动态弱绑定（如版本化/直接弱调用）、任意 Windows DLL/COMDAT/弱定义等，尚无全面验收。
-- 从包依赖图自动发现 x86-64 静态归档路径、任意对象成员和跨 ABI 的任意库组合尚未实现；ARM/RISC-V 支持对象工作区中明确声明的 obj-* 片段自动发现，而非扫描任意文件。当前递归限定显式最多八个 ELF 静态归档、精确 2–8 对象；不搜索隐式目录，最多八个对象；动态 many 已拓宽到 2–8 对象并接入原生显式锁定工作区；声明式对象和组合锁仍是静态模式。2–8 对象实跑、4–8 对象的直接/工作区镜像逐字节相同，八导入含版本化函数、数据与间接调用；替换 DSO 的输出 8f06ffff → 8e06ffff，10 项拒绝。四个变更工具及 emitter 双代逐字节一致，旧静态、动态、声明式管理和普通入口专项回归通过；[动态多对象回执](../verification/linux-x64-sdk-replay/dynamic-many-acceptance.json) 是增量验收，不宣称全部 107 项重新构建。
+- 从包依赖图自动发现 x86-64 静态归档路径、任意对象成员和跨 ABI 的任意库组合尚未实现；ARM/RISC-V 支持对象工作区中明确声明的 obj-* 片段自动发现，而非扫描任意文件。当前递归限定显式最多八个 ELF 静态归档、精确 2–8 对象；不搜索隐式目录，最多八个对象；动态 many 已拓宽到 2–8 对象并接入原生显式锁定工作区；声明式对象工作区已增加下文所述的 `dso-*` 源码动态路径，其他任意归档和运行时依赖仍不自动发现。2–8 对象实跑、4–8 对象的直接/工作区镜像逐字节相同，八导入含版本化函数、数据与间接调用；替换 DSO 的输出 8f06ffff → 8e06ffff，10 项拒绝。四个变更工具及 emitter 双代逐字节一致，旧静态、动态、声明式管理和普通入口专项回归通过；[动态多对象回执](../verification/linux-x64-sdk-replay/dynamic-many-acceptance.json) 是增量验收，不宣称全部 107 项重新构建。
 - 全量 caolib 的草语言源码自举仍未完成；部分工具的 C/汇编源码只是可审查开发参考，现有 byte emitter 不能替代高层语言工具自身实现这一目标。
 - ARM64/RISC-V64 实体硬件全套 SDK 实跑仍待；QEMU 结果单独标注。
 
@@ -62,3 +62,15 @@ Linux x86-64 的动态和静态链接是两个不同配置。静态路径支持�
 原生双代编译器、三变更工具及发射器逐字节一致；有/无可选导出的同一个程序输出 9706ffff → 8f06ffff → 9706ffff，NOTYPE 检查、五项新拒绝及带 pin 工作区镜像一致；既有动态八对象、DSO 摘要锁、静态弱 GOT/组合锁及独立动态写出器回归通过。[验收回执](../verification/linux-x64-sdk-replay/dynamic-weak-acceptance.json)。未重跑其他架构或完整 83+24 项。
 
 ARM64/RISC-V64 单应用对象工作区：原生链接器解析 ELF 后自行识别唯一标准库与 provider，首先编译、缓存各个已锁定对象，后生成与实际排列一致的 CBL3/CMS1/CMR1。依赖锁保留规范清单顺序，旧锁仍可重建。每架构四变更工具及重建器增量双代一致；七对象升级/重放 89→90、旧锁 89，十三项拒绝（含重复 provider、缺标准库）；十六包十六对象实跑 35，17 对象解析拒绝。仅 QEMU 目标指令集实跑，不代表物理 ARM/RISC-V 实机或此次完整 SDK 编译器双代。[验收回执](../verification/workspace-replay/auto-roles-acceptance.json)。
+
+Linux x86-64 强动态函数指针：自动发现与 DSO pin 路径支持规范 RIP 相对 MOV GOT 地址加载和同一符号的直接/间接调用，含 GNU 版本符号。一个符号只生成一个 STB_GLOBAL/STT_FUNC、GLOB_DAT 槽，跨对象取址一致。四对象直接与原生工作区镜像相同，替换共享库运行结果 8d06ffff → 8b06ffff；拒绝非规范内存指令、缺失强符号、符号类型冲突和私有标记伪造。该能力不扩张到任意地址重定位、TLS、PIE、COPY 或运行时 DSO 内容固定。[增量双代验收](../verification/linux-x64-sdk-replay/dynamic-function-pointer-acceptance.json)。
+
+Linux x86-64 声明式动态对象工作区：在同一 `CAO-OBJECT-WORKSPACE 1` 中从选中依赖包的 `obj-*` 与 `dso-*` 片段分别自动发现对象与共享库源码，按组内包名/入口排序，锁定源文件、实际发射对象及 DSO 名称和摘要。生成路径 `app`、`lib/`、`cao.resolved`、`cao.cohort`、`plan/`；组合锁 v2 包含 DSO 记录，旧静态组合锁仍由同一入口生成 v1。三对象两 DSO（包括版本化函数）直接与管理器镜像一致，升级 8f06ffff→8e06ffff，旧锁逐字节重放，七种拒绝测试通过。仅限字节发射器、2–8 对象及 1–8 DSO；运行期由宿主装载器解析，需将输出 lib 目录置于 LD_LIBRARY_PATH，不声称任意 DSO 依赖树或运行时字节固定。[验收](../verification/workspace-replay/x64-managed-dso-acceptance.json)。
+
+ARM64/RISC-V64 固定虚拟地址 ET_EXEC：初始化 RO/RW 数据中的 64 位绝对地址重定位（R_AARCH64_ABS64 / R_RISCV_64）已接入三角色原生链接器；目标可以是同对象或独立对象命名数据、RO/RW/BSS，仍要求目标加数处于命名符号范围、8 字节对齐零槽及不重叠。绝对地址随镜像布局生成；该数据专项不包括函数指针、动态重定位、PIE。本轮为链接器及重建器增量双代验收，之前完整 SDK 结果不等同于此次完整重建。[回执](../verification/armrv-trio/absolute-data-acceptance.json)。
+
+ARM64/RISC-V64 新增固定地址 ABS64 函数指针：初始化 RO/RW 槽可指向本地命名函数、其他对象命名函数以及固定标准库/provider ABI 入口；函数加数必须为零，符号类型、对齐、零槽、重叠和锁仍验证。应用和提供者对同一个标准库入口取得相同地址，五次实际间接调用；仍不支持动态重定位、PIE 或任意 ELF ABI。两架构链接工具与重建器增量双代一致，公开 SDK 锁定升级、旧锁和负例见 [专项回执](../verification/armrv-trio/function-pointer-acceptance.json)。QEMU，不是实体设备。
+
+Windows x64 CMX1 多对象固定基址 PE 新增 COFF ADDR64、ADDR32、ADDR32NB（RVA）重定位：来源限定初始化 RO/RW 对齐槽，支持同对象/跨对象函数地址、只读数据、可写数据及 BSS，带类型的函数入口加数为零。目标加数不得越过定义节，拒绝混合宽度重叠、错误类型及旧锁。六个独立对象纯草语言 emitter 包生成、混合升级 41→42、旧锁 41、原始对象和源发射入口逐字节一致；独立分阶段与直接入口一致。[验收回执](../verification/windows-x64-coff-absolute-abi-acceptance.json)。PE 固定 0x400000，无基址重定位表或 ASLR，不支持任意单对象 COFF、DLL/COMDAT/弱定义；本轮仅 Linux Win64 ABI harness，未在真实 Windows OS 重测。
+
+Windows x64 CMX1 弱外部符号现支持标准 COFF class 105、单条 SEARCH_ALIAS (3) 辅助记录。跨对象强定义优先；不存在时使用同对象有效已定义后备符号。实际调用和初始化数据绝对指针读取通过；缺强定义且不同对象重复弱别名、错误类型、辅助行索引/保留字节、其他搜索策略、重复强定义均拒绝。独立草语言源码包升级 26→32、旧锁 26，11 个非法包在三个入口共 33 次拒绝。完整 G1/G2 各 12 个产物与既有回归见 [验收回执](../verification/windows-x64-coff-weak-alias-abi-acceptance.json)，仅 Linux Win64 ABI，非 Windows OS。仍不支持 COMDAT、任意链式弱别名、库搜索、DLL 或任意高层 COFF 生成。

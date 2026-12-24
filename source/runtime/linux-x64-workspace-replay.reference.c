@@ -331,6 +331,9 @@ static int discover_mode;
 static unsigned discover_explicit,discovered_count;
 struct discovered_object {char package[65],entry[65],hash[65];};
 static struct discovered_object discovered[OBJECT_DISCOVERED];
+#ifndef CAO_TARGET_REPLAY
+static struct discovered_object discovered_dso[8];static unsigned dso_count;
+#endif
 // Recheck the pinned package graph, not the registry's latest versions.
 // The native solver uses at most 48 selected packages / 2048 requirements.
 static unsigned graph_count,graph_requirements;
@@ -435,6 +438,7 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
                 explicit=1;
             }
         }
+#ifdef CAO_TARGET_REPLAY
         if(!discover_mode||explicit||!same(r[2],"obj-",4)||!r[2][4])continue;
         if(discovered_count>=OBJECT_CAP)return 0;
         unsigned j=discovered_count++;
@@ -452,6 +456,29 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
         string_copy(discovered[j].package,name);
         string_copy(discovered[j].entry,r[2]);
         string_copy(discovered[j].hash,r[3]);
+#else
+        if(!discover_mode||explicit||!r[2][0])continue;
+        struct discovered_object *list=discovered;
+        unsigned *count=&discovered_count,cap=OBJECT_CAP;
+#ifndef CAO_TARGET_REPLAY
+        if(same(r[2],"dso-",4)&&r[2][4]){list=discovered_dso;count=&dso_count;cap=8;}
+        else
+#endif
+        if(!same(r[2],"obj-",4)||!r[2][4])continue;
+        if(*count>=cap)return 0;
+        unsigned j=(*count)++;
+        // Each group is canonical by (package, fragment).
+        while(j){
+            struct discovered_object *prev=list+j-1;
+            int cmp=string_rank(prev->package,name);
+            if(cmp<0||(cmp==0&&string_rank(prev->entry,r[2])<0))break;
+            if(cmp==0&&eq(prev->entry,r[2]))return 0;
+            list[j]=*prev;j--;
+        }
+        string_copy(list[j].package,name);
+        string_copy(list[j].entry,r[2]);
+        string_copy(list[j].hash,r[3]);
+#endif
 
     }
     return 1;
@@ -623,8 +650,25 @@ static long locked(long argc,char **a V1_ARG) {
                !eq(requested[uses].hash,r[5]))goto done;
         }else{
             if(discover_mode){
+                #ifdef CAO_TARGET_REPLAY
                 if((unsigned)(uses-OBJECT_BASE)>=discovered_count)goto done;
                 struct discovered_object *o=discovered+uses-OBJECT_BASE;
+#else
+                unsigned offset=(unsigned)(uses-OBJECT_BASE);
+                struct discovered_object *o;
+#ifndef CAO_TARGET_REPLAY
+                if(offset>=discovered_count){
+                    offset-=discovered_count;
+                    if(offset>=dso_count)goto done;
+                    o=discovered_dso+offset;
+                    if(!offset&&!write_full(manifest,"DSO1\n",5))goto done;
+                }else
+#endif
+                {
+                    if(offset>=discovered_count)goto done;
+                    o=discovered+offset;
+                }
+#endif
                 if(!eq(o->package,r[1])||!eq(o->entry,r[4])||!eq(o->hash,r[5]))goto done;
             }else goto done;
         }
@@ -656,6 +700,7 @@ static long locked(long argc,char **a V1_ARG) {
     if(discover_mode&&discover_explicit==1&&discovered_count<2)goto done;
 #else
     if(discover_mode&&discovered_count<2)goto done;
+    if(discover_mode)count+=(int)dso_count;
 #endif
     if(uses && uses==count && closed==0 && sc(__NR_renameat2,AT_FDCWD,(long)stage,AT_FDCWD,(long)a[6],1)==0)ok=1;
 done:

@@ -26,6 +26,8 @@ p.add_argument('--fresh-only',action='store_true')
 p.add_argument('--target',choices=['arm64','riscv64'],help='run only one target')
 fixtures=p.add_mutually_exclusive_group()
 fixtures.add_argument('--provider-bundle',action='store_true',help='exercise a locked provider with three independently linked ELF objects')
+fixtures.add_argument('--function-pointer',action='store_true',help='exercise ABS64 data pointers to named and ABI functions')
+fixtures.add_argument('--absolute-data',action='store_true',help='exercise ABS64 pointers originating in initialized RO/RW data')
 fixtures.add_argument('--data-origin',action='store_true',help='exercise PREL32 entries originating in initialized RO/RW data')
 fixtures.add_argument('--cross-data',action='store_true',help='exercise cross-object named data and RO/RW/BSS pools in all roles')
 fixtures.add_argument('--cross-symbol',action='store_true',help='exercise additional named calls across independent objects')
@@ -42,6 +44,8 @@ p.add_argument('--sdk-entry',type=Path,help='directory with source-rebuilt cao-w
 a=p.parse_args()
 if not __debug__:
     p.error("acceptance requires Python assertions (do not use -O)")
+if a.function_pointer:a.absolute_data=True
+if a.absolute_data:a.data_origin=True
 if a.data_origin:a.cross_data=True
 if a.bss_provider or a.multi_data_sections:a.writable_provider=True
 bump=-18 if a.provider_bundle else 36 if a.cross_data else 12 if a.cross_symbol else 5 if a.multi_text or a.all_multi_text else 57 if a.multi_data_sections else 39 if a.bss_provider else 38 if a.writable_provider else 29 if a.ro_named else 23 if a.multi_call_fixture or a.ro_pool or a.repeat_provider else 0
@@ -101,7 +105,7 @@ def verify(t,isa,tag,other):
             entry_prefix=target(entry,*(() if q is None else ('--runner',q)))
         reg=d/'registry';reg.mkdir()
         roles=('app','stdlib','provider')
-        kinds=('app-data-origin' if a.data_origin else 'app-cross-data' if a.cross_data else 'app-cross-symbol' if a.cross_symbol else 'app-multi-text' if a.all_multi_text else 'app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib-data-origin' if a.data_origin else 'stdlib-cross-data' if a.cross_data else 'stdlib-cross-symbol' if a.cross_symbol else 'stdlib-multi-text' if a.all_multi_text else 'stdlib','provider-bundle-3' if a.provider_bundle else 'provider-data-origin' if a.data_origin else 'provider-cross-data' if a.cross_data else 'provider-cross-symbol' if a.cross_symbol else 'provider-multi-text' if a.multi_text or a.all_multi_text else 'provider-repeat' if a.repeat_provider else 'provider-sections' if a.multi_data_sections else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
+        kinds=('app-function-pointer' if a.function_pointer else 'app-absolute-data' if a.absolute_data else 'app-data-origin' if a.data_origin else 'app-cross-data' if a.cross_data else 'app-cross-symbol' if a.cross_symbol else 'app-multi-text' if a.all_multi_text else 'app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib-absolute-data' if a.absolute_data else 'stdlib-data-origin' if a.data_origin else 'stdlib-cross-data' if a.cross_data else 'stdlib-cross-symbol' if a.cross_symbol else 'stdlib-multi-text' if a.all_multi_text else 'stdlib','provider-bundle-3' if a.provider_bundle else 'provider-function-pointer' if a.function_pointer else 'provider-data-origin' if a.data_origin else 'provider-cross-data' if a.cross_data else 'provider-cross-symbol' if a.cross_symbol else 'provider-multi-text' if a.multi_text or a.all_multi_text else 'provider-repeat' if a.repeat_provider else 'provider-sections' if a.multi_data_sections else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
         ws=d/'trio.workspace'
         dep=d/'trio.resolved'
         rec=[d/f'{x}.cbl3' for x in roles]

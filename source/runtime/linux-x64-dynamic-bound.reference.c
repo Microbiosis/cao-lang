@@ -29,11 +29,12 @@ static W elfhash(const char*s){
  W h=0;while(*s){h=(h<<4)+(B)*s++;W g=h&0xf0000000;if(g)h^=g>>24;h&=~g;}return h;
 }
 static void tag(U*dyn,W*k,U t,U v){dyn[2*(*k)]=t;dyn[2*(*k)+1]=v;(*k)++;}
+static int weak(int kind){return kind>=3&&kind<=5;}
 static int emit(const char*src,I*imp,W ni){
  const U lim=0x400000;
  const char*libs[8];W libcount=0,liboff[8],stri=1,versioned=0;
  for(W i=0;i<ni;i++){
-  if(!name(imp[i].lib)||!name(imp[i].sym)||(imp[i].ver&&(!name(imp[i].ver)||imp[i].data>=3)))return 1;
+  if(!name(imp[i].lib)||!name(imp[i].sym)||(imp[i].ver&&(!name(imp[i].ver)||weak(imp[i].data))))return 1;
   W j=0;while(j<libcount&&!eq(libs[j],imp[i].lib))j++;
   if(j==libcount)libs[libcount++]=imp[i].lib;
   imp[i].d=j;
@@ -90,13 +91,15 @@ static int emit(const char*src,I*imp,W ni){
  for(W i=0;i<ni;i++){
   I *a=&imp[i];a->so=addstr(str,&stri,a->sym);
   if(a->ver)a->vo=addstr(str,&stri,a->ver);
-  B*sy=r+0x800+24*(i+1);*(W*)sy=a->so;sy[4]=(B)(a->data>=3?0x20+(a->data==3?1:a->data==4?2:0):a->data?0x11:0x12);
+  B*sy=r+0x800+24*(i+1);*(W*)sy=a->so;sy[4]=(B)(weak(a->data)?0x20+(a->data==3?1:a->data==4?2:0):(a->data==1||a->data==2)?0x11:0x12);
   U slot=wva+0x300+i*8;rela[i*3]=slot;rela[i*3+1]=((U)(i+1)<<32)|6;
   vs[i+1]=(H)(a->ver?i+2:1);U at=where[i];
   if(a->data>=2){
    W n=*(H*)(b+at+18);
    for(W j=0;j<n;j++){U f=(U)((long)at+*(int*)(b+at+20+4*j));*(W*)(b+f)=(W)(slot-(0x400000+f+4));}
    for(W j=0;j<148;j++)b[at+j]=0;
+   // Direct transfers and address-taking loads share one loader GOT slot.
+   if(a->data==6){b[at]=0xff;b[at+1]=0x25;*(W*)(b+at+2)=(W)(slot-(0x400000+at+6));}
   }
   else if(a->data){b[at]=0x48;b[at+1]=0x8b;b[at+2]=0x05;*(W*)(b+at+3)=(W)(slot-(0x400000+at+7));b[at+7]=0xc3;}
   else{b[at]=0xff;b[at+1]=0x25;*(W*)(b+at+2)=(W)(slot-(0x400000+at+6));}
@@ -136,7 +139,7 @@ __attribute__((used)) void start(U*sp){
  }
  else if(argc>=7&&argc<=35&&(argc-3)%4==0&&eq(v[2],"--imports")){
   n=(W)(argc-3)/4;
-  for(W i=0;i<n;i++){const char*const*a=v+3+4*i;int data=eq(a[2],"weak-object")?3:eq(a[2],"weak-func")?4:eq(a[2],"weak-notype")?5:eq(a[2],"object")?2:eq(a[2],"data");if(!data&&!eq(a[2],"func")){n=0;break;}imp[i]=(I){a[0],a[1],eq(a[3],"-")?0:a[3],0,0,0,data};}
+  for(W i=0;i<n;i++){const char*const*a=v+3+4*i;int data=eq(a[2],"func-pointer")?6:eq(a[2],"weak-object")?3:eq(a[2],"weak-func")?4:eq(a[2],"weak-notype")?5:eq(a[2],"object")?2:eq(a[2],"data");if(!data&&!eq(a[2],"func")){n=0;break;}imp[i]=(I){a[0],a[1],eq(a[3],"-")?0:a[3],0,0,0,data};}
  }
  call(60,n?emit(v[1],imp,n):1,0,0,0,0,0);__builtin_unreachable();
 }

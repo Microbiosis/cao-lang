@@ -181,7 +181,7 @@ cao-two-object --locked-rel-many SDK SOURCE BIND ABI ABI_LOCK OBJECT OBJECT_LOCK
 `ar-next` 锁槽。后两个为固定地址 ET_EXEC 和受限 ET_REL 直接测试入口。
 独立对象描述符、只读/可写布局及跨对象符号解析使用统一循环而非固定四对象。
 对象快照、每对象锁、16 KiB 总有效载荷上限、受限重定位和固定 ABI 不变。
-同一 many 入口也接受在 ENTRY 后的 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...`，最多八个导入、八个 DSO，2–8 个独立对象。动态 many 的原生工作区使用 `--sdk-locked-bound-many` 同样追加后缀；动态路径可追加 `--shared-pin LIB.so SHA256 ...` 批准构建期每个 DSO 的字节，DSO 运行时仍由宿主加载器按 SONAME 解析，可能替换，尚不支持组合锁 author/replay 或自动发现包内 DSO。旧 caolib 参数仍限 2–4 对象。
+同一 many 入口也接受在 ENTRY 后的 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...`，最多八个导入、八个 DSO，2–8 个独立对象。动态 many 的原生工作区使用 `--sdk-locked-bound-many` 同样追加后缀；动态路径可追加 `--shared-pin LIB.so SHA256 ...` 批准构建期每个 DSO 的字节，DSO 运行时仍由宿主加载器按 SONAME 解析，可能替换，显式 many 的 DSO 后缀不与静态组合锁 author/replay 混用；包内 DSO 自动发现及动态组合锁由下文声明式对象工作区提供。旧 caolib 参数仍限 2–4 对象。
 
 ```text
 cao-workspace-build --sdk-cohort-author-many WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE RESOLVED NEW_DIR BIND ABI ABI_LOCK OBJ LOCK ... ENTRY
@@ -209,8 +209,16 @@ cao-workspace-build --sdk-managed-author WORKSPACE_SDK LINK_SDK REGISTRY WORKSPA
 cao-workspace-build --sdk-managed-replay WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE NEW_DIR BIND ABI ABI_LOCK ENTRY APPROVED_DEPS_LOCK APPROVED_COHORT
 ```
 
-新建入口从清单解析范围、生成依赖锁；重放只使用批准的已锁定包版本，重新验证依赖图及片段哈希。原生驱动分别编译发射器、自动生成每个对象的 ABI 锁、组合锁、链接标准库及第三方代码，并原子发布 `NEW_DIR/app`、`cao.resolved`、`cao.cohort`、`plan/`。组合锁含工作区、依赖锁、绑定、ABI、ABI 锁与按顺序的对象和锁哈希；版本更新必须生成新的批准记录。既有普通源码与显式对象入口保持不变，动态导入及任意归档成员不属于此声明式配置；可通过显式锁定对象的 many 入口构建动态应用。
+新建入口从清单解析范围、生成依赖锁；重放只使用批准的已锁定包版本，重新验证依赖图及片段哈希。原生驱动分别编译发射器、自动生成每个对象的 ABI 锁、组合锁、链接标准库及第三方代码，并原子发布 `NEW_DIR/app`、`cao.resolved`、`cao.cohort`、`plan/`。组合锁含工作区、依赖锁、绑定、ABI、ABI 锁与按顺序的对象和锁哈希；版本更新必须生成新的批准记录。既有普通源码与显式对象入口保持不变，任意归档成员不属于此声明式配置；动态导入可由以下 `dso-*` 源码入口或显式锁定对象的 many 入口构建。
 
 验证：`python3 verification/workspace-replay/verify-x64-managed-objects.py G1 G2 LINK_G1 LINK_G2`（测试样本的汇编与编码属于开发期，正式入口不调用外部汇编器）。
 
 动态自动发现支持受限的未版本化可选弱数据/函数 GOT 指针读取（`STB_WEAK`、`R_X86_64_GLOB_DAT`）。缺失时由宿主装载器产生零指针，出现时解析真实地址；仍需应用显式检查后再解引用或间接调用。直接弱调用、版本化弱符号、混合强弱未定义声明、类型冲突拒绝。此能力适用于 `--shared` 和 `--shared-pin`，不增加运行时 DSO 内容锁。
+
+强动态函数地址读取与调用可共用一个真实 GOT 槽，包括 GNU 版本化符号。支持规范 RIP 相对 MOV、直接 CALL/JMP 和已支持的 GOT 间接分支；自动发现构建路径保持多个对象得到同一个装载器解析的地址，而非不同跳板地址。该机制同样适用于显式 DSO 摘要 pin；不支持任意动态地址重定位。
+
+### 声明式共享库源码工作区（Linux x86-64）
+
+沿用 `--sdk-managed-author SDK LINK_ROOT REGISTRY WORKSPACE NEW_DIR BIND ABI ABI_LOCK ENTRY` 与 `--sdk-managed-replay ... APPROVED_DEPS_LOCK APPROVED_COHORT`。依赖包在原 `file fragment ENTRY SHA256` 清单中声明 `obj-*` ELF ET_REL 发射器和 `dso-*` ELF ET_DYN 发射器，显式 `use` 仍只指定应用。原生解析器按照对象组、共享库组内的包名/入口稳定排序，将所有源码快照与哈希绑定至依赖锁；后者在 `build.csp` 以 `DSO1` 标记。
+
+驱动编译并运行锁定的字节发射器，解析生成的加载器视图，按 SONAME（无 SONAME 时为 dso-N.so）写入 `lib/`，同名库拒绝。组合锁版本 2 的首行是 `CAO-COHORT\t2\tx86-64\tN\tM`（N 对象、M DSO），随后入口、原有 5+2N 个输入摘要，再逐个记录 DSO 文件名与 64 位十六进制摘要（各占一行）。同时固定对象、DSO 名称和实际生成字节的 SHA-256，原生构建使用 `--shared-pin` 复核同一字节。静态工作区仍生成原生组合锁版本 1。应用和库、两份锁、计划一起原子发布。示例运行：`LD_LIBRARY_PATH=/absolute/NEW_DIR/lib /absolute/NEW_DIR/app`。限制：2–8 对象、1–8 DSO，Cao 字节发射器而非通用高级源编译成共享库；不自动链接任意共享库依赖树，也不保证宿主运行期字节不被替换。

@@ -6,14 +6,14 @@
 enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, LIMIT_SRC=65536, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
        REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096, MAX_CALLS=16 };
 #if defined(__aarch64__)
-enum { MACHINE=183, RELOC=261, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
+enum { MACHINE=183, RELOC=261, ABS64=257, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
 #else
-enum { MACHINE=243, RELOC=57, DIRECT=17, CALL=0x000000ef, PAGE_ALIGN=4096 };
+enum { MACHINE=243, RELOC=57, ABS64=2, DIRECT=17, CALL=0x000000ef, PAGE_ALIGN=4096 };
 #endif
 
 static const B trio_contract[]="cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16\nprovider(u16)->u16\n";
 typedef struct { U site,type,target,addend; } Fix;
-typedef struct { U slot,site,cross,target,target_slot,addend; } DataRel;
+typedef struct { U slot,site,cross,target,target_slot,addend,type; } DataRel;
 typedef struct { const B *name; U len,at,data,size,pool; } Named;
 typedef struct {const B *text,*pool[3]; B data[2][LIMIT_TEXT],code[LIMIT_TEXT]; U pool_len[3], pool_align[3], ndatafix, data_sites[MAX_CALLS], data_targets[MAX_CALLS], data_pool[MAX_CALLS], calls_std, stdsite[MAX_CALLS], stdtype[MAX_CALLS],
     len, align, entry, span, nfix, nlocal, nimport, nexport, ncross, nrel;
@@ -190,7 +190,7 @@ static int parse(const B *p,U n,U role,Piece *o){
   U codeid=read32(s+44);
   if(codeid>=count||section_slot[codeid]==2||section_slot[codeid]==3||section_reloc[codeid]++)return 0;
   Q at=read64(s+24);
-  /* Position-relative data entries are serialized into initialized RO/RW
+  /* Position-relative and absolute data entries are serialized into initialized RO/RW
      pools, never NOBITS. The origin must be a named data cell. */
   if(section_slot[codeid]<2){
    Q bytes=read64(s+32);U slot=section_slot[codeid];
@@ -198,23 +198,30 @@ static int parse(const B *p,U n,U role,Piece *o){
       read64(s+56)!=24||!within(at,bytes,n))return 0;
    for(U j=0;j<bytes/24;j++){
     const B *r=p+at+24*j;Q where=read64(r),addend=read64(r+16);
-    U id=read32(r+12);
-    if(read32(r+8)!=RELOC||(where&3)||!within(where,4,section_len[codeid])||
+    U id=read32(r+12),type=read32(r+8),w=type==ABS64?8:type==RELOC?4:0;
+    if(!w||(where&(w-1))||!within(where,w,section_len[codeid])||
+       (type==ABS64&&read64(section(p,base,count,codeid)+48)<8)||
        (addend&3)||addend>LIMIT_TEXT-4||o->nrel==MAX_CALLS)return 0;
     where+=section_base[codeid];
-    if(read32(o->data[slot]+where))return 0;
+    if(read32(o->data[slot]+where)||(w==8&&read32(o->data[slot]+where+4)))return 0;
     U inside=0;
-    for(U k=0;k<ndata;k++)if(data_slot[k]==slot&&where>=data_off[k]&&within(where-data_off[k],4,data_size[k]))inside=1;
+    for(U k=0;k<ndata;k++)if(data_slot[k]==slot&&where>=data_off[k]&&within(where-data_off[k],w,data_size[k]))inside=1;
     if(!inside)return 0;
-    for(U k=0;k<o->nrel;k++)if(o->rel[k].slot==slot&&intersects((U)where,4,o->rel[k].site,4))return 0;
+    for(U k=0;k<o->nrel;k++)if(o->rel[k].slot==slot&&intersects((U)where,w,o->rel[k].site,o->rel[k].type==ABS64?8:4))return 0;
     U target=0;while(target<ndata&&data_id[target]!=id)target++;
-    U im=find_import(o,id);
-    DataRel *f=&o->rel[o->nrel++];f->slot=slot;f->site=(U)where;f->addend=(U)addend;
+    U im=find_import(o,id),fn=0;while(fn<nfunc&&func_id[fn]!=id)fn++;
+    DataRel *f=&o->rel[o->nrel++];f->slot=slot;f->site=(U)where;f->addend=(U)addend;f->type=type;
     if(target<ndata){
      if(addend>data_size[target]-4)return 0;
      f->cross=0;f->target=data_off[target];f->target_slot=data_slot[target];
      if(role>=PROVIDER)rid|=1u<<(2*data_slot[target]);else data_seen|=1u<<(2*data_slot[target]);
-    }else if(im<o->nimport&&o->imports[im].data){
+    }else if(type==ABS64&&!addend&&(fn<nfunc||id==def||id==start)&&id){
+     f->cross=0;f->target=fn<nfunc?func_off[fn]:o->entry;f->target_slot=4;
+    }else if(type==ABS64&&!addend&&id&&(id==undef[0]||id==undef[1])){
+     U fixed=id==undef[0]?0:1;
+     f->cross=0;f->target=0;f->target_slot=5+fixed;
+     rid|=role>=PROVIDER?2u:1u<<fixed;
+    }else if(im<o->nimport&&(o->imports[im].data||(type==ABS64&&!addend))){
      f->cross=1;f->target=im;used_imports|=1u<<im;
     }else return 0;
    }
@@ -472,24 +479,36 @@ static int link_trio(const Piece *all,U count){
   U at=offsets[k]+piece->data_sites[i];
   if(!apply(code+at,RELOC,(long)base[slot]+data_offsets[k][slot]+piece->data_targets[i]-LOAD_CODE-at))return 1;
  }
- /* Apply initialized-data PREL32 references after copying all data pools.
+ /* Apply initialized-data PREL32 and ABS64 references after copying all data pools.
     Use image-relative addresses for both ends, including cross-role BSS. */
  for(U k=0;k<count;k++)for(U i=0;i<pieces[k]->nrel;i++){
   const DataRel *f=&pieces[k]->rel[i];
   U at=base[f->slot]+data_offsets[k][f->slot]+f->site,target=0;
-  if(!f->cross)target=base[f->target_slot]+data_offsets[k][f->target_slot]+f->target+f->addend;
-  else{
+  if(!f->cross){
+   if(f->target_slot==4)target=LOAD_CODE+offsets[k]+f->target;
+   else if(f->target_slot==5)target=LOAD_CODE+std+b->entry;
+   else if(f->target_slot==6)target=LOAD_CODE+off+c->entry;
+   else target=base[f->target_slot]+data_offsets[k][f->target_slot]+f->target+f->addend;
+  }else{
    const Named *im=&pieces[k]->imports[f->target];U found=0;
    for(U h=0;h<count;h++)if(h!=k)for(U j=0;j<pieces[h]->nexport;j++){
     const Named *ex=&pieces[h]->exports[j];
     if(same_name(im,ex)){
-     if(found||!ex->data||f->addend>ex->size-4)return 1;
-     found=1;target=base[ex->pool]+data_offsets[h][ex->pool]+ex->at+f->addend;
+     if(found||ex->data!=im->data)return 1;
+     found=1;
+     if(ex->data){
+      if(f->addend>ex->size-4)return 1;
+      target=base[ex->pool]+data_offsets[h][ex->pool]+ex->at+f->addend;
+     }else{
+      if(f->type!=ABS64||f->addend)return 1;
+      target=LOAD_CODE+offsets[h]+ex->at;
+     }
     }
    }
    if(!found)return 1;
   }
-  if(!apply(p+at,RELOC,(long)target-at))return 1;
+  if(f->type==ABS64)put(p+at,0x400000ull+target,8);
+  else if(!apply(p+at,RELOC,(long)target-at))return 1;
  }
  return write_exact(p,size)?2:0;
 }

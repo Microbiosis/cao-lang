@@ -53,7 +53,7 @@ static const unsigned char *records(const Elf64_Shdr *s,U size){
  return s&&s->sh_size&&s->sh_entsize==size&&!(s->sh_size%size)?section(s):0;
 }
 static char imports[64][128],soname[8][128], versions[64][64];
-static unsigned defined[64],needed[64],match[64],types[64];
+static unsigned defined[64],needed[64],match[64],types[64],pointer_load[64];
 static U nimports;
 static int symbol_id(const char *name){
  for(U i=0;i<nimports;i++)if(equal(imports[i],name))return (int)i;
@@ -75,7 +75,17 @@ static int object_names(const char *path,int gather){
   for(U k=0;k<r->sh_size;k+=24){
    U sym=g(rel+k+12,4);
    if(sym>=s->sh_size/24)return 1;
-   if(g(rel+k+8,4)!=R_X86_64_NONE)referenced[sym]=1;
+   U kind=g(rel+k+8,4);
+   if(kind!=R_X86_64_NONE)referenced[sym]|=1;
+   // Preserve address-taking MOV loads for strongly bound functions. The
+   // prelinker independently validates opcode, addend and patch extent.
+   if(kind==R_X86_64_REX_GOTPCRELX||kind==R_X86_64_GOTPCREL){
+    U site=g(rel+k,8);const Elf64_Shdr *target=sections+r->sh_info;
+    const unsigned char *code=section(target);
+    if(code&&site>=3&&site<=target->sh_size&&
+       (code[site-3]&0xfb)==0x48&&code[site-2]==0x8b&&(code[site-1]&0xc7)==5)
+     referenced[sym]|=2;
+   }
   }
  }
  for(U k=24;k<s->sh_size;k+=24){
@@ -89,6 +99,7 @@ static int object_names(const char *path,int gather){
    unsigned mode=binding==STB_WEAK?2:1;
    if(mode==2)for(const char *c=name;*c;c++)if(*c=='@')return 1;
    int i=symbol_id(name);if(i<0||(needed[i]&&needed[i]!=mode))return 1;needed[i]=mode;
+   if(referenced[k/24]&2)pointer_load[i]=1;
    if(kind!=STT_NOTYPE){
     if(types[i]&&types[i]!=kind)return 1;
     types[i]=(unsigned)kind;
@@ -286,7 +297,8 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
   if((!match[i]&&!weak)||dyn==8)return -1;
   if(match[i])used|=1U<<(match[i]-1);
   const int object=types[i]==STT_OBJECT;
-  if(join(link_name[dyn],129,weak?"?":object?"+":"",imports[i]))return -1;
+  const int func_pointer=!weak&&!object&&pointer_load[i];
+  if(join(link_name[dyn],129,weak?"?":object?"+":func_pointer?"!":"",imports[i]))return -1;
   U end=0;
   for(;imports[i][end]&&imports[i][end]!='@';end++)elf_name[dyn][end]=imports[i][end];
   elf_name[dyn][end]=0;
@@ -296,7 +308,7 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
   // Every supplied library still has to satisfy a real match below.
   dynamic[4*dyn]=soname[match[i]?match[i]-1:0];
   dynamic[4*dyn+1]=elf_name[dyn];
-  dynamic[4*dyn+2]=weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":"func";
+  dynamic[4*dyn+2]=weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
   dynamic[4*dyn+3]=match[i]?versions[i]:"-";
   dyn++;
  }

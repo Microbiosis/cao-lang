@@ -69,8 +69,13 @@ std_extra:
     ldrsw x10,[x9]
     add x9,x9,x10
 #ifdef CAO_LOCAL_DATA_PTR
+#ifdef CAO_ABSOLUTE_PTR
+    ldr x9,[x9]
+    nop
+#else
     ldrsw x10,[x9]
     add x9,x9,x10
+#endif
 #endif
     ldr w10,[x9]
     add w10,w10,#1
@@ -86,9 +91,15 @@ std_extra:
 2:  adr x9,3f
     ldrsw x10,[x9]
     add x9,x9,x10
+#ifdef CAO_ABSOLUTE_PTR
+    ldr x10,[x9]
+    mov w11,#1
+    str w11,[x10]
+#else
     ldrsw x10,[x9]
     mov w11,#1
     str w11,[x9,x10]
+#endif
     b 4f
 3:  .reloc 3b,R_AARCH64_PREL32,std_ptr
     .word 0
@@ -104,8 +115,13 @@ std_extra:
     lw t1,0(t0)
     add t0,t0,t1
 #ifdef CAO_LOCAL_DATA_PTR
+#ifdef CAO_ABSOLUTE_PTR
+    ld t0,0(t0)
+    nop
+#else
     lw t1,0(t0)
     add t0,t0,t1
+#endif
 #endif
     lwu t1,0(t0)
     addi t1,t1,1
@@ -122,8 +138,13 @@ std_extra:
     addi t0,t0,36
     lw t1,0(t0)
     add t0,t0,t1
+#ifdef CAO_ABSOLUTE_PTR
+    ld t0,0(t0)
+    nop
+#else
     lw t1,0(t0)
     add t0,t0,t1
+#endif
     li t1,1
     sw t1,0(t0)
     jal zero,8
@@ -141,29 +162,45 @@ std_counter: .word 7
 .size std_counter,.-std_counter
 
 .section .data.ptr,"aw",@progbits
+#ifdef CAO_ABSOLUTE_PTR
+.p2align 3
+#else
 .p2align 2
+#endif
 .globl std_ptr
 .type std_ptr,%object
 std_ptr:
+#ifdef CAO_ABSOLUTE_PTR
+.quad provider_zero
+#else
 #if defined(__aarch64__)
 .reloc std_ptr,R_AARCH64_PREL32,provider_zero
 #else
 .reloc std_ptr,R_RISCV_32_PCREL,provider_zero
 #endif
 .word 0
+#endif
 .size std_ptr,.-std_ptr
 
 #ifdef CAO_LOCAL_DATA_PTR
 .section .data.localptr,"aw",@progbits
+#ifdef CAO_ABSOLUTE_PTR
+.p2align 3
+#else
 .p2align 2
+#endif
 .globl std_local_ptr
 .type std_local_ptr,%object
 std_local_ptr:
+#ifdef CAO_ABSOLUTE_PTR
+.quad std_counter
+#else
 #if defined(__aarch64__)
 .reloc std_local_ptr,R_AARCH64_PREL32,std_counter
 #else
 .reloc std_local_ptr,R_RISCV_32_PCREL,std_counter
 #endif
 .word 0
+#endif
 .size std_local_ptr,.-std_local_ptr
 #endif

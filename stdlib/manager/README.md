@@ -421,3 +421,16 @@ use	app	fragment	emit
 ```
 
 只含一个应用 `use`，其余可达依赖包必须在清单明确标记 `obj-*`。原生链接器按实际 ELF 验证结果确定唯一标准库和 provider，补充对象仍按包名、片段名排序；源账本和 CBL3 绑定自动排列后的实际对象，依赖锁仍保持规范声明顺序。缺失或重复 ABI 角色拒绝；不是任意 ABI 或一般链接器。
+
+Linux x86-64 声明式对象工作区可用 `dso-*` 片段声明共享库字节发射器，与 `obj-*` 片段同属锁定依赖图；同一原生 author/replay 入口生成应用、DSO、源码锁和组合锁 v2，无需手工提供 DSO 参数。详见 [原生驱动](../../native-toolchain/driver/README.md#声明式共享库源码工作区linux-x86-64)；不等于通用高层源码共享库编译。
+
+ARM64/RISC-V64 受限原生带库入口也能链接初始化 RO/RW 数据中的固定地址
+ABS64 / R_RISCV_64 指针，目标可为同对象或跨对象的命名 RO/RW/BSS 数据。
+仍按 CBL3 对象锁和固定 ABI 角色核验，不是动态链接或 PIE。
+[专项验收](../../verification/armrv-trio/absolute-data-acceptance.json)。
+
+初始化 RO/RW 绝对地址亦可绑定本地、跨对象或固定 ABI 函数入口；函数加数必须为零且类型匹配，仍是固定地址静态镜像。[函数指针验收](../../verification/armrv-trio/function-pointer-acceptance.json)。
+
+Windows CMX1 锁定的多对象带库构建支持固定基址初始化 RO/RW 槽的 ADDR64、ADDR32、ADDR32NB：函数指针、跨对象 RO/RW/BSS 地址及 RVA。六对象草语言发射源码包与原始对象路径一致，升级和旧锁实跑通过。[Linux Win64 ABI 验收](../../verification/windows-x64-coff-absolute-abi-acceptance.json)。不代表 Windows OS 复验或 ASLR 支持。
+
+Windows CMX1 原生管理器接受 SEARCH_ALIAS 弱外部符号的独立对象：强定义由新版本包提供时覆盖本地后备函数或数据，旧锁仍复现原对象和行为。源码独立包 26→32、旧锁 26，错误别名/类型/重复强定义拒绝；[Linux Win64 ABI 验收](../../verification/windows-x64-coff-weak-alias-abi-acceptance.json)。非 Windows OS 实机。

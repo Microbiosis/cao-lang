@@ -221,6 +221,13 @@ __attribute__((used,noinline)) static long range_main(long argc,char **a){
             raw_use[use_len].entry=discovered[i].entry;
             string_copy(raw_use[use_len++].digest,discovered[i].hash);
         }
+#ifndef CAO_TARGET_REPLAY
+        for(unsigned i=0;i<dso_count;i++){
+            raw_use[use_len].name=discovered_dso[i].package;
+            raw_use[use_len].entry=discovered_dso[i].entry;
+            string_copy(raw_use[use_len++].digest,discovered_dso[i].hash);
+        }
+#endif
     }
     fd=create(fresh_lock);
     if(fd<0||!write_fresh(fd))goto out;

@@ -43,6 +43,18 @@ for g in 0 1; do
       fi
     done
   done
+  # Dynamic writers are outside the 83-file linker catalogue. Build them
+  # from the corresponding native generation rather than using shipped bytes.
+  mkdir -p "$out/native-toolchain/dynamic/linux-x64"
+  for spec in dynamic-fixture:cao-dyn-call dynamic-bound:cao-dyn-bound; do
+    src=source/runtime/linux-x64-${spec%:*}.cao
+    name=${spec#*:}
+    env -i PATH=/nonexistent "$out/cao" "$src" "$result/.g$g-$name.emit"
+    env -i PATH=/nonexistent "$result/.g$g-$name.emit" >"$out/native-toolchain/dynamic/linux-x64/$name"
+    chmod +x "$out/native-toolchain/dynamic/linux-x64/$name"
+    cmp "$out/native-toolchain/dynamic/linux-x64/$name" "native-toolchain/dynamic/linux-x64/$name"
+    rm "$result/.g$g-$name.emit"
+  done
   mkdir -p "$out/stdlib/native"
   install -m644 stdlib/native/{abi.tsv,abi.lock} "$out/stdlib/native/"
 done
@@ -54,7 +66,9 @@ CAO_TEST_WEAK_GOT=1 bash verification/workspace-replay/verify-x64-cohort.sh "$a"
 bash verification/workspace-replay/verify-x64-many-cohort.sh "$a" "$b" "$a" "$b"
 CAO_TEST_DSO_PIN=1 bash verification/dynamic-versioned/verify-many.sh "$a" "$b" "$a" "$b"
 bash verification/dynamic-versioned/verify-weak-imports.sh "$a" "$b" "$a" "$b"
+bash verification/dynamic-versioned/verify-function-pointers.sh "$a" "$b" "$a" "$b"
 python3 verification/workspace-replay/verify-x64-managed-objects.py "$a" "$b" "$a" "$b"
+python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
 python3 verification/workspace-replay/verify-x64-sdk-entry.py "$b"
 python3 verification/workspace-replay/verify-source-lock-graph.py --target x64 --sdk "$b"
 python3 verification/workspace-replay/verify-x64-native-pack.py "$a" "$b"

@@ -97,3 +97,19 @@ lock interoperability; it does not make the native source-fragment
 ### Optional weak GOT imports
 
 The bounded native automatic/pinned DSO routes admit default-visible unversioned undefined weak symbols only through canonical RIP-relative GOT pointer loads. The writer emits WEAK GLOB_DAT records (OBJECT/FUNC/NOTYPE); an absent symbol is zero at runtime, while a replacement DSO may resolve it to real data or code. Unmatched optional references do not add dependencies: each supplied DSO must still match at least one resolved import. Direct weak calls, strong/weak declaration conflicts, weak version requests or versioned matching exports, and conflicting symbol types remain rejected. Run `verify-weak-imports.sh LINK_G1 LINK_G2 [WORK_G1 WORK_G2]` for the object/data and function pointer lifecycle with pinned native workspace parity.
+
+## Strong function pointer imports
+
+Automatic DSO discovery and build-time pins support canonical RIP-relative
+MOV GOT address loads for strong functions, including GNU-versioned symbols.
+A function with both branches and address-taking references has one dynamic
+STB_GLOBAL/STT_FUNC GLOB_DAT slot. Branches use a generated JMP stub and
+address loads use that same loader-resolved slot; separate object files see
+the same actual function address. Pointer-only imports are also accepted.
+The loader still resolves DSO bytes at runtime. Noncanonical memory operands,
+missing strong symbols, conflicting types and explicit private-marker spoofing
+are rejected; no arbitrary dynamic address relocation is implied.
+
+Run `verify-function-pointers.sh LINK_G1 LINK_G2 WORK_G1 WORK_G2` for four
+independent objects, ordinary/versioned functions, direct/GOT/indirect calls,
+address equality, DSO replacement, and pinned workspace parity.

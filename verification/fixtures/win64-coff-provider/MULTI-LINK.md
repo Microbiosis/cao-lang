@@ -6,7 +6,7 @@ little-endian u32 byte length and exact COFF bytes for each object.
 The entire input is at most 1 MiB. There is no trailing data.
 The native tool validates each object and resolves named definitions and
 references across the entire group, lays out code then read-only data with
-section alignment up to 64 bytes, applies REL32 through REL32_5, and
+section alignment up to 64 bytes, applies REL32 through REL32_5 and the bounded initialized-data ADDR64/ADDR32/ADDR32NB family, and
 writes CWP1 (RX-only) or CWP2 (RX plus RW/BSS) only after successful linking. The existing
 `cao-coff-pe-link.exe` consumes either image and emits an executable with
 the standard scalar-pair provider-call entry. The entry is the unique
@@ -26,8 +26,8 @@ references and cross-object RO data references are accepted. Every
 undefined external row must resolve even when unused. Every duplicate
 strong definition fails; relocation addends must remain within the
 defining section. Invalid frames emit no bytes. It does not implement
-arbitrary COFF layouts, weak definitions, COMDAT,
-absolute relocations, archives, DLL imports, Windows unwind metadata,
+arbitrary COFF layouts, weak definition selection beyond the explicit alias profile below, COMDAT,
+relocations outside the supported types/sections, archives, DLL imports, Windows unwind metadata,
 or arbitrary library ABI authoring. Those are distinct remaining tasks.
 The native workspace uses the existing fixed scalar-pair ABI; the composite
 lock hashes the whole input packet, not individual package provenance.
@@ -104,3 +104,27 @@ and CWB3 byte for byte, with results 28 and 29, old-lock reproduction and
 eight additional refusals (changed/missing source, malformed/dangling
 instruction, wrong target, disallowed/missing effect, duplicate entry).
 These checks use the Linux Win64 ABI fixture, not a new Windows OS run.
+
+## Fixed-base initialized-data absolute relocations
+
+CMX1 accepts the AMD64 COFF ADDR64, ADDR32 and ADDR32NB (RVA) kinds in
+aligned initialized .rdata/.data slots. Target+signed addend must remain
+within the defining section; typed function entry addresses require zero
+addend. Mixed-width overlap, invalid alignment, missing/duplicate symbols,
+wrong type and stale locks fail. Absolute addresses are written relative to
+the fixed PE image base 0x400000 and the provider prefix RVA 0x2080.
+The PE does not have a base relocation directory or ASLR; no change is made
+to the single raw COFF profile, DLL imports or COMDAT.
+
+The six-object fixture executes an indirect function call, writable and
+zero-initialized data through absolute pointers, and a RO value using a
+base-relative RVA. The split-stage and direct PE agree; source-only package
+authoring, mixed source/raw upgrades 41 to 42, and old CWB3 replay 41 pass.
+The full native compiler and eleven-tool double reconstruction is tested
+through the Linux Win64 ABI harness (not Windows OS). See
+[acceptance](../../windows-x64-coff-absolute-abi-acceptance.json).
+The optional developer-only generator is `build-multi-reference.py`.
+
+## Explicit weak external aliases
+
+CMX1 accepts IMAGE_SYM_CLASS_WEAK_EXTERNAL (105) with one canonical auxiliary row: TagIndex identifies a defined primary symbol in the same object, Characteristics is IMAGE_WEAK_EXTERN_SEARCH_ALIAS (3), and remaining bytes are zero. A unique compatible strong external overrides the alias, regardless of input order. Without a strong definition the declared local fallback is used. The bounded profile rejects undefined/auxiliary/weak fallback targets, incompatible typed functions, ambiguous repeated unresolved weak aliases from distinct objects, duplicate strong definitions and all other search policies. No automatic archive search, chained aliases or general COMDAT selection. Both REL32 calls and initialized ADDR64 data pointers execute; changing only an independently versioned Cao emitter package switches the weak function to its strong override (26 to 32, old lock 26). Eleven malformed packets are rejected at all three public link entry points. See the full double-generation [Linux Win64 ABI receipt](../../windows-x64-coff-weak-alias-abi-acceptance.json); this is not Windows OS acceptance.

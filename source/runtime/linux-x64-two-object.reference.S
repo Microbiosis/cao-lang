@@ -60,6 +60,8 @@ _start:
     cmp byte ptr [rdx],'+'
     je .import_pointer
     cmp byte ptr [rdx],'?'
+    je .import_pointer
+    cmp byte ptr [rdx],'!'
     jne .next_import
 .import_pointer:
     add rax,130
@@ -1343,7 +1345,11 @@ patch:
     cmp byte ptr [rdi],'+'
     je .dyn_plus
     cmp byte ptr [rdi],'?'
+    je .dyn_question
+    cmp byte ptr [rdi],'!'
     jne .dyn_compare
+    inc r8d
+.dyn_question:
     inc r8d
 .dyn_plus:
     inc r8d
@@ -1357,12 +1363,23 @@ patch:
 .dyn_found:
     cmp r8d,2
     je .dyn_weak_pointer
+    cmp r8d,3
+    je .dyn_func_pointer
     test r8d,r8d
     jnz .dyn_object
     cmp dl,0x10
     je .dyn_function
     cmp dl,0x12
     jne fail
+    jmp .dyn_function
+.dyn_func_pointer:
+    cmp dl,0x10
+    je .dyn_func_pointer_kind
+    cmp dl,0x12
+    jne fail
+.dyn_func_pointer_kind:
+    cmp byte ptr [r15+0xad1],42
+    je .dyn_pointer_kind
 .dyn_function:
     cmp byte ptr [r15+0xad1],41
     je .dyn_function_marker
@@ -1383,6 +1400,8 @@ patch:
     cmp dword ptr [rdx],0
     jne fail
 .dyn_function_marker:
+    cmp r8d,3
+    je .dyn_combined_marker
     lea rsi,[rip+dyn_stub_one]
     jmp .dyn_emit
 .dyn_object:
@@ -1415,6 +1434,7 @@ patch:
     sub rdx,rax
     mov [rdi+20+rcx*4],edx
     inc word ptr [rdi+18]
+.dyn_combined_marker:
     lea rsi,[rip+dyn_data_one]
 .dyn_emit:
     mov rax,[r15+r10*8+0xb40]

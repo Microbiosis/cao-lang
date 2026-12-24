@@ -219,6 +219,14 @@ __attribute__((used)) void start(U* sp) {
  const char * const *v=(const char* const*)(sp+1);
  int fail=1;int made=0;
  const U argc=*sp;
+ // Internal managed-library identity probe: loader-view validation and
+ // safe SONAME (or original basename), no execution of the DSO.
+ if(argc==3&&equal(v[1],"--dso-identity")){
+  if(dso_exports(v[2],v[2],0))sc(60,1,0,0);
+  U n=0;while(soname[0][n])n++;
+  if(sc(1,1,(long)soname[0],n)!=(long)n)sc(60,1,0,0);
+  sc(60,0,0,0);__builtin_unreachable();
+ }
  int many=0;
  if(argc>=13&&argc<=49&&equal(v[1],"--native-bound-many")){
   // An explicit suffix begins only at an arity boundary. All earlier
@@ -242,7 +250,7 @@ __attribute__((used)) void start(U* sp) {
    for(int i=0;i<dynamic;i++){
     if(!equal(v[base+3*i],"--dynamic")){dynamic=-1;break;}
     pnames[i]=v[base+3*i+2];
-    if(!*pnames[i]||(pnames[i][0]=='+'||pnames[i][0]=='?')){dynamic=-1;break;}
+    if(!*pnames[i]||(pnames[i][0]=='+'||pnames[i][0]=='?'||pnames[i][0]=='!')){dynamic=-1;break;}
     imports[4*i]=v[base+3*i+1];
     imports[4*i+1]=pnames[i];
     imports[4*i+2]="func";imports[4*i+3]="-";

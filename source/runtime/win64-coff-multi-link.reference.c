@@ -9,11 +9,12 @@ typedef long long I;
 #define MAXSYM 256
 #define MAXIMG 65536u
 typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff;} Sec;
-typedef struct {B name[64]; U section,value,cls,type,aux;} Sym;
+typedef struct {B name[64]; U section,value,cls,type,aux,alias;} Sym;
 typedef struct {Sec s[4]; Sym sym[MAXSYM]; U nsec,nsym;} Obj;
 typedef struct {Obj objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+1024]; U count,size,entry;} State;
 static U u16(const B*p){return p[0]|((U)p[1]<<8);}
 static U u32(const B*p){return u16(p)|(u16(p+2)<<16);}
+static Q u64(const B*p){return u32(p)|((Q)u32(p+4)<<32);}
 static void put(B*p,U x){for(U i=0;i<4;i++)p[i]=(B)(x>>(i*8));}
 static int eq(const B*a,const B*b,U n){for(U i=0;i<n;i++)if(a[i]!=b[i])return 0;return 1;}
 static int range(U p,U n,U len){return p<=len&&n<=len-p;}
@@ -56,7 +57,16 @@ static int parse(Obj *o,const B*p,U n){
  U secaux=0;
  for(U i=0;i<ns;i++){
   const B*r=p+so+i*18;Sym*s=&o->sym[i];s->value=u32(r+8);s->section=u16(r+12);s->type=u16(r+14);s->cls=r[16];
-  if(s->section>count|| (s->cls!=2&&s->cls!=3)|| (s->type!=0&&s->type!=0x20))return 0;
+  if(s->section>count|| (s->cls!=2&&s->cls!=3&&s->cls!=105)|| (s->type!=0&&s->type!=0x20))return 0;
+  if(s->cls==105){
+   // IMAGE_SYM_CLASS_WEAK_EXTERNAL, SEARCH_ALIAS only. A local
+   // defined fallback is explicitly named by its primary row index.
+   if(r[17]!=1||i+1>=ns||s->section||s->value||!name(s,r,str,stlen))return 0;
+   const B*aux=r+18;s->alias=u32(aux);
+   if(s->alias>=ns||u32(aux+4)!=3||u64(aux+8)||u16(aux+16))return 0;
+   for(U j=0;j<i;j++)if(!o->sym[j].aux&&same(s,&o->sym[j]))return 0;
+   o->sym[++i].aux=1;continue;
+  }
   if(r[17]){
    if(r[17]!=1||i+1>=ns||s->cls!=3||!s->section||s->value||s->type)return 0;
    Sec *q=&o->s[s->section-1];const B*aux=r+18;
@@ -70,17 +80,36 @@ static int parse(Obj *o,const B*p,U n){
   else if(s->value>=o->s[s->section-1].len||(s->type==0x20&&o->s[s->section-1].kind!=1))return 0;
   for(U j=0;j<i;j++)if(!o->sym[j].aux&&same(s,&o->sym[j]))return 0;
  }
+ for(U i=0;i<ns;i++){Sym*s=&o->sym[i];if(s->cls!=105)continue;
+  Sym*t=&o->sym[s->alias];
+  if(t->aux||!t->section||t->cls==105||
+     (s->type==0x20&&(t->type!=0x20||o->s[t->section-1].kind!=1)))return 0;
+ }
  return 1;
 }
-static int resolve(State*m,const Sym*s,U *out,U *kind,U *begin,U *end){
+static int lookup(State*m,const Sym*s,U *out,U *kind,U *begin,U *end){
  U found=0;
  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsym;j++){Sym*t=&o->sym[j];
   if(t->aux||t->cls!=2||!t->section||!same(t,s))continue;
-  if(found++)return 0;
-  Sec*q=&o->s[t->section-1];if(s->type==0x20&&(q->kind!=1||t->type!=0x20))return 0;
+  if(found++)return -1;
+  Sec*q=&o->s[t->section-1];if(s->type==0x20&&(q->kind!=1||t->type!=0x20))return -1;
   *out=q->off+t->value;*kind=q->kind;*begin=q->off;*end=q->off+q->len;
  }}
  return found==1;
+}
+static int resolve(State*m,Obj*o,const Sym*s,U *out,U *kind,U *begin,U *end){
+ int r=lookup(m,s,out,kind,begin,end);
+ if(r)return r==1;
+ if(s->cls!=105||!o)return 0;
+ // Do not guess which fallback wins if different objects declare
+ // the same unresolved weak external. A strong definition wins first.
+ for(U i=0;i<m->count;i++)if(&m->objs[i]!=o)
+  for(U j=0;j<m->objs[i].nsym;j++){
+   Sym*w=&m->objs[i].sym[j];if(w->cls==105&&!w->aux&&same(w,s))return 0;
+  }
+ const Sym*t=&o->sym[s->alias];Sec*q=&o->s[t->section-1];
+ *out=q->off+t->value;*kind=q->kind;*begin=q->off;*end=q->off+q->len;
+ return 1;
 }
 static int link(State*m,U n){
  B*p=m->input;if(n<12||u32(p)!=0x31584d43)return 0;
@@ -109,23 +138,36 @@ static int link(State*m,U n){
  if(!rx||(writable&&(!mem||dl>65534)))return 0;
  // Resolve every global row now (including unused ones), rejecting duplicates and missing names.
  U ent=0,kind=0,start=0,end=0;Sym entry={0};const B*en=(const B*)"cao_pfn";for(U i=0;i<7;i++)entry.name[i]=en[i];entry.type=0x20;
- if(!resolve(m,&entry,&ent,&kind,&start,&end)||kind!=1)return 0;
+ if(!resolve(m,0,&entry,&ent,&kind,&start,&end)||kind!=1)return 0;
  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsym;j++){Sym*s=&o->sym[j];U z,k;
-  if(!s->aux&&s->cls==2&&!resolve(m,s,&z,&k,&start,&end))return 0;
+  if(!s->aux&&(s->cls==2||s->cls==105)&&!resolve(m,o,s,&z,&k,&start,&end))return 0;
  }}
  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsec;j++){
   Sec*q=&o->s[j];U last=0;
   for(U k=0;k<q->nrel;k++){const B*r=q->rel+10*k;U pos=u32(r),si=u32(r+4),typ=u16(r+8);
-   if(typ<4||typ>9||si>=o->nsym||o->sym[si].aux||pos<last||!range(pos,4+typ-4,q->len))return 0;
+   U width=typ==1?8:4;
+   if(typ<1||typ>9||si>=o->nsym||o->sym[si].aux||pos<last||
+      !range(pos,typ>=4?typ:width,q->len))return 0;
+   /* Fixed-base COFF ADDR64, ADDR32, ADDR32NB in initialized data.
+      No base-relocation table is emitted, so no ASLR claim. */
+   if(typ<4&&((q->kind!=2&&q->kind!=3)||q->align<width||(pos&(width-1))))return 0;
    Sym*s=&o->sym[si];U target,tgtkind,begin,limit;
    if(s->section){Sec*d=&o->s[s->section-1];target=d->off+s->value;tgtkind=d->kind;begin=d->off;limit=d->off+d->len;}
-   else if(!resolve(m,s,&target,&tgtkind,&begin,&limit))return 0;
+   else if(!resolve(m,o,s,&target,&tgtkind,&begin,&limit))return 0;
    B*dst=m->image+hdr+q->imageoff+pos;
-   I add=(int)u32(dst);
-   // Target + addend must point inside its defining section. Signed PC-relative result.
+   I add=typ==1?(I)u64(dst):(int)u32(dst);
+   // Bound the addend before arithmetic, then require the target to remain in its section.
+   if(add<-(I)(2*MAXIMG)||add>2*MAXIMG)return 0;
+   if(typ<4&&s->type==0x20&&add)return 0;
    I t=(I)target+add;if(t<begin||t>=limit)return 0;
-   I disp=t-((I)q->off+pos+typ);if(disp<(-2147483647LL-1)||disp>2147483647LL)return 0;
-   put(dst,(U)disp);last=pos+4;
+   if(typ<4){
+    Q value=(Q)t+0x2080u+(typ==3?0:0x400000u);
+    put(dst,(U)value);if(typ==1)put(dst+4,(U)(value>>32));
+   }else{
+    I disp=t-((I)q->off+pos+typ);if(disp<(-2147483647LL-1)||disp>2147483647LL)return 0;
+    put(dst,(U)disp);
+   }
+   last=pos+width;
   }
  }}
  put(m->image,writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);

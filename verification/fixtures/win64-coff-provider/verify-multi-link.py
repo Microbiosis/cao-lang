@@ -48,6 +48,36 @@ nested=obj([(b'.text',bytes.fromhex('8d0411030500000000c3'),7,[(5,1,4)])],[(b'ne
 mutable_helper=obj([(b'.text',bytes.fromhex('8d0411ff0500000000ff0500000000030500000000030500000000c3'),7,[(5,1,4),(11,2,4),(17,1,4),(23,2,4)])],[(b'combine_arguments',0,1,0x20,2),(b'external_counter',0,0,0,2),(b'external_zero',0,0,0,2)])
 counter=lambda x:obj([(b'.data',struct.pack('<I',x),7,[])],[(b'external_counter',0,1,0,2)])
 bss=obj([(b'.bss',4097,7,[])],[(b'external_zero',0,1,0,2)])
+# Fixed-base initialized data relocations. Local pointer cell, external
+# function, cross-object data/BSS, RVA plus nonzero in-section addend.
+indirect_app=obj([
+    (b'.text',bytes.fromhex('4883ec28ff15000000004883c428c3'),5,[(6,1,4)]),
+    (b'.rdata',bytes(8),4,[(0,2,1)])],
+    [(b'cao_pfn',0,1,0x20,2),(b'local_pointer',0,2,0,3),
+     (b'combine_arguments',0,0,0x20,2)])
+def pointer_helper():
+    code=bytearray.fromhex('8d0411');rels=[]
+    def load(prefix,symbol):
+        code.extend(bytes.fromhex(prefix));rels.append((len(code),symbol,4));code.extend(bytes(4))
+    load('4c8b15',1) # mov r10,[rip+counter_ptr]
+    code.extend(bytes.fromhex('41ff02410302')) # inc dword [r10]; add eax,[r10]
+    load('448b15',2) # mov r10d,[rip+zero_ptr]
+    code.extend(bytes.fromhex('41ff02410302'))
+    load('448b15',3) # mov r10d,[rip+const_rva]
+    code.extend(bytes.fromhex('4981c200004000410302c3')) # add r10,imagebase; add eax,[r10]; ret
+    return obj([(b'.text',bytes(code),7,rels)],[(b'combine_arguments',0,1,0x20,2),
+      (b'counter_ptr',0,0,0,2),(b'zero_ptr',0,0,0,2),(b'const_rva',0,0,0,2)])
+ph=pointer_helper()
+def pointers(*,rva_add=4, counter_add=0, zero_add=0, overlap=False, alignment=4):
+    rel=[(0,3,1),(8,4,2)]
+    if overlap:rel.insert(1,(4,4,2))
+    return obj([(b'.rdata',struct.pack('<i',rva_add),3,[(0,5,3)]),
+                (b'.data',struct.pack('<qi',counter_add,zero_add),alignment,rel)],
+      [(b'const_rva',0,1,0,2),(b'counter_ptr',0,2,0,2),(b'zero_ptr',8,2,0,2),
+       (b'external_counter',0,0,0,2),(b'external_zero',0,0,0,2),(b'external_constant',0,0,0,2)])
+const_pair=obj([(b'.rdata',struct.pack('<II',99,13),4,[])],[(b'external_constant',0,1,0,2)])
+def absolute_packet(v=7):
+    return frame(indirect_app,ph,pointers(),const_pair,counter(v),bss)
 abi=b'CAO-NATIVE-ABI\t1\tcao-winpair\t1.0.0\tcao_pfn\nwinpair.sum\t64\t1\tu8,u8\tu32\n'
 stdlib=(here/'stdlib-small.cao').read_bytes()
 sha=lambda b:hashlib.sha256(b).hexdigest()
@@ -276,6 +306,170 @@ with tempfile.TemporaryDirectory() as td:
                 source_objects=[('a-counter',raw)],source_effect=effect)
         refuse_managed()
     print('Managed Cao COFF emitters: source-only four objects, mixed eight, exact prebuilt parity, 28->29, old lock, eight refusals',flush=True)
+    # Direct, split-stage and native locked one-command entries share the
+    # same CMX1 resolver; actual provider reads all three relocation kinds.
+    absolute=absolute_packet()
+    stage=run(link,data=absolute);assert stage.returncode==0 and stage.stdout[:4]==b'CWP2'
+    provider_stage=run(dist/'cao-coff-provider.exe',data=absolute)
+    assert provider_stage.returncode==0 and provider_stage.stdout==stage.stdout
+    peabs=run(peel,data=stage.stdout);assert peabs.returncode==0
+    directabs=run(dist/'cao-coff-build.exe',data=absolute)
+    assert directabs.returncode==0 and directabs.stdout==peabs.stdout
+    absexe=d/'absolute.exe';absexe.write_bytes(peabs.stdout)
+    assert run(absexe).returncode==run(absexe).returncode==64
+    # Fixed PE header has no ASLR/base relocations; inspect encoded absolute
+    # pointer to text and data pointer slots by known COFF input layout.
+    image=peabs.stdout
+    assert struct.unpack_from('<Q',image,0xb0)[0]==0x400000
+    assert not struct.unpack_from('<H',image,0xde)[0]&0x40
+    rx=struct.unpack_from('<I',stage.stdout,8)[0]
+    dat=stage.stdout[24+rx:]
+    assert struct.unpack_from('<Q',dat,0)[0]>=0x403000
+    assert struct.unpack_from('<I',dat,8)[0]>=0x403000
+    assert struct.unpack_from('<Q',dat,0)[0]!=struct.unpack_from('<I',dat,8)[0]
+    # Read-only absolute function pointer without RW data also links as CWP1.
+    simple_helper=obj([(b'.text',bytes.fromhex('8d0411c3'),5,[])],[(b'combine_arguments',0,1,0x20,2)])
+    check((indirect_app,simple_helper),42,'readonly-absolute')
+    local_text=bytes.fromhex('4883ec28ff15000000004883c428c3')
+    local_indirect=obj([(b'.text',local_text+bytes.fromhex('8d0411c3'),5,[(6,1,4)]),
+                        (b'.rdata',bytes(8),4,[(0,2,1)])],
+                       [(b'cao_pfn',0,1,0x20,2),(b'local_pointer',0,2,0,3),
+                        (b'local_function',len(local_text),1,0x20,3)])
+    check((local_indirect,const_pair),42,'local-absolute-function')
+    # Positive and negative in-section addends are actual addresses, not
+    # truncated low words or relocations silently ignored by the writer.
+    for j,(symoff,add,words) in enumerate(((0,4,(99,7)),(4,-4,(7,99)))):
+        ar_counter=obj([(b'.data',struct.pack('<II',*words),7,[])],
+                       [(b'external_counter',symoff,1,0,2)])
+        packet_add=frame(indirect_app,ph,pointers(counter_add=add,zero_add=4),const_pair,ar_counter,bss)
+        result=run(dist/'cao-coff-build.exe',data=packet_add)
+        assert result.returncode==0
+        add_exe=d/f'absolute-add-{j}.exe';add_exe.write_bytes(result.stdout)
+        assert run(add_exe).returncode==64
+    # Native manager generates the same objects from separate Cao source packages.
+    ab_entries=[
+       package('app','1.0.0',deps=[('native-provider','1.0.0')],source=stdlib,effect='pure'),
+       package('native-provider','1.0.0',deps=[('helper','1.0.0')],effect='pure',source_objects=[('start',emitter(indirect_app))]),
+       package('helper','1.0.0',deps=[('storage','^2.0.0'),('pointers','1.0.0')],effect='pure',source_objects=[('work',emitter(ph))]),
+       package('pointers','1.0.0',effect='pure',source_objects=[('table',emitter(pointers()))]),
+       package('storage','2.0.0',effect='pure',source_objects=[('a-constant',emitter(const_pair)),('b-counter',emitter(counter(7))),('z-zero',emitter(bss))])]
+    registry(ab_entries)
+    ad,al,ae=d/'abs-dep',d/'abs-lock',d/'abs-app.exe'
+    command('--fresh-managed',mgr,spec,aa,ad,al,ae)
+    assert run(ae).returncode==41
+    ab_order=frame(ph,indirect_app,pointers(),const_pair,counter(7),bss)
+    assert al.read_bytes().endswith(ab_order)
+    # Compare direct bare packet, locked native workspace and source packages.
+    oo.write_bytes(ab_order)
+    ad0,al0,ae0=d/'abs-raw-dep',d/'abs-raw-lock',d/'abs-raw.exe'
+    # Earlier independent app registry uses the identical Cao application.
+    command('--fresh',reg,ws,aa,oo,ad0,al0,ae0)
+    assert al0.read_bytes()==al.read_bytes() and ae0.read_bytes()==ae.read_bytes()
+    registry(ab_entries[::-1])
+    ar=d/'abs-review.exe';command('--reviewed-managed',mgr,spec,aa,ad,al,ar)
+    assert ar.read_bytes()==ae.read_bytes()
+    ab_upgrade=package('storage','2.1.0',[('a-constant',const_pair),('z-zero',bss)],effect='pure',
+                         source_objects=[('b-counter',emitter(counter(8)))])
+    registry([*ab_entries,ab_upgrade])
+    ad2,al2,ae2=d/'abs-dep2',d/'abs-lock2',d/'abs-app2.exe'
+    command('--fresh-managed',mgr,spec,aa,ad2,al2,ae2)
+    assert run(ae2).returncode==42
+    aold=d/'abs-old.exe';command('--reviewed-managed',mgr,spec,aa,ad,al,aold)
+    assert aold.read_bytes()==ae.read_bytes() and run(aold).returncode==41
+    afr=d/'abs-frozen.exe';command('--replay',al,afr)
+    assert afr.read_bytes()==ae.read_bytes()
+    # Invalid addends/slot alignment/overlap/typed function target; no partial image.
+    badfn=bytearray(indirect_app)
+    # Section raw data is after both 40-byte headers and the text.
+    struct.pack_into('<Q',badfn,100+15,4)
+    # Text bytes 15; length and pointer origin deliberately malformed.
+    mistyped=bytearray(ph)
+    symoff=struct.unpack_from('<I',mistyped,8)[0]
+    struct.pack_into('<H',mistyped,symoff+14,0)
+    badcases=[frame(indirect_app,mistyped,pointers(),const_pair,counter(7),bss),
+       frame(indirect_app,ph,pointers(rva_add=8),const_pair,counter(7),bss),
+       frame(indirect_app,ph,pointers(counter_add=4),const_pair,counter(7),bss),
+       frame(indirect_app,ph,pointers(counter_add=-(1<<63)),const_pair,counter(7),bss),
+       frame(indirect_app,ph,pointers(zero_add=4097),const_pair,counter(7),bss),
+       frame(indirect_app,ph,pointers(overlap=True),const_pair,counter(7),bss),
+       frame(indirect_app,ph,pointers(alignment=3),const_pair,counter(7),bss),
+       frame(bytes(badfn),ph,pointers(),const_pair,counter(7),bss),
+       frame(indirect_app,ph,pointers(),const_pair,counter(7)),
+       frame(indirect_app,ph,pointers(),const_pair,counter(7),bss,counter(8))]
+    for j,packet_abs in enumerate(badcases):
+        for exe_abs in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
+            result=run(exe_abs,data=packet_abs);assert result.returncode==1 and not result.stdout,(j,exe_abs,result.returncode)
+    # Tamper exact reviewed object packet while leaving the lock unchanged.
+    broken=bytearray(al.read_bytes());broken[-1]^=1
+    badlock=d/'abs-bad-lock';badlock.write_bytes(broken)
+    noexe=d/'abs-bad.exe';command('--replay',badlock,noexe,want=1);assert not noexe.exists()
+    print('Fixed-base COFF ADDR64/ADDR32/ADDR32NB, six objects, split/direct exact, managed source 41->42 old41, 10 invalid packets in 3 entries and stale-lock refusal',flush=True)
+    # COFF weak external SEARCH_ALIAS (3): local defined fallback,
+    # strong definition in another object wins regardless of order.
+    def weak_obj(sections,rows,aliases):
+        raw=bytearray(obj(sections,rows));so=struct.unpack_from('<I',raw,8)[0]
+        for weak,tag,search in aliases:
+            raw[so+18*weak+17]=1
+            raw[so+18*(weak+1):so+18*(weak+2)]=struct.pack('<II10x',tag,search)
+        return bytes(raw)
+    def weak_call(tag=3,search=3,fallback_type=0x20):
+        return weak_obj([(b'.text',bytes.fromhex('e9000000008d441107c3'),5,[(1,1,4)])],
+            [(b'cao_pfn',0,1,0x20,2),(b'optional_func',0,0,0x20,105),
+             (b'aux',0,0,0,3),(b'fallback_func',5,1,fallback_type,3)],[(1,tag,search)])
+    override=obj([(b'.text',bytes.fromhex('8d44110dc3'),5,[])],[(b'optional_func',0,1,0x20,2)])
+    check((weak_call(),const_pair),49,'weak-fallback')
+    for n,pair in enumerate(((weak_call(),override),(override,weak_call()))):
+        check(pair,55,f'weak-strong-{n}')
+    # Address relocation of an optional data symbol: read through a
+    # fixed-base pointer in read-only storage, including strong override.
+    weak_data=weak_obj([(b'.text',bytes.fromhex('8d04114c8b1500000000410302c3'),5,[(6,1,4)]),
+                       (b'.rdata',bytes(8)+struct.pack('<I',5),4,[(0,2,1)])],
+        [(b'cao_pfn',0,1,0x20,2),(b'local_ptr',0,2,0,3),
+         (b'optional_data',0,0,0,105),(b'aux',0,0,0,3),(b'local_value',8,2,0,3)],[(2,4,3)])
+    data_override=obj([(b'.data',struct.pack('<I',11),3,[])],[(b'optional_data',0,1,0,2)])
+    check((weak_data,const_pair),47,'weak-data-fallback')
+    data_packet=frame(weak_data,data_override)
+    dr=run(dist/'cao-coff-build.exe',data=data_packet);assert dr.returncode==0
+    dp=d/'weak-data-override.exe';dp.write_bytes(dr.stdout);assert run(dp).returncode==53
+    # A defined strong row of incompatible type is not a missing row.
+    wrong_type=obj([(b'.rdata',bytes(8),4,[])],[(b'optional_func',0,1,0,2)])
+    reserved=bytearray(weak_call());so=struct.unpack_from('<I',reserved,8)[0];reserved[so+18*2+8]=1
+    alias_other=weak_obj([(b'.text',bytes.fromhex('8d441103c3'),5,[])],
+        [(b'optional_func',0,0,0x20,105),(b'aux',0,0,0,3),(b'other_fallback',0,1,0x20,3)],[(0,2,3)])
+    badweak=[frame(weak_call(),alias_other),frame(weak_call(tag=99),const_pair),frame(weak_call(tag=1),const_pair),
+             frame(weak_call(tag=2),const_pair),frame(weak_call(search=1),const_pair),
+             frame(weak_call(search=2),const_pair),frame(weak_call(search=4),const_pair),
+             frame(weak_call(fallback_type=0),const_pair),frame(bytes(reserved),const_pair),
+             frame(weak_call(),wrong_type),frame(weak_call(),override,override)]
+    for j,packet_weak in enumerate(badweak):
+        for tool_weak in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
+            result=run(tool_weak,data=packet_weak)
+            assert result.returncode==1 and not result.stdout,(j,tool_weak,result.returncode)
+    # Automatic discovery from locked independent source-object packages.
+    # Version 1 contains only a benign auxiliary object; version 2
+    # provides the strong definition, without changing the caller.
+    weak_entries=[package('app','1.0.0',deps=[('native-provider','1.0.0')],source=stdlib,effect='pure'),
+        package('native-provider','1.0.0',deps=[('optional','^1.0.0')],effect='pure',
+                source_objects=[('start',emitter(weak_call()))]),
+        package('optional','1.0.0',effect='pure',source_objects=[('entry',emitter(const_pair))])]
+    registry(weak_entries)
+    wd,wl,we=d/'weak-dep',d/'weak-lock',d/'weak-app.exe'
+    command('--fresh-managed',mgr,spec,aa,wd,wl,we)
+    assert run(we).returncode==26
+    assert wl.read_bytes().endswith(frame(weak_call(),const_pair))
+    strong_entry=package('optional','1.1.0',effect='pure',source_objects=[('entry',emitter(override))])
+    registry([*weak_entries,strong_entry])
+    wd2,wl2,we2=d/'weak-dep2',d/'weak-lock2',d/'weak-app2.exe'
+    command('--fresh-managed',mgr,spec,aa,wd2,wl2,we2)
+    assert run(we2).returncode==32
+    assert wl2.read_bytes().endswith(frame(weak_call(),override))
+    wo=d/'weak-old.exe';command('--reviewed-managed',mgr,spec,aa,wd,wl,wo)
+    assert wo.read_bytes()==we.read_bytes() and run(wo).returncode==26
+    wf=d/'weak-frozen.exe';command('--replay',wl,wf);assert wf.read_bytes()==we.read_bytes()
+    damaged=bytearray(wl2.read_bytes());damaged[-1]^=1
+    wbad=d/'weak-bad-lock';wbad.write_bytes(damaged)
+    wbadexe=d/'weak-bad.exe';command('--replay',wbad,wbadexe,want=1);assert not wbadexe.exists()
+    print('COFF SEARCH_ALIAS weak function/data, strong override, source packages 26->32 old26, 11 invalid packets in 3 entries, stale lock refused',flush=True)
     # Two native generations reconstruct the executable from Cao source, with empty PATH.
     old=dist/'cao-sdk-rebuild.exe';source=repo/'source/runtime/win64-coff-multi-link.cao'
     seedsource=repo/'source/runtime/win64-sdk-rebuild.cao'

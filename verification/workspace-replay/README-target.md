@@ -487,3 +487,10 @@ No physical ARM/RISC-V hardware is claimed.
 The same `CAO-OBJECT-WORKSPACE\t1` header now accepts one explicit app `use` on ARM64/RISC-V64. All other members are independently declared `obj-*` fragments in reachable pinned packages. The native linker classifies each compiled ELF using the identical role parser used for record authorization, requiring exactly one standard ABI entry and one provider entry. Extras remain in canonical package/fragment order; the manager caches each compiled member once, derives the actual linking order, then writes the existing CBL3/CMS1/CMR1 records and verifies them on replay. The dependency lock still records canonical discovery order, not ABI ordering. Missing or duplicated ABI roles fail closed. Three-explicit mode remains a valid same-format workspace. Maximum total 16 objects, unchanged fixed ABI and payload bounds.
 
 Run `verify-declared-objects.py QEMU_DIR --suite SDK --target arm64 --auto-roles` (repeat for riscv64) for upgrade, replay, old lock and refusal checks; `verify-managed-provider.py QEMU_DIR --suite SDK --large-chain --auto-large-smoke` verifies the 16-object boundary.
+
+The native locked SDK also tests initialized-data ABS64 (AArch64) / R_RISCV_64
+(RISC-V) pointers via `verify-target-objects.py ... --absolute-data`, with local
+RW and cross-object RO/BSS pointers. The image is fixed-address ET_EXEC, not
+PIE or a dynamic object. See [the incremental receipt](../armrv-trio/absolute-data-acceptance.json).
+
+The `--function-pointer` fixture extends ABS64 to local and cross-object named functions and fixed ABI function entries in a static ET_EXEC image, including two independent objects using the same standard-library address. See [incremental acceptance](../armrv-trio/function-pointer-acceptance.json).

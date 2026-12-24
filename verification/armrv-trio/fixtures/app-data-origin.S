@@ -35,13 +35,21 @@
 app_helper:
 #if defined(__aarch64__)
     stp x19,x30,[sp,#-16]!
+#ifdef CAO_FUNCTION_PTR
+    bl ic_cao_number_uadd
+#else
     bl cao_number_uadd
+#endif
     ldp x19,x30,[sp],#16
     ret
 #else
     addi sp,sp,-16
     sd ra,8(sp)
+#ifdef CAO_FUNCTION_PTR
+    jal ra,ic_cao_number_uadd
+#else
     jal ra,cao_number_uadd
+#endif
     ld ra,8(sp)
     addi sp,sp,16
     ret
@@ -65,9 +73,21 @@ _start:
     ldrh w1,[sp,#2]
     bl app_helper
     cbnz w1,2f
+#ifdef CAO_FUNCTION_PTR
+    bl ic_provider
+#else
     bl provider
+#endif
+#ifdef CAO_FUNCTION_PTR
+    bl ic_provider_extra
+#else
     bl provider_extra
+#endif
+#ifdef CAO_FUNCTION_PTR
+    bl ic_app_data
+#else
     bl app_data
+#endif
     strh w0,[sp]
     mov x0,#1
     mov x1,sp
@@ -98,9 +118,21 @@ _start:
     lhu a1,2(sp)
     jal ra,app_helper
     bnez a1,64
+#ifdef CAO_FUNCTION_PTR
+    jal ra,ic_provider
+#else
     jal ra,provider
+#endif
+#ifdef CAO_FUNCTION_PTR
+    jal ra,ic_provider_extra
+#else
     jal ra,provider_extra
+#endif
+#ifdef CAO_FUNCTION_PTR
+    jal ra,ic_app_data
+#else
     jal ra,app_data
+#endif
     sh a0,0(sp)
     li a0,1
     mv a1,sp
@@ -130,8 +162,13 @@ app_data:
     adr x9,1f
     ldrsw x10,[x9]
     add x9,x9,x10
+#ifdef CAO_ABSOLUTE_PTR
+    ldr x10,[x9]
+    ldr w9,[x10]
+#else
     ldrsw x10,[x9]
     ldr w9,[x9,x10]
+#endif
     add w0,w0,w9
     b 2f
 1:  .reloc 1b,R_AARCH64_PREL32,app_ptr
@@ -140,8 +177,13 @@ app_data:
     addi t0,t0,40
     lw t1,0(t0)
     add t0,t0,t1
+#ifdef CAO_ABSOLUTE_PTR
+    ld t0,0(t0)
+    nop
+#else
     lw t1,0(t0)
     add t0,t0,t1
+#endif
     lwu t1,0(t0)
     add a0,a0,t1
     jal zero,12
@@ -160,14 +202,64 @@ app_const: .word 2
 .size app_const,.-app_const
 
 .section .rodata.ptr,"a",@progbits
+#ifdef CAO_ABSOLUTE_PTR
+.p2align 3
+#else
 .p2align 2
+#endif
 .globl app_ptr
 .type app_ptr,%object
 app_ptr:
+#ifdef CAO_ABSOLUTE_PTR
+.quad cao_provider_bias+4
+#else
 #if defined(__aarch64__)
 .reloc app_ptr,R_AARCH64_PREL32,cao_provider_bias+4
 #else
 .reloc app_ptr,R_RISCV_32_PCREL,cao_provider_bias+4
 #endif
 .word 0
+#endif
 .size app_ptr,.-app_ptr
+
+#ifdef CAO_FUNCTION_PTR
+/* Four actual indirect tail calls: two ABI imports, one ordinary external
+   function and one local named function. Both R-- and RW- pointer cells. */
+.macro ptr_call name,sym,flags
+.section .text.ic,"ax",@progbits
+.p2align 2
+.globl ic_\name
+.type ic_\name,%function
+ic_\name:
+#if defined(__aarch64__)
+    adr x9,1f
+    ldrsw x10,[x9]
+    add x9,x9,x10
+    ldr x9,[x9]
+    br x9
+1:  .reloc 1b,R_AARCH64_PREL32,ptr_\name
+#else
+    auipc t0,0
+    addi t0,t0,24
+    lw t1,0(t0)
+    add t0,t0,t1
+    ld t0,0(t0)
+    jalr zero,0(t0)
+1:  .reloc 1b,R_RISCV_32_PCREL,ptr_\name
+#endif
+    .word 0
+.size ic_\name,.-ic_\name
+.section .ptr.\flags,"\flags",@progbits
+.p2align 3
+.globl ptr_\name
+.type ptr_\name,%object
+ptr_\name:
+    .quad \sym
+.size ptr_\name,.-ptr_\name
+.endm
+.type provider_extra,%function
+ptr_call cao_number_uadd,cao_number_uadd,a
+ptr_call provider,provider,aw
+ptr_call provider_extra,provider_extra,a
+ptr_call app_data,app_data,aw
+#endif

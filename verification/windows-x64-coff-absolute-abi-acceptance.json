@@ -1,0 +1,87 @@
+{
+  "caolib_rebuilt": false,
+  "child_path_empty": true,
+  "coff_absolute_rva": {
+    "aslr": false,
+    "direct_application_result": 64,
+    "distinct_entries_per_packet": 3,
+    "invalid_packets": 10,
+    "kind": [
+      "ADDR64",
+      "ADDR32",
+      "ADDR32NB"
+    ],
+    "managed_first_upgrade_old_results": [
+      41,
+      42,
+      41
+    ],
+    "modified_native_tools": 7,
+    "objects": 6,
+    "positive_negative_addend_actual_results": [
+      64,
+      64
+    ],
+    "raw_and_source_locked_exact": true,
+    "readonly_and_local_function_result": 42,
+    "scope": "CMX1 initialized RO/RW only; fixed PE base 0x400000, provider RVA 0x2080",
+    "single_object_coff_extended": false,
+    "source_only_then_mixed_managed": true,
+    "split_direct_exact": true,
+    "stale_lock_refused": true,
+    "windows_os_tested": false
+  },
+  "full_sdk_self_hosted": false,
+  "g2_application_stdout": "20",
+  "g2_workspace_verified": true,
+  "generations": {
+    "G1": {
+      "cao-coff-build-locked.exe": "f9b9bd85469c651549005382dcc21198513398d3291e5d7803aa17e92187f173",
+      "cao-coff-build-stdlib.exe": "9f1242ee0aef94897ca98093d21e6e24b0ad3232fae98c41534aa7aa8601e36b",
+      "cao-coff-build.exe": "a0e4255a1ee4927666d6366da46483e6a3c8c8faca498cb989134df8f1a5b090",
+      "cao-coff-lock-author.exe": "4955e0bd06cebc15b6f462600712a8087ba62e33734e15a3dac6f04ddb00205f",
+      "cao-coff-multi-link.exe": "53a812f5e2e7acfe58ee6dd8bdb1cbf77b5ccf122884ba3876d71af8749fe9e7",
+      "cao-coff-pe-link.exe": "08e0eb00fa709a2b4102e79422ef7750e1c421968053469edac96103ae3f9a9e",
+      "cao-coff-provider.exe": "b3def139578454d096511e78002b6e3c6387c136b4640765fb8c30c8e0386f22",
+      "cao-coff-workspace.exe": "3c277ebe9e311199195317b1744d2769050f5892a6e794be60f05a7261bec170",
+      "cao-sdk-rebuild.exe": "69ec5f9099d6345d6fa513c31192a60dfc22c178e038cb59776b0d6d19d12e8d",
+      "cao-workspace-build.exe": "df7af871489f2beb61bad835350e59fba51476077af0a8eefa60da2cc511feaa",
+      "cao-workspace-resolve.exe": "fdf562d7d874982c9e4e479af43996efa924ef69a54edf7caf2dcf2a8b571600",
+      "cao.exe": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07"
+    },
+    "G2": {
+      "cao-coff-build-locked.exe": "f9b9bd85469c651549005382dcc21198513398d3291e5d7803aa17e92187f173",
+      "cao-coff-build-stdlib.exe": "9f1242ee0aef94897ca98093d21e6e24b0ad3232fae98c41534aa7aa8601e36b",
+      "cao-coff-build.exe": "a0e4255a1ee4927666d6366da46483e6a3c8c8faca498cb989134df8f1a5b090",
+      "cao-coff-lock-author.exe": "4955e0bd06cebc15b6f462600712a8087ba62e33734e15a3dac6f04ddb00205f",
+      "cao-coff-multi-link.exe": "53a812f5e2e7acfe58ee6dd8bdb1cbf77b5ccf122884ba3876d71af8749fe9e7",
+      "cao-coff-pe-link.exe": "08e0eb00fa709a2b4102e79422ef7750e1c421968053469edac96103ae3f9a9e",
+      "cao-coff-provider.exe": "b3def139578454d096511e78002b6e3c6387c136b4640765fb8c30c8e0386f22",
+      "cao-coff-workspace.exe": "3c277ebe9e311199195317b1744d2769050f5892a6e794be60f05a7261bec170",
+      "cao-sdk-rebuild.exe": "69ec5f9099d6345d6fa513c31192a60dfc22c178e038cb59776b0d6d19d12e8d",
+      "cao-workspace-build.exe": "df7af871489f2beb61bad835350e59fba51476077af0a8eefa60da2cc511feaa",
+      "cao-workspace-resolve.exe": "fdf562d7d874982c9e4e479af43996efa924ef69a54edf7caf2dcf2a8b571600",
+      "cao.exe": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07"
+    }
+  },
+  "machine": "x86_64",
+  "native_coff_absolute_rva_relocations_verified": true,
+  "native_emitter_rebuild_verified": true,
+  "native_file_workspace_verified": true,
+  "native_long_symbol_names_verified": true,
+  "native_managed_coff_emitter_sources_verified": true,
+  "native_managed_object_packages_verified": true,
+  "native_multi_object_workspace_verified": true,
+  "native_named_mixed_symbols_verified": true,
+  "native_registry_resolution_verified": true,
+  "native_rel32_family_verified": true,
+  "native_section_alignment_verified": true,
+  "native_section_aux_records_verified": true,
+  "native_unified_workspace_verified": true,
+  "native_windows": false,
+  "native_writable_pe_verified": true,
+  "os_release": "#1 SMP Fri Nov 20 00:21:14 UTC 2026",
+  "runtime": "linux-win64-abi-harness",
+  "schema": "cao-win64-coff-acceptance-v1",
+  "unified_rebuild_route": "previous-native-rebuilder"
+}
