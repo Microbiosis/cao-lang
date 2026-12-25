@@ -36,6 +36,7 @@ cao_external_bias:
  ret
 .symver choice,choice_cao@CAO_1
 '''
+    copy_imports=os.environ.get('CAO_TEST_COPY_IMPORTS')=='1'
     version_weak=os.environ.get('CAO_TEST_VERSIONED_WEAK')=='1'
     tls=os.environ.get('CAO_TEST_TLS_IMPORTS')=='1'
     interior=os.environ.get('CAO_TEST_INTERIOR_POINTERS')=='1'
@@ -51,6 +52,10 @@ cao_external_bias:
         assert not tls and not initialized
         helper_src=helper_src.replace(b' add (%rax),%ebx',b' test %rax,%rax\n jz 1f\n add (%rax),%ebx\n1:').replace(b' call *%rax\n add %ebx,%eax',b' test %rax,%rax\n jz 2f\n call *%rax\n add %eax,%ebx\n2: mov %ebx,%eax')
         helper_src+=b'.weak choice,external_data\n.type choice,@function\n.type external_data,@object\n.symver external_data,external_data@CAO_DATA_1\n'
+    if copy_imports:
+        assert not tls and not initialized and not version_weak
+        helper_src=helper_src.replace(b'mov external_data@GOTPCREL(%rip),%rax\n add (%rax),%ebx',b'mov external_data(%rip),%eax\n add %eax,%ebx').replace(b'mov choice@GOTPCREL(%rip),%rax\n call *%rax',b'mov choice(%rip),%eax')
+        helper_src+=b'.type external_data,@object\n.type choice,@object\n'
     helper=assemble('helper',helper_src)
     def dso(name,first,soname,version=False):
         p=w/(name+'.so');o=w/(name+'.o')
@@ -63,6 +68,8 @@ cao_external_bias:
             if version:text=f'.section .tdata,"awT",@progbits\n.globl old_impl\n.type old_impl,@tls_object\nold_impl: .long {first}\n.size old_impl,4\n.symver old_impl,choice_cao@CAO_1\n'
             else:text=text.replace('.data\n.globl external_data','.section .tdata,"awT",@progbits\n.globl external_data').replace('.type external_data,@object','.type external_data,@tls_object')+'.section .tbss,"awT",@nobits\n.globl zero_tls\n.type zero_tls,@tls_object\nzero_tls: .zero 4\n.size zero_tls,4\n'
         if interior and not version:text=text.replace('external_data: .long 3\n.size external_data,4','external_data: .long 99,3\n.size external_data,8')
+        if copy_imports and version:
+            text=f'.data\n.p2align 2\n.globl old_impl\n.type old_impl,@object\nold_impl: .long {first}\n.size old_impl,4\n.symver old_impl,choice_cao@CAO_1\n'
         if version_weak and not version:
             text=text.replace('external_data','old_data')+'.symver old_data,external_data@CAO_DATA_1\n'
             ver=w/'data-version'
@@ -118,6 +125,11 @@ cao_external_bias:
     replay(G2,L2,'second','first')
     assert tree(w/'first')==tree(w/'second')
     assert invoke('first')==bytes.fromhex('8f06ffff')
+    if copy_imports:
+        rels=subprocess.check_output(['readelf','-rWD',w/'first/app'],text=True)
+        copy=[row for row in rels.splitlines() if 'R_X86_64_COPY' in row]
+        assert len(copy)==2 and any('external_data' in row for row in copy) and any('choice_cao@CAO_1' in row for row in copy)
+        print('Explicit ordinary and GNU-version COPY objects: native managed workspace',flush=True)
     if version_weak:
         symbols=subprocess.check_output(['readelf','-sDW',w/'first/app'],text=True)
         assert all(any('WEAK' in row and name in row for row in symbols.splitlines()) for name in ('external_data@CAO_DATA_1','choice_cao@CAO_1'))

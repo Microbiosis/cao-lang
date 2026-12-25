@@ -30,6 +30,18 @@ static W elfhash(const char*s){
 }
 static void tag(U*dyn,W*k,U t,U v){dyn[2*(*k)]=t;dyn[2*(*k)+1]=v;(*k)++;}
 static int weak(int kind){return kind>=3&&kind<=5;}
+static W copy_width(int kind){return kind==8?4:kind==9?8:0;}
+/* Match the prelinker's bounded direct RIP MOV/LEA claims independently.
+ * Return the number of bytes before the displacement (0 rejects). */
+static W copy_claim(const B *b,U f,W size){
+ if(f<4098||(b[f-1]&0xc7)!=5)return 0;
+ B op=b[f-2],prefix=f>=4099?b[f-3]:0,masked=prefix&0xfb;
+ if(masked==0x48)return op==0x8d||(size==8&&(op==0x8b||op==0x89))?3:0;
+ if(size!=4||(op!=0x8b&&op!=0x89))return 0;
+ if(masked==0x40)return 3;
+ if((prefix&0xf0)==0x40)return 0;
+ return 2;
+}
 static int emit(const char*src,I*imp,W ni){
  const U lim=0x400000;
  const char*libs[8];W libcount=0,liboff[8],stri=1,versioned=0,tls=0;
@@ -90,8 +102,11 @@ static int emit(const char*src,I*imp,W ni){
     begin=f;end=f+8;absolute++;
    }else{
     long f=(long)at+off;
-    if(f<4099||(U)f>rx-4||(b[f-3]&0xf8)!=0x48||b[f-2]!=0x8b||(b[f-1]&0xc7)!=5||*(int*)(b+f)!=(long)at-f-4)return 1;
-    begin=(U)f-3;end=(U)f+4;
+    if(f<4098||(U)f>rx-4||*(int*)(b+f)!=(long)at-f-4)return 1;
+    W prefix=3,copy=copy_width(imp[i].data);
+    if(copy){prefix=copy_claim(b,(U)f,copy);if(!prefix)return 1;}
+    else if(f<4099||(b[f-3]&0xf8)!=0x48||b[f-2]!=0x8b||(b[f-1]&0xc7)!=5)return 1;
+    begin=(U)f-prefix;end=(U)f+4;
    }
    for(W k=0;k<ni;k++)if(end>where[k]&&begin<where[k]+(imp[k].data>=2?148:18))return 1;
    for(W k=0;k<nc;k++)if(end>claims[k]&&begin<ends[k])return 1;
@@ -112,7 +127,11 @@ static int emit(const char*src,I*imp,W ni){
   I *a=&imp[i];a->so=addstr(str,&stri,a->sym);
   if(a->ver)a->vo=addstr(str,&stri,a->ver);
   B*sy=r+0x800+24*(i+1);*(W*)sy=a->so;sy[4]=(B)(weak(a->data)?0x20+(a->data==3?1:a->data==4?2:0):(a->data==1||a->data==2)?0x11:a->data==7?0x16:0x12);
-  U slot=wva+0x300+i*8;rela[i*3]=slot;rela[i*3+1]=((U)(i+1)<<32)|(a->data==7?18:6);
+  U slot=wva+0x300+i*8;W copy=copy_width(a->data);
+  if(copy){
+   sy[4]=0x11;*(H*)(sy+6)=1;*(U*)(sy+8)=slot;*(U*)(sy+16)=copy;
+  }
+  rela[i*3]=slot;rela[i*3+1]=((U)(i+1)<<32)|(copy?5:a->data==7?18:6);
   vs[i+1]=(H)(a->ver?i+2:1);U at=where[i];
   if(a->data>=2){
    W n=*(H*)(b+at+18);
@@ -168,7 +187,7 @@ __attribute__((used)) void start(U*sp){
  }
  else if(argc>=7&&argc<=35&&(argc-3)%4==0&&eq(v[2],"--imports")){
   n=(W)(argc-3)/4;
-  for(W i=0;i<n;i++){const char*const*a=v+3+4*i;int data=eq(a[2],"tls")?7:eq(a[2],"func-pointer")?6:eq(a[2],"weak-object")?3:eq(a[2],"weak-func")?4:eq(a[2],"weak-notype")?5:eq(a[2],"object")?2:eq(a[2],"data");if(!data&&!eq(a[2],"func")){n=0;break;}imp[i]=(I){a[0],a[1],eq(a[3],"-")?0:a[3],0,0,0,data};}
+  for(W i=0;i<n;i++){const char*const*a=v+3+4*i;int data=eq(a[2],"copy4")?8:eq(a[2],"copy8")?9:eq(a[2],"tls")?7:eq(a[2],"func-pointer")?6:eq(a[2],"weak-object")?3:eq(a[2],"weak-func")?4:eq(a[2],"weak-notype")?5:eq(a[2],"object")?2:eq(a[2],"data");if(!data&&!eq(a[2],"func")){n=0;break;}imp[i]=(I){a[0],a[1],eq(a[3],"-")?0:a[3],0,0,0,data};}
  }
  call(60,n?emit(v[1],imp,n):1,0,0,0,0,0);__builtin_unreachable();
 }

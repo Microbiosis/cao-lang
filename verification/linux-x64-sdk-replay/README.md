@@ -172,3 +172,5 @@ registry/resolve/lock/build, static 2–8 object cohorts, managed DSO source
 packages and initial-exec TLS. See [the exact receipt](full-sdk-replay-2026-12-25.json).
 This verifies the covered native profiles, not unrestricted ELF, complete
 high-level caolib self-hosting, or cross-platform SDK closure.
+
+The opt-in automatic dynamic COPY path accepts bounded PC32 MOV/LEA references to 4/8-byte default-visible strong writable DSO objects. A defined executable dynamic symbol and R_X86_64_COPY slot preserve executable/DSO address identity. Declared-source and pinned native workspace builds, replacement, old lock and refusal checks are covered in dynamic-copy-acceptance.json; this incremental stage does not imply a whole SDK replay or general COPY/PIE support.

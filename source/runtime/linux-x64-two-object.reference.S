@@ -64,6 +64,10 @@ _start:
     cmp byte ptr [rdx],'!'
     je .import_pointer
     cmp byte ptr [rdx],'~'
+    je .import_pointer
+    cmp byte ptr [rdx],'^'
+    je .import_pointer
+    cmp byte ptr [rdx],'%'
     jne .next_import
 .import_pointer:
     add rax,130
@@ -1363,6 +1367,10 @@ patch:
     mov rsi,r11
     mov rdi,[r15+r10*8+0xb00]
     xor r8d,r8d
+    cmp byte ptr [rdi],'^'
+    je .dyn_copy4_prefix
+    cmp byte ptr [rdi],'%'
+    je .dyn_copy8_prefix
     cmp byte ptr [rdi],'~'
     je .dyn_tls_prefix
     cmp byte ptr [rdi],'+'
@@ -1378,6 +1386,14 @@ patch:
     inc r8d
     inc rdi
     jmp .dyn_compare
+.dyn_copy4_prefix:
+    mov r8d,5
+    inc rdi
+    jmp .dyn_compare
+.dyn_copy8_prefix:
+    mov r8d,6
+    inc rdi
+    jmp .dyn_compare
 .dyn_tls_prefix:
     mov r8d,4
     inc rdi
@@ -1388,6 +1404,8 @@ patch:
     inc r10
     jmp .dyn_match
 .dyn_found:
+    cmp r8d,5
+    jae .dyn_copy
     cmp r8d,4
     je .dyn_tls
     cmp byte ptr [r15+0xad1],22
@@ -1403,6 +1421,60 @@ patch:
     cmp dl,0x12
     jne fail
     jmp .dyn_function
+.dyn_copy:
+    cmp byte ptr [r15+0xad1],2
+    jne fail
+    cmp dl,0x10
+    je .copy_type
+    cmp dl,0x11
+    jne fail
+.copy_type:
+    mov rdx,[r14]
+    cmp rdx,2
+    jb fail
+    mov rax,[r13+8]
+    add rax,rdx
+    cmp dword ptr [rax],0
+    jne fail
+    mov cl,[rax-1]
+    and cl,0xc7
+    cmp cl,5
+    jne fail
+    cmp rdx,3
+    jb .copy_no_rex
+    mov cl,[rax-3]
+    and cl,0xfb
+    cmp cl,0x48
+    je .copy_rex64
+    cmp cl,0x40
+    je .copy_rex32
+    // Do not treat any other REX prefix as the end of a previous instruction.
+    mov cl,[rax-3]
+    and cl,0xf0
+    cmp cl,0x40
+    je fail
+.copy_no_rex:
+    cmp r8d,5
+    jne fail
+    mov byte ptr [r15+0xad1],44
+    jmp .copy_mov
+.copy_rex32:
+    cmp r8d,5
+    jne fail
+    mov byte ptr [r15+0xad1],43
+    jmp .copy_mov
+.copy_rex64:
+    mov byte ptr [r15+0xad1],43
+    cmp byte ptr [rax-2],0x8d
+    je .dyn_record_pointer
+    cmp r8d,6
+    jne fail
+.copy_mov:
+    cmp byte ptr [rax-2],0x8b
+    je .dyn_record_pointer
+    cmp byte ptr [rax-2],0x89
+    jne fail
+    jmp .dyn_record_pointer
 .dyn_tls:
     // Initial-exec TLS: a RIP-relative MOV of a loader TPOFF64 slot.
     // Do not allow TLS references to silently turn into ordinary GOT loads.
@@ -1501,6 +1573,7 @@ patch:
     // for the final dynamic GOT fixup (do not relax it to LEA).
     cmp byte ptr [r15+0xad1],42
     jne fail
+.dyn_record_pointer:
     mov byte ptr [r15+0xad0],1
     mov rax,[r15+r10*8+0xb40]
     lea rdi,[r15+CODE]
@@ -1653,8 +1726,13 @@ patch:
     lea rsi,[rbx+rdx]
     cmp byte ptr [r15+0xad1],42
     je .claim_rex
+    cmp byte ptr [r15+0xad1],43
+    je .claim_rex
+    cmp byte ptr [r15+0xad1],44
+    je .claim_two
     cmp byte ptr [r15+0xad1],41
     jne .claim_byte
+.claim_two:
     sub rcx,2
     jmp .claim_byte
 .claim_rex:

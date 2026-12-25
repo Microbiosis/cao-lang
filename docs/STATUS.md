@@ -13,10 +13,10 @@
 | 能力 | Linux x86-64 | Linux ARM64 / RISC-V64 | Windows x64 |
 |---|---|---|---|
 | 普通编译 | ELF64，原生 | ELF64，匹配架构 QEMU | PE32+，原生 Windows |
-| SDK 双代重建 | 83 项链接目录、24 项工作区产物双代一致；本次一链接工具及三工作区工具增量双代重建，原生锁定工作区实跑 | 此前完整双代 11 项；此次链接器和重建器增量双代逐字节一致（QEMU） | 2026-12-23 旧版实机双代各 12 项；新版本 Linux Win64 ABI 完整双代各 12 项，待 OS 复验 |
-| 静态多对象 | 同提供者 ABI，统一 2–8 对象；总载荷 16 KiB | 应用显式入口，标准库与 provider ABI 角色自动识别（或显式指定）；总计 3–16 ELF | 2–8 COFF，对象组合 CMX1 |
-| 数据节 | RX、RO、RW、BSS，受限重定位 | RO/RW/BSS、独立纯数据包、跨节及跨对象 PREL32、初始化数据 ABS64（含函数指针）；ARM64 ADRP/ADD 或 LDR/STR 32/64 位（支持分离交错）、RISC-V64 PCREL HI20/LO12_I/S 地址及 32/64 位访存对（支持分离与交错） | 独立 RW/NX 与 BSS，受限 .text/.rdata/.data/.bss；CMX1 ADDR64/ADDR32/ADDR32NB（含规范 MOV 立即数）、ABS 常量、修饰符号、SEARCH_ALIAS 弱外部别名、SECTION/SECREL、每对象最多16分组节、受限 COMDAT 1–7 |
-| 动态链接 | 2–8 对象，最多 8 导入与 8 DSO，含数据/GNU 版本、动态可选弱 GOT 指针（含显式 GNU 版本）、初始化 RW 的强 R_X86_64_64 地址、强 initial-exec TLS（GOTTPOFF/TPOFF64）及构建期 DSO SHA-256 固定；使用宿主 ELF 装载器 | 未支持通用动态链接 | 未支持通用 DLL 导入 |
+| SDK 双代重建 | 83 项链接目录、24 项工作区产物双代一致；最新三个原生链接/动态工具与发射器增量双代一致，原生锁定和声明式工作区实跑 | 此前完整双代 11 项；此次链接器和重建器增量双代逐字节一致（QEMU） | 2026-12-23 旧版实机双代各 12 项；新版本 Linux Win64 ABI 完整双代各 12 项，待 OS 复验 |
+| 静态多对象 | 同提供者 ABI，统一 2–8 对象；总载荷 16 KiB | 应用显式入口，标准库与 provider ABI 角色自动识别（或显式指定）；总计 3–16 ELF | 2–8 COFF，对象组合 CMX1 或显式 CMX2 |
+| 数据节 | RX、RO、RW、BSS，受限重定位 | RO/RW/BSS、独立纯数据包、跨节及跨对象 PREL32、初始化数据 ABS64（含函数指针）；ARM64 ADRP/ADD 或 LDR/STR 32/64 位（支持分离交错）、RISC-V64 PCREL HI20/LO12_I/S 地址及 32/64 位访存对（支持分离与交错）；两架构均支持共享高位的多低位消费者 | 独立 RW/NX 与 BSS，受限 .text/.rdata/.data/.bss；CMX1 ADDR64/ADDR32/ADDR32NB（含规范 MOV 立即数）、ABS 常量、修饰符号、SEARCH_ALIAS 弱外部别名、SECTION/SECREL、每对象最多16分组节、受限 COMDAT 1–7；CMX2 DIR64/.reloc ASLR ABI 验收 |
+| 动态链接 | 2–8 对象，最多 8 导入与 8 DSO，含数据/GNU 版本、动态可选弱 GOT 指针（含显式 GNU 版本）、初始化 RW 的强 R_X86_64_64 地址、强 initial-exec TLS（GOTTPOFF/TPOFF64）、4/8 字节 PC32 COPY 及构建期 DSO SHA-256 固定；使用宿主 ELF 装载器 | 未支持通用动态链接 | 未支持通用 DLL 导入 |
 | 一键锁定构建 | 原生解析、锁定工作区、声明式对象自动发现/编译/加锁，以及带库构建入口；caolib 可作为调用方 | 原生 SDK 直接解析、锁定、分别编译包、组合对象和链接 | 原生依赖解析、COFF 清单自动发现、组合及双锁重放；固定标量对 ABI |
 | 实机证据 | Linux x86-64 原生 | QEMU 实跑，不是实体板卡 | Windows 10.0.26300 AMD64 实机；[独立验收回执](../verification/windows-x64-coff-acceptance-20261223.json) |
 
@@ -43,7 +43,7 @@ Linux x86-64 的动态和静态链接是两个不同配置。静态路径支持�
 
 ## 4. 还未完成
 
-- 完整通用链接能力：任意 ELF/COFF 重定位、完整 TLS 模型、PIE、完整动态弱绑定（如直接弱调用、初始化弱指针）、任意 Windows DLL/COMDAT/弱定义等，尚无全面验收。
+- 完整通用链接能力：任意 ELF/COFF 重定位、完整 TLS 模型、PIE、通用 COPY、完整动态弱绑定（如直接弱调用、初始化弱指针）、任意 Windows DLL/COMDAT/弱定义等，尚无全面验收。
 - 从包依赖图自动发现 x86-64 静态归档路径、任意对象成员和跨 ABI 的任意库组合尚未实现；ARM/RISC-V 支持对象工作区中明确声明的 obj-* 片段自动发现，而非扫描任意文件。当前递归限定显式最多八个 ELF 静态归档、精确 2–8 对象；不搜索隐式目录，最多八个对象；动态 many 已拓宽到 2–8 对象并接入原生显式锁定工作区；声明式对象工作区已增加下文所述的 `dso-*` 源码动态路径，其他任意归档和运行时依赖仍不自动发现。2–8 对象实跑、4–8 对象的直接/工作区镜像逐字节相同，八导入含版本化函数、数据与间接调用；替换 DSO 的输出 8f06ffff → 8e06ffff，10 项拒绝。四个变更工具及 emitter 双代逐字节一致，旧静态、动态、声明式管理和普通入口专项回归通过；[动态多对象回执](../verification/linux-x64-sdk-replay/dynamic-many-acceptance.json) 是增量验收，不宣称全部 107 项重新构建。
 - 全量 caolib 的草语言源码自举仍未完成；部分工具的 C/汇编源码只是可审查开发参考，现有 byte emitter 不能替代高层语言工具自身实现这一目标。
 - ARM64/RISC-V64 实体硬件全套 SDK 实跑仍待；QEMU 结果单独标注。
@@ -113,3 +113,5 @@ Linux x86-64 显式版本弱 GOT 导入：构建时对指定 GNU 版本、符号
 ARM64/RISC-V64 原生共享高位重定位：同一 ADRP/AUIPC 可供多个低位地址生成、读取及写入指令共同使用，允许 ADD/ADDI 目的寄存器与基址不同，拒绝提前覆盖基址的低位、重复槽及错配；实际读写、RELA 行乱序镜像一致，原生工作区升级/旧锁复建。[双架构增量验收](../verification/armrv-trio/shared-high-acceptance.json)，QEMU-user 非实体板卡，不代表任意指令数据流或跨不同加数的通用页共享。
 
 Windows x64 新增显式可重定位 CMX2/CWP3：COFF ADDR64 真实镜像地址在 PE .reloc 目录生成排序、分页 DIR64，代码立即数、初始化 RO/RW 地址槽均覆盖，ABS 标量和 RVA 不重定位；自动管理工作区在头部（格式2允许效果之后）指定 image\taslr，锁定清单确保构建模式一致。固定 CMX1 不变，ASLR 模式拒绝基址依赖 ADDR32、无地址槽或错误目录记录。Linux Win64 ABI 独立加载器分别在首选基址及两个超过4GiB的备选基址实际执行；源码包升级及旧锁复建通过，**并非 Windows OS ASLR 实测**。[专项验收](../verification/windows-x64-coff-dir64-aslr-abi-acceptance.json)。仍不支持 DLL/TLS/任意 PE 重定位或通用指令扫描。
+
+Linux x86-64 新增固定 ET_EXEC 的受限 COPY 动态数据重定位：自动发现/固定 DSO 的强、默认可见、自然对齐 4/8 字节可写数据，支持代码 PC32 规范 MOV 读写与 LEA 地址获取。生成定义于可执行文件的动态符号及 COPY 槽，由宿主加载器复制初始化/零填充数据并重绑定 DSO 访问。版本符号、跨对象与 DSO 地址一致和实际写入，原生锁定/声明式包升级旧锁通过。拒绝弱或 protected、错误宽度、混合 GOT/绝对引用及伪造私有标记；非任意 COPY 或 PIE。[增量验收](../verification/linux-x64-sdk-replay/dynamic-copy-acceptance.json)。

@@ -53,7 +53,7 @@ static const unsigned char *records(const Elf64_Shdr *s,U size){
  return s&&s->sh_size&&s->sh_entsize==size&&!(s->sh_size%size)?section(s):0;
 }
 static char imports[64][128],soname[8][128], versions[64][64];
-static unsigned defined[64],needed[64],match[64],types[64],pointer_load[64],tls_reference[64];
+static unsigned defined[64],needed[64],match[64],types[64],pointer_load[64],tls_reference[64],copy_reference[64],copy_size[64];
 static U nimports,absolute_addend[64];
 static int symbol_id(const char *name){
  for(U i=0;i<nimports;i++)if(equal(imports[i],name))return (int)i;
@@ -78,6 +78,8 @@ static int object_names(const char *path,int gather){
    if(sym>=s->sh_size/24)return 1;
    U kind=g(rel+k+8,4);
    if(kind!=R_X86_64_NONE)referenced[sym]|=1;
+   if(kind==R_X86_64_PC32&&(sections[r->sh_info].sh_flags&SHF_EXECINSTR))referenced[sym]|=16;
+   else if(kind!=R_X86_64_NONE)referenced[sym]|=32;
    if(kind==R_X86_64_GOTTPOFF)referenced[sym]|=4;
    else if(kind!=R_X86_64_NONE)referenced[sym]|=8;
    // An initialized writable address cell also requires the combined
@@ -110,6 +112,7 @@ static int object_names(const char *path,int gather){
    int i=symbol_id(name);if(i<0||(needed[i]&&needed[i]!=mode))return 1;needed[i]=mode;
    if(referenced[k/24]&2)pointer_load[i]=1;
    tls_reference[i]|=referenced[k/24]&12;
+   copy_reference[i]|=referenced[k/24]&48;
    if(addends[k/24]>absolute_addend[i])absolute_addend[i]=addends[k/24];
    if(kind!=STT_NOTYPE){
     if(types[i]&&types[i]!=kind)return 1;
@@ -257,6 +260,19 @@ static int tls_export(U off,U size){
   tls->p_memsz<=~0UL-tls->p_vaddr&&
   (!tls->p_filesz||map_va(tls->p_vaddr,tls->p_filesz,0)==tls->p_offset);
 }
+// The narrow copy profile accepts a single default-visible, naturally
+// aligned 4/8-byte strong data export in one writable load segment,
+// including zero-filled data. A protected or absolute export is invalid.
+static int copy_export(U addr,U size){
+ if((size!=4&&size!=8)||(addr&(size-1)))return 0;
+ U found=0;for(U i=0;i<phnum;i++){
+  const Elf64_Phdr *p=phdr+i;
+  if(p->p_type!=PT_LOAD||(p->p_flags&PF_W)==0||addr<p->p_vaddr)continue;
+  U off=addr-p->p_vaddr;
+  if(off<=p->p_memsz&&size<=p->p_memsz-off)found++;
+ }
+ return found==1;
+}
 static int dso_exports(const char *path,const char *original,U lib){
  if(open_elf(path,ET_DYN)||loader_view())return 1;
  const Elf64_Shdr *s=one(SHT_DYNSYM),*d=one(SHT_DYNAMIC),*names=strings(s);
@@ -307,6 +323,12 @@ static int dso_exports(const char *path,const char *original,U lib){
    if(kind==STT_TLS){
     if(needed[i]!=1||tls_reference[i]!=4||!tls_export(g(p+k+8,8),g(p+k+16,8)))return 1;
    }else if(tls_reference[i]&4)return 1;
+   if(kind==STT_OBJECT&&(copy_reference[i]&16)){
+    U size=g(p+k+16,8);
+    if(needed[i]!=1||bind!=STB_GLOBAL||vis!=STV_DEFAULT||copy_reference[i]!=16||
+       g(p+k+6,2)>=SHN_LORESERVE||!copy_export(g(p+k+8,8),size))return 1;
+    copy_size[i]=(unsigned)size;
+   }
    if(absolute_addend[i]&&(needed[i]!=1||kind!=STT_OBJECT||absolute_addend[i]>0x7fffffffUL||absolute_addend[i]>=g(p+k+16,8)))return 1;
    match[i]=(unsigned)lib+1; types[i]=(unsigned)kind;
   }
@@ -328,7 +350,7 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
   if(match[i])used|=1U<<(match[i]-1);
   const int object=types[i]==STT_OBJECT;
   const int func_pointer=!weak&&!object&&pointer_load[i];
-  if(join(link_name[dyn],129,tls?"~":weak?"?":object?"+":func_pointer?"!":"",imports[i]))return -1;
+  if(join(link_name[dyn],129,tls?"~":copy_size[i]==4?"^":copy_size[i]==8?"%":weak?"?":object?"+":func_pointer?"!":"",imports[i]))return -1;
   U end=0;
   for(;imports[i][end]&&imports[i][end]!='@';end++)elf_name[dyn][end]=imports[i][end];
   elf_name[dyn][end]=0;
@@ -338,7 +360,7 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
   // Every supplied library still has to satisfy a real match below.
   dynamic[4*dyn]=soname[match[i]?match[i]-1:0];
   dynamic[4*dyn+1]=elf_name[dyn];
-  dynamic[4*dyn+2]=tls?"tls":weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
+  dynamic[4*dyn+2]=tls?"tls":copy_size[i]==4?"copy4":copy_size[i]==8?"copy8":weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
   dynamic[4*dyn+3]=match[i]?versions[i]:"-";
   dyn++;
  }

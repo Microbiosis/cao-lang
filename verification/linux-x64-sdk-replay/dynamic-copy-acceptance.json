@@ -1,0 +1,82 @@
+{
+  "schema": "cao-linux-x64-dynamic-copy-v1",
+  "runtime": "native Linux x86-64 host ELF loader",
+  "empty_path": true,
+  "scope": "three changed linker/dynamic tools and their Cao emitters, compiler dual generations; G2 rebuilt workspace support, unchanged remaining native components reused; no external compiler/assembler at runtime",
+  "full_sdk_rebuilt": false,
+  "generations": {
+    "g1": {
+      "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "cao-two-object": "8638b16332037c91e1aad7e1b4ada8fb8072bdc77e203e89722d1a98119ceba1",
+      "cao-bound-two": "b1b6c743dd6c73450698dc6ab721ad5bc26473912100cd0a72346613244d98be",
+      "cao-dyn-bound": "99305aeadbfec6d755eb7e8cabff32d369afaf3a596aa6360d0a90b3d1c83975",
+      "cao-two-object.emit": "0f63a5a6f94dda5fc085cb151f07b3043043da0d7c8de7683d8c6a18fa800bd4",
+      "cao-bound-two.emit": "96d35c8609a9b809dfb821bc320b365b8632e0b5eb7d93268c10ca25c91cb480",
+      "cao-dyn-bound.emit": "d1b79145a123ac32a80974907b3a13cd3a05128e1fa5e1d274f2a04f861b0f16"
+    },
+    "g2": {
+      "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "cao-two-object": "8638b16332037c91e1aad7e1b4ada8fb8072bdc77e203e89722d1a98119ceba1",
+      "cao-bound-two": "b1b6c743dd6c73450698dc6ab721ad5bc26473912100cd0a72346613244d98be",
+      "cao-dyn-bound": "99305aeadbfec6d755eb7e8cabff32d369afaf3a596aa6360d0a90b3d1c83975",
+      "cao-two-object.emit": "0f63a5a6f94dda5fc085cb151f07b3043043da0d7c8de7683d8c6a18fa800bd4",
+      "cao-bound-two.emit": "96d35c8609a9b809dfb821bc320b365b8632e0b5eb7d93268c10ca25c91cb480",
+      "cao-dyn-bound.emit": "d1b79145a123ac32a80974907b3a13cd3a05128e1fa5e1d274f2a04f861b0f16"
+    }
+  },
+  "copy_profile": {
+    "DSO_export": "strong default-visible aligned writable 4/8-byte object, PT_LOAD extent, initialized or BSS",
+    "code": "exclusive PC32 MOV matching width or REX.W LEA, -4 addend and zero placeholders",
+    "dynamic_symbol": "defined, STT_OBJECT, exact width and writable slot",
+    "relocation": "R_X86_64_COPY"
+  },
+  "direct": {
+    "objects": 4,
+    "DSOs": 2,
+    "sectionless": true,
+    "copy_slots": 4,
+    "glob_dat": 3,
+    "nondefault_version": "copy_choice@CAO_1",
+    "cross_object_and_DSO_address_identity": true,
+    "actual_read_write_zero_fill": true,
+    "linked_output_G1_G2_equal": true,
+    "replacement": [
+      "8806ffff",
+      "8706ffff"
+    ],
+    "native_pinned_workspace_equal": true,
+    "refusals": 9,
+    "stale_pin_refused": true
+  },
+  "managed_source_dso": {
+    "objects": 3,
+    "DSOs": 2,
+    "copy_slots": 2,
+    "exact_author_replay": true,
+    "raw_parity": true,
+    "upgrade": [
+      "8f06ffff",
+      "8e06ffff"
+    ],
+    "old_replay": "8f06ffff",
+    "refusals": 7
+  },
+  "regressions": [
+    "eight-import pinned multi-object",
+    "strong versioned function pointers",
+    "initialized RW dynamic pointers and interior addends",
+    "initial-exec TLS",
+    "unversioned and versioned weak GOT"
+  ],
+  "runtime_DSO_bytes_pinned": false,
+  "not_supported": [
+    "aggregates or other widths",
+    "protected/weak/readonly DSO copies",
+    "mixed GOT/absolute/PC32 reference",
+    "arbitrary instructions",
+    "general dynamic TLS",
+    "PIE",
+    "arbitrary ELF relocation"
+  ],
+  "result": "passed"
+}
