@@ -1,6 +1,6 @@
 # 草语言项目演进
 
-涉及旧方言或旧引导的内容仅为历史；旧文件见 [迁移前快照](https://github.com/Microbiosis/cao-lang/tree/1f42dccf68d9eb8385724f804d998383bc563261)，不属于本候选。
+涉及旧方言或旧引导的内容仅为历史；旧文件见 [迁移前快照](https://github.com/Microbiosis/cao-lang/tree/1f42dccf68d9eb8385724f804d998383bc563261)，不属于当前发行路径。
 
 这份记录按实现顺序整理，早期实现是历史节点，不是当前编译器的依赖。
 
