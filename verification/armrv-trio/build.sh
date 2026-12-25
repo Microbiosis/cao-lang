@@ -65,6 +65,11 @@ rebuild() {
                     "verification/armrv-trio/fixtures/$role-cross-data.S" \
                     -o "verification/armrv-trio/fixtures/$tag-$role-shared-high.o"
         done
+        for role in app stdlib provider; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_MEMORY_ADDRESS -DCAO_NARROW_ADDRESS -c \
+                    "verification/armrv-trio/fixtures/$role-cross-data.S" \
+                    -o "verification/armrv-trio/fixtures/$tag-$role-narrow-address.o"
+        done
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c stdlib/native/armrv/number-uadd.S -o "verification/armrv-trio/fixtures/$tag-stdlib.o"
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -fuse-ld=lld \
             -Oz -ffreestanding -fno-builtin -fno-pic -fno-stack-protector \
@@ -88,6 +93,7 @@ rebuild() {
     roles+=(app-memory-address stdlib-memory-address provider-memory-address)
     roles+=(app-interleaved-address stdlib-interleaved-address provider-interleaved-address)
     roles+=(app-shared-high stdlib-shared-high provider-shared-high)
+    roles+=(app-narrow-address stdlib-narrow-address provider-narrow-address)
     if [[ $arch == riscv64 ]]; then roles+=(provider-long); fi
     for role in "${roles[@]}"; do
         local obj="verification/armrv-trio/fixtures/$tag-$role.o"

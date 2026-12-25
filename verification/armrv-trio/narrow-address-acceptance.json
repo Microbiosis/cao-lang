@@ -1,0 +1,105 @@
+{
+  "schema": "cao-armrv-narrow-address-v1",
+  "base": "7ab3fc52e7c91c2a3e8f9d51bccffa9d3bbb9db1",
+  "runtime": "QEMU-user matching ARM64/RISC-V64, not physical boards",
+  "empty_path": true,
+  "scope": "incremental dual-generation original native rebuilder and linker; unchanged previously rebuilt workspace components reused; reference compiler and assembler developer-only",
+  "targets": {
+    "arm64": {
+      "hashes": {
+        "ref": "133daea160c29fa58355c7d19297590f77f20bef1841b1a89abb9fdde86a83b6",
+        "g1": "133daea160c29fa58355c7d19297590f77f20bef1841b1a89abb9fdde86a83b6",
+        "g2": "133daea160c29fa58355c7d19297590f77f20bef1841b1a89abb9fdde86a83b6",
+        "rebuild-g1": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "rebuild-g2": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65"
+      },
+      "fixtures": {
+        "app": {
+          "obj": "9af143e8bccd5477577250449d966725e6022bb6fc1be08acd143560e794fdb3",
+          "cao": "36125de77797db3a894702bb4655681f771a5aeed694dcdd128629f2707045e6"
+        },
+        "stdlib": {
+          "obj": "a383d281269335d2179a0eccef359f49ac9981c55306c4c0110872b2ac8036c3",
+          "cao": "a2f62f9963403b740a1068b66d1628e2ea34bc32d074e711557d6373f8a628d9"
+        },
+        "provider": {
+          "obj": "3a94990f0451316cf25a6b4e220e2b9a00aff2b63f45e438f0c2ffda1c6b1ece",
+          "cao": "c12d55a3257887b78a19940417add08871b95eeeca3c37ff383750552cea7e9a"
+        }
+      },
+      "direct_runs": 28,
+      "direct_refusals": 21,
+      "rela_reorder_exact": true,
+      "sdk_upgrade": [
+        78,
+        79,
+        78
+      ],
+      "sdk_verified": true,
+      "sdk_negative_cases": "five base refusals, missing cross-object symbol, stale/occupied short SDK output",
+      "paired_regressions": [
+        "shared-high",
+        "interleaved-address",
+        "page-address",
+        "memory-address"
+      ]
+    },
+    "riscv64": {
+      "hashes": {
+        "ref": "90b1b95c9f131c3960dbcf49a12fae56e0c9432981dbd85a59665cd86d73c54e",
+        "g1": "90b1b95c9f131c3960dbcf49a12fae56e0c9432981dbd85a59665cd86d73c54e",
+        "g2": "90b1b95c9f131c3960dbcf49a12fae56e0c9432981dbd85a59665cd86d73c54e",
+        "rebuild-g1": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "rebuild-g2": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6"
+      },
+      "fixtures": {
+        "app": {
+          "obj": "61ccd82c0a7440584b478f04cab0d0f03a24c9c6b58a849529426a079e965093",
+          "cao": "0f7c5b4279c7012b947e956ddcff5105cadd34b8d25021cd24b46d391393ce11"
+        },
+        "stdlib": {
+          "obj": "feabd907cda911d6075361f1c1dccfee9614e7506408c582a45c603f5df502d2",
+          "cao": "f78b61cde3043becdff2117c7067d68f730619e7c335a27b5fcf126deca8677f"
+        },
+        "provider": {
+          "obj": "b9d0ba15a871fab5f279ad303e4df9c0076776f3dfdab258af3883bfb62279da",
+          "cao": "c18f2cb5a52d1d07824b9200475654aa71c499665ae0a19615966ec997df6106"
+        }
+      },
+      "direct_runs": 28,
+      "direct_refusals": 21,
+      "rela_reorder_exact": true,
+      "sdk_upgrade": [
+        78,
+        79,
+        78
+      ],
+      "sdk_verified": true,
+      "sdk_negative_cases": "five base refusals, missing cross-object symbol, stale/occupied short SDK output",
+      "paired_regressions": [
+        "shared-high",
+        "interleaved-address",
+        "page-address",
+        "memory-address"
+      ]
+    }
+  },
+  "regressions": {
+    "ro": 0,
+    "all-text": 0,
+    "function-pointer": 0,
+    "absolute-data": 0,
+    "sections": 0,
+    "cross-data": 0,
+    "data-origin": 0,
+    "provider-bundle": 0
+  },
+  "limitations": [
+    "static fixed ELF only",
+    "bounded named data sections/symbols and canonical paired instructions",
+    "no arbitrary ELF relocation, GOT, TLS, RELAX or PIE",
+    "no general instruction dataflow",
+    "no new Windows OS or physical board test"
+  ],
+  "result": "passed"
+}

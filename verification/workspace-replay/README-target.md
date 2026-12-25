@@ -510,3 +510,5 @@ This is a fresh SDK rebuild and selected public regressions, not a rerun of
 every historical fixture, unrestricted ELF linking or physical hardware.
 
 The ARM64/RISC-V64 public workspace suite additionally exercises `--shared-high`: one high instruction with multiple low ADD/ADDI and load/store consumers, using native lock creation, upgrade and old-lock replay. See [shared-high acceptance](../armrv-trio/shared-high-acceptance.json); QEMU is not physical hardware.
+
+The public native workspace suite adds `--narrow-address` for ARM64 and RISC-V64 signed/unsigned 8/16-bit loads and stores, narrow named sections and symbols, shared high relocation, byte-internal addends, dependency upgrade and old-lock replay. See [narrow address acceptance](../armrv-trio/narrow-address-acceptance.json). QEMU results are not physical hardware tests.

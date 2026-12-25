@@ -144,7 +144,40 @@ _start:
 .globl app_data
 .type app_data,%function
 app_data:
-#if defined(CAO_INTERLEAVED_ADDRESS) && defined(__aarch64__)
+#if defined(CAO_NARROW_ADDRESS) && defined(__aarch64__)
+    adrp x9,app_const
+    adrp x11,std_counter
+    ldrsb x10,[x9,:lo12:app_const]
+    ldrsh x12,[x11,:lo12:std_counter]
+    ldrb w13,[x9,:lo12:app_const]
+    ldrh w14,[x11,:lo12:std_counter]
+    add w0,w0,w10
+    add w0,w0,#4
+    add w0,w0,w12
+    add w0,w0,#8,lsl #12
+    sub w13,w13,#254
+    sub w14,w14,#8,lsl #12
+    sub w14,w14,#8
+    add w0,w0,w13
+    add w0,w0,w14
+#elif defined(CAO_NARROW_ADDRESS)
+1:  auipc t0,%pcrel_hi(app_const)
+2:  auipc t3,%pcrel_hi(std_counter)
+    lb t1,%pcrel_lo(1b)(t0)
+    lh t4,%pcrel_lo(2b)(t3)
+    lbu t2,%pcrel_lo(1b)(t0)
+    lhu t5,%pcrel_lo(2b)(t3)
+    add a0,a0,t1
+    addi a0,a0,4
+    add a0,a0,t4
+    li t6,32768
+    add a0,a0,t6
+    addi t2,t2,-254
+    sub t5,t5,t6
+    addi t5,t5,-8
+    add a0,a0,t2
+    add a0,a0,t5
+#elif defined(CAO_INTERLEAVED_ADDRESS) && defined(__aarch64__)
     adrp x9,app_const
     adrp x11,std_counter
 #ifdef CAO_SHARED_HIGH
@@ -234,15 +267,29 @@ app_data:
     add_data std_counter
 #endif
 #endif
+#if defined(CAO_NARROW_ADDRESS) && defined(__aarch64__)
+    adrp x9,cao_provider_bias+5
+    ldrb w10,[x9,:lo12:cao_provider_bias+5]
+    add w0,w0,w10
+#elif defined(CAO_NARROW_ADDRESS)
+1:  auipc t0,%pcrel_hi(cao_provider_bias+5)
+    lbu t1,%pcrel_lo(1b)(t0)
+    add a0,a0,t1
+#else
     add_data cao_provider_bias,4
+#endif
     ret
 .size app_data,.-app_data
 .section .rodata.app,"a",@progbits
+#ifndef CAO_NARROW_ADDRESS
 .p2align 5
+#endif
 .globl app_const
 .type app_const,%object
 app_const:
-#ifdef CAO_MEMORY_ADDRESS
+#ifdef CAO_NARROW_ADDRESS
+    .byte 254
+#elif defined(CAO_MEMORY_ADDRESS)
     .word 3,1
 #else
     .word 2

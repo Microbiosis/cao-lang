@@ -65,7 +65,18 @@ cao_number_uadd:
 std_extra:
 #if defined(__aarch64__)
     add w0,w0,#5
-#ifdef CAO_MEMORY_ADDRESS
+#ifdef CAO_NARROW_ADDRESS
+    adrp x9,std_counter
+    ldrh w10,[x9,:lo12:std_counter]
+    add w10,w10,#1
+    strh w10,[x9,:lo12:std_counter]
+    sub w10,w10,#8,lsl #12
+    add w0,w0,w10
+    mov w11,#1
+    adrp x9,provider_zero
+    strb w11,[x9,:lo12:provider_zero]
+    ret
+#elif defined(CAO_MEMORY_ADDRESS)
     adrp x9,std_counter
 #ifdef CAO_INTERLEAVED_ADDRESS
     nop
@@ -125,7 +136,19 @@ std_extra:
 #endif
 #else
     addi a0,a0,5
-#ifdef CAO_MEMORY_ADDRESS
+#ifdef CAO_NARROW_ADDRESS
+1:  auipc t0,%pcrel_hi(std_counter)
+    lhu t1,%pcrel_lo(1b)(t0)
+    addi t1,t1,1
+    sh t1,%pcrel_lo(1b)(t0)
+    li t2,32768
+    sub t1,t1,t2
+    add a0,a0,t1
+    li t1,1
+2:  auipc t0,%pcrel_hi(provider_zero)
+    sb t1,%pcrel_lo(2b)(t0)
+    ret
+#elif defined(CAO_MEMORY_ADDRESS)
 1:  auipc t0,%pcrel_hi(std_counter)
 #ifdef CAO_INTERLEAVED_ADDRESS
     nop
@@ -195,11 +218,20 @@ std_extra:
 .size std_extra,.-std_extra
 .type provider_zero,%object
 .section .data.std,"aw",@progbits
+#ifdef CAO_NARROW_ADDRESS
+.p2align 1
+#else
 .p2align 4
+#endif
 .globl std_counter
 .type std_counter,%object
-std_counter: .word 7
+std_counter:
+#ifdef CAO_NARROW_ADDRESS
+    .hword 0x8007
+#else
+    .word 7
 #ifdef CAO_MEMORY_ADDRESS
     .word 1
+#endif
 #endif
 .size std_counter,.-std_counter

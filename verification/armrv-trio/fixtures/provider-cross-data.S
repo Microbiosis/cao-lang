@@ -114,7 +114,12 @@ provider_helper:
 .globl cao_provider_bias
 .type cao_provider_bias,%object
 cao_provider_bias:
-.word 23,3
+.word 23
+#ifdef CAO_NARROW_ADDRESS
+.byte 0,3,0,0
+#else
+.word 3
+#endif
 .size cao_provider_bias,.-cao_provider_bias
 
 .section .text.provider,"ax",@progbits
@@ -153,6 +158,23 @@ provider_extra:
 #else
     addi a0,a0,7
 #endif
+#if defined(CAO_NARROW_ADDRESS) && defined(__aarch64__)
+    adrp x9,provider_zero
+    ldrb w10,[x9,:lo12:provider_zero]
+    add w0,w0,w10
+    adrp x9,app_const
+    ldrsb x10,[x9,:lo12:app_const]
+    add w0,w0,w10
+    add w0,w0,#4
+#elif defined(CAO_NARROW_ADDRESS)
+1:  auipc t0,%pcrel_hi(provider_zero)
+    lbu t1,%pcrel_lo(1b)(t0)
+    add a0,a0,t1
+2:  auipc t0,%pcrel_hi(app_const)
+    lb t1,%pcrel_lo(2b)(t0)
+    add a0,a0,t1
+    addi a0,a0,4
+#else
     add_data provider_zero
 #if defined(__aarch64__) && defined(CAO_MEMORY_ADDRESS)
     adrp x9,app_const
@@ -177,6 +199,7 @@ provider_extra:
 #else
     add_data app_const
 #endif
+#endif
 #if defined(__aarch64__)
     uxth w0,w0
 #else
@@ -186,8 +209,15 @@ provider_extra:
     ret
 .size provider_extra,.-provider_extra
 .section .bss.provider,"aw",@nobits
+#ifndef CAO_NARROW_ADDRESS
 .p2align 6
+#endif
 .globl provider_zero
 .type provider_zero,%object
-provider_zero: .zero 4
+provider_zero:
+#ifdef CAO_NARROW_ADDRESS
+.zero 1
+#else
+.zero 4
+#endif
 .size provider_zero,.-provider_zero
