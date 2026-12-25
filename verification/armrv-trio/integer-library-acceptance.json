@@ -1,0 +1,55 @@
+{
+  "scope": "native CBL3 author/link, QEMU execution; package manager full integration pending",
+  "results": [
+    {
+      "target": "arm64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_identical": true,
+      "number_object_sha256": "0169bdb8d4efe1961d64e7504651cdbc4f64022428bc525f6b4b08a5291177c1",
+      "operations": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs"
+      ],
+      "application_comparisons": 381,
+      "scalar_comparisons": 3048,
+      "provider_upgrade_and_old_lock": true,
+      "negative_cases": 3,
+      "path_empty": true,
+      "fixed_trio_abi": true,
+      "managed_workspace_verified": false
+    },
+    {
+      "target": "riscv64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_identical": true,
+      "number_object_sha256": "e9220a81f94aae115038163c88bc43238842e60cf0d5942b162c4fc4a24263f5",
+      "operations": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs"
+      ],
+      "application_comparisons": 381,
+      "scalar_comparisons": 3048,
+      "provider_upgrade_and_old_lock": true,
+      "negative_cases": 3,
+      "path_empty": true,
+      "fixed_trio_abi": true,
+      "managed_workspace_verified": false
+    }
+  ]
+}

@@ -6,6 +6,8 @@
 - 结构与控制：变量、运行时类型、函数、字节、静态检查、协程、异步、并行。
 - [张量与几何](native/SPATIAL.md)：沿用统一的数值格式和 ABI。
 
+ARM64/RISC-V64 的 [原生数值包](native/armrv/README.md) 提供统一的八项 16 位整数运算，通过独立锁定对象和目标静态 ABI 调用。
+
 各平台支持的 ABI、方法及验收环境见 [当前状态](../docs/STATUS.md)，不将同一方法目录等同于所有平台均已实跑。
 
 [库调用](link/README.md) · [库管理和一键构建](manager/README.md) · [包格式](FORMAT.md) · [当前平台与限制](../docs/STATUS.md)。
