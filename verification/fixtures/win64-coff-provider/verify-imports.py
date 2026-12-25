@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: MIT
+"""CMX1 short import objects to CWP4 named PE imports; actual Windows or limited Linux ABI fixture."""
+import os, struct, subprocess as sp, tempfile, hashlib
+from pathlib import Path
+here=Path(__file__).resolve().parent
+repo=here.parents[2]
+sdk=Path(os.environ.get('CAO_WIN64_TEST_SDK',repo)).resolve()
+dist=sdk/'native-toolchain/experimental/win64'
+native=os.name=='nt'
+env={'PATH':''}
+if native:
+    for k in ('SystemRoot','WINDIR','TEMP','TMP'):
+        if k in os.environ:env[k]=os.environ[k]
+def obj(sections,rows):
+    # sections: (name, data, align, [(site, symbol, type)])
+    count=len(sections); off=20+40*count
+    data=[]; reloc=[]; headers=[]; table=bytearray(4)
+    for name,raw,align,rels in sections:
+        base=name.split(b'$',1)[0]
+        if base==b'.bss':
+            assert isinstance(raw,int) and not rels
+            size,rawptr=raw,0;raw=b''
+        else:size,rawptr=len(raw),off
+        flags={b'.text':0x60000020,b'.rdata':0x40000040,b'.data':0xc0000040,b'.bss':0xc0000080}[base]
+        if len(name)>8:
+            field=('/'+str(len(table))).encode();table+=name+b'\0'
+        else:field=name
+        data.append(raw);headers.append([field,0,0,size,rawptr,0,0,len(rels),0,flags|(align<<20)])
+        off+=len(raw);reloc.append(b''.join(struct.pack('<IIH',*r) for r in rels))
+    for h,r in zip(headers,reloc):
+        h[5]=off if r else 0;off+=len(r)
+    sym=[]
+    for name,value,section,typ,cls in rows:
+        if len(name)>8:
+            field=struct.pack('<II',0,len(table));table+=name+b'\0'
+        else:field=struct.pack('<8s',name)
+        sym.append(field+struct.pack('<IhHBB',value,section,typ,cls,0))
+    struct.pack_into('<I',table,0,len(table))
+    return struct.pack('<HHIIIHH',0x8664,count,0,off,len(rows),0,0)+b''.join(struct.pack('<8sIIIIIIHHI',*h) for h in headers)+b''.join(data)+b''.join(reloc)+b''.join(sym)+table
+def frame(*objects):
+    return b'CMX1'+struct.pack('<I',len(objects))+b''.join(struct.pack('<I',len(x))+x for x in objects)
+def imp(name,dll,flags=4):
+    data=name+b'\0'+dll+b'\0'
+    return struct.pack('<HHHHIIHH',0,0xffff,0,0x8664,0,len(data),0,flags)+data
+def u32(b,at):return struct.unpack_from('<I',b,at)[0]
+def u64(b,at):return struct.unpack_from('<Q',b,at)[0]
+# Cross-object call then an imported function pointer loaded through MOV.
+# Preserve provider result in the stack home area; return zero on PID failure.
+app_code=bytearray.fromhex('4883ec38e80000000089442420488b0500000000ffd085c074048b4424204883c438c3')
+app=obj([(b'.text',bytes(app_code),5,[(5,1,4),(16,2,4)])],[(b'cao_pfn',0,1,0x20,2),(b'helper_sum',0,0,0x20,2),(b'__imp_GetCurrentProcessId',0,0,0,2)])
+def helper(text=b'hello\0'):
+    # lstrlenA(text) + abs(-37); two imported calls, distinct DLLs.
+    code=bytes.fromhex('4883ec38488d0d00000000ff150000000089442420b9dbffffffff1500000000034424204883c438c3')
+    return obj([(b'.text',code,5,[(7,1,4),(13,2,4),(28,3,4)]),(b'.rdata',text,1,[])],
+        [(b'helper_sum',0,1,0x20,2),(b'text',0,2,0,3),(b'__imp_lstrlenA',0,0,0,2),(b'__imp_abs',0,0,0,2)])
+pid=imp(b'GetCurrentProcessId',b'KERNEL32.DLL')
+strlen=imp(b'lstrlenA',b'kernel32.dll')
+ab=imp(b'abs',b'msvcrt.dll')
+packet=frame(app,helper(),pid,strlen,ab)
+abi=b'CAO-NATIVE-ABI\t1\tcao-winpair\t1.0.0\tcao_pfn\nwinpair.sum\t64\t1\tu8,u8\tu32\n'
+stdlib=(here/'stdlib-small.cao').read_bytes()
+sha=lambda b:hashlib.sha256(b).hexdigest()
+with tempfile.TemporaryDirectory() as td:
+    d=Path(td);runner=[]
+    if not native:
+        h=d/'harness';sp.run(['cc','-O2','-fPIE','-pie',here/'pe-abi-harness.c','-o',h],check=True);runner=[h]
+    def run(exe,*args,data=b''):
+        if native:
+            with tempfile.TemporaryFile() as stream:
+                stream.write(data);stream.seek(0);return sp.run([*runner,exe,*args],stdin=stream,env=env,capture_output=True,timeout=60)
+        return sp.run([*runner,exe,*args],input=data,env=env,capture_output=True,timeout=60)
+    def ok(name,data):
+        r=run(dist/name,data=data);assert r.returncode==0,(name,r.returncode,r.stderr);return r.stdout
+    rejects=0
+    def bad(name,data):
+        global rejects
+        r=run(dist/name,data=data);assert r.returncode==1 and not r.stdout,(name,r.returncode);rejects+=1
+    def execheck(img,want,tag):
+        f=d/(tag+'.exe');f.write_bytes(img)
+        result=run(f);assert result.returncode==want,(tag,result.returncode)
+    carrier=ok('cao-coff-multi-link.exe',packet)
+    assert carrier[:4]==b'CWP4' and ok('cao-coff-provider.exe',packet)==carrier
+    rx,dl,mem,count=struct.unpack_from('<4I',carrier,8)
+    assert count==48 and dl==mem==0 and len(carrier)==24+rx+64*3
+    pe=ok('cao-coff-pe-link.exe',carrier);assert ok('cao-coff-build.exe',packet)==pe
+    assert u32(pe,0x110)==0x1000 and u32(pe,0x114)==120 and u32(pe,0x168)==0x1080 and u32(pe,0x16c)==208
+    names=[]
+    for i in range(3):
+        ilt,_,_,dll,slot=struct.unpack_from('<5I',pe,0x200+40+20*i)
+        assert ilt==0x11a0+i*16 and slot==0x1120+i*16
+        name=u64(pe,ilt-0xe00);assert name==u64(pe,slot-0xe00)
+        assert u64(pe,ilt-0xe00+8)==u64(pe,slot-0xe00+8)==0
+        def z(rva):return pe[rva-0xe00:].split(b'\0',1)[0]
+        names.append((z(dll),z(name+2)))
+    assert names==[(b'kernel32.dll',b'GetCurrentProcessId'),(b'kernel32.dll',b'lstrlenA'),(b'msvcrt.dll',b'abs')]
+    execheck(pe,42,'direct')
+    # One and two imported symbols, including canonical tail JMP and RW presence.
+    small=obj([(b'.text',bytes.fromhex('4883ec28e8000000004883c428c3'),5,[(5,1,4)])],
+        [(b'cao_pfn',0,1,0x20,2),(b'helper_sum',0,0,0x20,2)])
+    tail=obj([(b'.text',bytes.fromhex('b9d6ffffffff2500000000'),5,[(7,1,4)]),
+              (b'.data',bytes(4),3,[])],
+        [(b'helper_sum',0,1,0x20,2),(b'__imp_abs',0,0,0,2),(b'writable',0,2,0,3)])
+    for n,objects in ((1,(small,tail,ab)),(2,(small,helper(),strlen,ab))):
+        data=frame(*objects);c=ok('cao-coff-multi-link.exe',data)
+        assert u32(c,20)==16*n
+        im=ok('cao-coff-pe-link.exe',c);assert im==ok('cao-coff-build.exe',data)
+        assert u32(im,0x114)==20*(3+n) and u32(im,0x16c)==160+16*n
+        execheck(im,42,f'direct-{n}')
+    repeated=obj([(b'.text',bytes.fromhex('4883ec28e80000000089c1488b0500000000ffd04883c428c3'),5,[(5,1,4),(14,2,4)])],
+        [(b'cao_pfn',0,1,0x20,2),(b'helper_sum',0,0,0x20,2),(b'__imp_abs',0,0,0,2)])
+    c=ok('cao-coff-multi-link.exe',frame(repeated,ab,tail))
+    assert u32(c,20)==16
+    execheck(ok('cao-coff-pe-link.exe',c),42,'shared-slot')
+    def mut(b,at,val,fmt='H'):
+        a=bytearray(b);struct.pack_into('<'+fmt,a,at,val);return bytes(a)
+    # Unresolved, duplicate, unsupported short import flags and ABI shape;
+    # ASLR remains a separate profile; no unused dependency injection.
+    invalid=[frame(app,helper(),pid,strlen),frame(app,helper(),pid,strlen,ab,ab),
+             frame(app,helper(),pid,strlen,imp(b'abs',b'msvcrt.dll',5)),
+             frame(app,helper(),pid,strlen,imp(b'abs',b'msvcrt.dll',0)),
+             frame(app,helper(),pid,strlen,mut(ab,6,0x14c)),
+             frame(app,helper(),pid,strlen,ab+b'\0'),frame(app,helper(),pid,strlen,ab,imp(b'unused',b'msvcrt.dll')),
+             b'CMX2'+packet[4:]]
+    # Invalid imported relocation addend / opcode, and reserved-name collision.
+    invalid.append(frame(mut(app,60+16,1,'I'),helper(),pid,strlen,ab))
+    invalid.append(frame(mut(app,60+14,0x01,'B'),helper(),pid,strlen,ab))
+    collision=obj([(b'.rdata',bytes(8),4,[])],[(b'__imp_abs',0,1,0,2)])
+    invalid.append(frame(app,helper(),pid,strlen,ab,collision))
+    for b in invalid:
+        for name in ('cao-coff-multi-link.exe','cao-coff-provider.exe','cao-coff-build.exe'):
+            bad(name,b)
+    for b in (carrier[:-1],mut(carrier,20,47,'I'),mut(carrier,24+rx,0,'B'),mut(carrier,24+rx+32,ord('/'),'B')):
+        bad('cao-coff-pe-link.exe',b)
+    dual=bytearray(carrier);dual[24+rx+64:24+rx+96]=dual[24+rx:24+rx+32];bad('cao-coff-pe-link.exe',dual)
+    request=b'CWA1'+struct.pack('<II',len(stdlib),len(abi))+stdlib+abi+packet
+    lock=ok('cao-coff-lock-author.exe',request)
+    execheck(ok('cao-coff-build-stdlib.exe',lock),42,'locked')
+    bad('cao-coff-lock-author.exe',b'CWA1'+struct.pack('<II',len(stdlib),len(abi))+stdlib+abi+invalid[0])
+    # Managed source/binary package, transitive lock/replay and upgrade.
+    registry=d/'registry';lic=(repo/'LICENSE').read_bytes()
+    aa=d/'abi';aa.write_bytes(abi);ws=d/'workspace'
+    ws.write_text('CAO-WORKSPACE\t1\nrequire\tapp\t1.0.0\nuse\tapp\tfragment\tmain\n',newline='\n')
+    def emitter(raw):
+        current=0;lines=[]
+        for byte in raw:
+            delta=(byte-current+128)%256-128
+            q,r=divmod(abs(delta),16);t,u=divmod(r,10)
+            ops=('曹草','曹·','草·') if delta>=0 else ('操草','操·','草艹')
+            lines.append(ops[0]*q+ops[1]*t+ops[2]*u+'·艹');current=byte
+        return ('\n'.join(lines)+'\n').encode()
+    def pack(name,version,objects,source=None,deps=(),emit=False):
+        folder=name+'-'+version;p=registry/folder;(p/'objects').mkdir(parents=True,exist_ok=True);(p/'LICENSE').write_bytes(lic)
+        rows=f'CAO-PACKAGE\t1\npackage\t{name}\t{version}\nlicense\t{sha(lic)}\n'
+        if source:
+            (p/'fragments').mkdir(exist_ok=True);(p/'fragments/main.cao').write_bytes(source);rows+=f'file\tfragment\tmain\t{sha(source)}\n'
+        for key,raw in objects:
+            if emit:
+                raw=emitter(raw);(p/'objects'/f'{key}.cao').write_bytes(raw);rows+=f'file\tobject-source\t{key}\t{sha(raw)}\n'
+            else:
+                (p/'objects'/f'{key}.obj').write_bytes(raw);rows+=f'file\tobject\t{key}\t{sha(raw)}\n'
+        (p/'cao.package').write_text(rows,newline='\n')
+        if deps:(p/'cao.deps').write_text('CAO-DEPS\t1\n'+''.join(f'require\t{dep}\t{v}\n' for dep,v in deps),newline='\n')
+        return f'package\t{name}\t{version}\t{folder}\n'
+    rows=[pack('app','1.0.0',[('app',app)],stdlib,[('provider','^1.0.0')]),
+          pack('provider','1.0.0',[('helper',helper())],deps=[('imports','1.0.0')]),
+          pack('imports','1.0.0',[('a-pid',pid),('b-strlen',strlen),('c-abs',ab)],emit=True)]
+    def reg(rows):(registry/'cao.registry').write_text('CAO-REGISTRY\t1\n'+''.join(rows),newline='\n')
+    reg(rows)
+    tool=dist/'cao-workspace-build.exe'
+    def cmd(*args,want=0):
+        r=run(tool,*args);assert r.returncode==want and not r.stdout,(args,r.returncode,r.stderr)
+    dep=d/'dep';lk=d/'lk';out=d/'out.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep,lk,out);execheck(out.read_bytes(),42,'managed')
+    review=d/'review.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk,review);assert review.read_bytes()==out.read_bytes()
+    rows.append(pack('provider','1.1.0',[('helper',helper(b'hello!\0'))],deps=[('imports','1.0.0')],emit=True));reg(rows)
+    dep2=d/'dep2';lk2=d/'lk2';out2=d/'out2.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep2,lk2,out2);execheck(out2.read_bytes(),43,'managed-upgrade')
+    old=d/'old.exe';cmd('--replay',lk,old);assert old.read_bytes()==out.read_bytes()
+    stale=d/'stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists()
+    rejects+=1
+    print(f'CMX1/CWP4 three named imports across two DLLs, real indirect calls and pointers, managed 42->43 old42, {rejects} refusals. '+('Windows OS execution' if native else 'Linux Win64 ABI fixture imports, not Windows OS'))

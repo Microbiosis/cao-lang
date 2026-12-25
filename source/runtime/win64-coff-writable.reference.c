@@ -9,7 +9,7 @@ typedef unsigned long long Q;
 typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { LIMIT=1048576, SEC_CAP=65534, CWP2=0x32505743, CWP3=0x33505743 };
+enum { LIMIT=1048576, SEC_CAP=65534, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743 };
 typedef struct {U size,raw,rel,nrel,align,off,kind;} Sec;
 typedef struct {const B *name;U n,val,sec,kind;} Sym;
 static U get(const B *p){return (U)p[0]|(U)p[1]<<8|(U)p[2]<<16|(U)p[3]<<24;}
@@ -108,11 +108,54 @@ B *win_writable_parse(const B *b,U n){
 /* The ASLR profile uses an explicit CMX2/CWP3 contract. Only actual
  * image-relative ADDR64 sites are recorded; absolute scalar values and
  * ADDR32NB/REL32 do not require a base relocation. */
+/* Consume only canonical fixed-size short-import records. Put the new
+ * descriptors, parallel lookup/IAT thunks, DLL names and hint/name strings
+ * in reserved zero areas of the existing locked .idata template. */
+static U import_len(const B*p,int dll){
+ U n=0;for(;n<32&&p[n];n++){
+  B c=p[n];
+  if(dll){if(!(c>='a'&&c<='z')&&!(n&&c>='0'&&c<='9')&&c!='_'&&c!='-'&&c!='.')return 0;}
+  else if(!namechar(c,n))return 0;
+ }
+ if(!n||n==32)return 0;
+ for(U j=n;j<32;j++)if(p[j])return 0;
+ if(dll){
+  if(n<5||!identical(p+n-4,(const B*)".dll",4))return 0;
+  for(U j=0;j<n-4;j++)if(p[j]=='.')return 0;
+ }
+ return n;
+}
+static int import_table(B*h,const B*records,U count){
+ if(!count||count>48||count%16)return 0;
+ U n=count/16,used=0;
+ /* RVA 0x1000 at raw 0x200; output layout remains fixed. */
+ B*d=h+0x200;
+ if(get(h+0x110)!=0x1000||get(h+0x114)!=60||get(h+0x168)!=0x1080||get(h+0x16c)!=160)return 0;
+ for(U i=40;i<120;i++)if(d[i])return 0;
+ for(U i=0x120;i<0x150;i++)if(d[i])return 0;
+ for(U i=0x1a0;i<0x1d0;i++)if(d[i])return 0;
+ for(U i=0x350;i<0x400;i++)if(d[i])return 0;
+ for(U i=0;i<n;i++){
+  const B*r=records+64*i;U a=import_len(r,0),b=import_len(r+32,1);
+  if(!a||!b)return 0;
+  for(U j=0;j<i;j++)if(identical(records+64*j,r,32))return 0;
+  U hn=up(a+3,2),dn=up(b+1,2);
+  if(used+hn+dn>0xb0)return 0;
+  U hint=0x350+used,dll=hint+hn,iat=0x120+16*i,ilt=0x1a0+16*i;
+  cp(d+hint+2,r,a);cp(d+dll,r+32,b);
+  put(d+iat,0x1000+hint);put(d+ilt,0x1000+hint);
+  B*desc=d+40+i*20;put(desc,0x1000+ilt);put(desc+12,0x1000+dll);put(desc+16,0x1000+iat);
+  used+=hn+dn;
+ }
+ put(h+0x114,20*(3+n));put(h+0x16c,160+16*n);
+ return 1;
+}
 U win_writable_pe(B *h,B *payload,const B *frame){
  U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20),magic=get(frame);
- int aslr=magic==CWP3;
- if((magic!=CWP2&&!aslr)||!rx||rx>2*SEC_CAP+64||dl>SEC_CAP||mem<dl||mem>2*SEC_CAP+64||get(frame+4)>=rx||
-    (aslr?(!count||count>256||rx+mem>65536):(!mem||count)))return 0;
+ int aslr=magic==CWP3, imports=magic==CWP4;
+ if((magic!=CWP2&&!aslr&&!imports)||!rx||rx>2*SEC_CAP+64||dl>SEC_CAP||mem<dl||mem>2*SEC_CAP+64||get(frame+4)>=rx||
+    (aslr?(!count||count>256||rx+mem>65536):imports?(!count||count>48||count%16||rx+mem>65536):(!mem||count)))return 0;
+ if(imports&&!import_table(h,payload+rx+dl,count))return 0;
  U code=128+rx,cr=up(code,512),pad=cr-code,rva=0x2000+up(code,4096),dr=up(dl,512),end=rva+up(mem,4096);
  U sites[256];
  if(aslr){

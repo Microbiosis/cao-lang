@@ -19,6 +19,33 @@ static MS int rd(intptr_t fd,void *p,uint32_t n,uint32_t *out,void *ov){(void)ov
 static MS int wr(intptr_t fd,void *p,uint32_t n,uint32_t *out,void *ov){(void)ov;ssize_t k=write((int)fd,p,n);*out=k<0?0:(uint32_t)k;return k>=0;}
 static MS void *alloc(void *p,size_t n,uint32_t type,uint32_t prot){(void)type;(void)prot;p=mmap(p,n,3,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);return p==MAP_FAILED?NULL:p;}
 static MS void done(unsigned code){_exit(code);}
+static MS uint32_t fixture_pid(void){return (uint32_t)getpid();}
+static MS int fixture_strlen(const char*p){return (int)strlen(p);}
+static MS int fixture_abs(int x){return abs(x);}
+/* Interpret the newly emitted named import directory and lookup/IAT
+ * tables. Only these three known test exports get Linux ABI stubs. */
+static int fixture_imports(unsigned char*m,const unsigned char*b){
+ uint32_t dir,size,iat,isz;memcpy(&dir,b+0x110,4);memcpy(&size,b+0x114,4);memcpy(&iat,b+0x168,4);memcpy(&isz,b+0x16c,4);
+ if(dir!=0x1000||iat!=0x1080)return 0;
+ if(size==60)return isz==160;
+ if(size<80||size>120||size%20||isz!=160+16*(size/20-3))return 0;
+ unsigned n=size/20-3;unsigned seen=0;
+ for(unsigned i=0;i<n;i++){
+  uint32_t ilt,dll,slot;unsigned char*d=m+dir+40+20*i;
+  memcpy(&ilt,d,4);memcpy(&dll,d+12,4);memcpy(&slot,d+16,4);
+  if(ilt!=0x11a0+16*i||slot!=0x1120+16*i||dll<0x1350||dll>=0x1400||!memchr(m+dll,0,0x1400-dll))return 0;
+  uint64_t name,initial,zero;memcpy(&name,m+ilt,8);memcpy(&initial,m+slot,8);memcpy(&zero,m+ilt+8,8);
+  if(name!=initial||zero||name<0x1350||name>=0x13fe||!memchr(m+name+2,0,0x1400-name-2))return 0;
+  memcpy(&zero,m+slot+8,8);if(zero)return 0;
+  const char*lib=(const char*)m+dll,*sym=(const char*)m+name+2;void*fn=0;unsigned bit=0;
+  if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcessId")){fn=fixture_pid;bit=1;}
+  if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"lstrlenA")){fn=fixture_strlen;bit=2;}
+  if(!strcmp(lib,"msvcrt.dll")&&!strcmp(sym,"abs")){fn=fixture_abs;bit=4;}
+  if(!fn||(seen&bit))return 0;seen|=bit;memcpy(m+slot,&fn,8);
+ }
+ for(unsigned i=0;i<20;i++)if(m[dir+40+20*n+i])return 0;
+ return 1;
+}
 /* Known SDK test file arguments only. Translate explicit fixture paths,
  * never a shell command or arbitrary native PE. */
 static uint16_t cmdline[]={'e','m','i','t',0};
@@ -169,7 +196,8 @@ int main(int argc,char **argv){
    memcpy(m+0x1110,&parse,sizeof parse);
    if(resolve_mode){void *extra[]={get_last_error,get_attributes};memcpy(m+0x10d0,extra,sizeof extra);}
  }
- if(sections>=3){
+ if(u32(b+0x114)>60&&!fixture_imports(m,b))return 114;
+ if(sections>=3||u32(b+0x114)>60){
    /* The new application must actually run with RX code, RW/NX data and
       zero-filled BSS, not merely in a permissive RWX fixture mapping. */
    for(unsigned i=0;i<sections;i++){

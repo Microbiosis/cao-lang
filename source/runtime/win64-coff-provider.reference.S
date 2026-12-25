@@ -173,6 +173,8 @@ parse_coff:
     je .writable_frame
     cmp dword ptr [rax],0x33505743 /* CWP3 */
     je .writable_frame
+    cmp dword ptr [rax],0x34505743 /* CWP4 */
+    je .writable_frame
     lea r14,[rax+12]
     jmp .parsed
 .writable_frame:

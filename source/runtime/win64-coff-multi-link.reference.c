@@ -10,10 +10,14 @@ typedef long long I;
 #define MAXSEC 16
 #define MAXIMG 65536u
 #define ABSSEC 0xffffu
+#define MAXIMP 3
+#define IAT_RVA 0x1120u
+#define IMPORT_KIND 5u
 typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root;B name[64];} Sec;
 typedef struct {B name[64]; U section,value,cls,type,aux,alias;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
-typedef struct {Obj objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+4096]; U count,size,entry;} State;
+typedef struct {B symbol[32],dll[32]; U used;} Import;
+typedef struct {Obj objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+4096]; U count,size,entry,nimp; Import imports[MAXIMP];} State;
 static U u16(const B*p){return p[0]|((U)p[1]<<8);}
 static U u32(const B*p){return u16(p)|(u16(p+2)<<16);}
 static Q u64(const B*p){return u32(p)|((Q)u32(p+4)<<32);}
@@ -207,6 +211,36 @@ static int select_comdats(State*m){
  }}
  return 1;
 }
+/* Standard AMD64 short import objects: IMPORT_CODE, IMPORT_NAME,
+ * no export-as/ordinal/data semantics. The import symbol is __imp_NAME.
+ * Canonical names and case-insensitive DLL uniqueness avoid ambiguity. */
+static int import_parse(State*m,const B*p,U n){
+ if(m->nimp==MAXIMP||n<24||u16(p)||u16(p+2)!=0xffff||u16(p+4)||u16(p+6)!=0x8664||
+    u32(p+12)!=n-20||u16(p+18)!=4)return 0;
+ Import*q=&m->imports[m->nimp];U a=0,b=0;
+ for(;20+a<n&&p[20+a];a++){if(a>=31||!ident(p[20+a],a))return 0;q->symbol[a]=p[20+a];}
+ if(!a||20+a>=n)return 0;
+ const B*d=p+21+a;
+ for(;21+a+b<n&&d[b];b++){
+  B c=d[b];if(b>=31||(!ident(c,b)&&c!='.'&&c!='-'))return 0;
+  q->dll[b]=(c>='A'&&c<='Z')?c+32:c;
+ }
+ if(b<5||21+a+b+1!=n||!eq(q->dll+b-4,(const B*)".dll",4))return 0;
+ for(U j=0;j<b-4;j++)if(q->dll[j]=='.')return 0;
+ for(U j=0;j<m->nimp;j++)if(eq(q->symbol,m->imports[j].symbol,32))return 0;
+ m->nimp++;return 1;
+}
+static int import_index(State*m,const Sym*s){
+ if(!eq(s->name,(const B*)"__imp_",6))return -1;
+ for(U i=0;i<m->nimp;i++)if(eq(s->name+6,m->imports[i].symbol,32)&&!s->name[38])return (int)i;
+ return -1;
+}
+static int import_slot(const Sec*q,U pos,U typ,I add,U last){
+ if(q->kind!=1||typ!=4||add||pos<2||pos-2<last)return 0;
+ const B*p=q->raw+pos;
+ if(p[-2]==0xff&&(p[-1]==0x15||p[-1]==0x25))return 1;
+ return pos>=3&&pos-3>=last&&(p[-3]==0x48||p[-3]==0x4c)&&p[-2]==0x8b&&(p[-1]&0xc7)==5;
+}
 static int lookup(State*m,const Sym*s,U *out,U *kind,U *begin,U *end){
  U found=0;
  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsym;j++){Sym*t=&o->sym[j];
@@ -220,7 +254,12 @@ static int lookup(State*m,const Sym*s,U *out,U *kind,U *begin,U *end){
  return found==1;
 }
 static int resolve(State*m,Obj*o,const Sym*s,U *out,U *kind,U *begin,U *end){
+ int i=import_index(m,s);
  int r=lookup(m,s,out,kind,begin,end);
+ if(i>=0){
+  if(r||s->section||s->type||s->cls!=2)return 0;
+  *out=IAT_RVA+16*(U)i;*kind=IMPORT_KIND;*begin=*out;*end=*out+8;return 1;
+ }
  if(r)return r==1;
  if(s->cls!=105||!o)return 0;
  // Do not guess which fallback wins if different objects declare
@@ -237,10 +276,16 @@ static int resolve(State*m,Obj*o,const Sym*s,U *out,U *kind,U *begin,U *end){
 static int link(State*m,U n){
  B*p=m->input;if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x32584d43))return 0;
  U aslr=u32(p)==0x32584d43,sites[256],nsite=0;
- m->count=u32(p+4);if(m->count<2||m->count>MAXOBJ)return 0;
+ U total=u32(p+4);if(total<2||total>MAXOBJ)return 0;
  U at=8;
- for(U i=0;i<m->count;i++){if(!range(at,4,n))return 0;U z=u32(p+at);at+=4;if(!range(at,z,n)||!parse(&m->objs[i],p+at,z))return 0;at+=z;}
- if(at!=n||!select_comdats(m))return 0;
+ for(U i=0;i<total;i++){
+  if(!range(at,4,n))return 0;U z=u32(p+at);at+=4;
+  if(!range(at,z,n)||z<20)return 0;
+  if(!u16(p+at)&&u16(p+at+2)==0xffff){if(aslr||!import_parse(m,p+at,z))return 0;}
+  else {if(!parse(&m->objs[m->count],p+at,z))return 0;m->count++;}
+  at+=z;
+ }
+ if(at!=n||m->count<2||!select_comdats(m))return 0;
  // Stable global grouping by base kind then lexical full section name.
  // Equal names preserve object/section input order.
  U writable=0,nsort=0;Sec*ordered[MAXOBJ*MAXSEC];
@@ -248,7 +293,7 @@ static int link(State*m,U n){
   Sec*q=&m->objs[i].s[j];if(q->drop)continue;if(q->kind>=3)writable=1;
   U k=nsort++;while(k&&section_less(q,ordered[k-1])){ordered[k]=ordered[k-1];k--;}ordered[k]=q;
  }
- U hdr=(writable||aslr)?24:12,used=0,k=0;
+ U hdr=(writable||aslr||m->nimp)?24:12,used=0,k=0;
  for(;k<nsort&&ordered[k]->kind<=2;k++){
   Sec*q=ordered[k];used=(used+q->align-1)&~(q->align-1);
   if(!range(used,q->len,MAXIMG))return 0;q->off=q->imageoff=used;
@@ -314,6 +359,7 @@ static int link(State*m,U n){
      last=pos+width;continue;
     }else if(!resolve(m,o,s,&target,&tgtkind,&begin,&limit))return 0;
     I rel=(I)target+add;
+    if(tgtkind==IMPORT_KIND){if(!import_slot(q,pos,typ,add,last))return 0;last=pos+4;continue;}
     if(!tgtkind){if((typ!=1&&typ!=2)||rel<0||(typ==2&&rel>0xffffffffLL))return 0;}
     else if(rel<begin||rel>=limit)return 0;
     last=pos+width;continue;
@@ -326,6 +372,12 @@ static int link(State*m,U n){
    }else if(!resolve(m,o,s,&target,&tgtkind,&begin,&limit))return 0;
    B*dst=m->image+hdr+q->imageoff+pos;
    I t=(I)target+add;
+   if(tgtkind==IMPORT_KIND){
+    if(!import_slot(q,pos,typ,add,last))return 0;
+    I disp=(I)target-(0x2080+(I)q->off+pos+4);
+    if(disp<(-2147483647LL-1)||disp>2147483647LL)return 0;
+    put(dst,(U)disp);m->imports[(target-IAT_RVA)/16].used=1;last=pos+4;continue;
+   }
    if(!tgtkind){
     /* IMAGE_SYM_ABSOLUTE is a scalar value, never an image address.
        It may use absolute 32/64-bit relocations only. */
@@ -360,11 +412,25 @@ static int link(State*m,U n){
   }
  }}
  if(aslr&&!nsite)return 0;
- put(m->image,aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
- if(writable||aslr){put(m->image+12,dl);put(m->image+16,mem);put(m->image+20,nsite);}
+ if(m->nimp){
+  U size=0;
+  for(U i=0;i<m->nimp;i++){
+   Import*q=&m->imports[i];if(!q->used)return 0;
+   U a=0,b=0;while(q->symbol[a])a++;while(q->dll[b])b++;
+   size+=(a+3+1)&~1u;size+=(b+1+1)&~1u;
+  }
+  if(size>0xb0)return 0; /* .idata reserved tail, 0x1350..0x1400 */
+ }
+ put(m->image,m->nimp?0x34505743:aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
+ if(writable||aslr||m->nimp){put(m->image+12,dl);put(m->image+16,mem);put(m->image+20,m->nimp?16*m->nimp:nsite);}
  m->size=hdr+rx+dl;
  for(U i=0;i<nsite;i++)put(m->image+m->size+4*i,sites[i]);
- m->size+=4*nsite;return 1;
+ m->size+=4*nsite;
+ for(U i=0;i<m->nimp;i++){
+  for(U j=0;j<32;j++){m->image[m->size+j]=m->imports[i].symbol[j];m->image[m->size+32+j]=m->imports[i].dll[j];}
+  m->size+=64;
+ }
+ return 1;
 }
 #ifdef CAO_MULTI_LIBRARY
 B *win_multi_parse(const B *p,U n){

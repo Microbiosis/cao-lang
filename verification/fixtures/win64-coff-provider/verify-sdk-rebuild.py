@@ -166,7 +166,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
         check=True, timeout=900,
     )
-    for verification in ("verify-writable.py", "verify-multi-link.py", "verify-aslr.py"):
+    for verification in ("verify-writable.py", "verify-multi-link.py", "verify-aslr.py", "verify-imports.py"):
         subprocess.run([sys.executable, here / verification],
             env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
             check=True, timeout=900)
@@ -197,6 +197,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_multi_object_workspace_verified": True,
             "native_coff_absolute_rva_relocations_verified": True,
             "native_coff_opt_in_dir64_aslr_verified": True,
+            "native_coff_named_imports_verified": True,
             "native_coff_weak_search_alias_verified": True,
             "native_coff_grouped_sections_verified": True,
             "native_coff_nonassociative_comdat_verified": True,
