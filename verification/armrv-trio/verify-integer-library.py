@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """ARM64/RV64 standard-library integer exports, locked SDK and two-generation object emitters."""
-import argparse, hashlib, json, os, random, shutil, struct, subprocess, tempfile
+import argparse, math, hashlib, json, os, random, shutil, struct, subprocess, tempfile
 from pathlib import Path
 here=Path(__file__).resolve().parent
 repo=here.parents[1]
@@ -37,7 +37,14 @@ def expect(x,y,bias):
           (sx+sy,-32768,32767),(sx-sy,-32768,32767),(sx*sy,-32768,32767),
           (-sx,-32768,32767),(abs(sx),-32768,32767)]
     pairs=[(v&65535,0) if lo<=v<=hi else (x,6) for v,lo,hi in vals]
-    return struct.pack("<17H",*[v for p in pairs for v in p],(x+bias)&65535)
+    compare=lambda a,b: ((a>b)-(a<b))&65535
+    def divmod16(a,b):
+        if not b or (a==-32768 and b==-1):return x,6,0
+        q=abs(a)//abs(b)
+        if (a<0)!=(b<0):q=-q
+        return q&65535,0,(a-q*b)&65535
+    tail=(compare(x,y),0,compare(sx,sy),0,*divmod16(x,y),*divmod16(sx,sy),math.gcd(x,y),0,math.isqrt(x),0)
+    return struct.pack("<31H",*[v for p in pairs for v in p],*tail,(x+bias)&65535)
 def package(reg,folder,name,version,src,deps=()):
     d=reg/folder;(d/"fragments").mkdir(parents=True)
     lic=(repo/"LICENSE").read_bytes();(d/"LICENSE").write_bytes(lic)
@@ -98,6 +105,8 @@ with tempfile.TemporaryDirectory() as tmp:
         test=d/"app";checks=0
         cases=[(x,y) for x in (0,1,2,255,32767,32768,32769,65534,65535) for y in (0,1,2,255,32767,32768,65535)]
         rng=random.Random(4609);cases.extend((rng.randrange(65536),rng.randrange(65536)) for _ in range(64))
+        cases.extend((n*n+delta, (n+1)&65535) for n in (2,15,16,127,128,181,254,255) for delta in (-1,0,1))
+        cases.extend([(65535,65534),(65529,3),(7,65533),(65529,65533),(46368,28657),(28657,17711),(65535,255),(65535,65535)])
         for image,bias in ((original,23),(changed,24),(original,23)):
             test.write_bytes(image);test.chmod(0o700)
             for x,y in cases:
@@ -107,14 +116,14 @@ with tempfile.TemporaryDirectory() as tmp:
         run(link,data=a+b+c[:-len(prov)]+upgraded,rc=1)
         old=author("stdlib",(here/"fixtures"/f"{tag}-stdlib-object.cao").read_bytes(),(here/"fixtures"/f"{tag}-stdlib.o").read_bytes())
         run(link,data=a+old+c,rc=1)
-        result={"target":t,"runtime":"qemu-user","compiler_rebuild_host":"linux-x64" if args.cross_rebuild else "linux-"+t,"compiler_generations_identical":True,"object_generations_identical":True,"number_object_sha256":sha(objects[0]),"operations":["uadd","usub","umul","sadd","ssub","smul","sneg","sabs"],"application_comparisons":checks,"scalar_comparisons":checks*8,"provider_upgrade_and_old_lock":True,"negative_cases":3,"path_empty":True,"fixed_trio_abi":True,"managed_workspace_verified":False}
+        result={"target":t,"runtime":"qemu-user","compiler_rebuild_host":"linux-x64" if args.cross_rebuild else "linux-"+t,"compiler_generations_identical":True,"object_generations_identical":True,"number_object_sha256":sha(objects[0]),"operations":["uadd","usub","umul","sadd","ssub","smul","sneg","sabs","ucmp","scmp","udivmod","sdivmod","ugcd","uisqrt"],"application_comparisons":checks,"scalar_comparisons":checks*14,"provider_upgrade_and_old_lock":True,"negative_cases":3,"path_empty":True,"fixed_trio_abi":True,"managed_workspace_verified":False}
         if args.receipt:args.receipt.write_text(json.dumps(result,indent=2)+"\n")
         print(json.dumps(result));raise SystemExit(0)
     # Real published package, not built-in fixture substitution.
     reg=d/"registry";reg.mkdir();shutil.copytree(std,reg/"number")
-    rows="CAO-REGISTRY\t1\npackage\tcao-number\t1.0.0\tnumber\n"
-    rows+=package(reg,"app","integer-app","1.0.0",appsrc.read_bytes(),[("cao-number","1.0.0"),("integer-provider","^1.0.0")])
-    rows+=package(reg,"provider","integer-provider","1.0.0",provider.read_bytes(),[("cao-number","1.0.0")])
+    rows="CAO-REGISTRY\t1\npackage\tcao-number\t1.1.0\tnumber\n"
+    rows+=package(reg,"app","integer-app","1.0.0",appsrc.read_bytes(),[("cao-number","1.1.0"),("integer-provider","^1.0.0")])
+    rows+=package(reg,"provider","integer-provider","1.0.0",provider.read_bytes(),[("cao-number","1.1.0")])
     registry=reg/"cao.registry";registry.write_text(rows)
     ws=d/"workspace";ws.write_text("CAO-OBJECT-WORKSPACE\t1\nrequire\tinteger-app\t1.0.0\nuse\tinteger-app\tfragment\tobj-main\n")
     contract=d/"abi";contract.write_bytes(abi)
@@ -126,6 +135,8 @@ with tempfile.TemporaryDirectory() as tmp:
     first=d/"first";run(entry,*cmd,first)
     cases=[(x,y) for x in (0,1,2,255,32767,32768,32769,65534,65535) for y in (0,1,2,255,32767,32768,65535)]
     rng=random.Random(4609);cases.extend((rng.randrange(65536),rng.randrange(65536)) for _ in range(64))
+    cases.extend((n*n+delta, (n+1)&65535) for n in (2,15,16,127,128,181,254,255) for delta in (-1,0,1))
+    cases.extend([(65535,65534),(65529,3),(7,65533),(65529,65533),(46368,28657),(28657,17711),(65535,255),(65535,65535)])
     checks=0
     for x,y in cases:
         result=run(first/"app",data=struct.pack("<HH",x,y))
@@ -136,7 +147,7 @@ with tempfile.TemporaryDirectory() as tmp:
     run(entry,*cmd,first,rc=1)
     assert initial=={str(p.relative_to(first)):p.read_bytes() for p in first.rglob("*") if p.is_file()}
     upgraded=edit_bias((here/"fixtures"/f"{tag}-provider-stdlib.o").read_bytes(),24)
-    rows+=package(reg,"provider-new","integer-provider","1.1.0",emitter(upgraded),[("cao-number","1.0.0")]);registry.write_text(rows)
+    rows+=package(reg,"provider-new","integer-provider","1.1.0",emitter(upgraded),[("cao-number","1.1.0")]);registry.write_text(rows)
     second=d/"second";run(entry,*cmd,second)
     old=d/"old";run(entry,"--runner",q,"--replay",stage,reg,ws,first,old)
     assert (old/"app").read_bytes()==(first/"app").read_bytes()
@@ -147,6 +158,6 @@ with tempfile.TemporaryDirectory() as tmp:
     # Stale published source bytes must fail checksum verification and not publish.
     bad=d/"bad";p=reg/"number/fragments/obj-number.cao";p.write_bytes(p.read_bytes()+b"\n")
     run(entry,*cmd,bad,rc=1);assert not bad.exists()
-    result={"target":t,"runtime":"qemu-user","compiler_rebuild_host":"linux-x64" if args.cross_rebuild else "linux-"+t,"compiler_generations_identical":True,"object_generations_identical":True,"number_object_sha256":sha(objects[0]),"operations":["uadd","usub","umul","sadd","ssub","smul","sneg","sabs"],"application_comparisons":checks,"scalar_comparisons":checks*8,"provider_upgrade_and_old_lock":True,"negative_cases":3,"path_empty":True,"fixed_trio_abi":True,"managed_workspace_verified":True}
+    result={"target":t,"runtime":"qemu-user","compiler_rebuild_host":"linux-x64" if args.cross_rebuild else "linux-"+t,"compiler_generations_identical":True,"object_generations_identical":True,"number_object_sha256":sha(objects[0]),"operations":["uadd","usub","umul","sadd","ssub","smul","sneg","sabs","ucmp","scmp","udivmod","sdivmod","ugcd","uisqrt"],"application_comparisons":checks,"scalar_comparisons":checks*14,"provider_upgrade_and_old_lock":True,"negative_cases":3,"path_empty":True,"fixed_trio_abi":True,"managed_workspace_verified":True}
     if args.receipt:args.receipt.write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps(result))

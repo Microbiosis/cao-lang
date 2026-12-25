@@ -2,6 +2,7 @@
  * Checked 16-bit standard-library scalar operations.
  * Register 0: low 16 bits of lhs/result; register 1: rhs/status.
  * On arithmetic failure return original lhs and status 6.
+ * Division additionally returns remainder in register 2 (zero on failure).
  * Development reference; shipped package fragments emit relocatable ELF.
  */
 #include "number-uadd.S"
@@ -61,6 +62,70 @@ begin sabs
     cmp w2,w3
     b.ne 1f
 done sabs
+
+begin ucmp
+    cmp w0,w1
+    cset w2,hi
+    cset w3,lo
+    sub w2,w2,w3
+done ucmp
+begin scmp
+    sxth w2,w0
+    sxth w3,w1
+    cmp w2,w3
+    cset w2,gt
+    cset w3,lt
+    sub w2,w2,w3
+done scmp
+begin udivmod
+    cbz w1,1f
+    udiv w3,w0,w1
+    msub w2,w3,w1,w0
+    mov w0,w3
+    mov w1,#0
+    ret
+1:  mov w2,#0
+    mov w1,#6
+    ret
+.size cao_number_udivmod,.-cao_number_udivmod
+begin sdivmod
+    cbz w1,1f
+    sxth w3,w0
+    sxth w4,w1
+    sdiv w5,w3,w4
+    sxth w6,w5
+    cmp w5,w6
+    b.ne 1f
+    msub w2,w5,w4,w3
+    uxth w2,w2
+    uxth w0,w5
+    mov w1,#0
+    ret
+1:  mov w2,#0
+    mov w1,#6
+    ret
+.size cao_number_sdivmod,.-cao_number_sdivmod
+begin ugcd
+    mov w2,w0
+    mov w3,w1
+2:  cbz w3,3f
+    udiv w4,w2,w3
+    msub w4,w4,w3,w2
+    mov w2,w3
+    mov w3,w4
+    b 2b
+3:
+done ugcd
+begin uisqrt
+    mov w2,#0
+2:  add w3,w2,#1
+    mul w4,w3,w3
+    cmp w4,w0
+    b.hi 3f
+    mov w2,w3
+    b 2b
+3:
+done uisqrt
 #else
 .macro begin name
 .p2align 2
@@ -122,4 +187,68 @@ begin sabs
     srai t1,t1,48
     bne t0,t1,20
 done sabs
+
+begin ucmp
+    sltu t0,a1,a0
+    sltu t1,a0,a1
+    sub t0,t0,t1
+done ucmp
+begin scmp
+    slli t0,a0,48
+    srai t0,t0,48
+    slli t1,a1,48
+    srai t1,t1,48
+    slt t2,t1,t0
+    slt t1,t0,t1
+    sub t0,t2,t1
+done scmp
+begin udivmod
+    beqz a1,24
+    divu t0,a0,a1
+    remu a2,a0,a1
+    mv a0,t0
+    li a1,0
+    ret
+    li a2,0
+    li a1,6
+    ret
+.size cao_number_udivmod,.-cao_number_udivmod
+begin sdivmod
+    beqz a1,64
+    slli t0,a0,48
+    srai t0,t0,48
+    slli t1,a1,48
+    srai t1,t1,48
+    div t2,t0,t1
+    slli t3,t2,48
+    srai t3,t3,48
+    bne t2,t3,32
+    rem a2,t0,t1
+    slli a2,a2,48
+    srli a2,a2,48
+    slli a0,t2,48
+    srli a0,a0,48
+    li a1,0
+    ret
+    li a2,0
+    li a1,6
+    ret
+.size cao_number_sdivmod,.-cao_number_sdivmod
+begin ugcd
+    mv t0,a0
+    mv t1,a1
+    beqz t1,20
+    remu t2,t0,t1
+    mv t0,t1
+    mv t1,t2
+    j -16
+done ugcd
+begin uisqrt
+    li t0,0
+    addi t1,t0,1
+    mul t2,t1,t1
+    bgtu t2,a0,12
+    mv t0,t1
+    j -16
+done uisqrt
 #endif
