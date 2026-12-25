@@ -51,6 +51,11 @@ rebuild() {
                 -o "verification/armrv-trio/fixtures/$tag-$role-page-address.o"
         done
         for role in app stdlib provider; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_PAGE_ADDRESS -DCAO_GOT_ADDRESS -c \
+                "verification/armrv-trio/fixtures/$role-cross-data.S" \
+                -o "verification/armrv-trio/fixtures/$tag-$role-got-address.o"
+        done
+        for role in app stdlib provider; do
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_MEMORY_ADDRESS -c \
                     "verification/armrv-trio/fixtures/$role-cross-data.S" \
                     -o "verification/armrv-trio/fixtures/$tag-$role-memory-address.o"
@@ -91,7 +96,7 @@ rebuild() {
         cmp "$dst" "$stem.rebuilt"
     fi
     local roles=(app app-direct app-multi stdlib provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data app-data-origin stdlib-data-origin provider-data-origin stdlib-local-data-origin app-absolute-data stdlib-absolute-data app-function-pointer provider-function-pointer provider-limit-16 provider-limit-17)
-    roles+=(app-page-address stdlib-page-address provider-page-address)
+    roles+=(app-page-address stdlib-page-address provider-page-address app-got-address stdlib-got-address provider-got-address)
     roles+=(app-memory-address stdlib-memory-address provider-memory-address)
     roles+=(app-interleaved-address stdlib-interleaved-address provider-interleaved-address)
     roles+=(app-shared-high stdlib-shared-high provider-shared-high)

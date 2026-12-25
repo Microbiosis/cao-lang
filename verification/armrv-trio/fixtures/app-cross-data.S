@@ -5,7 +5,17 @@
 #endif
 
 .macro add_data sym, offset=0
-#if defined(__aarch64__) && defined(CAO_MEMORY_ADDRESS)
+#if defined(__aarch64__) && defined(CAO_GOT_ADDRESS)
+    adrp x9,:got:\sym
+    ldr x9,[x9,:got_lo12:\sym]
+    ldr w9,[x9,#\offset]
+    add w0,w0,w9
+#elif defined(__riscv) && defined(CAO_GOT_ADDRESS)
+1:  auipc t0,%got_pcrel_hi(\sym)
+    ld t0,%pcrel_lo(1b)(t0)
+    lwu t1,\offset(t0)
+    add a0,a0,t1
+#elif defined(__aarch64__) && defined(CAO_MEMORY_ADDRESS)
     adrp x9,\sym+\offset
     ldr w9,[x9,:lo12:\sym+\offset]
     add w0,w0,w9
@@ -55,13 +65,25 @@
 app_helper:
 #if defined(__aarch64__)
     stp x19,x30,[sp,#-16]!
+#ifdef CAO_GOT_ADDRESS
+    adrp x9,:got:cao_number_uadd
+    ldr x9,[x9,:got_lo12:cao_number_uadd]
+    blr x9
+#else
     bl cao_number_uadd
+#endif
     ldp x19,x30,[sp],#16
     ret
 #else
     addi sp,sp,-16
     sd ra,8(sp)
+#ifdef CAO_GOT_ADDRESS
+1:  auipc t0,%got_pcrel_hi(cao_number_uadd)
+    ld t0,%pcrel_lo(1b)(t0)
+    jalr ra,t0,0
+#else
     jal ra,cao_number_uadd
+#endif
     ld ra,8(sp)
     addi sp,sp,16
     ret
@@ -85,8 +107,17 @@ _start:
     ldrh w1,[sp,#2]
     bl app_helper
     cbnz w1,2f
+#ifdef CAO_GOT_ADDRESS
+    adrp x9,:got:provider
+    ldr x9,[x9,:got_lo12:provider]
+    blr x9
+    adrp x9,:got:provider_extra
+    ldr x9,[x9,:got_lo12:provider_extra]
+    blr x9
+#else
     bl provider
     bl provider_extra
+#endif
     bl app_data
     strh w0,[sp]
     mov x0,#1
@@ -113,13 +144,27 @@ _start:
     li a7,63
     ecall
     li t0,4
+#ifdef CAO_GOT_ADDRESS
+    bne a0,t0,88
+#else
     bne a0,t0,72
+#endif
     lhu a0,0(sp)
     lhu a1,2(sp)
     jal ra,app_helper
+#ifdef CAO_GOT_ADDRESS
+    bnez a1,80
+1:  auipc t0,%got_pcrel_hi(provider)
+    ld t0,%pcrel_lo(1b)(t0)
+    jalr ra,t0,0
+1:  auipc t0,%got_pcrel_hi(provider_extra)
+    ld t0,%pcrel_lo(1b)(t0)
+    jalr ra,t0,0
+#else
     bnez a1,64
     jal ra,provider
     jal ra,provider_extra
+#endif
     jal ra,app_data
     sh a0,0(sp)
     li a0,1

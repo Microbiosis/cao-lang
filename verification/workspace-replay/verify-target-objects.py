@@ -26,6 +26,7 @@ p.add_argument('--fresh-only',action='store_true')
 p.add_argument('--target',choices=['arm64','riscv64'],help='run only one target')
 fixtures=p.add_mutually_exclusive_group()
 fixtures.add_argument('--provider-bundle',action='store_true',help='exercise a locked provider with three independently linked ELF objects')
+fixtures.add_argument('--got-address',action='store_true',help='canonical static GOT relaxation for named data and function pointers')
 fixtures.add_argument('--byte-pointer',action='store_true',help='byte-granular ADD/ADDI and ABS64 data addresses')
 fixtures.add_argument('--narrow-address',action='store_true',help='byte/halfword signed and unsigned data access with shared high')
 fixtures.add_argument('--shared-high',action='store_true',help='multiple low consumers of one high relocation')
@@ -50,7 +51,7 @@ p.add_argument('--sdk-entry',type=Path,help='directory with source-rebuilt cao-w
 a=p.parse_args()
 if not __debug__:
     p.error("acceptance requires Python assertions (do not use -O)")
-if a.shared_high or a.narrow_address or a.byte_pointer:a.cross_data=True
+if a.shared_high or a.narrow_address or a.byte_pointer or a.got_address:a.cross_data=True
 if a.interleaved_address:
     a.cross_data=True
 if a.memory_address:
@@ -123,6 +124,7 @@ def verify(t,isa,tag,other):
         if a.interleaved_address:kinds=tuple(k+'-interleaved-address' for k in roles)
         if a.shared_high:kinds=tuple(k+'-shared-high' for k in roles)
         if a.narrow_address:kinds=tuple(k+'-narrow-address' for k in roles)
+        if a.got_address:kinds=tuple(k+'-got-address' for k in roles)
         if a.byte_pointer:kinds=('app-byte-pointer','stdlib-narrow-address','provider-narrow-address')
         ws=d/'trio.workspace'
         dep=d/'trio.resolved'

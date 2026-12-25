@@ -19,7 +19,18 @@ typedef struct {const B *text,*pool[3]; B data[2][LIMIT_TEXT],code[LIMIT_TEXT]; 
     len, align, entry, span, nfix, nlocal, nimport, nexport, ncross, nrel;
     DataRel rel[MAX_CALLS];
     Named imports[MAX_CALLS], exports[2*MAX_CALLS]; Fix fixes[MAX_CALLS],local[MAX_CALLS],cross[MAX_CALLS];} Piece;
+/* Static resolution of canonical adjacent GOT load pairs. A known strong
+   symbol has a fixed address in the emitted ET_EXEC; replace the load of a
+   GOT pointer with direct address formation. No dynamic GOT is created. */
+static int got_pair(U type){
+#if defined(__aarch64__)
+ return (type&65535)==311;
+#else
+ return (type&65535)==20;
+#endif
+}
 static int address_pair(U type){
+ if(got_pair(type))return 1;
 #if defined(__aarch64__)
  return (type&65535)==275; /* R_AARCH64_ADR_PREL_PG_HI21; internal low offset */
 #else
@@ -109,23 +120,23 @@ static int fix_overlap(U a,U at,U b,U bt){
    symbol/addend. Multiple low consumers can share one high, provided
    an earlier consumer does not overwrite its base register. The relocation
    table itself need not be ordered. */
-static int prepare_pairs(const B *rows,U count,const B *code,U len,const B *symbols,Q ns,U section_id,U *types,U *bases){
+static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q ns,U section_id,U *types,U *bases){
  (void)symbols;(void)ns;(void)section_id;
  for(U i=0;i<count;i++){
   const B *r=rows+24*i;U t=read32(r+8);Q at=read64(r);
   if(t>65535||(at&3)||!within(at,4,len))return 0;
-  if(t!=277&&t!=278&&t!=284&&t!=285&&t!=286&&!width(t))return 0;
-  if(t==275){U word=read32(code+at),rd=word&31;if(rd==31||word!=(0x90000000|rd))return 0;}
+  if(t!=277&&t!=278&&t!=284&&t!=285&&t!=286&&t!=312&&!width(t))return 0;
+  if(t==275||t==311){U word=read32(code+at),rd=word&31;if(rd==31||word!=(0x90000000|rd))return 0;}
   types[i]=t;bases[i]=i;
   for(U j=0;j<i;j++)if(read64(rows+24*j)==at)return 0;
  }
- for(U i=0;i<count;i++)if(types[i]==277||types[i]==278||types[i]==284||types[i]==285||types[i]==286){
+ for(U i=0;i<count;i++)if(types[i]==277||types[i]==278||types[i]==284||types[i]==285||types[i]==286||types[i]==312){
   const B *r=rows+24*i;U low=types[i];Q at=read64(r);
   U lo=read32(code+at),rd=(lo>>5)&31,access=address_mem_size(lo);
   if(rd==31||!((low==277&&(lo&~31u)==(0x91000000|(rd<<5))&&(lo&31)!=31)||
-      (low==278&&access==1)||(low==284&&access==2)||(low==285&&access==4)||(low==286&&access==8)))return 0;
+      (low==278&&access==1)||(low==284&&access==2)||(low==285&&access==4)||(low==286&&access==8)||(low==312&&lo==(0xf9400000|(rd<<5)|rd))))return 0;
   U found=count;Q hiat=0;
-  for(U j=0;j<count;j++)if(read32(rows+24*j+8)==275){
+  for(U j=0;j<count;j++)if(read32(rows+24*j+8)==275||read32(rows+24*j+8)==311){
    Q pos=read64(rows+24*j);
    if(pos>=at||(read32(code+pos)&31)!=rd)continue;
    if(found!=count&&pos==hiat)return 0;
@@ -133,14 +144,23 @@ static int prepare_pairs(const B *rows,U count,const B *code,U len,const B *symb
   }
   if(found==count)return 0;
   const B *high=rows+24*found;
-  if(read32(high+12)!=read32(r+12)||read64(high+16)!=read64(r+16))return 0;
-  types[found]=0;types[i]=275|((U)(at-hiat)<<16);bases[i]=found;
+  U high_type=read32(high+8);
+  if(read32(high+12)!=read32(r+12)||read64(high+16)!=read64(r+16)||
+     ((high_type==311)!=(low==312)))return 0;
+  if(low==312&&(at-hiat!=4||read64(high+16)||!types[found]))return 0;
+  types[found]=0;types[i]=high_type|((U)(at-hiat)<<16);bases[i]=found;
  }
  for(U i=0;i<count;i++){
-  if(types[i]==275)return 0;
+  if(types[i]==275||types[i]==311)return 0;
   if(!address_pair(types[i]))continue;
   U at=(U)read64(rows+24*i),word=read32(code+at),rd=(word>>5)&31;
   /* ADD and LDR write their destination; STR does not. */
+  if(got_pair(types[i])){
+   /* GOT relaxation changes the intermediate high register. Only accept
+      one adjacent, same-register consumer, then rewrite LDR to ADD. */
+   for(U j=0;j<count;j++)if(j!=i&&address_pair(types[j])&&bases[i]==bases[j])return 0;
+   write32(code+at,0x91000000|(rd<<5)|rd);
+  }
   if((word&31)!=rd||(address_mem_size(word)&&address_store(word)))continue;
   for(U j=0;j<count;j++)if(address_pair(types[j])&&bases[i]==bases[j]&&read64(rows+24*j)>at)return 0;
  }
@@ -152,11 +172,11 @@ static int prepare_pairs(const B *rows,U count,const B *code,U len,const B *symb
    in machine code and reference that exact local AUIPC label.
    Multiple consumers may share a high, but a previous consumer may
    not overwrite the base register. */
-static int prepare_pairs(const B *rows,U count,const B *code,U len,const B *symbols,Q ns,U section_id,U *types,U *bases){
+static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q ns,U section_id,U *types,U *bases){
  for(U i=0;i<count;i++){
   const B *r=rows+24*i;
   U t=read32(r+8);Q at=read64(r);
-  if(t>65535||(at&3)||!within(at,t==24||t==25||t==23?4:width(t),len))return 0;
+  if(t>65535||(at&3)||!within(at,t==24||t==25||t==23||t==20?4:width(t),len))return 0;
   if(t!=24&&t!=25&&!width(t))return 0;
   types[i]=t;bases[i]=i;
   for(U j=0;j<i;j++)if(read64(rows+24*j)==at)return 0;
@@ -169,7 +189,7 @@ static int prepare_pairs(const B *rows,U count,const B *code,U len,const B *symb
   Q hiat=read64(sym+8);
   if(sym[4]||sym[5]||read16(sym+6)!=section_id||read64(sym+16)||hiat>=at||(hiat&3)||!within(hiat,4,len))return 0;
   U found=count;
-  for(U j=0;j<count;j++)if(read32(rows+24*j+8)==23&&read64(rows+24*j)==hiat){
+  for(U j=0;j<count;j++)if((read32(rows+24*j+8)==23||read32(rows+24*j+8)==20)&&read64(rows+24*j)==hiat){
    if(found!=count)return 0;
    found=j;
   }
@@ -178,12 +198,18 @@ static int prepare_pairs(const B *rows,U count,const B *code,U len,const B *symb
   if(!rd||hi!=((rd<<7)|0x17)||
     !((low==24&&(lo&~0xf80u)==((rd<<15)|0x13)&&((lo>>7)&31))||
       (access&&((lo>>15)&31)==rd&&((low==24&&op==3)||(low==25&&op==35)))))return 0;
-  types[found]=0;types[i]=23|((U)(at-hiat)<<16);bases[i]=found;
+  U high_type=read32(rows+24*found+8);
+  if(high_type==20&&(at-hiat!=4||low!=24||lo!=((rd<<15)|(3<<12)|(rd<<7)|3)||read64(rows+24*found+16)||!types[found]))return 0;
+  types[found]=0;types[i]=high_type|((U)(at-hiat)<<16);bases[i]=found;
  }
  for(U i=0;i<count;i++){
-  if(types[i]==23)return 0;
+  if(types[i]==23||types[i]==20)return 0;
   if(!address_pair(types[i]))continue;
   U at=(U)read64(rows+24*i),word=read32(code+at),rd=(word>>15)&31;
+  if(got_pair(types[i])){
+   for(U j=0;j<count;j++)if(j!=i&&address_pair(types[j])&&bases[i]==bases[j])return 0;
+   write32(code+at,(rd<<15)|(rd<<7)|0x13);
+  }
   if((word&127)==35||((word>>7)&31)!=rd)continue;
   for(U j=0;j<count;j++)if(address_pair(types[j])&&bases[i]==bases[j]&&read64(rows+24*j)>at)return 0;
  }
@@ -391,7 +417,7 @@ static int parse(const B *p,U n,U role,Piece *o){
       bytes>48ull*MAX_CALLS||read64(s+56)!=24||!within(at,bytes,n))return 0;
    U seen=0;
    U types[2*MAX_CALLS],bases[2*MAX_CALLS];
-   if(!prepare_pairs(p+at,(U)(bytes/24),o->text+section_base[codeid],section_len[codeid],p+so,sl/24,codeid,types,bases))return 0;
+   if(!prepare_pairs(p+at,(U)(bytes/24),o->code+section_base[codeid],section_len[codeid],p+so,sl/24,codeid,types,bases))return 0;
    for(U j=0;j<bytes/24;j++){
     const B *r=p+at+24*bases[j];
     Q where=read64(r);U type=read32(r+8),id=read32(r+12);
@@ -415,15 +441,15 @@ static int parse(const B *p,U n,U role,Piece *o){
      for(U k=0;k<o->ndatafix;k++)if(fix_overlap((U)where,type,o->data_sites[k],o->data_type[k]))return 0;
      o->data_sites[o->ndatafix]=(U)where;o->data_type[o->ndatafix]=type;o->data_targets[o->ndatafix]=data_off[target]+(U)addend;o->data_pool[o->ndatafix++]=data_slot[target];seen|=1u<<(2*data_slot[target]);
     }else if(!addend&&width(type)&&type!=RELOC&&undef[0]&&id==undef[0]&&o->calls_std<MAX_CALLS&&
-      inside&&call_slot(o->text+where,type)){
+      inside&&(got_pair(type)||call_slot(o->text+where,type))){
      for(U k=0;k<o->ndatafix;k++)if(fix_overlap((U)where,type,o->data_sites[k],o->data_type[k]))return 0;
      for(U k=0;k<o->calls_std;k++)if(fix_overlap((U)where,type,o->stdsite[k],o->stdtype[k]))return 0;
      o->stdsite[o->calls_std]=(U)where;o->stdtype[o->calls_std++]=type;seen|=2;
-    }else if(!addend&&type!=RELOC&&fn<nfunc&&o->nlocal<MAX_CALLS&&inside&&call_slot(o->text+where,type)){
+    }else if(!addend&&type!=RELOC&&fn<nfunc&&o->nlocal<MAX_CALLS&&inside&&(got_pair(type)||call_slot(o->text+where,type))){
      for(U k=0;k<o->ndatafix;k++)if(fix_overlap((U)where,type,o->data_sites[k],o->data_type[k]))return 0;
      for(U k=0;k<o->calls_std;k++)if(fix_overlap((U)where,type,o->stdsite[k],o->stdtype[k]))return 0;
      Fix *f=&o->local[o->nlocal++];f->site=(U)where;f->type=type;f->target=func_off[fn];
-    }else if(!addend&&type!=RELOC&&im<o->nimport&&!o->imports[im].data&&o->ncross<MAX_CALLS&&inside&&call_slot(o->text+where,type)){
+    }else if(!addend&&type!=RELOC&&im<o->nimport&&!o->imports[im].data&&o->ncross<MAX_CALLS&&inside&&(got_pair(type)||call_slot(o->text+where,type))){
      for(U k=0;k<o->ndatafix;k++)if(fix_overlap((U)where,type,o->data_sites[k],o->data_type[k]))return 0;
      for(U k=0;k<o->calls_std;k++)if(fix_overlap((U)where,type,o->stdsite[k],o->stdtype[k]))return 0;
      Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=0;used_imports|=1u<<im;
@@ -441,7 +467,7 @@ static int parse(const B *p,U n,U role,Piece *o){
   if(kind!=4||read32(s+40)!=syid||bytes%24||
      bytes>48ull*MAX_CALLS||read64(s+56)!=24||!within(at,bytes,n))return 0;
   U types[2*MAX_CALLS],bases[2*MAX_CALLS];
-  if(!prepare_pairs(p+at,(U)(bytes/24),o->text+section_base[codeid],section_len[codeid],p+so,sl/24,codeid,types,bases))return 0;
+  if(!prepare_pairs(p+at,(U)(bytes/24),o->code+section_base[codeid],section_len[codeid],p+so,sl/24,codeid,types,bases))return 0;
   for(U j=0;j<bytes/24;j++){
    const B *r=p+at+24*bases[j];
    Q where=read64(r);
@@ -471,12 +497,12 @@ static int parse(const B *p,U n,U role,Piece *o){
    for(U i=0;i<nfunc;i++)if(where>=func_off[i]&&within(where-func_off[i],w,func_size[i]))inside=1;
    if(role==APP&&id&&id==undef[k]&&o->nfix<MAX_CALLS&&!addend){
     if(type==RELOC){if(read32(o->text+where))return 0;}
-    else if(!inside||!call_slot(o->text+where,type))return 0;
+    else if(!inside||(!got_pair(type)&&!call_slot(o->text+where,type)))return 0;
     Fix *f=&o->fixes[o->nfix++];f->site=(U)where;f->type=type;f->target=k;
     rid|=1u<<k;
-   }else if(!addend&&fn<nfunc&&type!=RELOC&&o->nlocal<MAX_CALLS&&inside&&call_slot(o->text+where,type)){
+   }else if(!addend&&fn<nfunc&&type!=RELOC&&o->nlocal<MAX_CALLS&&inside&&(got_pair(type)||call_slot(o->text+where,type))){
     Fix *f=&o->local[o->nlocal++];f->site=(U)where;f->type=type;f->target=func_off[fn];
-   }else if(!addend&&im<o->nimport&&!o->imports[im].data&&type!=RELOC&&o->ncross<MAX_CALLS&&inside&&call_slot(o->text+where,type)){
+   }else if(!addend&&im<o->nimport&&!o->imports[im].data&&type!=RELOC&&o->ncross<MAX_CALLS&&inside&&(got_pair(type)||call_slot(o->text+where,type))){
     Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=0;used_imports|=1u<<im;
    }else if((type==RELOC||address_pair(type))&&target<ndata&&data_reference(o->text+where,type,data_slot[target],data_size[target],addend)&&o->ndatafix<MAX_CALLS&&(address_pair(type)?inside:!read32(o->text+where))){
     o->data_sites[o->ndatafix]=(U)where;o->data_type[o->ndatafix]=type;o->data_targets[o->ndatafix]=data_off[target]+(U)addend;o->data_pool[o->ndatafix++]=data_slot[target];data_seen|=1u<<(2*data_slot[target]);
@@ -631,11 +657,11 @@ static int link_trio(const Piece *all,U count){
  for(U i=0;i<a->nfix;i++){
   const Fix *f=&a->fixes[i];
   long target=f->target==0?(long)std+b->entry:(long)off+c->entry;
-  if(!apply(code+f->site,f->type,target-f->site))return 1;
+  if(!apply_address(code+f->site,f->type,f->site,(U)target))return 1;
  }
  for(U k=0;k<count;k++)for(U i=0;i<pieces[k]->nlocal;i++){
   const Fix *f=&pieces[k]->local[i];
-  if(!apply(code+offsets[k]+f->site,f->type,(long)f->target-f->site))return 1;
+  if(!apply_address(code+offsets[k]+f->site,f->type,offsets[k]+f->site,offsets[k]+f->target))return 1;
  }
  for(U k=0;k<count;k++)for(U i=0;i<pieces[k]->ncross;i++){
   const Fix *f=&pieces[k]->cross[i];
@@ -657,7 +683,7 @@ static int link_trio(const Piece *all,U count){
  }
  for(U k=2;k<count;k++)for(U i=0;i<pieces[k]->calls_std;i++){
   U at=offsets[k]+pieces[k]->stdsite[i];
-  if(!apply(code+at,pieces[k]->stdtype[i],(long)std+b->entry-at))return 1;
+  if(!apply_address(code+at,pieces[k]->stdtype[i],at,std+b->entry))return 1;
  }
  U ph=176;
  for(U k=0;k<2;k++)if(k?rw_mem:total[0]){

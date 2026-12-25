@@ -45,13 +45,25 @@ std_helper:
 cao_number_uadd:
 #if defined(__aarch64__)
     stp x19,x30,[sp,#-16]!
+#ifdef CAO_GOT_ADDRESS
+    adrp x9,:got:std_helper
+    ldr x9,[x9,:got_lo12:std_helper]
+    blr x9
+#else
     bl std_helper
+#endif
     ldp x19,x30,[sp],#16
     ret
 #else
     addi sp,sp,-16
     sd ra,8(sp)
+#ifdef CAO_GOT_ADDRESS
+1:  auipc t0,%got_pcrel_hi(std_helper)
+    ld t0,%pcrel_lo(1b)(t0)
+    jalr ra,t0,0
+#else
     jal ra,std_helper
+#endif
     ld ra,8(sp)
     addi sp,sp,16
     ret
@@ -102,7 +114,10 @@ std_extra:
     str w11,[x9,:lo12:provider_zero]
     ret
 #else
-#ifdef CAO_PAGE_ADDRESS
+#if defined(CAO_GOT_ADDRESS)
+    adrp x9,:got:std_counter
+    ldr x9,[x9,:got_lo12:std_counter]
+#elif defined(CAO_PAGE_ADDRESS)
     adrp x9,std_counter
     add x9,x9,:lo12:std_counter
 #else
@@ -114,7 +129,13 @@ std_extra:
     add w10,w10,#1
     str w10,[x9]
     add w0,w0,w10
-#ifdef CAO_PAGE_ADDRESS
+#if defined(CAO_GOT_ADDRESS)
+    adrp x9,:got:provider_zero
+    ldr x9,[x9,:got_lo12:provider_zero]
+    mov w11,#1
+    str w11,[x9]
+    ret
+#elif defined(CAO_PAGE_ADDRESS)
     adrp x9,provider_zero
     add x9,x9,:lo12:provider_zero
     mov w11,#1
@@ -178,6 +199,18 @@ std_extra:
     nop
 #endif
     sw t1,%pcrel_lo(3b)(t0)
+    ret
+#elif defined(CAO_GOT_ADDRESS)
+1:  auipc t0,%got_pcrel_hi(std_counter)
+    ld t0,%pcrel_lo(1b)(t0)
+    lwu t1,0(t0)
+    addi t1,t1,1
+    sw t1,0(t0)
+    add a0,a0,t1
+2:  auipc t0,%got_pcrel_hi(provider_zero)
+    ld t0,%pcrel_lo(2b)(t0)
+    li t1,1
+    sw t1,0(t0)
     ret
 #elif defined(CAO_PAGE_ADDRESS)
 1:  auipc t0,%pcrel_hi(std_counter)
