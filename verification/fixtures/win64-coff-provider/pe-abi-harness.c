@@ -22,8 +22,9 @@ static MS void done(unsigned code){_exit(code);}
 static MS uint32_t fixture_pid(void){return (uint32_t)getpid();}
 static MS int fixture_strlen(const char*p){return (int)strlen(p);}
 static MS int fixture_abs(int x){return abs(x);}
+static uint32_t fixture_fmode=0;
 /* Interpret the newly emitted named import directory and lookup/IAT
- * tables. Only these three known test exports get Linux ABI stubs. */
+ * tables. Only these known test exports get Linux ABI stubs. */
 static int fixture_imports(unsigned char*m,const unsigned char*b){
  uint32_t dir,size,iat,isz;memcpy(&dir,b+0x110,4);memcpy(&size,b+0x114,4);memcpy(&iat,b+0x168,4);memcpy(&isz,b+0x16c,4);
  if(dir!=0x1000||iat!=0x1080)return 0;
@@ -41,6 +42,7 @@ static int fixture_imports(unsigned char*m,const unsigned char*b){
   if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcessId")){fn=fixture_pid;bit=1;}
   if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"lstrlenA")){fn=fixture_strlen;bit=2;}
   if(!strcmp(lib,"msvcrt.dll")&&!strcmp(sym,"abs")){fn=fixture_abs;bit=4;}
+  if(!strcmp(lib,"msvcrt.dll")&&!strcmp(sym,"_fmode")){fn=&fixture_fmode;bit=8;}
   if(!fn||(seen&bit))return 0;seen|=bit;memcpy(m+slot,&fn,8);
  }
  for(unsigned i=0;i<20;i++)if(m[dir+40+20*n+i])return 0;

@@ -69,6 +69,8 @@ Windows x64 原生 CMX1 新增 AMD64 COFF 标准短导入对象（IMPORT_CODE/IM
 
 Windows x64 CMX2/CWP5 现统一命名 DLL 导入与 DIR64 ASLR：同一导入函数可由规范 __imp_ IAT 调用，也可由有函数类型的未定义名称生成一个原生 RIP 相对跳转 thunk，支持直接 CALL/JMP 及 ADDR64 指针。RO/RW 中同一函数地址经加载器重定位，真实导入表与 .reloc 同时生成；三装载基址的 Linux Win64 ABI 实跑、原生工作区升级/旧锁重建及空 PATH 完整双代通过。[验收](verification/windows-x64-coff-import-aslr-abi-acceptance.json)。仍为限定 3 名称导入，要求至少一项真实 DIR64，未覆盖 Windows OS 实际加载、序号/数据导入、导入归档、DLL 输出或 TLS/unwind。
 
+Windows x64 新增命名数据短导入（IMPORT_DATA/IMPORT_NAME）：接受规范 `__imp_NAME` IAT 地址加载，独立对象可读写同一 DLL 数据地址；可与函数导入及 DIR64 共同构建。直接数据调用/尾跳转和直接数据 thunk 拒绝，仍不支持序号、通用 .lib、运行时 DLL 字节固定。原生管理数据源码包升级 42→43、旧锁 42 与三基址 Linux Win64 ABI 验收见[回执](verification/windows-x64-coff-data-import-abi-acceptance.json)，非真实 Windows OS。
+
 Linux x86-64 静态归档选取支持强、COMMON、弱定义的确定性优先级；多个低优先级候选不妨碍唯一高优先级定义，最高优先级并列仍拒绝。直接与递归跨归档选取复用独立对象锁和组合锁，重排不改变已批准产物；不等于一般 GNU 链接器的顺序搜索或 COMMON 自动合并。[增量验收](verification/linux-x64-sdk-replay/archive-ranking-acceptance.json)。
 
 Linux ARM64/RISC-V64 原生静态链接新增规范 GOT 地址对放宽：AArch64 ADR_GOT_PAGE/LD64_GOT_LO12_NC、RISC-V GOT_HI20/PCREL_LO12_I，在相邻同寄存器零加数强符号条件下直接形成最终地址，可用于同/跨对象数据及间接函数调用。空 PATH 双代、原生 SDK 版本升级和旧锁 QEMU 验收通过；不产生动态 GOT，也不代表 PIE、动态链接或实体硬件验收。[专项验收](verification/armrv-trio/got-address-acceptance.json)。

@@ -17,7 +17,7 @@ typedef long long I;
 typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root;B name[64];} Sec;
 typedef struct {B name[64]; U section,value,cls,type,aux,alias;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
-typedef struct {B symbol[32],dll[32]; U used,thunk;} Import;
+typedef struct {B symbol[32],dll[32]; U used,thunk,data;} Import;
 typedef struct {Obj objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+4096]; U count,size,entry,nimp; Import imports[MAXIMP];} State;
 static U u16(const B*p){return p[0]|((U)p[1]<<8);}
 static U u32(const B*p){return u16(p)|(u16(p+2)<<16);}
@@ -212,13 +212,13 @@ static int select_comdats(State*m){
  }}
  return 1;
 }
-/* Standard AMD64 short import objects: IMPORT_CODE, IMPORT_NAME,
- * no export-as/ordinal/data semantics. The import symbol is __imp_NAME.
+/* Standard AMD64 short import objects: IMPORT_CODE/IMPORT_DATA, IMPORT_NAME,
+ * no export-as/ordinal semantics. Data uses only a loaded IAT address. The import symbol is __imp_NAME.
  * Canonical names and case-insensitive DLL uniqueness avoid ambiguity. */
 static int import_parse(State*m,const B*p,U n){
  if(m->nimp==MAXIMP||n<24||u16(p)||u16(p+2)!=0xffff||u16(p+4)||u16(p+6)!=0x8664||
-    u32(p+12)!=n-20||u16(p+18)!=4)return 0;
- Import*q=&m->imports[m->nimp];U a=0,b=0;
+    u32(p+12)!=n-20||(u16(p+18)!=4&&u16(p+18)!=5))return 0;
+ Import*q=&m->imports[m->nimp];q->data=u16(p+18)==5;U a=0,b=0;
  for(;20+a<n&&p[20+a];a++){if(a>=31||!ident(p[20+a],a))return 0;q->symbol[a]=p[20+a];}
  if(!a||20+a>=n||(a>=6&&eq(q->symbol,(const B*)"__imp_",6)))return 0;
  const B*d=p+21+a;
@@ -245,10 +245,10 @@ static int direct_slot(const Sec*q,U pos,U typ,I add,U last){
  if(typ==1)return 1; /* canonical MOV/initialized data checked by caller */
  return q->kind==1&&typ==4&&pos&&pos-1>=last&&(q->raw[pos-1]==0xe8||q->raw[pos-1]==0xe9);
 }
-static int import_slot(const Sec*q,U pos,U typ,I add,U last){
+static int import_slot(const Sec*q,U pos,U typ,I add,U last,U data){
  if(q->kind!=1||typ!=4||add||pos<2||pos-2<last)return 0;
  const B*p=q->raw+pos;
- if(p[-2]==0xff&&(p[-1]==0x15||p[-1]==0x25))return 1;
+ if(p[-2]==0xff&&(p[-1]==0x15||p[-1]==0x25))return !data;
  return pos>=3&&pos-3>=last&&(p[-3]==0x48||p[-3]==0x4c)&&p[-2]==0x8b&&(p[-1]&0xc7)==5;
 }
 static int lookup(State*m,const Sym*s,U *out,U *kind,U *begin,U *end){
@@ -271,7 +271,7 @@ static int resolve(State*m,Obj*o,const Sym*s,U *out,U *kind,U *begin,U *end){
   *out=IAT_RVA+16*(U)i;*kind=IMPORT_KIND;*begin=*out;*end=*out+8;return 1;
  }
  if(j>=0){
-  if(r||s->section||s->type!=0x20||s->cls!=2||!m->imports[j].thunk)return 0;
+  if(r||s->section||s->type!=0x20||s->cls!=2||m->imports[j].data||!m->imports[j].thunk)return 0;
   *out=m->imports[j].thunk-1;*kind=IMPORT_DIRECT_KIND;*begin=*out;*end=*out+6;return 1;
  }
  if(r)return r==1;
@@ -315,7 +315,7 @@ static int link(State*m,U n){
  }
  for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsym;j++){
   Sym*s=&m->objs[i].sym[j];int k=import_direct(m,s);
-  if(k<0||s->aux||s->section||s->cls!=2||s->type!=0x20||m->imports[k].thunk)continue;
+  if(k<0||s->aux||s->section||s->cls!=2||s->type!=0x20||m->imports[k].data||m->imports[k].thunk)continue;
   used=(used+15)&~15u;
   if(!range(used,6,MAXIMG))return 0;
   m->imports[k].thunk=used+1;
@@ -383,7 +383,7 @@ static int link(State*m,U n){
      last=pos+width;continue;
     }else if(!resolve(m,o,s,&target,&tgtkind,&begin,&limit))return 0;
     I rel=(I)target+add;
-    if(tgtkind==IMPORT_KIND){if(!import_slot(q,pos,typ,add,last))return 0;last=pos+4;continue;}
+    if(tgtkind==IMPORT_KIND){if(!import_slot(q,pos,typ,add,last,m->imports[(target-IAT_RVA)/16].data))return 0;last=pos+4;continue;}
     if(tgtkind==IMPORT_DIRECT_KIND&&!direct_slot(q,pos,typ,add,last))return 0;
     if(!tgtkind){if((typ!=1&&typ!=2)||rel<0||(typ==2&&rel>0xffffffffLL))return 0;}
     else if(rel<begin||rel>=limit)return 0;
@@ -398,7 +398,7 @@ static int link(State*m,U n){
    B*dst=m->image+hdr+q->imageoff+pos;
    I t=(I)target+add;
    if(tgtkind==IMPORT_KIND){
-    if(!import_slot(q,pos,typ,add,last))return 0;
+    if(!import_slot(q,pos,typ,add,last,m->imports[(target-IAT_RVA)/16].data))return 0;
     I disp=(I)target-(0x2080+(I)q->off+pos+4);
     if(disp<(-2147483647LL-1)||disp>2147483647LL)return 0;
     put(dst,(U)disp);m->imports[(target-IAT_RVA)/16].used=1;last=pos+4;continue;

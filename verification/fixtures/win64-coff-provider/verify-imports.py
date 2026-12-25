@@ -64,11 +64,13 @@ with tempfile.TemporaryDirectory() as td:
     d=Path(td);runner=[]
     if not native:
         h=d/'harness';sp.run(['cc','-O2','-fPIE','-pie',here/'pe-abi-harness.c','-o',h],check=True);runner=[h]
-    def run(exe,*args,data=b''):
+    def run(exe,*args,data=b'',base=None):
+        test_env=dict(env)
+        if base is not None:test_env['CAO_PE_TEST_BASE']=base
         if native:
             with tempfile.TemporaryFile() as stream:
-                stream.write(data);stream.seek(0);return sp.run([*runner,exe,*args],stdin=stream,env=env,capture_output=True,timeout=60)
-        return sp.run([*runner,exe,*args],input=data,env=env,capture_output=True,timeout=60)
+                stream.write(data);stream.seek(0);return sp.run([*runner,exe,*args],stdin=stream,env=test_env,capture_output=True,timeout=60)
+        return sp.run([*runner,exe,*args],input=data,env=test_env,capture_output=True,timeout=60)
     def ok(name,data):
         r=run(dist/name,data=data);assert r.returncode==0,(name,r.returncode,r.stderr);return r.stdout
     rejects=0
@@ -111,6 +113,51 @@ with tempfile.TemporaryDirectory() as td:
     c=ok('cao-coff-multi-link.exe',frame(repeated,ab,tail))
     assert u32(c,20)==16
     execheck(ok('cao-coff-pe-link.exe',c),42,'shared-slot')
+    # IMPORT_DATA (named) shares the ordinary PE IAT but does not permit a
+    # direct thunk or a CALL/JMP through the data slot. Two independent objects
+    # write then read the same DLL variable; a third import is not needed.
+    datum=imp(b'_fmode',b'msvcrt.dll',5)
+    data_app=obj([(b'.text',bytes.fromhex('4883ec28e800000000488b05000000008b08f7d9ff15000000004883c428c3'),5,
+                   [(5,1,4),(12,2,4),(22,3,4)])],
+                 [(b'cao_pfn',0,1,0x20,2),(b'helper_sum',0,0,0x20,2),
+                  (b'__imp__fmode',0,0,0,2),(b'__imp_abs',0,0,0,2)])
+    def data_helper(value=42):
+        code=bytes.fromhex('488b0500000000c700')+struct.pack('<I',value)+b'\xc3'
+        return obj([(b'.text',code,5,[(3,1,4)])],
+                   [(b'helper_sum',0,1,0x20,2),(b'__imp__fmode',0,0,0,2)])
+    data_pkt=frame(data_app,data_helper(),datum,ab)
+    data_carrier=ok('cao-coff-multi-link.exe',data_pkt)
+    assert data_carrier[:4]==b'CWP4' and u32(data_carrier,20)==32
+    data_image=ok('cao-coff-pe-link.exe',data_carrier)
+    assert data_image==ok('cao-coff-build.exe',data_pkt)
+    execheck(data_image,42,'data-mixed')
+    # The ordinary import directory also composes with a real DIR64 site.
+    # Call an independent provider through a relocated RO function pointer.
+    aslr_app=obj([(b'.text',bytes.fromhex('4883ec28ff1500000000488b05000000008b08f7d9ff15000000004883c428c3'),5,
+                   [(6,4,4),(13,2,4),(23,3,4)]),
+                  (b'.rdata',bytes(8),4,[(0,1,1)])],
+                 [(b'cao_pfn',0,1,0x20,2),(b'helper_sum',0,0,0x20,2),
+                  (b'__imp__fmode',0,0,0,2),(b'__imp_abs',0,0,0,2),(b'ptr',0,2,0,3)])
+    aslr_pkt=b'CMX2'+frame(aslr_app,data_helper(),datum,ab)[4:]
+    aslr_carrier=ok('cao-coff-multi-link.exe',aslr_pkt)
+    assert aslr_carrier[:4]==b'CWP5'
+    aslr_image=ok('cao-coff-pe-link.exe',aslr_carrier)
+    assert aslr_image==ok('cao-coff-build.exe',aslr_pkt)
+    f=d/'data-aslr.exe';f.write_bytes(aslr_image)
+    for base in (None,) if native else (None,'preferred','alternate'):
+        r=run(f,base=base);assert r.returncode==42,(base,r.returncode,r.stderr)
+    # Lock the short import and both object payloads exactly.
+    data_req=b'CWA1'+struct.pack('<II',len(stdlib),len(abi))+stdlib+abi+data_pkt
+    data_lock=ok('cao-coff-lock-author.exe',data_req)
+    execheck(ok('cao-coff-build-stdlib.exe',data_lock),42,'data-locked')
+    bare=obj([(b'.text',bytes.fromhex('e900000000'),5,[(1,1,4)])],
+              [(b'helper_sum',0,1,0x20,2),(b'_fmode',0,0,0x20,2)])
+    through=obj([(b'.text',bytes.fromhex('ff2500000000'),5,[(2,1,4)])],
+              [(b'helper_sum',0,1,0x20,2),(b'__imp__fmode',0,0,0,2)])
+    for broken in (frame(small,bare,datum),frame(small,through,datum),
+                   frame(data_app,data_helper(),datum),frame(data_app,data_helper(),datum,ab,datum)):
+        for name in ('cao-coff-multi-link.exe','cao-coff-provider.exe','cao-coff-build.exe'):
+            bad(name,broken)
     def mut(b,at,val,fmt='H'):
         a=bytearray(b);struct.pack_into('<'+fmt,a,at,val);return bytes(a)
     # Unresolved, duplicate, unsupported short import flags and ABI shape;
@@ -178,4 +225,18 @@ with tempfile.TemporaryDirectory() as td:
     old=d/'old.exe';cmd('--replay',lk,old);assert old.read_bytes()==out.read_bytes()
     stale=d/'stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists()
     rejects+=1
+    # A fresh managed registry selects the mixed function/data source package.
+    registry=d/'data-registry'
+    rows=[pack('app','1.0.0',[('app',data_app)],stdlib,[('provider','^1.0.0')]),
+          pack('provider','1.0.0',[('helper',data_helper())],deps=[('imports','1.0.0')],emit=True),
+          pack('imports','1.0.0',[('a-data',datum),('b-abs',ab)],emit=True)]
+    reg(rows)
+    dep=d/'data-dep';lk=d/'data-lk';out=d/'data-out.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep,lk,out);execheck(out.read_bytes(),42,'managed-data')
+    rows.append(pack('provider','1.1.0',[('helper',data_helper(43))],deps=[('imports','1.0.0')],emit=True));reg(rows)
+    dep2=d/'data-dep2';lk2=d/'data-lk2';out2=d/'data-out2.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep2,lk2,out2);execheck(out2.read_bytes(),43,'managed-data-upgrade')
+    old=d/'data-old.exe';cmd('--replay',lk,old);assert old.read_bytes()==out.read_bytes()
+    stale=d/'data-stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists();rejects+=1
+    print('Named IMPORT_DATA + IMPORT_CODE: IAT data write/read across objects, locked and managed 42->43 old42; 13 data-specific refusals.')
     print(f'CMX1/CWP4 three named imports across two DLLs, real indirect calls and pointers, managed 42->43 old42, {rejects} refusals. '+('Windows OS execution' if native else 'Linux Win64 ABI fixture imports, not Windows OS'))
