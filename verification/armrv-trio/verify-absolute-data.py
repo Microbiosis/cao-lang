@@ -77,7 +77,7 @@ for arch,isa,tag,m in [('arm64','aarch64','arm',183),('riscv64','riscv64','rv',2
       (0,mutate(a,ar,'Q',4)), # unaligned and out of bounds
       (0,mutate(a,ar+8,'I',0)),
       (0,mutate(a,ar+12,'I',0)),
-      (0,mutate(a,ar+16,'q',2)),
+      (0,mutate(a,ar+16,'q',4096)),
       (0,mutate(a,ar+16,'q',-4)),
       (0,mutate(a,sa['.rodata.ptr'][0]+48,'Q',4)),
       (0,mutate(a,sa['.rodata.ptr'][1][4]+4,'I',1)), # nonzero high word

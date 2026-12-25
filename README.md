@@ -62,3 +62,5 @@ ARM64/RISC-V64 最新原生管理路径可从 3–16 个显式选择或按包清
 许可证：[MIT](LICENSE)。
 
 ARM64/RISC-V64 原生链接器扩展到 1/2 字节命名数据、符号内奇数偏移的字节访问、带符号/无符号窄读取及字节/半字写入；同时保留共享高位、自然对齐、RO 写入拒绝和原有宽访问校验。[QEMU 增量双代与工作区验收](verification/armrv-trio/narrow-address-acceptance.json)。
+
+ARM64/RISC-V64 数据取址扩展：规范地址计算 ADD/ADDI 与初始化 ABS64 指针允许 1 字节对象和合法任意字节偏移（实际宽访存及 PREL32 的范围与对齐检查不变）。[QEMU 增量双代与原生工作区验收](verification/armrv-trio/byte-pointer-acceptance.json)。

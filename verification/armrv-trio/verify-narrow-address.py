@@ -7,13 +7,15 @@ here=Path(__file__).resolve().parent
 root=here.parents[1]
 parser=argparse.ArgumentParser()
 parser.add_argument('--target',choices=('arm64','riscv64'),default='riscv64')
+parser.add_argument('--byte-pointer',action='store_true')
 args=parser.parse_args();target=args.target;arm=target=='arm64'
 tag,isa,machine=('arm','aarch64',183) if arm else ('rv','riscv64',243)
 q=Path(os.environ['QEMU_BIN_DIR'])/('qemu-'+isa)
 tool=Path(os.environ.get('PAGE_ADDRESS_TOOL',str(root/f'native-toolchain/experimental/linux-{target}/cao-prel-link-trio')))
 abi=b'cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16\nprovider(u16)->u16\n'
 roles=['app','stdlib','provider']
-parts=[((here/'fixtures'/f'{tag}-{k}-narrow-address-object.cao').read_bytes(),abi,(here/'fixtures'/f'{tag}-{k}-narrow-address.o').read_bytes()) for k in roles]
+kinds=['app-byte-pointer' if args.byte_pointer else 'app-narrow-address','stdlib-narrow-address','provider-narrow-address']
+parts=[((here/'fixtures'/f'{tag}-{k}-object.cao').read_bytes(),abi,(here/'fixtures'/f'{tag}-{k}.o').read_bytes()) for k in kinds]
 def run(exe,data,*args):
     r=subprocess.run([q,exe,*args],input=data,capture_output=True,env={'PATH':'/nonexistent'},timeout=60)
     return r.returncode,r.stdout
@@ -48,7 +50,7 @@ rs=sec(s,'.rela.text.std_extra')[4];cs=sec(s,'.text.std_extra')[4]
 assert [struct.unpack_from('<Q',a,ra+24*i)[0] for i in range(6)]==[0,4,8,12,16,20]
 assert [struct.unpack_from('<I',a,ra+24*i+8)[0] for i in range(6)]==([275,275,278,284,278,284] if arm else [23,23,24,24,24,24])
 assert [struct.unpack_from('<I',s,rs+24*i+8)[0] for i in range(5)]==([275,284,284,275,278] if arm else [23,24,25,23,25])
-rev=[author(0,parts[0][:2]+(reorder(a,'.rela.text.app_data',[5,2,7,3,1,6,4,0]),)),
+rev=[author(0,parts[0][:2]+(reorder(a,'.rela.text.app_data',[5,2,7,3,1,6,4,0]+(list(range(17,7,-1)) if args.byte_pointer else [])),)),
      author(1,parts[1][:2]+(reorder(s,'.rela.text.std_extra',[2,4,1,3,0]),)),records[2]]
 changed=mutate(p,[(sec(p,'.rodata')[4],'I',24)])
 up=author(2,parts[2][:2]+(changed,))
@@ -96,4 +98,24 @@ pp=parts[0][:2]+(mutate(a,edits),)
 assert run(tool,request(pp),'--author-app')==(1,b'')
 assert run(tool,lock(0,pp)+b''.join(records[1:]))==(1,b'')
 assert run(tool,b''.join(records[:2])+records[2][:-len(p)]+changed)==(1,b'')
-print(f'{target} narrow data: 28 runtime checks / {2*len(direct)+5} refusals; signed and unsigned loads, byte/halfword stores, odd byte addend, interleaved shared high, upgrade 78 -> 79 -> 78')
+if args.byte_pointer:
+    # Local and imported ADD/ADDI byte addresses must remain strictly inside the symbol.
+    for val in (1,-1,4096):
+        pp=parts[0][:2]+(mutate(a,addend(8,9,val)),)
+        assert run(tool,request(pp),'--author-app')==(1,b'')
+        assert run(tool,lock(0,pp)+b''.join(records[1:]))==(1,b'')
+    rec=author(0,parts[0][:2]+(mutate(a,addend(10,11,8)),))
+    assert run(tool,rec+b''.join(records[1:]))==(1,b'')
+    # ABS64 addresses permit unaligned byte targets, not unaligned origins,
+    # one-past pointers, negative offsets or nonzero placeholders.
+    pr=sec(a,'.rela.rodata.ptrs')[4];pc=sec(a,'.rodata.ptrs')[4]
+    for ed in [[(pr+24+16,'q',1)],[(pr+24+16,'q',-1)],[(pr,'Q',1)],[(pc,'B',1)]]:
+        pp=parts[0][:2]+(mutate(a,ed),)
+        assert run(tool,request(pp),'--author-app')==(1,b'')
+        assert run(tool,lock(0,pp)+b''.join(records[1:]))==(1,b'')
+    for idx,val in ((0,8),(2,2)):
+        rec=author(0,parts[0][:2]+(mutate(a,[(pr+24*idx+16,'q',val)]),))
+        assert run(tool,rec+b''.join(records[1:]))==(1,b'')
+    print(f'{target} byte pointer: 28 runtime checks / {2*len(direct)+22} refusals; local ADD, odd cross-object address, initialized ABS64 local/cross and last byte of 2-byte data; reorder/upgrade/replay')
+else:
+    print(f'{target} narrow data: 28 runtime checks / {2*len(direct)+5} refusals; signed and unsigned loads, byte/halfword stores, odd byte addend, interleaved shared high, upgrade 78 -> 79 -> 78')

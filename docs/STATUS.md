@@ -1,6 +1,6 @@
 # 草语言：当前实现与验收范围
 
-更新：2026-12-24。对应原生工具链基线 [382ae50](https://github.com/Microbiosis/cao-lang/commit/382ae50fbf3f852a8db117f07bb685d049a09d41)。语言名称是“草语言（Cao）”。本项目仍是娱乐性研究项目，不承诺生产级通用编译器或操作系统兼容。
+更新：2026-12-25。以当前签出版本及各专项验收回执为准。语言名称是“草语言（Cao）”。本项目仍是娱乐性研究项目，不承诺生产级通用编译器或操作系统兼容。
 
 ## 1. 架构与自举
 
@@ -13,10 +13,10 @@
 | 能力 | Linux x86-64 | Linux ARM64 / RISC-V64 | Windows x64 |
 |---|---|---|---|
 | 普通编译 | ELF64，原生 | ELF64，匹配架构 QEMU | PE32+，原生 Windows |
-| SDK 双代重建 | 83 项链接目录、24 项工作区产物双代一致；最新三个原生链接/动态工具与发射器增量双代一致，原生锁定和声明式工作区实跑 | 此前完整双代 11 项；此次链接器和重建器增量双代逐字节一致（QEMU） | 2026-12-23 旧版实机双代各 12 项；新版本 Linux Win64 ABI 完整双代各 12 项，待 OS 复验 |
+| SDK 双代重建 | 83 项链接目录、24 项工作区产物在 COPY 扩展前完整双代一致；后续 COPY 与混合引用为三个原生链接/动态工具及发射器增量双代，原生锁定和声明式工作区实跑 | 此前完整双代 11 项；此次链接器和重建器增量双代逐字节一致（QEMU） | 2026-12-23 旧版实机双代各 12 项；新版本 Linux Win64 ABI 完整双代各 12 项，待 OS 复验 |
 | 静态多对象 | 同提供者 ABI，统一 2–8 对象；总载荷 16 KiB | 应用显式入口，标准库与 provider ABI 角色自动识别（或显式指定）；总计 3–16 ELF | 2–8 COFF，对象组合 CMX1 或显式 CMX2 |
-| 数据节 | RX、RO、RW、BSS，受限重定位 | RO/RW/BSS、独立纯数据包、跨节及跨对象 PREL32、初始化数据 ABS64（含函数指针）；ARM64 ADRP/ADD 或 8/16/32/64 位整数访存（支持分离交错）、RISC-V64 PCREL HI20/LO12_I/S 地址及 8/16/32/64 位访存对（支持分离与交错）；两架构均支持共享高位的多低位消费者 | 独立 RW/NX 与 BSS，受限 .text/.rdata/.data/.bss；CMX1 ADDR64/ADDR32/ADDR32NB（含规范 MOV 立即数）、ABS 常量、修饰符号、SEARCH_ALIAS 弱外部别名、SECTION/SECREL、每对象最多16分组节、受限 COMDAT 1–7；CMX2 DIR64/.reloc ASLR ABI 验收 |
-| 动态链接 | 2–8 对象，最多 8 导入与 8 DSO，含数据/GNU 版本、动态可选弱 GOT 指针（含显式 GNU 版本）、初始化 RW 的强 R_X86_64_64 地址、强 initial-exec TLS（GOTTPOFF/TPOFF64）、4/8 字节 PC32 COPY 及构建期 DSO SHA-256 固定；使用宿主 ELF 装载器 | 未支持通用动态链接 | 未支持通用 DLL 导入 |
+| 数据节 | RX、RO、RW、BSS，受限重定位 | RO/RW/BSS、独立纯数据包、跨节及跨对象 PREL32、初始化数据 ABS64（含函数指针）；ARM64 ADRP/ADD 或 8/16/32/64 位整数访存（支持分离交错）、RISC-V64 PCREL HI20/LO12_I/S 地址及 8/16/32/64 位访存对（支持分离与交错）；两架构均支持共享高位的多低位消费者、字节粒度 ADD/ADDI 与初始化 ABS64 命名数据取址 | 独立 RW/NX 与 BSS，受限 .text/.rdata/.data/.bss；CMX1 ADDR64/ADDR32/ADDR32NB（含规范 MOV 立即数）、ABS 常量、修饰符号、SEARCH_ALIAS 弱外部别名、SECTION/SECREL、每对象最多16分组节、受限 COMDAT 1–7；CMX2 DIR64/.reloc ASLR ABI 验收 |
+| 动态链接 | 2–8 对象，最多 8 导入与 8 DSO，含数据/GNU 版本、动态可选弱 GOT 指针（含显式 GNU 版本）、初始化 RW 的强 R_X86_64_64 地址、强 initial-exec TLS（GOTTPOFF/TPOFF64）、4/8 字节 COPY（PC32、规范 GOT MOV、初始化 RW R64 混合引用）及构建期 DSO SHA-256 固定；使用宿主 ELF 装载器 | 未支持通用动态链接 | 未支持通用 DLL 导入 |
 | 一键锁定构建 | 原生解析、锁定工作区、声明式对象自动发现/编译/加锁，以及带库构建入口；caolib 可作为调用方 | 原生 SDK 直接解析、锁定、分别编译包、组合对象和链接 | 原生依赖解析、COFF 清单自动发现、组合及双锁重放；固定标量对 ABI |
 | 实机证据 | Linux x86-64 原生 | QEMU 实跑，不是实体板卡 | Windows 10.0.26300 AMD64 实机；[独立验收回执](../verification/windows-x64-coff-acceptance-20261223.json) |
 
@@ -55,7 +55,7 @@ Linux x86-64 的动态和静态链接是两个不同配置。静态路径支持�
 - [Windows 多对象验收](../verification/fixtures/win64-coff-provider/MULTI-LINK.md)：真实 Windows 使用 `python verification/fixtures/win64-coff-provider/verify-sdk-rebuild.py --require-windows --receipt NEW.json`。验收脚本是测试编排，不是日常 SDK 构建依赖。
 - [项目历史](HISTORY.md)；早期报告保留其当时的限制，不以历史状态代替本页。
 
-构建期 DSO 固定：原生 `--native-bound-many` 和 `--sdk-locked-bound-many` 接受逐库 `--shared-pin PATH.so SHA256`，与普通自动发现/显式函数方式互斥。对象与 DSO 均先私有快照，再验锁/摘要及读取导出；无 SONAME 时保留原文件名。此功能不固定运行期动态库字节，不扩张到 TLS、PIE 或 COPY。
+构建期 DSO 固定：原生 `--native-bound-many` 和 `--sdk-locked-bound-many` 接受逐库 `--shared-pin PATH.so SHA256`，与普通自动发现/显式函数方式互斥。对象与 DSO 均先私有快照，再验锁/摘要及读取导出；无 SONAME 时保留原文件名。此功能不固定运行期动态库字节；该早期阶段未支持 TLS、PIE 或 COPY，后续强 initial-exec TLS 和受限 COPY 已分别验收，PIE 仍待。
 本轮两个工具与发射器增量双代逐字节一致，八对象直接及原生工作区镜像一致，五项新拒绝与十项既有动态拒绝通过；静态 2/3/4 与八对象组合锁回归通过。[回执](../verification/linux-x64-sdk-replay/dso-pin-acceptance.json)。未重新验收其他架构或全部 SDK。
 
 早期动态弱导入验收：默认可见、未版本化的弱未定义符号，且只支持规范 RIP 相对 GOT 指针加载；生成 STB_WEAK / GLOB_DAT，未找到时运行期为零，已提供时可读取数据或经显式指针调用函数。缺失强符号、直接弱调用、版本化弱引用或匹配到版本化弱出口、声明类型冲突当时均拒绝（显式版本弱引用后续已扩展）；不改变静态弱零规则。显式自动发现与构建期 DSO pin 均可使用。每个传入 DSO 仍必须有实际匹配，不为缺失弱符号添加虚构依赖。
@@ -119,3 +119,5 @@ Linux x86-64 新增固定 ET_EXEC 的受限 COPY 动态数据重定位：自动�
 Linux x86-64 固定 ET_EXEC 的 COPY 混合引用升级：同一强默认可见的 4/8 字节可写导出可由 PC32、规范 GOTPCREL/REX_GOTPCRELX MOV、初始化 RW R_X86_64_64 指针（内部非负偏移）共同引用。GOT MOV 放宽为 LEA，固定地址指针与 DSO 重绑定共享 COPY 槽；拒绝非规范 GOT 指令、越界/负加数和未对齐/只读地址槽。仍非一般尺寸 COPY、PIE、任意 ELF 或独立运行时加载器。[增量验收](../verification/linux-x64-sdk-replay/dynamic-copy-mixed-acceptance.json)。
 
 ARM64/RISC-V64 窄数据重定位：AArch64 LDST8/16_ABS_LO12_NC（LDRB/LDRSB/LDRH/LDRSH/STRB/STRH），RISC-V LB/LBU/LH/LHU/SB/SH 规范共享高位对；接受 1/2 字节命名数据及自然对齐半字、奇数偏移字节。保留宽地址/重定位边界，防止小符号尺寸下溢；拒绝只读写入、错配、越界、错误低位和共享基址覆盖。增量双代、原生 SDK 升级与旧锁及回归均在 QEMU 验收，非实体板卡。[验收](../verification/armrv-trio/narrow-address-acceptance.json)。
+
+ARM64/RISC-V64 字节粒度数据取址：规范 ADRP/ADD 与 AUIPC/ADDI 形成实际地址而非访存，允许 1 字节对象与合法任意字节内偏移；初始化对齐 RO/RW ABS64 地址槽可指向同对象或跨对象命名数据的任一有效字节（函数指针仍仅零加数），PREL32 与实际宽访存仍保持对齐、范围检查。拒绝 one-past、负偏移、超范围、非零占位与未对齐槽。两架构空 PATH 增量双代一致、声明式原生工作区实跑与旧锁重建；非实体板卡。[专项验收](../verification/armrv-trio/byte-pointer-acceptance.json)。

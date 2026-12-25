@@ -1,6 +1,6 @@
 903141ce5a0a5db3fd2f39729b36e6fe485bfbdd62b15989c155850663f755e7  ./.gitattributes
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./LICENSE
-b634b2bb397b010080f92d4fd8a8f2302c491a6f4c1cf4d3f5cf15a0cd316383  ./README.md
+30c1f126bd39bfeb7f4e765bc09d6bcfb037d5e31228b89bf27253a4108eb8f6  ./README.md
 ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8  ./bootstrap/linux-arm64/cao
 544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9  ./bootstrap/linux-riscv64/cao
 090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990  ./bootstrap/linux-x64/cao
@@ -11,7 +11,7 @@ ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8  ./bootstrap/li
 abaa58f893b6171401347a73be0fb430f978d50c56883d799cc9d0a7fdd7e3ff  ./docs/HISTORY.md
 1782588262c6c45222ed7aa162732cd861723ac15741fede36228af30b46cc50  ./docs/LANGUAGE.md
 c1af13a85a40b27221140af046b6b778a7040e2c219c657088c1d5f8b02c6a9d  ./docs/NO-COMPAT.md
-6099832270e7d30593f56ac5687bf3a87071d4de471111778b51253e8d8d265e  ./docs/STATUS.md
+146423ca3a865ea96ca137759d4e00d813e741adc836783c29fd59a488576110  ./docs/STATUS.md
 ae66801c2e9e5465b8ab8ecaab7df09e00b3c347c343ce6a76f4f4ab7b5d9fe9  ./examples/cao-assemble.cao
 5514ba655ef1e347ad64afae3a4906544c991f90d195a4e0163792b52e2528b7  ./examples/cao-vm.cao
 61c312727934ef7ad5b49607845d6dbda432fb20bb69fb78ed80c426ac437f3c  ./examples/multiline/README.md
@@ -112,7 +112,7 @@ a9d4f458b73d5248088ca37cf7903a090cc557b70d54d4d42153a2808fb30fcb  ./native-toolc
 cf092208d165e97c344a9c2a362d7d494533f8b185fdaac97bbf01f8637c86ba  ./native-toolchain/experimental/linux-arm64/cao-prel-compose-bound
 1fa7c2d4de0d3b9811aa0e193558ae50b7e1f6c73149568e454312dc743cb4bb  ./native-toolchain/experimental/linux-arm64/cao-prel-compose-locked
 6a0481cdd41b3dff49be166b8230b284796e267f5748785fbb4661c38ebe9975  ./native-toolchain/experimental/linux-arm64/cao-prel-link-pair
-133daea160c29fa58355c7d19297590f77f20bef1841b1a89abb9fdde86a83b6  ./native-toolchain/experimental/linux-arm64/cao-prel-link-trio
+ce8a7251bbbe5fe0600ae0fb826161d44a54569a96dde6c5ec3e299b1dd5ac59  ./native-toolchain/experimental/linux-arm64/cao-prel-link-trio
 a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65  ./native-toolchain/experimental/linux-arm64/cao-sdk-rebuild
 22c6c9eb2ce332dc6e99dc322a0d86491a3ec84f844dfa8983fd88563ee26e7b  ./native-toolchain/experimental/linux-arm64/cao-workspace-build
 d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d  ./native-toolchain/experimental/linux-arm64/cao-workspace-integrity
@@ -125,7 +125,7 @@ c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66  ./native-toolc
 09cea8f62c6896017dd5870a95516708535917746a47483b91e0303b73895a66  ./native-toolchain/experimental/linux-riscv64/cao-prel-compose-bound
 ec6ac6cad86302cc4b5d87792e05444b1e06d88d84e4aca397f0b76d1db4bd48  ./native-toolchain/experimental/linux-riscv64/cao-prel-compose-locked
 6b48cb09ca7e9622d24f1a5eba1aa666b85e709e44187dfda2012afb3f3e4edc  ./native-toolchain/experimental/linux-riscv64/cao-prel-link-pair
-90b1b95c9f131c3960dbcf49a12fae56e0c9432981dbd85a59665cd86d73c54e  ./native-toolchain/experimental/linux-riscv64/cao-prel-link-trio
+7b2e6ea369be08947e502b2df6910984818a94a0c082d48b957cf40910b3ef2e  ./native-toolchain/experimental/linux-riscv64/cao-prel-link-trio
 b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6  ./native-toolchain/experimental/linux-riscv64/cao-sdk-rebuild
 7f3814a78695b7b813ddbe50afd4350381b2178ed5d41e2098b6e97c3ecd8e2a  ./native-toolchain/experimental/linux-riscv64/cao-workspace-build
 b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204  ./native-toolchain/experimental/linux-riscv64/cao-workspace-integrity
@@ -261,7 +261,7 @@ a782b1b0471ed5c452b9736993755acf2ae79d3ee8d5d6579e8a72103dc6ac19  ./source/runti
 7785e6dc8b96efac658e46623b0df42278483470d582edc07a2de9a776aa61a0  ./source/runtime/linux-arm64-prel-compose.cao
 f558a0a3658e25476aa881068a75402bbebbcb75e591e61a3da3b2b2d44062eb  ./source/runtime/linux-arm64-prel-lock.cao
 43dab23c2d8993725170b4e4a26f900b36c80656b9122995db0d14a02a41d85d  ./source/runtime/linux-arm64-sdk-rebuild.cao
-e81c1ab1bbc56643b7f6bd5dbafc0a4563375a78e52d88725121f2879844846c  ./source/runtime/linux-arm64-trio.cao
+38cedfd8fc165fdf865cf7b22a8a4147df030a283589580378817f7d4577adc9  ./source/runtime/linux-arm64-trio.cao
 a466d23804401555fb989acd16ec4be58a0d5b5a5b491073defcff7793759c31  ./source/runtime/linux-arm64-workspace-build.cao
 3b872a1dbd4d762bb7b2a9dc40085b8d3ead23eb9e20e3fd80fee7e2318e4e91  ./source/runtime/linux-arm64-workspace-integrity.cao
 0ee455d2f612f41a3b00b51f21cf4b17b3ba109382f40123b9a4b275839f28e6  ./source/runtime/linux-arm64-workspace-range.cao
@@ -280,7 +280,7 @@ f52605a9a2a8577e50f46e474f0e20437b19c76bbb18c541f896f88af5395695  ./source/runti
 94ef630c4f400b04a04c253a41e71e6cfd9b164e87d474af0258347f1ce59623  ./source/runtime/linux-armrv-prel-lock.reference.ld
 c60816defef043b1266cb45ebcd5829d8b4ad7740e531f5408c96a9c4ba3b52f  ./source/runtime/linux-armrv-sdk-rebuild.reference.c
 7f02f5bb45fdb793379c0671a88b705b77a427276adb24f1a7011cdbe7aa3bc9  ./source/runtime/linux-armrv-trio.reference.S
-941addad2dadcf4e951a6065f42845ec1fe2e7e30042b20e1694d0ea07f99f1d  ./source/runtime/linux-armrv-trio.reference.c
+0f446a4190ed24ab6a709298c50d381d2a5a5a803f775104bac7538693e3424d  ./source/runtime/linux-armrv-trio.reference.c
 b30b10f16d27a5ca29efe10645f379523701efff485b738612c2be4537826076  ./source/runtime/linux-armrv-workspace-build.reference.c
 b8e076fecef32c02ac68153c5196bfab844f84bb24c635305a80e815b34551c8  ./source/runtime/linux-armrv-workspace-integrity.reference.c
 cd765ea26bdf658c6d8c9cfa39d93e11560fd64e800a002a52664379acb032b9  ./source/runtime/linux-armrv-workspace-objects.reference.h
@@ -293,7 +293,7 @@ cd765ea26bdf658c6d8c9cfa39d93e11560fd64e800a002a52664379acb032b9  ./source/runti
 36b3837ffbb58ad9314ce4df5eaa11949af683ff22c1db5c3ec1191a79938882  ./source/runtime/linux-riscv64-prel-compose.cao
 92f3abd8c8e9573e95d7cde5ec4ea618c06a8ffcbe21ddc320a96efc8b911067  ./source/runtime/linux-riscv64-prel-lock.cao
 b43f033b82e005bebeca23c9ca58d65cbbd43983727da37aa268e6628ca73379  ./source/runtime/linux-riscv64-sdk-rebuild.cao
-293de3f734ea833ef872e587fa8169395bbcf1e95ae3c4bb6e382ee1f95c6a78  ./source/runtime/linux-riscv64-trio.cao
+422886ab17ea244c8b56351c2d6f2ceb6b84ee346a700d6814d8f70e0050c0ef  ./source/runtime/linux-riscv64-trio.cao
 a95cfffaeccbb191906508860cc1c497382a3849377680f5ad1baa91ee1575f9  ./source/runtime/linux-riscv64-workspace-build.cao
 59ef34f7aeaf1311b1a39b7f337052bac6a4fd5f04d5f410cfe97ac12265f333  ./source/runtime/linux-riscv64-workspace-integrity.cao
 1b1ce68884170b893b916eba4bce94b63fdc722752eee1881389b5ccb9a0c048  ./source/runtime/linux-riscv64-workspace-range.cao
@@ -585,8 +585,9 @@ f43a9eeb22d418e47aeb0f6e9f480ffe9406713a6db88c9bb80aae5aee5a9a5d  ./verification
 4ce2e7db501e58c88bc6d10398269352319160f873b0e695ff78e81b16714a23  ./verification/armrv-trio/absolute-data-acceptance.json
 97309df5be29cff2fae82658ac14f841fcd9544fc05b4a6af046d929e6f86419  ./verification/armrv-trio/arm64-interleaved-address-acceptance.json
 8b548c966662c786ba29e05b7ec5d8b0ac19873ead8fb4040a20dbcb93c80058  ./verification/armrv-trio/build-provider-bundle.sh
-465566fa61a2af58f60b2b6a04739ab7794dd6bf5ee15d6db670ec38637d247c  ./verification/armrv-trio/build.sh
-8b6fdff3465a402207c4062260163b657651f6a051297970578ddeefdaf2a8a0  ./verification/armrv-trio/fixtures/app-cross-data.S
+292e27767dd9143c13733a5abcb3c746f5bd7f7ae8d164b5ee75e6b0828b0650  ./verification/armrv-trio/build.sh
+8ecec7b70f30cdd1dcfe9d92305dd9b3a9bfbabc32427439bca00376047fb203  ./verification/armrv-trio/byte-pointer-acceptance.json
+f6fe2b63683157a2656399f73074f3872ac7563abe2933ef331537fd6dc70f08  ./verification/armrv-trio/fixtures/app-cross-data.S
 baef7eba1496a381d4bf0c87eb4d4633bdca5555ec458f1b7c27ce0e91599033  ./verification/armrv-trio/fixtures/app-cross-symbol.S
 9488d4a7fbe6a6f2480251bf42807bd78e3e5b62877093ed2bc8ce13d8a38785  ./verification/armrv-trio/fixtures/app-data-origin.S
 1f26d70af93e8473135840716a140422f500d2b549cb9992fb53fdf4c9445cf3  ./verification/armrv-trio/fixtures/app-direct.S
@@ -595,6 +596,8 @@ f26126cde93346dc734cb331cd1ad954e160040283376267a4567ee5fc16c9e8  ./verification
 1d55f65432c502168105a0d240b973e67a65d14886c359e6e58dac258bb62374  ./verification/armrv-trio/fixtures/app.S
 bc81a7b2769ccdf2730e97791a4f7deac06cd9324ce7e7c55e82645628a5b674  ./verification/armrv-trio/fixtures/arm-app-absolute-data-object.cao
 d496db6b54c4db989255316fbff1aa376c7b83a1f8e116d635c06365c101bbff  ./verification/armrv-trio/fixtures/arm-app-absolute-data.o
+ebb88abfc2bee14f298a56bde4516a9876cd9d95c6da60c725d76640eb9d0c84  ./verification/armrv-trio/fixtures/arm-app-byte-pointer-object.cao
+d944adbcb51df35646bf57af5095d210e64fe9f021c55fe7c0290a365a671e6b  ./verification/armrv-trio/fixtures/arm-app-byte-pointer.o
 e7560f075fb77d6fe8baba3a89d42aefb6672b094bb336f5e1814b3afd5159c2  ./verification/armrv-trio/fixtures/arm-app-cross-data-object.cao
 35eb0d34f0e2675fc164a7cdc5db127ffbad4c3b0f6884f2eb10dd07258bede6  ./verification/armrv-trio/fixtures/arm-app-cross-data.o
 0a5a470d43497fc13d30085db098e5ac4e6ee944ad5229c2da09472f167e2c33  ./verification/armrv-trio/fixtures/arm-app-cross-symbol-object.cao
@@ -727,6 +730,8 @@ c34e5540781868fd79e4b655f4057e37ef6dda132fbad6726d3eb48e0e47f46e  ./verification
 5639be35551062f342194b900e6d4c7f7c6a9f5b672091675b962bac3c5aa313  ./verification/armrv-trio/fixtures/provider.S
 4acb3dc28a5dbf8bfb8b7ac3a4a5899dbd26f4650bbc931570409f8e265d8749  ./verification/armrv-trio/fixtures/rv-app-absolute-data-object.cao
 58e893a29e9ea943c44e54824d513279cb0fe6e1a4b18b580cb36ce1522f4874  ./verification/armrv-trio/fixtures/rv-app-absolute-data.o
+2ed3a70227157d97f991f8fd244bcae19fa41bb3cc1d4c0f5ff804b5c5e62640  ./verification/armrv-trio/fixtures/rv-app-byte-pointer-object.cao
+0dc844c950243cb58ad59d629ce9305b0c924324d3e1bbeee60e24a18453c04c  ./verification/armrv-trio/fixtures/rv-app-byte-pointer.o
 e4f5a7bc91c2ba317b2c88d4d0d82576d6a562bcc6531f7a18b03b08b31f9759  ./verification/armrv-trio/fixtures/rv-app-cross-data-object.cao
 095eac37f830827bbbcf00e3d8179c8c8daf67d8786823b433fde832824eebec  ./verification/armrv-trio/fixtures/rv-app-cross-data.o
 64b1d84ff7088e2da77e3d164c5c88d8ae91119183420186d265fa523ac6df06  ./verification/armrv-trio/fixtures/rv-app-cross-symbol-object.cao
@@ -850,7 +855,7 @@ b3cdac216bcf5daa527e78e994753fe5218c93c56321c01bebc1a1cf056dd8bb  ./verification
 51eb6640db8a99224d67f318acedb8efa63f4abf3350622afa4f1fecc435731b  ./verification/armrv-trio/riscv-page-address-acceptance.json
 738afdd3d35dc09ff1e4e9c36ad272c184a8dc1e3102adf9d65c469c5b97dba0  ./verification/armrv-trio/shared-high-acceptance.json
 61dbd2764ed73277e1a0728e926529931c2d9e49bad037b16514bcb0d317c072  ./verification/armrv-trio/target-workspace-acceptance.txt
-68a671e4ee6c48f2cb9ad9862e9553ed966ccc6f70a411eda5ad2e272edb80be  ./verification/armrv-trio/verify-absolute-data.py
+f7100f47a87c88b76f8ab25a9fa1dd25bfcee38c25f1d2b500c40f5b0c3279ae  ./verification/armrv-trio/verify-absolute-data.py
 d66c925cea4c279e4189f68383d441e2e7fefaae46080d1d586973886648b327  ./verification/armrv-trio/verify-all-text.py
 5b8bb49bcc6fce1d7279744184e6afec5c5734b19f7a73299821cfac1fe0ee46  ./verification/armrv-trio/verify-cross-data.py
 1ee8a79cae5cd6659619dfb60c46a9feeafdacdcd8c662ad449f49814822ddbf  ./verification/armrv-trio/verify-cross-symbol.py
@@ -858,7 +863,7 @@ b6593e5c5ad4d130556c0f293c298f5a5e4e095a631435fba347af26d92737bf  ./verification
 71f7ecabb0992fab2c6b39054c15436cdc0135bf63a41200cdc417aed387d9ab  ./verification/armrv-trio/verify-function-pointer.py
 82081ce91d947c51f4f7c0c98713615055ac1b33662a5404a73528882f5626a5  ./verification/armrv-trio/verify-interleaved-address.py
 a94582b16d3935bdd6fdd47b2bb1bb0b7369167fe25ed6c2bab687e7105713e2  ./verification/armrv-trio/verify-multi-text.py
-52f9824525b930921ef6843a7967f07555947b60024ed67b3f44a46afa9670cf  ./verification/armrv-trio/verify-narrow-address.py
+c9a796d209c06f276023da6a55eb10cb3cd3a0fb115da3c1867c49e0732b62f2  ./verification/armrv-trio/verify-narrow-address.py
 b77f8c8aa0a6899a82a14f25c142b4ae0261c0ff2db29a7cad6015572b4ca5f3  ./verification/armrv-trio/verify-page-address.py
 f30d2f616cb9e9aa85b539d31ade6fe84ad37c0de4864d39c229bb21334360fe  ./verification/armrv-trio/verify-provider-bundle.py
 592f101de79720bca4b60cd50945784397929c8264aa90e1d609b76dea97afd2  ./verification/armrv-trio/verify-repeat.py
@@ -1178,7 +1183,7 @@ ce7dc2097f726b03f15734eb3225ed4b4eae8df1e6b45f2c8ff644a28838c217  ./verification
 ae90e3767945dbd4ae0681a9f74ded9649aed1d005e033c134983b580ee734b9  ./verification/workspace-registry/verify-armrv.sh
 d4de7250ab32005fca6d98a58e0a2be1d2f3ad08ef0ddaafb88391b4664c36f0  ./verification/workspace-registry/verify-target-manager.sh
 5fa37ff219646d563c529a7b6cde6d6ba61b4f4e8a7cc8eaf5cccd66d2d23ce8  ./verification/workspace-registry/verify.py
-9ca941294ce3fb3032d1aa27a6b74871dc085870d9fbc37754cc10e5e067a7f9  ./verification/workspace-replay/README-target.md
+823553102accb0905e9f80d560644d535192a129d9d49747bd9b4c9cc7fce8c2  ./verification/workspace-replay/README-target.md
 bddacbc75111eb3cad5281bbdf4e65d61fbae44cc0b531f92a5095867c5430bc  ./verification/workspace-replay/auto-roles-acceptance.json
 bde9b342b7fc8411d2b2d00b1d76052509e6846ba856114cf5e6d0deca5d863c  ./verification/workspace-replay/build-target-reference.sh
 6a9fa102fa668283c3a5b0bf68366d42d885a745513d211e296e15ef2256b93a  ./verification/workspace-replay/build-x64-reference.sh
@@ -1199,13 +1204,13 @@ f9fe16bf857f211672aa5534d8ea85256e242131c7982d71ce4845abf1736071  ./verification
 b7f10bf219124d89f5d4e5f02c1ca32b4946cd37a1918b1876fe8047df8fbe62  ./verification/workspace-replay/verify-native-emitter.py
 b96bb1c5b9dad52b24d9e7f53819083b3de324c87fe0fd5ffedc0aedacb25db0  ./verification/workspace-replay/verify-native-rebuild.py
 c85e15889e3350291246add23f001f1b1a224cbfa06c3cff07fbaa6f40c79d55  ./verification/workspace-replay/verify-native-sdk-suite-smoke.py
-021f3d697c7521466dca42ba745b155ceaf8a4b0e4fe75653c32a64abe8d2198  ./verification/workspace-replay/verify-native-sdk-suite.py
+5c12dfe3d0560b12b1cdd0b8506e01d0baee691d37096625a60872ae2c729e10  ./verification/workspace-replay/verify-native-sdk-suite.py
 9e7b24e69d1de4d9e05f4e391484438359b7419695c2a6f82939ebbef74b2066  ./verification/workspace-replay/verify-range.py
 feda5d269150bf6f5a063cc6777e895d5df56f7552ea553c9d6283265d4fabd0  ./verification/workspace-replay/verify-source-lock-graph.py
 12a8093a1faecfd632652eede33835cccc1586d8f477807d6b1a0f80031ae401  ./verification/workspace-replay/verify-target-build.py
 ca7987cd65e57ad0d5e918a8dc25e5cdb7cdd975e37543180d7cc952bfd60537  ./verification/workspace-replay/verify-target-integrity.py
 459be6e1f50f2a0822046d647ee2648542f33c9330e1cfe1dca7014784f6d4be  ./verification/workspace-replay/verify-target-native-package.py
-883be63c6f1d93e1c9582d041eaa26a444416c9fbee5b10aa5b06c3e711b7041  ./verification/workspace-replay/verify-target-objects.py
+5bfd6f0c7ef44a76c932b221ecf530650c7ae250d6e4c4ec580f51d6d43f94d9  ./verification/workspace-replay/verify-target-objects.py
 60ccdce55fee20f1d586da364c6d647e5cb38a58387925cb1abcf23161c23634  ./verification/workspace-replay/verify-target.py
 a0c0f0277341ffb4c3b69a5f641b86416700ddd885863294998a6360da86314d  ./verification/workspace-replay/verify-x64-cohort.sh
 f23fbb590bb76d7c06da2821b92dce005ed01992bbc80940fc9695d180a66b81  ./verification/workspace-replay/verify-x64-locked-bound-multi.sh

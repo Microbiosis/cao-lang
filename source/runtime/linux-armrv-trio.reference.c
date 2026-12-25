@@ -74,6 +74,7 @@ static int address_store(U word){
 static int reference_addend(const B *site,U type,Q addend){
  if(address_pair(type)){
   U access=address_mem_size(read32(site+low_offset(type)));
+  if(!access)return addend<LIMIT_TEXT; /* ADD/ADDI forms an address, not a memory access */
   if(access==1||access==2)return addend<=LIMIT_TEXT-access&&!(addend&(access-1));
  }
  return addend<=LIMIT_TEXT-4&&!(addend&3);
@@ -87,6 +88,7 @@ static int data_reference(const B *site,U type,U pool,U size,Q addend){
    if(pool==0&&address_store(word))return 0;
    return size>=access&&addend<=size-access&&!(addend&(access-1));
   }
+  return addend<size; /* byte-granular named address, not one-past */
  }
  return size>=4&&addend<=size-4&&!(addend&3);
 }
@@ -356,7 +358,7 @@ static int parse(const B *p,U n,U role,Piece *o){
     U id=read32(r+12),type=read32(r+8),w=type==ABS64?8:type==RELOC?4:0;
     if(!w||(where&(w-1))||!within(where,w,section_len[codeid])||
        (type==ABS64&&read64(section(p,base,count,codeid)+48)<8)||
-       (addend&3)||addend>LIMIT_TEXT-4||o->nrel==MAX_CALLS)return 0;
+       (type==ABS64?addend>=LIMIT_TEXT:((addend&3)||addend>LIMIT_TEXT-4))||o->nrel==MAX_CALLS)return 0;
     where+=section_base[codeid];
     if(where&(w-1))return 0;
     if(read32(o->data[slot]+where)||(w==8&&read32(o->data[slot]+where+4)))return 0;
@@ -368,7 +370,7 @@ static int parse(const B *p,U n,U role,Piece *o){
     U im=find_import(o,id),fn=0;while(fn<nfunc&&func_id[fn]!=id)fn++;
     DataRel *f=&o->rel[o->nrel++];f->slot=slot;f->site=(U)where;f->addend=(U)addend;f->type=type;
     if(target<ndata){
-     if(data_size[target]<4||addend>data_size[target]-4)return 0;
+     if(type==ABS64?addend>=data_size[target]:(data_size[target]<4||addend>data_size[target]-4))return 0;
      f->cross=0;f->target=data_off[target];f->target_slot=data_slot[target];
      if(role>=PROVIDER)rid|=1u<<(2*data_slot[target]);else data_seen|=1u<<(2*data_slot[target]);
     }else if(type==ABS64&&!addend&&(fn<nfunc||id==def||id==start)&&id){
@@ -557,7 +559,7 @@ static int apply_address(B *site,U type,U at,U target){
   U imm=(U)pages&0x1fffff;
   write32(site,read32(site)|((imm&3)<<29)|((imm>>2)<<5));
   U gap=low_offset(type),low=read32(site+gap),access=address_mem_size(low),imm12=target&4095;
-  if(target&((access?access:4)-1))return 0;
+  if(access&&(target&(access-1)))return 0;
   if(access)imm12/=access;
   write32(site+gap,low|(imm12<<10));
   return 1;
@@ -568,7 +570,7 @@ static int apply_address(B *site,U type,U at,U target){
   if(delta< -2147483648l||delta>2147481599l)return 0;
   long hi=(delta+2048)>>12,lo=delta-hi*4096;
   U gap=low_offset(type),low=read32(site+gap),access=address_mem_size(low),imm=(U)lo&0xfff;
-  if(target&((access?access:4)-1))return 0;
+  if(access&&(target&(access-1)))return 0;
   write32(site,read32(site)|((U)hi<<12));
   write32(site+gap,low|((low&127)==35?((imm&0xfe0)<<20)|((imm&31)<<7):(imm<<20)));
   return 1;
@@ -688,7 +690,7 @@ static int link_trio(const Piece *all,U count){
      if(found||ex->data!=im->data)return 1;
      found=1;
      if(ex->data){
-      if(ex->size<4||f->addend>ex->size-4)return 1;
+      if(f->type==ABS64?f->addend>=ex->size:(ex->size<4||f->addend>ex->size-4))return 1;
       target=base[ex->pool]+data_offsets[h][ex->pool]+ex->at+f->addend;
      }else{
       if(f->type!=ABS64||f->addend)return 1;
@@ -698,7 +700,7 @@ static int link_trio(const Piece *all,U count){
    }
    if(!found)return 1;
   }
-  if(target&3)return 1;
+  if(f->type!=ABS64&&(target&3))return 1;
   if(f->type==ABS64)put(p+at,0x400000ull+target,8);
   else if(!apply(p+at,RELOC,(long)target-at))return 1;
  }

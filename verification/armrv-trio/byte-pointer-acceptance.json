@@ -1,0 +1,102 @@
+{
+  "schema": "cao-armrv-byte-pointer-v1",
+  "base": "0c559ca8b2f93e023314f5913fc86f2968ae5b6a",
+  "runtime": "QEMU-user matching ARM64/RISC-V64, not physical boards",
+  "empty_path": true,
+  "scope": "incremental original native rebuilder and linker dual-generation; unchanged previously rebuilt workspace components reused; reference compiler/assembler developer only",
+  "targets": {
+    "arm64": {
+      "hashes": {
+        "ref": "ce8a7251bbbe5fe0600ae0fb826161d44a54569a96dde6c5ec3e299b1dd5ac59",
+        "g1": "ce8a7251bbbe5fe0600ae0fb826161d44a54569a96dde6c5ec3e299b1dd5ac59",
+        "g2": "ce8a7251bbbe5fe0600ae0fb826161d44a54569a96dde6c5ec3e299b1dd5ac59",
+        "rebuild-g1": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "rebuild-g2": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65"
+      },
+      "new_fixture": {
+        "object": "d944adbcb51df35646bf57af5095d210e64fe9f021c55fe7c0290a365a671e6b",
+        "emitter": "ebb88abfc2bee14f298a56bde4516a9876cd9d95c6da60c725d76640eb9d0c84"
+      },
+      "direct_runs": 28,
+      "direct_refusals": 38,
+      "rela_reorder_exact": true,
+      "sdk_upgrade": [
+        78,
+        79,
+        78
+      ],
+      "sdk_verified": true,
+      "sdk_log": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ],
+      "paired_regressions": [
+        "arm64 narrow data: 28 runtime checks / 21 refusals; signed and unsigned loads, byte/halfword stores, odd byte addend, interleaved shared high, upgrade 78 -> 79 -> 78",
+        "arm64 shared high: 28 runtime checks / 26 refusals, reversed relocation rows byte-identical, 78 -> 79 -> 78",
+        "arm64 interleaved address: 28 runtime checks / 40 refusals, reversed relocation rows byte-identical, 78 -> 79 -> 78",
+        "arm64 paired page address: 21 runtime cases / 18 refusals; upgrade and old lock 78 -> 79 -> 78"
+      ]
+    },
+    "riscv64": {
+      "hashes": {
+        "ref": "7b2e6ea369be08947e502b2df6910984818a94a0c082d48b957cf40910b3ef2e",
+        "g1": "7b2e6ea369be08947e502b2df6910984818a94a0c082d48b957cf40910b3ef2e",
+        "g2": "7b2e6ea369be08947e502b2df6910984818a94a0c082d48b957cf40910b3ef2e",
+        "rebuild-g1": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "rebuild-g2": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6"
+      },
+      "new_fixture": {
+        "object": "0dc844c950243cb58ad59d629ce9305b0c924324d3e1bbeee60e24a18453c04c",
+        "emitter": "2ed3a70227157d97f991f8fd244bcae19fa41bb3cc1d4c0f5ff804b5c5e62640"
+      },
+      "direct_runs": 28,
+      "direct_refusals": 38,
+      "rela_reorder_exact": true,
+      "sdk_upgrade": [
+        78,
+        79,
+        78
+      ],
+      "sdk_verified": true,
+      "sdk_log": [
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ],
+      "paired_regressions": [
+        "riscv64 narrow data: 28 runtime checks / 21 refusals; signed and unsigned loads, byte/halfword stores, odd byte addend, interleaved shared high, upgrade 78 -> 79 -> 78",
+        "riscv64 shared high: 28 runtime checks / 26 refusals, reversed relocation rows byte-identical, 78 -> 79 -> 78",
+        "riscv64 interleaved address: 28 runtime checks / 36 refusals, reversed relocation rows byte-identical, 78 -> 79 -> 78",
+        "riscv64 paired page address: 21 runtime cases / 26 refusals; upgrade and old lock 78 -> 79 -> 78"
+      ]
+    }
+  },
+  "legacy_regressions": [
+    "arm64 ABS64 RO/RW pointers to cross-object RO/BSS and local RW, 21 runtime cases / 25 refusals; 78 -> 79 -> 78",
+    "riscv64 ABS64 RO/RW pointers to cross-object RO/BSS and local RW, 21 runtime cases / 25 refusals; 78 -> 79 -> 78",
+    "arm64 five ABS64 indirect calls, local/named/fixed ABI; 21 runtime cases / 23 refusals; 78 -> 79 -> 78",
+    "riscv64 five ABS64 indirect calls, local/named/fixed ABI; 21 runtime cases / 23 refusals; 78 -> 79 -> 78",
+    "arm64 cross-role RO/RW/BSS data references and aligned pools, 17 runtime checks; 33 invalid records refused; 78 -> 79",
+    "riscv64 cross-role RO/RW/BSS data references and aligned pools, 17 runtime checks; 33 invalid records refused; 78 -> 79",
+    "arm64 RO/RW origin PREL32, cross-object RO/BSS, 17 runtime cases / 27 refusals, 78 -> 79",
+    "riscv64 RO/RW origin PREL32, cross-object RO/BSS, 17 runtime cases / 27 refusals, 78 -> 79",
+    "arm64 4\u201316 independent objects, permutation, mixed RO/RW/BSS, 108 runtime checks / 22 refusals; upgrade 24 -> 25",
+    "arm64 pure RO/RW/BSS objects, data-origin PREL32, permutation, 18 runtime checks / 8 refusals; upgrade 89 -> 90",
+    "riscv64 4\u201316 independent objects, permutation, mixed RO/RW/BSS, 108 runtime checks / 22 refusals; upgrade 24 -> 25",
+    "riscv64 pure RO/RW/BSS objects, data-origin PREL32, permutation, 18 runtime checks / 8 refusals; upgrade 89 -> 90",
+    "arm64 six input sections -> R--/RW- segments; six PREL32 targets including +4 array addend; 99 -> 101; 12 runtime checks, 21 refusals",
+    "riscv64 six input sections -> R--/RW- segments; six PREL32 targets including +4 array addend; 99 -> 101; 12 runtime checks, 21 refusals",
+    "arm64 R-- bias 23 ELF SHA-256 b72401601443c46a6ba3f57a6f8e81924cfdfdfa95e79bc50ab0395c70703d3d",
+    "arm64 R-- bias 24 ELF SHA-256 73a5a4cd9f8afe2b0bc256bb56290ceff9686fb8e017eacb561edd983f25393c",
+    "arm64 12 runtime checks / 15 refusals",
+    "riscv64 R-- bias 23 ELF SHA-256 e32dfa642f6e6a2e810754d3c37247dadfb5f84dc285804a6c433a46850b010b",
+    "riscv64 R-- bias 24 ELF SHA-256 54cd978ac03b432f8ef9348465e57db481805d3a1f03fb3276258a1b68b5b622",
+    "riscv64 12 runtime checks / 15 refusals",
+    "arm64 all three roles reference independent code sections; 14 runtime checks; 43 invalid records refused; 47 -> 48",
+    "riscv64 all three roles reference independent code sections; 14 runtime checks; 43 invalid records refused; 47 -> 48",
+    "arm64 paired page address: 21 runtime cases / 26 refusals; upgrade and old lock 78 -> 79 -> 78",
+    "riscv64 paired page address: 21 runtime cases / 36 refusals; upgrade and old lock 78 -> 79 -> 78"
+  ],
+  "boundaries": "ADD/ADDI data address and ABS64 initialized named data pointers may address any byte strictly within the symbol. Function pointers zero addend only, PREL32 and memory access width/alignment unchanged. Fixed ET_EXEC; no TLS/PIE/dynamic or unbounded relocation. Existing 2-byte ABS64 offset formerly rejected is now valid; legacy invalid case replaced by out-of-range 4096; all affected legacy tests rerun successfully."
+}

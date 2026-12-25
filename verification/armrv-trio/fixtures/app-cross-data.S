@@ -278,6 +278,57 @@ app_data:
 #else
     add_data cao_provider_bias,4
 #endif
+#if defined(CAO_BYTE_POINTER) && defined(__aarch64__)
+    adrp x9,app_const
+    add x9,x9,:lo12:app_const
+    ldrb w10,[x9]
+    sub w10,w10,#254
+    add w0,w0,w10
+    adrp x9,cao_provider_bias+5
+    add x9,x9,:lo12:cao_provider_bias+5
+    adrp x10,app_byte_ptrs
+    ldr x10,[x10,:lo12:app_byte_ptrs]
+    sub x10,x10,x9
+    add w0,w0,w10
+    ldrb w10,[x9]
+    sub w10,w10,#3
+    add w0,w0,w10
+    adrp x9,app_byte_ptrs+8
+    ldr x9,[x9,:lo12:app_byte_ptrs+8]
+    ldrb w10,[x9]
+    sub w10,w10,#254
+    add w0,w0,w10
+    adrp x9,app_byte_ptrs+16
+    ldr x9,[x9,:lo12:app_byte_ptrs+16]
+    ldrb w10,[x9]
+    sub w10,w10,#128
+    add w0,w0,w10
+#elif defined(CAO_BYTE_POINTER)
+1:  auipc t0,%pcrel_hi(app_const)
+    addi t0,t0,%pcrel_lo(1b)
+    lbu t1,0(t0)
+    addi t1,t1,-254
+    add a0,a0,t1
+1:  auipc t0,%pcrel_hi(cao_provider_bias+5)
+    addi t0,t0,%pcrel_lo(1b)
+2:  auipc t1,%pcrel_hi(app_byte_ptrs)
+    ld t1,%pcrel_lo(2b)(t1)
+    sub t1,t1,t0
+    add a0,a0,t1
+    lbu t1,0(t0)
+    addi t1,t1,-3
+    add a0,a0,t1
+1:  auipc t0,%pcrel_hi(app_byte_ptrs+8)
+    ld t0,%pcrel_lo(1b)(t0)
+    lbu t1,0(t0)
+    addi t1,t1,-254
+    add a0,a0,t1
+1:  auipc t0,%pcrel_hi(app_byte_ptrs+16)
+    ld t0,%pcrel_lo(1b)(t0)
+    lbu t1,0(t0)
+    addi t1,t1,-128
+    add a0,a0,t1
+#endif
     ret
 .size app_data,.-app_data
 .section .rodata.app,"a",@progbits
@@ -295,3 +346,15 @@ app_const:
     .word 2
 #endif
 .size app_const,.-app_const
+
+#ifdef CAO_BYTE_POINTER
+.section .rodata.ptrs,"a",@progbits
+.p2align 3
+.globl app_byte_ptrs
+.type app_byte_ptrs,%object
+app_byte_ptrs:
+.quad cao_provider_bias+5
+.quad app_const
+.quad std_counter+1
+.size app_byte_ptrs,.-app_byte_ptrs
+#endif
