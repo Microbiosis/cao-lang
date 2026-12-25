@@ -1,0 +1,84 @@
+{
+  "schema": "cao-linux-x64-dynamic-tls-v1",
+  "runtime": "Linux x86-64 native",
+  "empty_path": true,
+  "scope": "three changed native tools and their emitters; prior accepted compiler and unchanged workspace SDK reused",
+  "full_sdk_rebuilt": false,
+  "generations": {
+    "g1": {
+      "cao-two-object": "2ac4b98ec2594e04dea3195629c9f722a6891f7b69cd7920926e755e88349f68",
+      "cao-bound-two": "8ead9328993eded924b55b6777012b5904e4e3c72e40e187428fe6257b21ede3",
+      "cao-dyn-bound": "10421f78d2b7ebaeaad8781e60eec2409481632781da7fae0ca4c29c73c4075f",
+      "cao-two-object.emit": "447e5c0e057c85a90f9eee1e8af7c1f024817046f8843ec6142ae6497ac071fe",
+      "cao-bound-two.emit": "73fa9dee6075b9aa4713d797148fdada3e90891cbfdd2ca0f224ffcec9fe550e",
+      "cao-dyn-bound.emit": "a7f37857f58e8e394162fbc8748b31e766face508bb8885899616913767e49be"
+    },
+    "g2": {
+      "cao-two-object": "2ac4b98ec2594e04dea3195629c9f722a6891f7b69cd7920926e755e88349f68",
+      "cao-bound-two": "8ead9328993eded924b55b6777012b5904e4e3c72e40e187428fe6257b21ede3",
+      "cao-dyn-bound": "10421f78d2b7ebaeaad8781e60eec2409481632781da7fae0ca4c29c73c4075f",
+      "cao-two-object.emit": "447e5c0e057c85a90f9eee1e8af7c1f024817046f8843ec6142ae6497ac071fe",
+      "cao-bound-two.emit": "73fa9dee6075b9aa4713d797148fdada3e90891cbfdd2ca0f224ffcec9fe550e",
+      "cao-dyn-bound.emit": "a7f37857f58e8e394162fbc8748b31e766face508bb8885899616913767e49be"
+    }
+  },
+  "TLS_model": "strong imported initial-exec; host ELF loader",
+  "direct": {
+    "objects": 4,
+    "DSOs": 2,
+    "sectionless": true,
+    "GOTTPOFF_TPOFF64_slots": 3,
+    "ordinary_GLOB_DAT": 1,
+    "versioned": "cao_tls_choice@CAO_1",
+    "tdata_tbss": true,
+    "actual_FS_read_write": true,
+    "cross_object_TLS_identity": true,
+    "neighbor_initialization_restored": true,
+    "dynamic_flag": "DF_STATIC_TLS",
+    "exact_G1_G2_and_locked_workspace": true,
+    "replacement": [
+      "8f06ffff",
+      "8e06ffff"
+    ],
+    "refusals": 10
+  },
+  "managed_source_dso": {
+    "objects": 3,
+    "DSOs": 2,
+    "TLS_slots": 3,
+    "author_replay_equal": true,
+    "raw_parity": true,
+    "upgrade": [
+      "8f06ffff",
+      "8e06ffff"
+    ],
+    "old_replay": "8f06ffff",
+    "refusals": 7
+  },
+  "regressions": [
+    "initialized dynamic pointers and interior addends",
+    "strong dynamic function pointers",
+    "weak dynamic GOT",
+    "eight-import pinned DSO",
+    "five-to-eight static object/archive",
+    "legacy bound writable dynamic",
+    "standalone writer eight imports",
+    "eight-object cohort",
+    "static weak GOT and recursive archive cohort",
+    "four catalogue negative gates"
+  ],
+  "catalogue": "updated 4 exact hashes for rebuilt core tools and their emitters; wired TLS/interior fixtures into whole workspace suite; whole 83/24 catalogue NOT freshly rebuilt here",
+  "runtime_dso_bytes_pinned": false,
+  "not_supported": [
+    "local TLS",
+    "TLSGD",
+    "TLSDESC",
+    "weak TLS import",
+    "arbitrary TLS code sequences",
+    "PIE",
+    "COPY",
+    "arbitrary dynamic relocation"
+  ],
+  "multithread_isolation_tested": false,
+  "result": "passed"
+}

@@ -16,8 +16,7 @@ emitter; all offsets are relative to that provider base.
 
 This bounded native linker also enters the existing CWB3 locked workspace
 through a CMX1 provider packet; the object digest covers the full packet,
-including every constituent byte and order. It supports one nonempty
-section of each .text, .rdata, .data and .bss per object, canonical contiguous
+including every constituent byte and order. It supports up to 16 nonempty input sections per object using .text, .rdata, .data and .bss base names or grouped contributions, canonical contiguous
 raw data followed by relocation tables, then symbol/string tables,
 256 symbol rows and 256 relocations per section, 65536 total linked bytes.
 Static and strong external symbols (short or canonical 9–63 character
@@ -26,7 +25,7 @@ references and cross-object RO data references are accepted. Every
 undefined external row must resolve even when unused. Every duplicate
 strong definition fails; relocation addends must remain within the
 defining section. Invalid frames emit no bytes. It does not implement
-arbitrary COFF layouts, weak definition selection beyond the explicit alias profile below, COMDAT,
+arbitrary COFF layouts, weak definition selection beyond the explicit alias profile below, general COMDAT,
 relocations outside the supported types/sections, archives, DLL imports, Windows unwind metadata,
 or arbitrary library ABI authoring. Those are distinct remaining tasks.
 The native workspace uses the existing fixed scalar-pair ABI; the composite
@@ -128,3 +127,49 @@ The optional developer-only generator is `build-multi-reference.py`.
 ## Explicit weak external aliases
 
 CMX1 accepts IMAGE_SYM_CLASS_WEAK_EXTERNAL (105) with one canonical auxiliary row: TagIndex identifies a defined primary symbol in the same object, Characteristics is IMAGE_WEAK_EXTERN_SEARCH_ALIAS (3), and remaining bytes are zero. A unique compatible strong external overrides the alias, regardless of input order. Without a strong definition the declared local fallback is used. The bounded profile rejects undefined/auxiliary/weak fallback targets, incompatible typed functions, ambiguous repeated unresolved weak aliases from distinct objects, duplicate strong definitions and all other search policies. No automatic archive search, chained aliases or general COMDAT selection. Both REL32 calls and initialized ADDR64 data pointers execute; changing only an independently versioned Cao emitter package switches the weak function to its strong override (26 to 32, old lock 26). Eleven malformed packets are rejected at all three public link entry points. See the full double-generation [Linux Win64 ABI receipt](../../windows-x64-coff-weak-alias-abi-acceptance.json); this is not Windows OS acceptance.
+
+## Grouped COFF sections
+
+The bounded CMX1 profile accepts 1–16 nonempty contributions per object, including the four base section names and a nonempty $ suffix composed of letters, digits, underscores and dots. Short names are inline, long section names (9–63 bytes) use canonical decimal /offset into the COFF string table; auxiliary symbol rows use ordinary 0/offset and must match the referenced section. Input section flags must match the base. Across objects, layout is stable by base kind and full section name, with equal names in input order. Section-local bounds remain independent. The fixture executes cross-section and cross-object calls/data, inspects RO/RW contribution order (including equal-name stability), accepts 16 and rejects 17 sections, and rebuilds source-only managed packages 40 to 41, old lock 40. Nine malformed inputs are rejected at all three public link entries. Full double-generation [Linux Win64 ABI receipt](../../windows-x64-coff-grouped-sections-abi-acceptance.json) is not Windows OS testing. General COMDAT selection and arbitrary custom section classes remain out of scope.
+
+## Non-associative COMDAT selection
+
+CMX1 accepts IMAGE_SCN_LNK_COMDAT contributions with a matching section-definition auxiliary row and a unique external key at section offset zero. Other symbols must be local. NODUPLICATES (1) refuses repeated keys; ANY (2) picks the first object/section contribution; SAME_SIZE (3) requires equal length; EXACT_MATCH (4) requires equal content and length and is restricted to relocation-free contributions. The selection, base kind, full section name, alignment and key type must match across candidates. Discarded groups do not enter layout; references by kept sections to their discarded external key are redirected to the selected key. References to discarded local symbols fail. Discarded relocations are still structurally and range checked. Ordinary strong-definition conflicts remain errors. The fixture executes function and data selections, retained references and an initialized data pointer, tests source packages 26 to 27 with old-lock 26, and rejects fourteen invalid packets at all three link entries. The [double-generation Linux Win64 ABI receipt](../../windows-x64-coff-comdat-abi-acceptance.json) is not Windows OS testing. This non-associative stage did not cover associative COMDAT, EXACT_MATCH with relocations, LARGEST/NEWEST or DLL imports.
+
+## Associative COMDAT (5)
+
+Within the supported section classes, the auxiliary section number identifies a same-object COMDAT parent. A bounded traversal resolves the non-associative root independent of the section and symbol row order; missing/zero/out-of-range/self/cyclic/non-COMDAT parent graphs fail. Association descendants are not selected independently: the root contribution controls whether the entire group stays in the image. The fixture uses code with a RO absolute pointer to RW data two associations deep, checks the losing data is absent, tests retained references to the discarded associated external (rebound to its live definition), local surviving pointers and unused losing globals. Kept references to a discarded local or to a discarded global without a live counterpart fail. Source packages 26 to 27 and exact old-lock 26 are executed; eight malformed packets are rejected through all three entries. See [full dual-generation Linux Win64 ABI receipt](../../windows-x64-coff-associative-abi-acceptance.json); this is not Windows OS. That stage did not cover general custom section classes, Windows unwind registration, EXACT_MATCH with relocations, LARGEST/NEWEST or DLL support.
+
+## Relocation-aware EXACT_MATCH and LARGEST
+
+EXACT_MATCH (4) compares raw content (including addends), relocation count/sites/types and semantic targets, independently of object-local row indices. Global symbols must have matching names and types; static targets must belong to their own contribution and have equal offsets and types. Weak external and cross-contribution static targets are outside this profile and rejected. The LARGEST (6) strategy selects the largest matching contribution, stable first for equal length; when the winner changes the associative descendants follow their own root. Actual code reads global and local data in matching relocated sections, reordered symbol rows produce identical carrier, both orders choose the largest cohort, and the independent locked source packages change 32 to 27 while old lock stays 32. Raw objects and emitted source lock/image agree. Six invalid packets through three entries (18 refusals), tampered lock and existing regressions are checked. Full [dual-generation Linux Win64 ABI receipt](../../windows-x64-coff-exact-largest-abi-acceptance.json), not Windows OS. That stage did not cover NEWEST, arbitrary COFF section types, broader static-target equivalence, DLL or ASLR.
+
+## NEWEST and output-section-relative relocations
+
+NEWEST (7) selects the contribution with greatest unsigned COFF timestamp, stable first on tie, including zero; the timestamp is part of the locked bytes, with no wall-clock dependence. Associated contributions follow the resulting selected root. SECTION (10) writes a two-byte final PE section index: merged RX is 2, optional RW/BSS is 3. The addend must be zero. SECREL (11) writes a four-byte offset from the final output section start: RX includes the 128-byte provider prefix; RW is relative to the separately aligned writable image. Both require naturally aligned initialized RO/RW slots, with existing section-local target and overlap checks. Tests independently inspect PE headers and actual file offsets, ensure neighboring 16-bit data is preserved, and execute code reading the indices and offsets. Managed source packages switch newest groups 32 to 27 and section-relative metadata 37 to 33; old and frozen locks reproduce both originals, tampered locks fail. Eight malformed packets at three public entries (24 refusals). [Full dual-generation Linux Win64 ABI receipt](../../windows-x64-coff-newest-secrel-abi-acceptance.json), not Windows OS. Selection values 1–7 are bounded by the profiles above; no generic PE section classes, dynamic imports, ASLR, TLS or unwind metadata emission.
+
+## Code address immediates, ABS scalars and decorated identifiers
+
+The CMX1 provider accepts ADDR64 on the eight-byte immediate in canonical
+REX.W MOV r64,imm64 (48/49 B8–BF), and ADDR32/ADDR32NB on the four-byte
+immediate in MOV r32,imm32 (B8–BF, optional 41 prefix). Relocation field
+bounds and preceding opcode overlap are checked; this is not a general
+x86 instruction decoder. Local and global IMAGE_SYM_ABSOLUTE (-1, type 0)
+symbols use their scalar u32 value rather than an image base, with bounded
+signed addend and unsigned result check for ADDR32. ADDR64/ADDR32 accept
+these in the same data and immediate slots; RVA, PC-relative and section
+relocations to scalar constants are refused. Weak ABS fallback and local
+ABS in EXACT_MATCH are not supported. Short/long symbol names may contain
+the additional ASCII punctuation ? @ $ . and match case-sensitively;
+this does not implement C++ ABI or DLL imports.
+
+A five-object fixture uses MOV absolute function/data addresses, RVA,
+local and external absolute scalar constants, and a decorated function
+name. Direct/split builds execute 77 and 79, independent native source
+packages upgrade 54→56 with old-lock 54, and raw/managed output matches.
+Eleven malformed packets are rejected at all three link entries (33
+refusals); tampered lock is refused. Complete 12-product G1/G2 rebuild
+and existing regressions passed in the Linux Win64 ABI fixture. See
+[acceptance](../../windows-x64-coff-immediate-absolute-abi-acceptance.json).
+The image remains fixed-base; no Windows OS re-test, ASLR or arbitrary
+COFF support.

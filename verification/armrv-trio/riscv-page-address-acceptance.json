@@ -1,0 +1,26 @@
+{
+  "scope": "RISC-V64 canonical adjacent AUIPC/ADDI named data address pairs in fixed-address native ELF links",
+  "host": "Linux x86-64; target execution QEMU-user, not physical hardware",
+  "relocations": ["R_RISCV_PCREL_HI20", "R_RISCV_PCREL_LO12_I"],
+  "source_rebuild": {
+    "PATH": "/nonexistent",
+    "linker_generations": 2,
+    "rebuilder_generations": 2,
+    "arm64_linker_sha256": "9953e20a50db50b1b55cc20c6b8c0e1d85ad2003f096015ffe546de756014f29",
+    "riscv64_linker_sha256": "1792978c0781ed6c41af03de2d0390a3dbd6789e051578dfb69a5a218d9fe79c",
+    "riscv64_rebuilder_sha256": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+    "matching_reference": true,
+    "full_sdk_rebuild_this_round": false
+  },
+  "riscv64": {
+    "source_emitter_objects": 3,
+    "runtime_checks_per_generation": 21,
+    "refusals_per_generation": 26,
+    "fresh_upgrade_old_lock": [78, 79, 78],
+    "public_short_sdk": "passed fresh native package/object lock, upgrade, replay, resolve-only, locked source and locked bound builds; missing symbol, stale lock and occupied output rejected"
+  },
+  "arm64_page_pair_regression": {"source_emitter_objects": 3, "runtime_checks_per_generation": 21, "refusals_per_generation": 18},
+  "regressions_both_targets": ["cross-data", "data-origin", "absolute-data", "function-pointer", "provider-bundle 4–16 objects and pure data"],
+  "not_supported": ["nonadjacent pairs", "LO12_S", "RELAX", "GOT/TLS", "dynamic relocation", "PIE", "arbitrary ABI"],
+  "result": "passed"
+}

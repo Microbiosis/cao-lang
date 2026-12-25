@@ -53,8 +53,8 @@ static const unsigned char *records(const Elf64_Shdr *s,U size){
  return s&&s->sh_size&&s->sh_entsize==size&&!(s->sh_size%size)?section(s):0;
 }
 static char imports[64][128],soname[8][128], versions[64][64];
-static unsigned defined[64],needed[64],match[64],types[64],pointer_load[64];
-static U nimports;
+static unsigned defined[64],needed[64],match[64],types[64],pointer_load[64],tls_reference[64];
+static U nimports,absolute_addend[64];
 static int symbol_id(const char *name){
  for(U i=0;i<nimports;i++)if(equal(imports[i],name))return (int)i;
  if(nimports==64||!*name||join(imports[nimports],128,name,""))return -1;
@@ -66,6 +66,7 @@ static int object_names(const char *path,int gather){
  const unsigned char *p=records(s,24);
  if(!p||!names||s->sh_size>4096*24)return 1;
  unsigned char referenced[4096]={0};
+ U addends[4096]={0};
  if(gather)for(U j=0;j<sh_count;j++){
   const Elf64_Shdr *r=sections+j;
   if(r->sh_type!=SHT_RELA||r->sh_link!=(U)(s-sections)||!r->sh_size)continue;
@@ -77,6 +78,15 @@ static int object_names(const char *path,int gather){
    if(sym>=s->sh_size/24)return 1;
    U kind=g(rel+k+8,4);
    if(kind!=R_X86_64_NONE)referenced[sym]|=1;
+   if(kind==R_X86_64_GOTTPOFF)referenced[sym]|=4;
+   else if(kind!=R_X86_64_NONE)referenced[sym]|=8;
+   // An initialized writable address cell also requires the combined
+   // import marker, even when there is no MOV-taking load.
+   if(kind==R_X86_64_64&&(sections[r->sh_info].sh_flags&SHF_WRITE)&&sections[r->sh_info].sh_type==SHT_PROGBITS)
+   {
+     referenced[sym]|=2;
+     U a=g(rel+k+16,8);if(a>addends[sym])addends[sym]=a;
+   }
    // Preserve address-taking MOV loads for strongly bound functions. The
    // prelinker independently validates opcode, addend and patch extent.
    if(kind==R_X86_64_REX_GOTPCRELX||kind==R_X86_64_GOTPCREL){
@@ -95,11 +105,12 @@ static int object_names(const char *path,int gather){
   const char *name=str_at(names,g(p+k,4));if(!name)return 1;
   if(gather){
    if(!referenced[k/24])continue;
-   if(kind!=STT_FUNC&&kind!=STT_OBJECT&&kind!=STT_NOTYPE)return 1;
+   if(kind!=STT_FUNC&&kind!=STT_OBJECT&&kind!=STT_NOTYPE&&kind!=STT_TLS)return 1;
    unsigned mode=binding==STB_WEAK?2:1;
-   if(mode==2)for(const char *c=name;*c;c++)if(*c=='@')return 1;
    int i=symbol_id(name);if(i<0||(needed[i]&&needed[i]!=mode))return 1;needed[i]=mode;
    if(referenced[k/24]&2)pointer_load[i]=1;
+   tls_reference[i]|=referenced[k/24]&12;
+   if(addends[k/24]>absolute_addend[i])absolute_addend[i]=addends[k/24];
    if(kind!=STT_NOTYPE){
     if(types[i]&&types[i]!=kind)return 1;
     types[i]=(unsigned)kind;
@@ -234,6 +245,18 @@ static int loader_view(void){
  }
  sections=view;sh_count=6;return 0;
 }
+// ELF TLS symbol values are offsets within the module TLS template,
+// not ordinary virtual addresses. Require one valid PT_TLS and its extent.
+static int tls_export(U off,U size){
+ const Elf64_Phdr *tls=0;
+ for(U i=0;i<phnum;i++)if(phdr[i].p_type==PT_TLS){
+  if(tls)return 0;tls=phdr+i;
+ }
+ return tls&&size&&tls->p_align&&!(tls->p_align&(tls->p_align-1))&&
+  tls->p_filesz<=tls->p_memsz&&off<tls->p_memsz&&size<=tls->p_memsz-off&&
+  tls->p_memsz<=~0UL-tls->p_vaddr&&
+  (!tls->p_filesz||map_va(tls->p_vaddr,tls->p_filesz,0)==tls->p_offset);
+}
 static int dso_exports(const char *path,const char *original,U lib){
  if(open_elf(path,ET_DYN)||loader_view())return 1;
  const Elf64_Shdr *s=one(SHT_DYNSYM),*d=one(SHT_DYNAMIC),*names=strings(s);
@@ -274,13 +297,17 @@ static int dso_exports(const char *path,const char *original,U lib){
    U actual=vindex&0x7fff;
    const char *version=actual>1?version_name(vd,names,actual):"-";
    if(!version)return 1;
-   // Optional versioned imports are not supported: do not downgrade their
-   // version requirement to an unversioned runtime lookup.
-   if(needed[i]==2&&actual>1)return 1;
+   // Explicit weak version requirements must match a pinned export.
+   // Unversioned optional lookups cannot silently acquire a version.
    if(wanted&&(actual<=1||!equal(wanted,version)))continue;
+   if(needed[i]==2&&!wanted&&actual>1)return 1;
    // A unique weak definition is valid; competing definitions are still ambiguous.
-   if(match[i]||(kind!=STT_FUNC&&kind!=STT_OBJECT)||
+   if(match[i]||(kind!=STT_FUNC&&kind!=STT_OBJECT&&kind!=STT_TLS)||
       (types[i]&&types[i]!=kind)||join(versions[i],64,version,""))return 1;
+   if(kind==STT_TLS){
+    if(needed[i]!=1||tls_reference[i]!=4||!tls_export(g(p+k+8,8),g(p+k+16,8)))return 1;
+   }else if(tls_reference[i]&4)return 1;
+   if(absolute_addend[i]&&(needed[i]!=1||kind!=STT_OBJECT||absolute_addend[i]>0x7fffffffUL||absolute_addend[i]>=g(p+k+16,8)))return 1;
    match[i]=(unsigned)lib+1; types[i]=(unsigned)kind;
   }
  }
@@ -294,11 +321,14 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
  int dyn=0;unsigned used=0;
  for(U i=0;i<nimports;i++)if(needed[i]&&!defined[i]){
   const int weak=needed[i]==2;
-  if((!match[i]&&!weak)||dyn==8)return -1;
+  const int tls=types[i]==STT_TLS;
+  if((tls_reference[i]&4)&&(!tls||weak||!match[i]||tls_reference[i]!=4))return -1;
+  if(tls&&tls_reference[i]!=4)return -1;
+  if((!match[i]&&(!weak||requested_version(imports[i])))||dyn==8)return -1;
   if(match[i])used|=1U<<(match[i]-1);
   const int object=types[i]==STT_OBJECT;
   const int func_pointer=!weak&&!object&&pointer_load[i];
-  if(join(link_name[dyn],129,weak?"?":object?"+":func_pointer?"!":"",imports[i]))return -1;
+  if(join(link_name[dyn],129,tls?"~":weak?"?":object?"+":func_pointer?"!":"",imports[i]))return -1;
   U end=0;
   for(;imports[i][end]&&imports[i][end]!='@';end++)elf_name[dyn][end]=imports[i][end];
   elf_name[dyn][end]=0;
@@ -308,7 +338,7 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
   // Every supplied library still has to satisfy a real match below.
   dynamic[4*dyn]=soname[match[i]?match[i]-1:0];
   dynamic[4*dyn+1]=elf_name[dyn];
-  dynamic[4*dyn+2]=weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
+  dynamic[4*dyn+2]=tls?"tls":weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
   dynamic[4*dyn+3]=match[i]?versions[i]:"-";
   dyn++;
  }

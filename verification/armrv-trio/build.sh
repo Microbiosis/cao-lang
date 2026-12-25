@@ -45,6 +45,26 @@ rebuild() {
                 verification/armrv-trio/fixtures/provider-stdlib.S \
                 -o verification/armrv-trio/fixtures/rv-provider-long.o
         fi
+        for role in app stdlib provider; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_PAGE_ADDRESS -c \
+                "verification/armrv-trio/fixtures/$role-cross-data.S" \
+                -o "verification/armrv-trio/fixtures/$tag-$role-page-address.o"
+        done
+        for role in app stdlib provider; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_MEMORY_ADDRESS -c \
+                    "verification/armrv-trio/fixtures/$role-cross-data.S" \
+                    -o "verification/armrv-trio/fixtures/$tag-$role-memory-address.o"
+        done
+        for role in app stdlib provider; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_MEMORY_ADDRESS -DCAO_INTERLEAVED_ADDRESS -c \
+                    "verification/armrv-trio/fixtures/$role-cross-data.S" \
+                    -o "verification/armrv-trio/fixtures/$tag-$role-interleaved-address.o"
+        done
+        for role in app stdlib provider; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_MEMORY_ADDRESS -DCAO_INTERLEAVED_ADDRESS -DCAO_SHARED_HIGH -c \
+                    "verification/armrv-trio/fixtures/$role-cross-data.S" \
+                    -o "verification/armrv-trio/fixtures/$tag-$role-shared-high.o"
+        done
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c stdlib/native/armrv/number-uadd.S -o "verification/armrv-trio/fixtures/$tag-stdlib.o"
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -fuse-ld=lld \
             -Oz -ffreestanding -fno-builtin -fno-pic -fno-stack-protector \
@@ -64,6 +84,10 @@ rebuild() {
         cmp "$dst" "$stem.rebuilt"
     fi
     local roles=(app app-direct app-multi stdlib provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data app-data-origin stdlib-data-origin provider-data-origin stdlib-local-data-origin app-absolute-data stdlib-absolute-data app-function-pointer provider-function-pointer provider-limit-16 provider-limit-17)
+    roles+=(app-page-address stdlib-page-address provider-page-address)
+    roles+=(app-memory-address stdlib-memory-address provider-memory-address)
+    roles+=(app-interleaved-address stdlib-interleaved-address provider-interleaved-address)
+    roles+=(app-shared-high stdlib-shared-high provider-shared-high)
     if [[ $arch == riscv64 ]]; then roles+=(provider-long); fi
     for role in "${roles[@]}"; do
         local obj="verification/armrv-trio/fixtures/$tag-$role.o"

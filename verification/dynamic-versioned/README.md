@@ -36,7 +36,7 @@ ELF symbol lookup and interposition, not per-DSO isolation.
 
 The stage rejects unresolved and ambiguous symbols, unsupported
 relocations, a ninth import and nonexistent versions. No general
-symbol interposition policy, TLS, COPY relocation, absolute data
+symbol interposition policy, arbitrary TLS models, COPY relocation, arbitrary absolute data
 pointer initializer, PIE, or transitive dependency search is implemented.
 The loader remains system glibc. The Cao SDK recreates the native tools
 from executable byte emitters; readable C/assembly references are for
@@ -96,7 +96,7 @@ lock interoperability; it does not make the native source-fragment
 
 ### Optional weak GOT imports
 
-The bounded native automatic/pinned DSO routes admit default-visible unversioned undefined weak symbols only through canonical RIP-relative GOT pointer loads. The writer emits WEAK GLOB_DAT records (OBJECT/FUNC/NOTYPE); an absent symbol is zero at runtime, while a replacement DSO may resolve it to real data or code. Unmatched optional references do not add dependencies: each supplied DSO must still match at least one resolved import. Direct weak calls, strong/weak declaration conflicts, weak version requests or versioned matching exports, and conflicting symbol types remain rejected. Run `verify-weak-imports.sh LINK_G1 LINK_G2 [WORK_G1 WORK_G2]` for the object/data and function pointer lifecycle with pinned native workspace parity.
+The bounded native automatic/pinned DSO routes admit default-visible unversioned undefined weak symbols only through canonical RIP-relative GOT pointer loads. The writer emits WEAK GLOB_DAT records (OBJECT/FUNC/NOTYPE); an absent symbol is zero at runtime, while a replacement DSO may resolve it to real data or code. Unmatched optional references do not add dependencies: each supplied DSO must still match at least one resolved import. Direct weak calls, strong/weak declaration conflicts, unversioned weak references matching versioned exports, and conflicting symbol types remain rejected. Run `verify-weak-imports.sh LINK_G1 LINK_G2 [WORK_G1 WORK_G2]` for the object/data and function pointer lifecycle with pinned native workspace parity.
 
 ## Strong function pointer imports
 
@@ -113,3 +113,39 @@ are rejected; no arbitrary dynamic address relocation is implied.
 Run `verify-function-pointers.sh LINK_G1 LINK_G2 WORK_G1 WORK_G2` for four
 independent objects, ordinary/versioned functions, direct/GOT/indirect calls,
 address equality, DSO replacement, and pinned workspace parity.
+
+## Strong initialized writable pointer imports
+
+The native automatic/pinned DSO path also accepts
+`R_X86_64_64` into aligned, initialized writable data slots for strong
+function and object imports, including GNU-versioned functions and data. Function addends must be zero;
+positive object addends must be smaller than the pinned/discovered DSO
+symbol size and at most 0x7fffffff. Multiple
+cells and canonical GOT loads share the same import symbol. The prelinker
+claims each eight-byte slot; the writer independently verifies the slot
+is inside a file-backed RW PT_LOAD, aligned and not overlapping another
+patch, validates the carried addend, clears the slot, and emits actual
+R_X86_64_64 RELA records (the original input slot must be zero).
+The expanded table supports up to 32 total pointer references per import
+(GOT loads plus initialized cells), and the fixture exercises 33 address
+cells across three symbols. Weak absolute imports, invalid data/function addends,
+RO/RX, BSS, overlapping or unaligned slots remain outside the profile.
+Runtime resolution uses the host loader, not a Cao-owned dynamic loader.
+
+Run `verify-initialized-pointers.sh LINK_G1 LINK_G2 WORK_G1 WORK_G2` for
+four objects, direct/GOT/pointer calls and data writes, DSO replacement,
+pinned workspace parity, slot limit and refusals. The optional
+`CAO_TEST_INITIALIZED_POINTERS=1` or `CAO_TEST_INTERIOR_POINTERS=1` variant of
+`verification/workspace-replay/verify-x64-managed-dso.py` exercises
+declared independent object and DSO source packages, upgrade and old-lock
+replay. See [initial acceptance](../linux-x64-sdk-replay/dynamic-initialized-pointer-acceptance.json) and [interior pointer acceptance](../linux-x64-sdk-replay/dynamic-interior-pointer-acceptance.json).
+
+## Initial-exec TLS imports
+
+The native automatic/pinned DSO path accepts strong STT_TLS imports for canonical RIP-relative MOV GOTTPOFF relocations, with addend -4 and zero displacement. DSO discovery verifies the unique PT_TLS template and symbol extent; the prelinker claims each instruction and the writer emits a shared TPOFF64 loader relocation and DF_STATIC_TLS. The test executes actual FS-relative reads/writes, cross-object offset identity, initialized and zero-fill TLS, and versioned TLS from two sectionless DSOs. The host loader provides the thread offset; no general TLSGD/TLSDESC/local TLS/weak TLS support is implied.
+
+Run verify-tls-imports.sh LINK_G1 LINK_G2 WORK_G1 WORK_G2 and CAO_TEST_TLS_IMPORTS=1 verification/workspace-replay/verify-x64-managed-dso.py for native locked workspace parity, source package upgrade and old-lock replay. See [acceptance](../linux-x64-sdk-replay/dynamic-tls-acceptance.json).
+
+### Explicit versioned weak GOT imports
+
+A weak reference explicitly named `symbol@VERSION` may use the same canonical GOT load when the supplied DSO exports that exact version and matches the symbol type. Unlike an unversioned optional lookup, an absent explicit versioned export at build time is an error. The writer records a weak dynamic symbol with a non-weak GNU version requirement; the runtime loader can return zero if the export disappears but the required version node persists. No version downgrade, direct weak call or weak initialized address slot is supported. Run `verify-versioned-weak.sh LINK_G1 LINK_G2 [WORK_G1 WORK_G2]` for exact non-default version selection, live replacement, pinned workspace parity and rejection tests. The declared source-package graph is exercised by `CAO_TEST_VERSIONED_WEAK=1 python3 verification/workspace-replay/verify-x64-managed-dso.py WORK_G1 WORK_G2 LINK_G1 LINK_G2` (two DSOs, versioned weak function and data, upgrade and exact old-lock replay).

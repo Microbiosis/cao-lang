@@ -147,4 +147,28 @@ discovery uses the same snapshot path. No SONAME means the original
 basename, not the staging filename. The digest does not constrain the
 runtime loader. The pin regression is enabled in the workspace gate.
 
-Bounded undefined weak dynamic GOT imports use WEAK GLOB_DAT for canonical pointer loads only; missing optional exports retain a runtime zero slot rather than becoming a compile-time zero. Pinned workspace and raw direct build, optional export appearance/removal, typed symbols and refusal cases are covered by `dynamic-versioned/verify-weak-imports.sh`. The existing static weak zero and prior DSO approval gates remain separate.
+Bounded undefined weak dynamic GOT imports use WEAK GLOB_DAT for canonical pointer loads only; missing optional exports retain a runtime zero slot rather than becoming a compile-time zero. Pinned workspace and raw direct build, optional export appearance/removal, typed symbols and refusal cases are covered by `dynamic-versioned/verify-weak-imports.sh`. The existing static weak zero and prior DSO approval gates remain separate. Explicit version weak GOT imports additionally require an exact matching export at build time and a retained GNU version node at load time. The native lock and declared-source workspace variants verify versioned weak function/data references, exact non-default selection, stale locks, upgrades and replay. See `dynamic-versioned-weak-acceptance.json`. This is incremental acceptance; no full catalogue replay is implied.
+
+Strong initialized RW dynamic addresses use actual R_X86_64_64 RELA
+records alongside existing GLOB_DAT, with zero function addends, bounded
+nonnegative object addends, checked writable
+slots and up to 32 pointer references per import. The native locked
+workspace and declared object/DSO source package paths both passed
+incremental dual-generation acceptance, including upgrade/old replay.
+See `dynamic-initialized-pointer-acceptance.json`, `dynamic-interior-pointer-acceptance.json` and
+`verification/dynamic-versioned/verify-initialized-pointers.sh`.
+
+Strong initial-exec TLS DSO imports use GOTTPOFF/TPOFF64, with discovery of the TLS template and GNU versioned symbols. See dynamic-tls-acceptance.json, verification/dynamic-versioned/verify-tls-imports.sh and the TLS variant of verify-x64-managed-dso.py.
+
+## Fresh cumulative replay (2026-12-25)
+
+Both profiles were freshly reconstructed G0→G1→G2 in empty PATH on native
+Linux x86-64: 83 linker and 24 workspace products per generation (including
+emitters and overlapping compiler products), not merely copied unchanged
+products. The linker release catalogue, two additional dynamic writers,
+full linker regression and combined isolated native workspace regression
+all matched and passed. The combined run includes native package/install/
+registry/resolve/lock/build, static 2–8 object cohorts, managed DSO source
+packages and initial-exec TLS. See [the exact receipt](full-sdk-replay-2026-12-25.json).
+This verifies the covered native profiles, not unrestricted ELF, complete
+high-level caolib self-hosting, or cross-platform SDK closure.

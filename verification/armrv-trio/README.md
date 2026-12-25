@@ -411,6 +411,63 @@ Run `verify-function-pointer.py` with `QEMU_BIN_DIR` and the public native SDK
 fixture `verify-target-objects.py QEMU_DIR --function-pointer --without-manager`.
 See the [incremental receipt](function-pointer-acceptance.json).
 
+### AArch64 page-relative data addresses
+
+For AArch64, the fixed-address native linker also accepts an adjacent
+`R_AARCH64_ADR_PREL_PG_HI21` / `R_AARCH64_ADD_ABS_LO12_NC` pair
+in an exported function. Both RELA rows must be consecutive, name the
+same typed data symbol and have the same nonnegative aligned in-bounds
+addend. The instructions must be canonical zero-immediate ADRP/ADD
+using the same X register (not X31). The pair is validated as one eight-byte
+span, so a second overlapping relocation is rejected. The final 4 KiB
+instruction-page displacement and low 12 address bits are both computed
+from the actual image layout, independently of the 64 KiB ELF segment
+alignment. Local and cross-object RO/RW/BSS data are supported, including
+real loads and stores; no literal address table is needed. Unpaired,
+noncanonical, or other instruction relocation families remain unsupported.
+
+Run `verify-page-address.py` with `QEMU_BIN_DIR`, and the public native
+workspace fixture `verify-target-objects.py QEMU_DIR --target arm64
+--page-address --without-manager`. See [acceptance](page-address-acceptance.json).
+This is target-QEMU validation, not a physical ARM board or full SDK
+reconstruction.
+
+### AArch64 scaled low-12 memory access
+
+In addition to ADD, the adjacent low instruction may be a canonical
+unsigned-immediate integer LDR/STR (32 or 64 bits) using the ADRP
+destination as its base. The corresponding RELA type is
+`R_AARCH64_LDST32_ABS_LO12_NC` or `R_AARCH64_LDST64_ABS_LO12_NC`.
+The linker checks the exact opcode and zero immediate, natural alignment,
+same symbol/addend in both rows, entire access within the named symbol,
+and rejects a store into RO even through a valid external symbol.
+The low address bits are scaled by access width. The acceptance fixture
+actually changes and re-reads both halves of a 64-bit word, accesses a
+32-bit array addend and writes cross-object BSS.
+
+Run `verify-page-address.py --memory-address` and
+`verify-target-objects.py QEMU_DIR --target arm64 --memory-address --without-manager`.
+See [the incremental receipt](memory-address-acceptance.json).
+Other width variants, GOT and dynamic relocation remain outside this
+bounded profile. See later separated/interleaved support below.
+
+### RISC-V64 PC-relative address pairs
+
+RISC-V64 accepts adjacent canonical zero-immediate AUIPC/ADDI with the
+same nonzero register and consecutive PCREL_HI20 / PCREL_LO12_I RELA rows.
+The low relocation must refer to a zero-size local NOTYPE symbol in the
+same section at the AUIPC offset, with zero addend; the high relocation
+names the actual data symbol and its allowed in-bounds aligned addend.
+The linker computes the signed PC-relative displacement, rounds the high
+20 bits to account for the signed low 12 bits, and writes both immediate
+fields. This original adjacent profile used one checked eight-byte span. Relaxation,
+GOT and TLS are not included; see the later interleaved profile below.
+
+Run `verify-page-address.py --target riscv64` with `QEMU_BIN_DIR`, and
+`verify-target-objects.py QEMU_DIR --target riscv64 --page-address
+--without-manager`. See [the RISC-V64 incremental receipt](riscv-page-address-acceptance.json).
+
+
 ### Composite provider objects (CMR1)
 
 The native trio entry accepts a provider payload that contains multiple
@@ -448,3 +505,61 @@ linked array, the standard library writes BSS, and the helper follows the
 cross-object data pointer. The result advances from 89 to 90 when only
 the writable initializer is upgraded. Reordered members, an old lock,
 missing/duplicate data symbols and unnamed pools are exercised.
+
+### RISC-V64 adjacent PC-relative memory access
+
+For a canonical AUIPC with a nonzero destination, the adjacent low
+instruction can also be LW, LWU, LD (PCREL_LO12_I), or SW and SD
+(PCREL_LO12_S), with the AUIPC base and a zero initial immediate. Only
+the checked local AUIPC label may be used for the low relocation.
+The linker encodes signed I or split S immediates, checks natural
+alignment and full access within the named data symbol, and rejects
+stores into RO. The fixture reads both halves of 64-bit local/external
+data, updates both halves of RW data, writes BSS and reads a nonzero
+array addend. Other widths, RELAX, GOT/TLS, PIE, arbitrary pairs and
+other relocations are outside this profile.
+
+Run `verify-page-address.py --target riscv64 --memory-address` with
+`QEMU_BIN_DIR`, and `verify-target-objects.py QEMU_DIR --target riscv64
+--memory-address --without-manager`. See [incremental QEMU acceptance](riscv-memory-address-acceptance.json).
+
+### RISC-V64 separated and interleaved relocation pairs
+
+The relocation section is now normalized before linking. Each low I/S
+record identifies its exact local AUIPC label, regardless of the order
+of RELA rows. The low site may be later and nonadjacent within the same
+named function. Interleaved pairs reserve only their two instruction
+slots; any overlap, unmatched or duplicate high/low, malformed label,
+incorrect base/opcode or nonzero placeholder is rejected. The same
+bounds, alignment and RO write checks apply. That stage was one low per high (extended below), not general arbitrary
+instruction sequences, RELAX or GOT/TLS. See the subsequent ARM64 extension below.
+
+Run `verify-interleaved-address.py` with `QEMU_BIN_DIR` and
+`verify-target-objects.py QEMU_DIR --target riscv64 --interleaved-address
+--without-manager`. The test actually executes interleaved high/low
+loads and separated loads/stores; reordered RELA records produce exactly
+the same executable. See [incremental acceptance](riscv-interleaved-address-acceptance.json).
+
+### AArch64 separated and interleaved relocation pairs
+
+AArch64 does not have the RISC-V low-label convention. Instead, the
+canonical low ADD/LDR/STR base register must match the nearest preceding
+canonical ADRP in the same named function, and both RELA records must
+name the exact same symbol and addend. That stage required exactly one low per high (extended below).
+The full relocation section is normalized regardless of row order, and
+the two instruction slots are independently checked for overlap.
+Repeated use of a register for disjoint pairs is supported; unmatched,
+duplicate, overlapping, wrong-register or mismatched-symbol/addend pairs
+are rejected. The existing access width, bounds, natural alignment and
+RO write checks apply. This is not general instruction dataflow analysis
+or GOT/TLS, arbitrary relocation or PIE.
+
+Run `verify-interleaved-address.py --target arm64` with `QEMU_BIN_DIR`
+and `verify-target-objects.py QEMU_DIR --target arm64 --interleaved-address
+--without-manager`. See [incremental acceptance](arm64-interleaved-address-acceptance.json).
+
+### ARM64 and RISC-V64 shared high relocation
+
+One validated high instruction can now supply multiple canonical low ADD/ADDI and integer load/store instructions in the same named function. ARM64 consumers match the nearest preceding ADRP base and exactly the same symbol/addend; RISC-V64 consumers identify the same local AUIPC label. ADD/ADDI may write a destination different from the base. An earlier relocated consumer that overwrites the shared base, duplicate sites, unmatched high/low, malformed opcodes or nonzero immediates are rejected. Each low retains its own width, alignment, and RO/RW access check; only repeated claims on the identical validated high are permitted. RELA row order is immaterial. This is not general instruction dataflow validation and does not support arbitrary different-addend page sharing, GOT, TLS, RELAX or PIE.
+
+Run `verify-shared-high.py --target arm64/riscv64` with `QEMU_BIN_DIR`; public SDK test `verify-target-objects.py QEMU_DIR --target TARGET --shared-high --without-manager`. See [incremental QEMU acceptance](shared-high-acceptance.json).

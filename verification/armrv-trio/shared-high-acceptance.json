@@ -1,0 +1,72 @@
+{
+  "schema": "cao-armrv-shared-high-v1",
+  "runtime": "QEMU-user matching targets, not physical hardware",
+  "empty_path": true,
+  "scope": "changed native linkers and previous-generation native rebuilders; previously accepted compiler and unchanged SDK tools reused; developer reference and assembler only fixture generation, not rebuild input",
+  "full_sdk_rebuilt": false,
+  "targets": {
+    "arm64": {
+      "g1_linker": "d599bfde18ef848b5cd31dc492e2fa14fcc84000000a8449c2e8c95aeb1e3898",
+      "g2_linker": "d599bfde18ef848b5cd31dc492e2fa14fcc84000000a8449c2e8c95aeb1e3898",
+      "g1_rebuilder": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+      "g2_rebuilder": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+      "same_high_multiple_low": true,
+      "direct_runtime_checks": 28,
+      "direct_refusals": 26,
+      "reordered_rela_equal": true,
+      "public_sdk": {
+        "entry": "cao-workspace-sdk --fresh",
+        "old": 78,
+        "upgrade": 79,
+        "old_replay": 78,
+        "fresh_refusals": 5,
+        "missing_cross_object_symbol_rejected": true,
+        "short_sdk_resolve_locked_source_bound": true,
+        "stale_occupied_output_refused": true
+      }
+    },
+    "riscv64": {
+      "g1_linker": "bb0cb876f40817f69207507fdfe5e81823b74723209af11c975757213958e1cf",
+      "g2_linker": "bb0cb876f40817f69207507fdfe5e81823b74723209af11c975757213958e1cf",
+      "g1_rebuilder": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+      "g2_rebuilder": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+      "same_high_multiple_low": true,
+      "direct_runtime_checks": 28,
+      "direct_refusals": 26,
+      "reordered_rela_equal": true,
+      "public_sdk": {
+        "entry": "cao-workspace-sdk --fresh",
+        "old": 78,
+        "upgrade": 79,
+        "old_replay": 78,
+        "fresh_refusals": 5,
+        "missing_cross_object_symbol_rejected": true,
+        "short_sdk_resolve_locked_source_bound": true,
+        "stale_occupied_output_refused": true
+      }
+    }
+  },
+  "consumers": "same-named-function ADD/ADDI with distinct destination, aligned integer LDR/STR or LW/LWU/LD/SW/SD, same symbol/addend; shared high only; early low clobber refused",
+  "regressions": [
+    "adjacent page",
+    "adjacent memory",
+    "separated/interleaved",
+    "absolute data",
+    "function pointers",
+    "cross-role data",
+    "data-origin PREL32",
+    "4-16 independent objects",
+    "pure RO/RW/BSS objects"
+  ],
+  "not_supported": [
+    "general intervening-instruction dataflow",
+    "different-addend sharing",
+    "RELAX",
+    "GOT",
+    "TLS",
+    "PIE",
+    "arbitrary ELF relocation",
+    "physical ARM/RISC-V acceptance"
+  ],
+  "result": "passed"
+}

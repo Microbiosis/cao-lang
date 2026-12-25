@@ -1,0 +1,65 @@
+{
+  "scope": "AArch64 separated and interleaved canonical ADRP/ADD/LDST32/64, one low per high within named function, arbitrary RELA row order",
+  "host": "Linux x86-64; target QEMU-user, not physical hardware",
+  "safety": "nearest preceding canonical ADRP writing the low base register, identical relocation symbol and addend; independently checked high/low slots, full width and alignment, RO store refusal; reject duplicate, orphan, overlap, malformed pairs",
+  "source_rebuild": {
+    "PATH": "/nonexistent",
+    "generations": 2,
+    "rebuilder_generations": 2,
+    "arm64_linker_sha256": "09383e5e8a5c073b153eb4836dce72706ff5ff1763dfefaf24339a43c162c9c2",
+    "riscv64_linker_sha256": "563ced633b39972a8ce52360820cd65455ae2dbd3136dd193ca078eb0efbdc0d",
+    "matching_reference": true,
+    "full_sdk_rebuild_this_round": false
+  },
+  "arm64": {
+    "source_emitter_objects": 3,
+    "runtime_checks_per_generation": 28,
+    "refusals_per_generation": 40,
+    "reordered_rela_image_identical": true,
+    "fresh_upgrade_old_lock": [
+      78,
+      79,
+      78
+    ],
+    "runtime": "interleaved local/external 64-bit reads; separated same-register read and write pairs, repeated base and different symbols, high/low RW changes plus BSS store and RO array addend",
+    "public_short_sdk": "passed fresh native package/object lock, upgrade, replay, resolve-only, locked source and locked bound builds; missing symbol, stale lock and occupied output refused"
+  },
+  "regressions": {
+    "arm64_page": [
+      21,
+      18
+    ],
+    "riscv64_page": [
+      21,
+      26
+    ],
+    "arm64_memory": [
+      21,
+      26
+    ],
+    "riscv64_memory": [
+      21,
+      36
+    ],
+    "riscv64_interleaved": [
+      28,
+      36
+    ],
+    "both_targets": [
+      "cross-data",
+      "data-origin",
+      "absolute-data",
+      "function-pointer",
+      "provider-bundle 4\u201316 and pure data"
+    ]
+  },
+  "not_supported": [
+    "multiple low records per high",
+    "arbitrary dataflow analysis",
+    "GOT/TLS",
+    "dynamic relocation",
+    "PIE",
+    "arbitrary ABI"
+  ],
+  "result": "passed"
+}

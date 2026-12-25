@@ -32,13 +32,13 @@ static void tag(U*dyn,W*k,U t,U v){dyn[2*(*k)]=t;dyn[2*(*k)+1]=v;(*k)++;}
 static int weak(int kind){return kind>=3&&kind<=5;}
 static int emit(const char*src,I*imp,W ni){
  const U lim=0x400000;
- const char*libs[8];W libcount=0,liboff[8],stri=1,versioned=0;
+ const char*libs[8];W libcount=0,liboff[8],stri=1,versioned=0,tls=0;
  for(W i=0;i<ni;i++){
-  if(!name(imp[i].lib)||!name(imp[i].sym)||(imp[i].ver&&(!name(imp[i].ver)||weak(imp[i].data))))return 1;
+  if(!name(imp[i].lib)||!name(imp[i].sym)||(imp[i].ver&&!name(imp[i].ver)))return 1;
   W j=0;while(j<libcount&&!eq(libs[j],imp[i].lib))j++;
   if(j==libcount)libs[libcount++]=imp[i].lib;
   imp[i].d=j;
-  versioned+=(imp[i].ver!=0);
+  versioned+=(imp[i].ver!=0);tls+=(imp[i].data==7);
  }
  long p=call(9,0,lim+0x4000,3,34,-1,0);if(p<0)return 1;
  B*b=(B*)p;long fd=call(2,(long)src,0x80800,0,0,0,0);if(fd<0)return 1;
@@ -66,37 +66,65 @@ static int emit(const char*src,I*imp,W ni){
   where[n]=i;i+=width-1;
  }
  for(W i=0;i<ni;i++)if(!where[i])return 1;
- U claims[256];W nc=0;
+ U claims[256],ends[256];W nc=0,absolute=0;
  for(W i=0;i<ni;i++)if(imp[i].data>=2){
   U at=where[i];W n=*(H*)(b+at+18);
   if(!n||n>32)return 1;
   for(W j=0;j<32;j++){
-   long off=*(int*)(b+at+20+4*j);
+   W encoded=*(W*)(b+at+20+4*j);long off=(int)encoded;
    if(j>=n){if(off)return 1;continue;}
-   long f=(long)at+off;
-   if(f<4099||(U)f>rx-4||(b[f-3]&0xf8)!=0x48||b[f-2]!=0x8b||(b[f-1]&0xc7)!=5||*(int*)(b+f)!=(long)at-f-4)return 1;
-   for(W k=0;k<ni;k++)if((U)f+4>where[k]&&(U)f-3<where[k]+(imp[k].data>=2?148:18))return 1;
-   for(W k=0;k<nc;k++)if((U)f+4>claims[k]-3&&(U)f-3<claims[k]+4)return 1;
-   claims[nc++]=(U)f;
+   U begin,end;
+   if((encoded&0xc0000000U)==0x40000000U){
+    // Tagged address cells are strong, initialized RW, naturally aligned,
+    // original zero placeholders (now carrying an addend), and must
+    // fit an actual loadable file extent.
+    if(weak(imp[i].data)||(imp[i].data!=2&&imp[i].data!=6))return 1;
+    U f=at+(encoded&0x3fffffffU);int found=0;
+    if(f<=at||(f&7)||f>size||size-f<8)return 1;
+    U a=*(U*)(b+f);if(a>0x7fffffffUL||(a&&imp[i].data!=2))return 1;
+    for(U k=0;k<count;k++){
+     P seg=tab[k];
+     if(seg.type==1&&seg.flags==6&&f>=seg.off&&f-seg.off<=seg.fs&&seg.fs-(f-seg.off)>=8&&seg.va==0x400000+seg.off)found++;
+    }
+    if(found!=1)return 1;
+    begin=f;end=f+8;absolute++;
+   }else{
+    long f=(long)at+off;
+    if(f<4099||(U)f>rx-4||(b[f-3]&0xf8)!=0x48||b[f-2]!=0x8b||(b[f-1]&0xc7)!=5||*(int*)(b+f)!=(long)at-f-4)return 1;
+    begin=(U)f-3;end=(U)f+4;
+   }
+   for(W k=0;k<ni;k++)if(end>where[k]&&begin<where[k]+(imp[k].data>=2?148:18))return 1;
+   for(W k=0;k<nc;k++)if(end>claims[k]&&begin<ends[k])return 1;
+   claims[nc]=begin;ends[nc++]=end;
   }
  }
- U ro=page(size),rw=ro+4096,rva=page(maxva),wva=rva+4096;
+ // Keep old metadata layout when no extra dynamic relocation is needed.
+ U rel_off=absolute?0x1000:0x950,ro_size=absolute?rel_off+24*(ni+absolute):0xb40;
+ U ro=page(size),rw=ro+page(ro_size),rva=page(maxva),wva=rva+page(ro_size);
  if(rw+4096>lim+0x4000)return 1;
  B*r=b+ro;B*str=r+0x100;U*dyn=(U*)(b+rw);W nt=0;
  bytes(r,(const B*)interp,sizeof interp);
  for(W i=0;i<libcount;i++){liboff[i]=addstr(str,&stri,libs[i]);tag(dyn,&nt,1,liboff[i]);}
  W*hash=(W*)(r+0x900);hash[0]=1;hash[1]=ni+1;hash[2]=1;
  for(W i=0;i+1<ni;i++)hash[4+i]=i+2; // chain[0] and last remain zero
- H*vs=(H*)(r+0xa20);U*rela=(U*)(r+0x950);
+ H*vs=(H*)(r+0xa20);U*rela=(U*)(r+rel_off);W nr=ni;
  for(W i=0;i<ni;i++){
   I *a=&imp[i];a->so=addstr(str,&stri,a->sym);
   if(a->ver)a->vo=addstr(str,&stri,a->ver);
-  B*sy=r+0x800+24*(i+1);*(W*)sy=a->so;sy[4]=(B)(weak(a->data)?0x20+(a->data==3?1:a->data==4?2:0):(a->data==1||a->data==2)?0x11:0x12);
-  U slot=wva+0x300+i*8;rela[i*3]=slot;rela[i*3+1]=((U)(i+1)<<32)|6;
+  B*sy=r+0x800+24*(i+1);*(W*)sy=a->so;sy[4]=(B)(weak(a->data)?0x20+(a->data==3?1:a->data==4?2:0):(a->data==1||a->data==2)?0x11:a->data==7?0x16:0x12);
+  U slot=wva+0x300+i*8;rela[i*3]=slot;rela[i*3+1]=((U)(i+1)<<32)|(a->data==7?18:6);
   vs[i+1]=(H)(a->ver?i+2:1);U at=where[i];
   if(a->data>=2){
    W n=*(H*)(b+at+18);
-   for(W j=0;j<n;j++){U f=(U)((long)at+*(int*)(b+at+20+4*j));*(W*)(b+f)=(W)(slot-(0x400000+f+4));}
+   for(W j=0;j<n;j++){
+    W encoded=*(W*)(b+at+20+4*j);
+    if((encoded&0xc0000000U)==0x40000000U){
+     U f=at+(encoded&0x3fffffffU);
+     rela[3*nr]=0x400000+f;rela[3*nr+1]=((U)(i+1)<<32)|1;rela[3*nr+2]=*(U*)(b+f);*(U*)(b+f)=0;nr++;
+    }else{
+     U f=(U)((long)at+(int)encoded);*(W*)(b+f)=(W)(slot-(0x400000+f+4));
+    }
+   }
    for(W j=0;j<148;j++)b[at+j]=0;
    // Direct transfers and address-taking loads share one loader GOT slot.
    if(a->data==6){b[at]=0xff;b[at+1]=0x25;*(W*)(b+at+2)=(W)(slot-(0x400000+at+6));}
@@ -105,8 +133,8 @@ static int emit(const char*src,I*imp,W ni){
   else{b[at]=0xff;b[at+1]=0x25;*(W*)(b+at+2)=(W)(slot-(0x400000+at+6));}
  }
  tag(dyn,&nt,5,rva+0x100);tag(dyn,&nt,10,stri);tag(dyn,&nt,6,rva+0x800);
- tag(dyn,&nt,11,24);tag(dyn,&nt,4,rva+0x900);tag(dyn,&nt,7,rva+0x950);
- tag(dyn,&nt,8,ni*24);tag(dyn,&nt,9,24);
+ tag(dyn,&nt,11,24);tag(dyn,&nt,4,rva+0x900);tag(dyn,&nt,7,rva+rel_off);
+ tag(dyn,&nt,8,nr*24);tag(dyn,&nt,9,24);
  if(versioned){
   B*vn=r+0xa40,*prev=0;W nneed=0;
   for(W d=0;d<libcount;d++){
@@ -123,10 +151,11 @@ static int emit(const char*src,I*imp,W ni){
   }
   tag(dyn,&nt,0x6ffffff0,rva+0xa20);tag(dyn,&nt,0x6ffffffe,rva+0xa40);tag(dyn,&nt,0x6fffffff,nneed);
  }
+ if(tls)tag(dyn,&nt,30,16); // DT_FLAGS / DF_STATIC_TLS
  tag(dyn,&nt,0,0);
  for(U i=count;i>0;i--)tab[i+1]=tab[i-1];
  ph(&tab[0],6,4,64,0x400040,(count+5)*56,8);ph(&tab[1],3,4,ro,rva,sizeof interp,1);
- ph(&tab[count+2],1,4,ro,rva,0xb40,4096);ph(&tab[count+3],1,6,rw,wva,0x300+8*ni,4096);
+ ph(&tab[count+2],1,4,ro,rva,ro_size,4096);ph(&tab[count+3],1,6,rw,wva,0x300+8*ni,4096);
  ph(&tab[count+4],2,6,rw,wva,nt*16,8);*(H*)(b+56)=count+5;
  U len=rw+0x300+8*ni;while(len){long n=call(1,1,(long)b,len,0,0,0);if(n==-4)continue;if(n<=0)return 1;len-=(U)n;b+=n;}
  return 0;
@@ -139,7 +168,7 @@ __attribute__((used)) void start(U*sp){
  }
  else if(argc>=7&&argc<=35&&(argc-3)%4==0&&eq(v[2],"--imports")){
   n=(W)(argc-3)/4;
-  for(W i=0;i<n;i++){const char*const*a=v+3+4*i;int data=eq(a[2],"func-pointer")?6:eq(a[2],"weak-object")?3:eq(a[2],"weak-func")?4:eq(a[2],"weak-notype")?5:eq(a[2],"object")?2:eq(a[2],"data");if(!data&&!eq(a[2],"func")){n=0;break;}imp[i]=(I){a[0],a[1],eq(a[3],"-")?0:a[3],0,0,0,data};}
+  for(W i=0;i<n;i++){const char*const*a=v+3+4*i;int data=eq(a[2],"tls")?7:eq(a[2],"func-pointer")?6:eq(a[2],"weak-object")?3:eq(a[2],"weak-func")?4:eq(a[2],"weak-notype")?5:eq(a[2],"object")?2:eq(a[2],"data");if(!data&&!eq(a[2],"func")){n=0;break;}imp[i]=(I){a[0],a[1],eq(a[3],"-")?0:a[3],0,0,0,data};}
  }
  call(60,n?emit(v[1],imp,n):1,0,0,0,0,0);__builtin_unreachable();
 }

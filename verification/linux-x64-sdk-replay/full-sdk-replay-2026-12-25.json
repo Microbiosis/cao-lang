@@ -1,0 +1,83 @@
+{
+  "schema": "cao-x64-full-sdk-replay-v1",
+  "date_utc": "2026-12-25",
+  "tested_tree": "44b84419bbc4d9c9af462b4df0ca1d27962725dc",
+  "runtime": "native Linux x86-64",
+  "empty_path": true,
+  "fresh_rebuild": true,
+  "linker_products_per_generation": 83,
+  "workspace_products_per_generation": 24,
+  "counts_include_emitter_executables_and_compiler_overlap": true,
+  "both_generation_pairs_byte_identical": true,
+  "linker_matches_release_catalogue": true,
+  "workspace_catalogue": {
+    "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+    "cao-integrity": "fb9ebdd9279d8fb0c60056283297a086abb517e176f31a94807c4b478c6a135b",
+    "cao-package-pack": "872f647de7b81cc636f4899a78cd9dff5a0ca06d84fb243f6a062a3411f945aa",
+    "cao-workspace-build": "2c4092957294c97f9990a9a31079d8e18f93c08d2ce4fe0aba9d66ed85be53c2",
+    "cao-workspace-range": "500a429dd88becbdccaf54e1af1392bd1cf34e9a3f3eb0e95e1907a60d35754b",
+    "cao-workspace-rebuild": "5596a18f4d462da493644e6b00c35f3625ea478b2828d407a7957332cf3b50e9",
+    "cao-workspace-registry": "817420f95a79258eb8665bcb42cfb2ab41635c0acc62d58a5fb18ad152ed8580",
+    "cao-workspace-replay": "8efcafb368fae48afb213b78fc569ed1db93e9521e54bf82b68566fda69a6a28",
+    "cao-workspace-solve": "0a073026564f7e3a4b42c238cf89d5cf130f5f1709a0ae720b0b7fcacd18c28e",
+    "compose": "04b6b6cad8b616c9c95031e57ed9048bd87e8f145219ee3d64b2209bb799c7c2",
+    "deps-scan": "bdce4d956d71d079242e94610e86ded0d7cbf08ff3d94ebfbc9c7cf10aa327ed",
+    "effects": "afd097eeb2050bc75e9d6219feb5cf3ed647779cb26aa1233d9fb69626503873",
+    "emit-package-pack": "29d113c468bc2f9586073bfe1f45acd83453c80aa434df4c212022db2a6bfa4f",
+    "emit-workspace-build": "622a7205b879ebc47a6385f2ff3c4c90fbbe752e5d02535dff39ea2c0e1b3c2c",
+    "emit-workspace-integrity": "4f59669211ac17f3aeec70706bf6cef68d1923a7c12929e6b00ba6913338ed4e",
+    "emit-workspace-range": "117121a23c11584e4be69a32df2225f72e4a7cda04dbfaf5d3aa7b087939ef62",
+    "emit-workspace-rebuild": "5df3518f8ea0d1976102b679c11a74662290a77c08839e43fd4db6beaa3fea26",
+    "emit-workspace-registry": "b53d05ece681adcaa397cc2c8af25f2b27ed15ffcdd83d7a174d5ab75540c248",
+    "emit-workspace-replay": "2726cf32a0535de73b66e8143af2685f906cd49aaf23ff6fd351282c0729f038",
+    "emit-workspace-solve": "156da24ae87d3df50ab680bb3fd433a3e996c69e81c1d6d57c2ff5b4aa27e9cc",
+    "graph": "13bd3e1b162333c79a843462d0e15163354d320a8555d74396ed3ba2d92ba229",
+    "lock-compare": "3c0a3c399a8624b9bbe7a0847ed10ed03b97b58b88b23c63155d8fabb29791c3",
+    "lock-write": "562ee52538864775ed1688ab1b6ca0a9f0740eb9f6a33656afee8ec4d800caf2",
+    "versions": "424401ed8f7141bf62917ef7f6a0974afbbde7ffc223f63690bec9c5fb34435d"
+  },
+  "dynamic_writers": {
+    "g1": {
+      "cao-dyn-bound": "10421f78d2b7ebaeaad8781e60eec2409481632781da7fae0ca4c29c73c4075f",
+      "cao-dyn-bound.emit": "a7f37857f58e8e394162fbc8748b31e766face508bb8885899616913767e49be",
+      "cao-dyn-call": "0111c7a968ae13af3de64fa30b1ad4fa2c2470edf5fe2d2c628da74a4765ef63",
+      "cao-dyn-call.emit": "8c4ebc021fad3cd2fd1ae2a600bdc325387139e3532f83a78a94782b4421d0f5"
+    },
+    "g2": {
+      "cao-dyn-bound": "10421f78d2b7ebaeaad8781e60eec2409481632781da7fae0ca4c29c73c4075f",
+      "cao-dyn-bound.emit": "a7f37857f58e8e394162fbc8748b31e766face508bb8885899616913767e49be",
+      "cao-dyn-call": "0111c7a968ae13af3de64fa30b1ad4fa2c2470edf5fe2d2c628da74a4765ef63",
+      "cao-dyn-call.emit": "8c4ebc021fad3cd2fd1ae2a600bdc325387139e3532f83a78a94782b4421d0f5"
+    },
+    "both_match_distribution": true
+  },
+  "exit_codes": {
+    "linker_replay": 0,
+    "workspace_rebuild": 0,
+    "combined_replay": 0
+  },
+  "logs_sha256": {
+    "link.log": "32b03f9343578ae45c7ae8ab037756f52a3b66b91f163dfd0efa21fc9c24583e",
+    "work.log": "c95413ca68ab2e365c444ae4e442c691125a2d976d7011e36ecce40b9317b0e1",
+    "combined.log": "c662df8cb4076a8080287abb3e3bad72a6210b874b838c58eb90d7044028e240",
+    "link/rebuilt.sha256": "bb3f3c079387aaf2fc8dd85ba966f22fec6346a75f233bc5f798c0829427c112",
+    "workspace.sha256": "dc114f7189cb2686aef3c78b0ff382f0eb66057809e0dcbce8667713cd35e75b"
+  },
+  "combined_native_no_caolib": true,
+  "covered": [
+    "static direct/relocatable and locked SDK 2-8 independently locked objects",
+    "recursive GNU/BSD/index-free archives",
+    "RW/BSS and absolute/relative/SIZE/weak/COMMON/ABS/visibility relocations",
+    "eight versioned imports and DSOs, weak GOT, function pointers, initialized RW pointers, interior offsets and initial-exec TLS",
+    "managed source packages and DSO versions plus old-lock replay",
+    "native pack/install/local registry/resolve/lock/build and concurrent publication",
+    "negative malformed inputs, wrong locks, occupied output, duplicate/missing symbols"
+  ],
+  "limits": [
+    "GNU as/ld and Python/Bash used by independent test harness, not native rebuild",
+    "C/ASM readable development references and byte-emitter sources are not full high-level self-hosting",
+    "packaged caolib is used as independent caller/oracle in linker replay, not rebuilt; combined isolated SDK has no caolib",
+    "host ELF loader handles dynamic relocation and TLS; no arbitrary ELF, full TLS models, PIE, COPY, or runtime digest enforcement",
+    "not Windows OS or ARM64/RISC-V execution"
+  ]
+}

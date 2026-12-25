@@ -1,0 +1,131 @@
+{
+  "schema": "cao-armrv-focused-fresh-sdk-acceptance-v1",
+  "date_utc": "2026-12-25",
+  "tested_tree": "4c556edb70d9fc04b266a24cd451e7df86727fed",
+  "execution": "qemu-user 10.0.13",
+  "host_machine": "x86_64",
+  "physical_hardware_verified": false,
+  "child_path": "/nonexistent",
+  "fresh_rebuild": true,
+  "full_fixture_suite_replayed": false,
+  "targets": {
+    "arm64": {
+      "target": "arm64",
+      "g1": {
+        "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+        "cao-prel-link-trio": "09383e5e8a5c073b153eb4836dce72706ff5ff1763dfefaf24339a43c162c9c2",
+        "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "cao-workspace-build": "22c6c9eb2ce332dc6e99dc322a0d86491a3ec84f844dfa8983fd88563ee26e7b",
+        "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+        "cao-workspace-range": "bd660677fa2ed1fc17ea60c94987391df7bd821528607c8080bcd1f20dff6228",
+        "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+        "cao-workspace-replay": "a7aa52278cfd38d3db5122a555ed55eb977f163f2ba2104f443ee864026ebce3",
+        "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+        "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+        "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+      },
+      "g2": {
+        "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+        "cao-prel-link-trio": "09383e5e8a5c073b153eb4836dce72706ff5ff1763dfefaf24339a43c162c9c2",
+        "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "cao-workspace-build": "22c6c9eb2ce332dc6e99dc322a0d86491a3ec84f844dfa8983fd88563ee26e7b",
+        "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+        "cao-workspace-range": "bd660677fa2ed1fc17ea60c94987391df7bd821528607c8080bcd1f20dff6228",
+        "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+        "cao-workspace-replay": "a7aa52278cfd38d3db5122a555ed55eb977f163f2ba2104f443ee864026ebce3",
+        "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+        "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+        "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+      },
+      "release_match": true,
+      "occupied_and_incomplete_refused": true,
+      "native_pack_install_registry_source_application": [
+        2,
+        3
+      ],
+      "native_registry_bound_stdlib_and_provider": 65,
+      "bound_abi_mismatch_refused": true,
+      "package_negative_cases": 7,
+      "seven_objects_auto_roles_upgrade_old_lock": [
+        89,
+        90,
+        89
+      ],
+      "auto_roles_missing_and_duplicate_refused": true,
+      "object_discovery_negative_cases": 11,
+      "interleaved_address_upgrade": [
+        78,
+        79
+      ],
+      "interleaved_address_negative_cases": 5,
+      "short_sdk_resolve_source_and_bound": true,
+      "missing_cross_object_symbol_refused": true,
+      "exit_code": 0
+    },
+    "riscv64": {
+      "target": "riscv64",
+      "g1": {
+        "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+        "cao-prel-link-trio": "563ced633b39972a8ce52360820cd65455ae2dbd3136dd193ca078eb0efbdc0d",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "7f3814a78695b7b813ddbe50afd4350381b2178ed5d41e2098b6e97c3ecd8e2a",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "909f168f938736253921ec3bf6f20173ec93292927d74098d4c7cc10a915aadf",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      },
+      "g2": {
+        "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+        "cao-prel-link-trio": "563ced633b39972a8ce52360820cd65455ae2dbd3136dd193ca078eb0efbdc0d",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "7f3814a78695b7b813ddbe50afd4350381b2178ed5d41e2098b6e97c3ecd8e2a",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "909f168f938736253921ec3bf6f20173ec93292927d74098d4c7cc10a915aadf",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      },
+      "release_match": true,
+      "occupied_and_incomplete_refused": true,
+      "native_pack_install_registry_source_application": [
+        2,
+        3
+      ],
+      "native_registry_bound_stdlib_and_provider": 65,
+      "bound_abi_mismatch_refused": true,
+      "package_negative_cases": 7,
+      "seven_objects_auto_roles_upgrade_old_lock": [
+        89,
+        90,
+        89
+      ],
+      "auto_roles_missing_and_duplicate_refused": true,
+      "object_discovery_negative_cases": 11,
+      "interleaved_address_upgrade": [
+        78,
+        79
+      ],
+      "interleaved_address_negative_cases": 5,
+      "short_sdk_resolve_source_and_bound": true,
+      "missing_cross_object_symbol_refused": true,
+      "exit_code": 0
+    }
+  },
+  "logs_sha256": {
+    "rebuild.log": "c1906621aac84900fca5980cff64764880bcc927315c837b3b7e3be7f2ea55bf",
+    "arm64-regression.log": "14d91386dab6063acd2ff1f03ac370dec6ce8db2d9f98673c60936290de6c89e",
+    "riscv64-regression.log": "a50412a061347aad5d1edb9e4e9309c4157c0f5313b2d39e6fd9bad28ae55998"
+  },
+  "test_scope": "Fresh G0\u2192G1\u2192G2 coordinator reconstruction (same core steps as verify-native-sdk-suite.py), followed by verify-target-native-package.py --bound, verify-declared-objects.py --auto-roles and verify-target-objects.py --without-manager --interleaved-address against rebuilt tools for each target.",
+  "limits": [
+    "QEMU user mode, not physical targets or Windows OS",
+    "bounded fixed-address ELF object and ABI roles; not arbitrary ELF, PIE, TLS or dynamic linking for these targets",
+    "Cao emitter sources reconstruct bytes; does not prove high-level source self-hosting",
+    "selected latest public SDK regressions, not all older fixture variants"
+  ]
+}

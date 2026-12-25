@@ -5,13 +5,31 @@
 #endif
 
 .macro add_data sym, offset=0
-#if defined(__aarch64__)
+#if defined(__aarch64__) && defined(CAO_MEMORY_ADDRESS)
+    adrp x9,\sym+\offset
+    ldr w9,[x9,:lo12:\sym+\offset]
+    add w0,w0,w9
+#elif defined(__aarch64__) && defined(CAO_PAGE_ADDRESS)
+    adrp x9,\sym+\offset
+    add x9,x9,:lo12:\sym+\offset
+    ldr w9,[x9]
+    add w0,w0,w9
+#elif defined(__aarch64__)
     adr x9,1f
     ldrsw x10,[x9]
     ldr w9,[x9,x10]
     add w0,w0,w9
     b 2f
 1:  .reloc 1b,R_AARCH64_PREL32,\sym+\offset
+#elif defined(CAO_MEMORY_ADDRESS)
+1:  auipc t0,%pcrel_hi(\sym+\offset)
+    lwu t1,%pcrel_lo(1b)(t0)
+    add a0,a0,t1
+#elif defined(CAO_PAGE_ADDRESS)
+1:  auipc t0,%pcrel_hi(\sym+\offset)
+    addi t0,t0,%pcrel_lo(1b)
+    lwu t1,0(t0)
+    add a0,a0,t1
 #else
     auipc t0,0
     addi t0,t0,28
@@ -22,8 +40,10 @@
     jal zero,8
 1:  .reloc 1b,R_RISCV_32_PCREL,\sym+\offset
 #endif
+#if !defined(CAO_PAGE_ADDRESS) && !defined(CAO_MEMORY_ADDRESS)
     .word 0
 2:
+#endif
 .endm
 
 .type std_counter,%object
@@ -124,8 +144,96 @@ _start:
 .globl app_data
 .type app_data,%function
 app_data:
+#if defined(CAO_INTERLEAVED_ADDRESS) && defined(__aarch64__)
+    adrp x9,app_const
+    adrp x11,std_counter
+#ifdef CAO_SHARED_HIGH
+    add x12,x9,:lo12:app_const
+    add x13,x11,:lo12:std_counter
+#endif
+    ldr x9,[x9,:lo12:app_const]
+    ldr x11,[x11,:lo12:std_counter]
+#ifdef CAO_SHARED_HIGH
+    ldr x12,[x12]
+    ldr x13,[x13]
+    sub x12,x12,x9
+    sub x13,x13,x11
+    add w0,w0,w12
+    add w0,w0,w13
+#endif
+    lsr x10,x9,#32
+    sub w9,w9,w10
+    add w0,w0,w9
+    lsr x10,x11,#32
+    sub w11,w11,w10
+    add w0,w0,w11
+    add w0,w0,#2
+#elif defined(CAO_INTERLEAVED_ADDRESS) && defined(__riscv)
+1:  auipc t0,%pcrel_hi(app_const)
+2:  auipc t3,%pcrel_hi(std_counter)
+#ifdef CAO_SHARED_HIGH
+    addi t2,t0,%pcrel_lo(1b)
+    addi t5,t3,%pcrel_lo(2b)
+#endif
+    ld t1,%pcrel_lo(1b)(t0)
+    ld t4,%pcrel_lo(2b)(t3)
+#ifdef CAO_SHARED_HIGH
+    ld t2,0(t2)
+    ld t5,0(t5)
+    sub t2,t2,t1
+    sub t5,t5,t4
+    add a0,a0,t2
+    add a0,a0,t5
+#endif
+    srli t2,t1,32
+    slli t1,t1,32
+    srli t1,t1,32
+    sub t1,t1,t2
+    add a0,a0,t1
+    srli t2,t4,32
+    slli t4,t4,32
+    srli t4,t4,32
+    sub t4,t4,t2
+    add a0,a0,t4
+    addi a0,a0,2
+#else
+#if defined(__aarch64__) && defined(CAO_MEMORY_ADDRESS)
+    adrp x9,app_const
+    ldr x9,[x9,:lo12:app_const]
+    lsr x10,x9,#32
+    sub w9,w9,w10
+    add w0,w0,w9
+#elif defined(CAO_MEMORY_ADDRESS)
+1:  auipc t0,%pcrel_hi(app_const)
+    ld t1,%pcrel_lo(1b)(t0)
+    srli t2,t1,32
+    slli t1,t1,32
+    srli t1,t1,32
+    sub t1,t1,t2
+    add a0,a0,t1
+#else
     add_data app_const
+#endif
+#if defined(__aarch64__) && defined(CAO_MEMORY_ADDRESS)
+    adrp x9,std_counter
+    ldr x9,[x9,:lo12:std_counter]
+    lsr x10,x9,#32
+    sub w9,w9,w10
+    add w0,w0,w9
+    add w0,w0,#2
+#elif defined(CAO_MEMORY_ADDRESS)
+1:  auipc t0,%pcrel_hi(std_counter)
+    ld t1,%pcrel_lo(1b)(t0)
+    srli t2,t1,32
+    slli t1,t1,32
+    srli t1,t1,32
+    sub t1,t1,t2
+    add a0,a0,t1
+    addi a0,a0,2
+#else
     add_data std_counter
+#endif
+#endif
     add_data cao_provider_bias,4
     ret
 .size app_data,.-app_data
@@ -133,5 +241,10 @@ app_data:
 .p2align 5
 .globl app_const
 .type app_const,%object
-app_const: .word 2
+app_const:
+#ifdef CAO_MEMORY_ADDRESS
+    .word 3,1
+#else
+    .word 2
+#endif
 .size app_const,.-app_const

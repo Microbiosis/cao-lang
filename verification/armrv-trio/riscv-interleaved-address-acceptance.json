@@ -1,0 +1,62 @@
+{
+  "scope": "RISC-V64 separated and interleaved canonical PCREL_HI20/LO12_I/S, one low per high, same named function; arbitrary RELA row order",
+  "host": "Linux x86-64; QEMU-user target execution, not physical hardware",
+  "safety": "low local NOTYPE label matched to actual AUIPC, independent four-byte high/low slots, whole symbol bounds, natural alignment, RO store rejection; reject orphan, duplicate, overlapping and malformed pairs",
+  "source_rebuild": {
+    "PATH": "/nonexistent",
+    "generations": 2,
+    "arm64_linker_sha256": "c38e17b667d0f019f9370c6ee95dc8a242755583b2a9373f9ac34a85c196aa2d",
+    "riscv64_linker_sha256": "563ced633b39972a8ce52360820cd65455ae2dbd3136dd193ca078eb0efbdc0d",
+    "matching_reference": true,
+    "rebuilder_generations": 2,
+    "full_sdk_rebuild_this_round": false
+  },
+  "riscv64": {
+    "source_emitter_objects": 3,
+    "runtime_checks_per_generation": 28,
+    "refusals_per_generation": 36,
+    "reordered_rela_image_identical": true,
+    "fresh_upgrade_old_lock": [
+      78,
+      79,
+      78
+    ],
+    "runtime": "interleaved local/external 64-bit reads, separated I/S memory references in stdlib and provider, changes and rereads both halves of RW data, writes BSS and reads nonzero array addend",
+    "public_short_sdk": "passed fresh native package/object lock, upgrade, replay, resolve-only, locked source and locked bound builds; missing symbol, stale lock and occupied output rejected"
+  },
+  "regressions": {
+    "arm64_page": [
+      21,
+      18
+    ],
+    "riscv64_page": [
+      21,
+      26
+    ],
+    "arm64_memory": [
+      21,
+      26
+    ],
+    "riscv64_memory": [
+      21,
+      36
+    ],
+    "both_targets": [
+      "cross-data",
+      "data-origin",
+      "absolute-data",
+      "function-pointer",
+      "provider-bundle 4\u201316 and pure data"
+    ]
+  },
+  "not_supported": [
+    "ARM64 separated pairs",
+    "multiple low records per high",
+    "RELAX",
+    "GOT/TLS",
+    "dynamic relocation",
+    "PIE",
+    "arbitrary ABI"
+  ],
+  "result": "passed"
+}

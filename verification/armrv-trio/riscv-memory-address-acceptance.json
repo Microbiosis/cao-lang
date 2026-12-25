@@ -1,0 +1,62 @@
+{
+  "scope": "RISC-V64 canonical adjacent AUIPC with LW/LWU/LD/SW/SD in native fixed-address ELF links",
+  "host": "Linux x86-64; QEMU-user target execution, not physical hardware",
+  "relocations": [
+    "R_RISCV_PCREL_HI20",
+    "R_RISCV_PCREL_LO12_I",
+    "R_RISCV_PCREL_LO12_S"
+  ],
+  "safety": "canonical zero immediate, nonzero AUIPC base, correct low local label and addend, natural alignment and full access within named data; RO stores rejected at author or link",
+  "source_rebuild": {
+    "PATH": "/nonexistent",
+    "linker_generations": 2,
+    "rebuilder_generations": 2,
+    "riscv64_linker_sha256": "76c643ae1c4730fae62590dc275d83bf2f73de68628b9a337ca5d4d695d7d95f",
+    "rebuilder_sha256": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+    "matching_reference": true,
+    "full_sdk_rebuild_this_round": false
+  },
+  "riscv64": {
+    "source_emitter_objects": 3,
+    "runtime_checks_per_generation": 21,
+    "refusals_per_generation": 36,
+    "fresh_upgrade_old_lock": [
+      78,
+      79,
+      78
+    ],
+    "runtime": "uses high and low halves of local and external 64-bit data; updates and rereads both halves of RW word; cross-object BSS write and nonzero array addend load",
+    "public_short_sdk": "passed fresh native package/object lock, upgrade, replay, resolve-only, locked source and locked bound builds; missing symbol, stale lock and occupied output refused"
+  },
+  "regressions": {
+    "arm64_page": [
+      21,
+      18
+    ],
+    "riscv64_page": [
+      21,
+      26
+    ],
+    "arm64_memory": [
+      21,
+      26
+    ],
+    "both_targets": [
+      "cross-data",
+      "data-origin",
+      "absolute-data",
+      "function-pointer",
+      "provider-bundle 4\u201316 and pure data"
+    ]
+  },
+  "not_supported": [
+    "other width variants",
+    "RELAX",
+    "nonadjacent pairs",
+    "GOT/TLS",
+    "dynamic relocation",
+    "PIE",
+    "arbitrary ABI"
+  ],
+  "result": "passed"
+}

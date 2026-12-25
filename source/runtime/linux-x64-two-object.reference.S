@@ -62,6 +62,8 @@ _start:
     cmp byte ptr [rdx],'?'
     je .import_pointer
     cmp byte ptr [rdx],'!'
+    je .import_pointer
+    cmp byte ptr [rdx],'~'
     jne .next_import
 .import_pointer:
     add rax,130
@@ -1032,6 +1034,8 @@ patch:
     cmp ebx,9
     je .kind
     cmp ebx,42
+    je .kind
+    cmp ebx,22
     jne fail
     jmp .kind
 .kind:
@@ -1072,6 +1076,8 @@ patch:
     je .got_branch
     cmp byte ptr [r15+0xad1],9
     je .got_plain
+    cmp byte ptr [r15+0xad1],22
+    je .got_mov
     cmp byte ptr [r15+0xad1],42
     jne .addressed_patch
     jmp .got_mov
@@ -1331,10 +1337,25 @@ patch:
     je fail
     cmp byte ptr [r15+0xad1],33
     je fail
+    // A strong dynamic absolute address is installed by the loader
+    // in initialized RW, not in text/RO. Nonzero addends are data only.
+    cmp byte ptr [r15+0xad1],1
+    jne .dyn_pc_reference
+    cmp byte ptr [r15+0xa98],2
+    jne fail
+    cmp qword ptr [r14+16],0x7fffffff
+    ja fail
+    test bl,7
+    jnz fail
+    cmp qword ptr [r15+rbx+CODE],0
+    jne fail
+    jmp .dyn_match_begin
+.dyn_pc_reference:
     cmp byte ptr [r15+0xa98],0
     jne fail
     cmp qword ptr [r14+16],-4
     jne fail
+.dyn_match_begin:
     xor r10d,r10d
 .dyn_match:
     cmp r10,[r15+0xac8]
@@ -1342,6 +1363,8 @@ patch:
     mov rsi,r11
     mov rdi,[r15+r10*8+0xb00]
     xor r8d,r8d
+    cmp byte ptr [rdi],'~'
+    je .dyn_tls_prefix
     cmp byte ptr [rdi],'+'
     je .dyn_plus
     cmp byte ptr [rdi],'?'
@@ -1354,6 +1377,10 @@ patch:
 .dyn_plus:
     inc r8d
     inc rdi
+    jmp .dyn_compare
+.dyn_tls_prefix:
+    mov r8d,4
+    inc rdi
 .dyn_compare:
     call same_import
     test eax,eax
@@ -1361,6 +1388,10 @@ patch:
     inc r10
     jmp .dyn_match
 .dyn_found:
+    cmp r8d,4
+    je .dyn_tls
+    cmp byte ptr [r15+0xad1],22
+    je fail
     cmp r8d,2
     je .dyn_weak_pointer
     cmp r8d,3
@@ -1372,6 +1403,18 @@ patch:
     cmp dl,0x12
     jne fail
     jmp .dyn_function
+.dyn_tls:
+    // Initial-exec TLS: a RIP-relative MOV of a loader TPOFF64 slot.
+    // Do not allow TLS references to silently turn into ordinary GOT loads.
+    cmp byte ptr [r15+0xad1],22
+    jne fail
+    cmp dl,0x16
+    je .dyn_tls_kind
+    cmp dl,0x10
+    jne fail
+.dyn_tls_kind:
+    mov byte ptr [r15+0xad1],42
+    jmp .dyn_pointer_kind
 .dyn_func_pointer:
     cmp dl,0x10
     je .dyn_func_pointer_kind
@@ -1380,6 +1423,8 @@ patch:
 .dyn_func_pointer_kind:
     cmp byte ptr [r15+0xad1],42
     je .dyn_pointer_kind
+    cmp byte ptr [r15+0xad1],1
+    je .dyn_absolute_pointer
 .dyn_function:
     cmp byte ptr [r15+0xad1],41
     je .dyn_function_marker
@@ -1409,7 +1454,7 @@ patch:
     je .dyn_object_kind
     cmp dl,0x11
     jne fail
-    jmp .dyn_pointer_kind
+    jmp .dyn_object_kind
 .dyn_weak_pointer:
     cmp dl,0x20
     jb fail
@@ -1417,7 +1462,40 @@ patch:
     ja fail
     jmp .dyn_pointer_kind
 .dyn_object_kind:
+    cmp byte ptr [r15+0xad1],1
+    je .dyn_absolute_pointer
     jmp .dyn_pointer_kind
+.dyn_absolute_pointer:
+    // A positive tagged offset from the same private RX marker to
+    // the later RW slot. Claim the original eight-byte patch once.
+    // Carry a bounded data addend in the previously zero slot; the
+    // loader writer validates its range and clears it before emitting RELA.
+    cmp r8d,1
+    je .dyn_absolute_data
+    cmp qword ptr [r14+16],0
+    jne fail
+.dyn_absolute_data:
+    mov rax,[r15+r10*8+0xb40]
+    lea rdi,[r15+CODE]
+    add rdi,rax
+    movzx ecx,word ptr [rdi+18]
+    cmp ecx,32
+    jae fail
+    mov rdx,rbx
+    sub rdx,rax
+    jbe fail
+    cmp rdx,0x40000000
+    jae fail
+    or edx,0x40000000
+    mov [rdi+20+rcx*4],edx
+    inc word ptr [rdi+18]
+    lea rsi,[rip+dyn_data_one]
+    mov ecx,18
+    rep movsb
+    add byte ptr [rdi-1],r10b
+    mov rax,[r14+16]
+    mov edx,8
+    jmp .claim_patch
 .dyn_pointer_kind:
     // The canonical RIP-relative MOV was validated above. Preserve it
     // for the final dynamic GOT fixup (do not relax it to LEA).
@@ -1444,6 +1522,8 @@ patch:
     rep movsb
     add byte ptr [rdi-1],r10b
 .target:
+    cmp byte ptr [r15+0xad1],22
+    je fail
     cmp byte ptr [r15+0xad1],32
     je .symbol_size
     cmp byte ptr [r15+0xad1],33

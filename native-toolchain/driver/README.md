@@ -148,7 +148,7 @@ ELF64 可重定位对象，不经单字节长度的十六进制中间格式；�
 
 上述二、三、四对象命令和 `caolib deps-exe --provider-objects` 可链接含
 一个初始化可写节和一个零填充 BSS 节的每个提供者对象。可从代码或只读数据
-跨对象使用相对引用；受限 RW 节自身的 PC32/PC64、固定地址 ET_EXEC 的绝对重定位及符号大小、绝对符号值亦已扩展。TLS 和任意重定位仍不支持。
+跨对象使用相对引用；受限 RW 节自身的 PC32/PC64、固定地址 ET_EXEC 的绝对重定位及符号大小、绝对符号值亦已扩展。本地 TLS 和任意重定位仍不支持；动态 initial-exec TLS 见下。
 有可写数据时，应用与提供者代码为 RX，只读数据及绑定表为 R--，可写存储为 RW-。
 
 命令末尾追加 `--dynamic SONAME SYMBOL` 可显式导入共享库函数。也可追加 `--shared PATH.so` 自动发现；未声明 SONAME 的库按文件名写入运行时依赖，不写入构建路径。
@@ -222,3 +222,15 @@ cao-workspace-build --sdk-managed-replay WORKSPACE_SDK LINK_SDK REGISTRY WORKSPA
 沿用 `--sdk-managed-author SDK LINK_ROOT REGISTRY WORKSPACE NEW_DIR BIND ABI ABI_LOCK ENTRY` 与 `--sdk-managed-replay ... APPROVED_DEPS_LOCK APPROVED_COHORT`。依赖包在原 `file fragment ENTRY SHA256` 清单中声明 `obj-*` ELF ET_REL 发射器和 `dso-*` ELF ET_DYN 发射器，显式 `use` 仍只指定应用。原生解析器按照对象组、共享库组内的包名/入口稳定排序，将所有源码快照与哈希绑定至依赖锁；后者在 `build.csp` 以 `DSO1` 标记。
 
 驱动编译并运行锁定的字节发射器，解析生成的加载器视图，按 SONAME（无 SONAME 时为 dso-N.so）写入 `lib/`，同名库拒绝。组合锁版本 2 的首行是 `CAO-COHORT\t2\tx86-64\tN\tM`（N 对象、M DSO），随后入口、原有 5+2N 个输入摘要，再逐个记录 DSO 文件名与 64 位十六进制摘要（各占一行）。同时固定对象、DSO 名称和实际生成字节的 SHA-256，原生构建使用 `--shared-pin` 复核同一字节。静态工作区仍生成原生组合锁版本 1。应用和库、两份锁、计划一起原子发布。示例运行：`LD_LIBRARY_PATH=/absolute/NEW_DIR/lib /absolute/NEW_DIR/app`。限制：2–8 对象、1–8 DSO，Cao 字节发射器而非通用高级源编译成共享库；不自动链接任意共享库依赖树，也不保证宿主运行期字节不被替换。
+
+Linux x86-64 原生自动 DSO 发现和构建期摘要锁定也支持初始化 RW 中
+强动态 `R_X86_64_64` 指针槽（含版本函数及数据）。函数仅零加数；
+数据偏移须非负、小于锁定 DSO 的符号尺寸且不超过 0x7fffffff。直接
+构建、`--sdk-locked-bound-many` 与声明式 DSO 路径共用原生驱动；
+同一导入可以包含 GOT 引用与多个初始化地址槽，宿主 ELF 加载器解析。
+拒绝 RO/RX、BSS、负/越界数据加数、非零函数加数、弱绝对导入、未对齐及重叠槽。
+见 [专项验收](../../verification/linux-x64-sdk-replay/dynamic-interior-pointer-acceptance.json)。
+
+### Linux x86-64 initial-exec TLS 导入
+
+自动发现及 --shared-pin 路径支持强 STT_TLS 导入，包含 GNU 版本符号。ELF DSO 的 PT_TLS 及符号尺寸必须有效。原始 ET_REL 引用仅接受规范 RIP 相对 MOV R_X86_64_GOTTPOFF（加数 -4、零占位），由原生预链接器和动态写出器生成每符号一个 R_X86_64_TPOFF64 槽并设置 DF_STATIC_TLS；实际线程偏移由宿主加载器计算。可组合普通函数、数据和 TLS 导入。弱 TLS、TLSGD/TLSDESC、本地 TLS、非规范指令及混合普通/TLS 引用拒绝；构建锁不固定运行时共享库字节。见 [验收](../../verification/linux-x64-sdk-replay/dynamic-tls-acceptance.json)。

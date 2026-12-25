@@ -1,0 +1,81 @@
+{
+  "schema": "cao-linux-x64-versioned-weak-v1",
+  "runtime": "native Linux x86-64 host ELF loader",
+  "empty_path": true,
+  "scope": "two modified tools and their emitters; two compiler generations; workspace support tools rebuilt using G2; unchanged linker tools reused; external assembler/compiler only development references and fixtures",
+  "full_sdk_rebuilt": false,
+  "generations": {
+    "g1": {
+      "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "cao-bound-two": "1d4c168833292e924aeab4fb5bc06d47b0077d234c09b59062ba65d202ece9e5",
+      "cao-bound-two.emit": "0c8aad8a05ed7948b9d409efc00b1db9b972eeee2e00212f8e2a6b1d554156e2",
+      "cao-dyn-bound": "a4a001d203eef549ecee361ddc4d10785f3cc721c20eb6573e0eba01ff5554c0",
+      "cao-dyn-bound.emit": "8658d776e8e89531b9b1d0284218ee172dcd7cabc4ca413f4d5e39a122696b5a"
+    },
+    "g2": {
+      "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "cao-bound-two": "1d4c168833292e924aeab4fb5bc06d47b0077d234c09b59062ba65d202ece9e5",
+      "cao-bound-two.emit": "0c8aad8a05ed7948b9d409efc00b1db9b972eeee2e00212f8e2a6b1d554156e2",
+      "cao-dyn-bound": "a4a001d203eef549ecee361ddc4d10785f3cc721c20eb6573e0eba01ff5554c0",
+      "cao-dyn-bound.emit": "8658d776e8e89531b9b1d0284218ee172dcd7cabc4ca413f4d5e39a122696b5a"
+    }
+  },
+  "direct": {
+    "objects": 3,
+    "DSOs": 1,
+    "sectionless": true,
+    "symbols": [
+      "optional_fn@CAO_WEAK_1",
+      "optional_data@CAO_WEAK_1"
+    ],
+    "weak_GLOB_DAT": 2,
+    "mandatory_version_node": true,
+    "nondefault_version_selection": true,
+    "present_then_missing_runtime": [
+      "8f06ffff",
+      "9706ffff"
+    ],
+    "linked_output_G1_G2_equal": true,
+    "pinned_workspace_equal": true,
+    "refusals": {
+      "build": 5,
+      "stale_DSO_pin": 1,
+      "loader_missing_version_node": 1
+    }
+  },
+  "managed_source_dso": {
+    "objects": 3,
+    "DSOs": 2,
+    "versioned_weak_symbols": [
+      "choice_cao@CAO_1",
+      "external_data@CAO_DATA_1"
+    ],
+    "exact_author_replay": true,
+    "raw_parity": true,
+    "upgrade": [
+      "8f06ffff",
+      "8e06ffff"
+    ],
+    "old_replay": "8f06ffff",
+    "refusals": 7
+  },
+  "regressions": [
+    "eight-import pinned multi-object DSO",
+    "strong versioned function pointers",
+    "initialized RW pointers and interior addends",
+    "initial-exec TLS",
+    "unversioned weak GOT"
+  ],
+  "runtime_DSO_bytes_pinned": false,
+  "not_supported": [
+    "build-time unresolved explicit weak version",
+    "direct weak call",
+    "weak initialized address slot",
+    "unversioned weak reference to versioned export",
+    "general TLS models",
+    "PIE",
+    "COPY",
+    "arbitrary ELF relocation"
+  ],
+  "result": "passed"
+}

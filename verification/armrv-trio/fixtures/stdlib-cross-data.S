@@ -65,13 +65,51 @@ cao_number_uadd:
 std_extra:
 #if defined(__aarch64__)
     add w0,w0,#5
+#ifdef CAO_MEMORY_ADDRESS
+    adrp x9,std_counter
+#ifdef CAO_INTERLEAVED_ADDRESS
+    nop
+#endif
+    ldr x10,[x9,:lo12:std_counter]
+    add x10,x10,#1
+    mov x11,#1
+    add x10,x10,x11,lsl #32
+#ifndef CAO_SHARED_HIGH
+    adrp x9,std_counter
+#endif
+#ifdef CAO_INTERLEAVED_ADDRESS
+    nop
+#endif
+    str x10,[x9,:lo12:std_counter]
+    add w0,w0,w10
+    mov w11,#1
+    /* Keep the relocation pair adjacent. */
+    adrp x9,provider_zero
+#ifdef CAO_INTERLEAVED_ADDRESS
+    nop
+#endif
+    str w11,[x9,:lo12:provider_zero]
+    ret
+#else
+#ifdef CAO_PAGE_ADDRESS
+    adrp x9,std_counter
+    add x9,x9,:lo12:std_counter
+#else
     adr x9,1f
     ldrsw x10,[x9]
     add x9,x9,x10
+#endif
     ldr w10,[x9]
     add w10,w10,#1
     str w10,[x9]
     add w0,w0,w10
+#ifdef CAO_PAGE_ADDRESS
+    adrp x9,provider_zero
+    add x9,x9,:lo12:provider_zero
+    mov w11,#1
+    str w11,[x9]
+    ret
+#else
     b 2f
 1:  .reloc 1b,R_AARCH64_PREL32,std_counter
     .word 0
@@ -83,8 +121,54 @@ std_extra:
 3:  .reloc 3b,R_AARCH64_PREL32,provider_zero
     .word 0
 4:  ret
+#endif
+#endif
 #else
     addi a0,a0,5
+#ifdef CAO_MEMORY_ADDRESS
+1:  auipc t0,%pcrel_hi(std_counter)
+#ifdef CAO_INTERLEAVED_ADDRESS
+    nop
+#endif
+    ld t1,%pcrel_lo(1b)(t0)
+    addi t1,t1,1
+    li t2,1
+    slli t2,t2,32
+    add t1,t1,t2
+#ifndef CAO_SHARED_HIGH
+2:  auipc t0,%pcrel_hi(std_counter)
+#endif
+#ifdef CAO_INTERLEAVED_ADDRESS
+    nop
+#endif
+#ifdef CAO_SHARED_HIGH
+    sd t1,%pcrel_lo(1b)(t0)
+#else
+    sd t1,%pcrel_lo(2b)(t0)
+#endif
+    slli t1,t1,32
+    srli t1,t1,32
+    add a0,a0,t1
+    li t1,1
+3:  auipc t0,%pcrel_hi(provider_zero)
+#ifdef CAO_INTERLEAVED_ADDRESS
+    nop
+#endif
+    sw t1,%pcrel_lo(3b)(t0)
+    ret
+#elif defined(CAO_PAGE_ADDRESS)
+1:  auipc t0,%pcrel_hi(std_counter)
+    addi t0,t0,%pcrel_lo(1b)
+    lwu t1,0(t0)
+    addi t1,t1,1
+    sw t1,0(t0)
+    add a0,a0,t1
+2:  auipc t0,%pcrel_hi(provider_zero)
+    addi t0,t0,%pcrel_lo(2b)
+    li t1,1
+    sw t1,0(t0)
+    ret
+#else
     auipc t0,0
     addi t0,t0,36
     lw t1,0(t0)
@@ -107,6 +191,7 @@ std_extra:
     .word 0
     ret
 #endif
+#endif
 .size std_extra,.-std_extra
 .type provider_zero,%object
 .section .data.std,"aw",@progbits
@@ -114,4 +199,7 @@ std_extra:
 .globl std_counter
 .type std_counter,%object
 std_counter: .word 7
+#ifdef CAO_MEMORY_ADDRESS
+    .word 1
+#endif
 .size std_counter,.-std_counter

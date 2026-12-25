@@ -14,18 +14,22 @@ if native:
 def obj(sections,rows):
     # sections: (name, data, align, [(site, symbol, type)])
     count=len(sections); off=20+40*count
-    data=[]; reloc=[]; headers=[]
+    data=[]; reloc=[]; headers=[]; table=bytearray(4)
     for name,raw,align,rels in sections:
-        if name==b'.bss':
+        base=name.split(b'$',1)[0]
+        if base==b'.bss':
             assert isinstance(raw,int) and not rels
             size,rawptr=raw,0;raw=b''
         else:size,rawptr=len(raw),off
-        flags={b'.text':0x60000020,b'.rdata':0x40000040,b'.data':0xc0000040,b'.bss':0xc0000080}[name]
-        data.append(raw);headers.append([name,0,0,size,rawptr,0,0,len(rels),0,flags|(align<<20)])
+        flags={b'.text':0x60000020,b'.rdata':0x40000040,b'.data':0xc0000040,b'.bss':0xc0000080}[base]
+        if len(name)>8:
+            field=('/'+str(len(table))).encode();table+=name+b'\0'
+        else:field=name
+        data.append(raw);headers.append([field,0,0,size,rawptr,0,0,len(rels),0,flags|(align<<20)])
         off+=len(raw);reloc.append(b''.join(struct.pack('<IIH',*r) for r in rels))
     for h,r in zip(headers,reloc):
         h[5]=off if r else 0;off+=len(r)
-    table=bytearray(4);sym=[]
+    sym=[]
     for name,value,section,typ,cls in rows:
         if len(name)>8:
             field=struct.pack('<II',0,len(table));table+=name+b'\0'
@@ -470,6 +474,473 @@ with tempfile.TemporaryDirectory() as td:
     wbad=d/'weak-bad-lock';wbad.write_bytes(damaged)
     wbadexe=d/'weak-bad.exe';command('--replay',wbad,wbadexe,want=1);assert not wbadexe.exists()
     print('COFF SEARCH_ALIAS weak function/data, strong override, source packages 26->32 old26, 11 invalid packets in 3 entries, stale lock refused',flush=True)
+    # COFF section suffix contributions: lexical order across objects,
+    # stable equal-name ordering, long name string-table offsets and
+    # section auxiliary metadata for an actual named contribution.
+    def groups(v=7):
+        code=bytes.fromhex('8d0411030500000000030500000000ff0500000000030500000000c3')
+        secs=[(b'.rdata$Z_long',struct.pack('<I',13)+b'RO-ZEND!',4,[]),
+              (b'.text$Z_long',code,4,[(5,2,4),(11,3,4),(17,4,4),(23,4,4)]),
+              (b'.data$Q',struct.pack('<I',v)+b'RW-QEND!',4,[]),
+              (b'.text$A',bytes.fromhex('e900000000'),4,[(1,1,4)]),
+              (b'.data$A',b'RW-AHEAD',4,[]),
+              (b'.bss$Z',16,4,[]),(b'.rdata$A',b'RO-AHEAD',4,[]),
+              (b'.bss$A',4,3,[]),(b'.text$middle',b'\xc3',1,[])]
+        rows=[(b'cao_pfn',0,4,0x20,2),(b'local_helper',0,2,0x20,3),
+              (b'local_value',0,1,0,3),(b'local_counter',0,3,0,3),
+              (b'external_zero',0,0,0,2),(b'.text$Z_long',0,2,0,3),(b'aux',0,0,0,3)]
+        raw=bytearray(obj(secs,rows));so=struct.unpack_from('<I',raw,8)[0]
+        raw[so+5*18+17]=1
+        raw[so+6*18:so+7*18]=struct.pack('<IHHIHBBH',len(code),4,0,0,2,0,0,0)
+        return bytes(raw)
+    tail=obj([(b'.rdata$M',b'RO-MID!!',3,[]),
+              (b'.bss$B',8,4,[]),(b'.data$A',b'RW-AOTHER',4,[])],
+             [(b'external_zero',0,2,0,2)])
+    for n,ordered in enumerate(((groups(),tail),(tail,groups()))):
+        packet_group=frame(*ordered);car=run(link,data=packet_group)
+        assert car.returncode==0 and car.stdout[:4]==b'CWP2'
+        rx=struct.unpack_from('<I',car.stdout,8)[0]
+        assert car.stdout.index(b'RO-AHEAD')<car.stdout.index(b'RO-MID!!')<car.stdout.index(b'RO-ZEND!')<24+rx
+        if n==0:
+            assert car.stdout.index(b'RW-AHEAD')<car.stdout.index(b'RW-AOTHER')<car.stdout.index(b'RW-QEND!')
+        else:
+            assert car.stdout.index(b'RW-AOTHER')<car.stdout.index(b'RW-AHEAD')<car.stdout.index(b'RW-QEND!')
+        pp=run(peel,data=car.stdout);dr=run(dist/'cao-coff-build.exe',data=packet_group)
+        assert pp.returncode==dr.returncode==0 and pp.stdout==dr.stdout
+        ex=d/f'grouped-{n}.exe';ex.write_bytes(dr.stdout);assert run(ex).returncode==63
+    # 16 nonempty input sections per object accepted, 17 rejected.
+    def limit_group(count):
+        return obj([(('.rdata$%02d'%i).encode(),bytes([i]),1,[]) for i in range(count)],
+                   [(b'extra_value',0,1,0,2)])
+    check((weak_call(),limit_group(16)),49,'16-sections')
+    # Source-backed grouped objects through the actual native workspace.
+    group_entries=[package('app','1.0.0',deps=[('native-provider','^1.0.0')],source=stdlib,effect='pure'),
+        package('native-provider','1.0.0',deps=[('group-data','1.0.0')],effect='pure',source_objects=[('start',emitter(groups()))]),
+        package('group-data','1.0.0',effect='pure',source_objects=[('tail',emitter(tail))])]
+    registry(group_entries)
+    gd,gl,ge=d/'group-dep',d/'group-lock',d/'group-app.exe'
+    command('--fresh-managed',mgr,spec,aa,gd,gl,ge);assert run(ge).returncode==40
+    assert gl.read_bytes().endswith(frame(tail,groups()))
+    gu=package('native-provider','1.1.0',deps=[('group-data','1.0.0')],effect='pure',source_objects=[('start',emitter(groups(8)))])
+    registry([*group_entries,gu])
+    gd2,gl2,ge2=d/'group-dep2',d/'group-lock2',d/'group-app2.exe'
+    command('--fresh-managed',mgr,spec,aa,gd2,gl2,ge2);assert run(ge2).returncode==41
+    go=d/'group-old.exe';command('--reviewed-managed',mgr,spec,aa,gd,gl,go)
+    assert go.read_bytes()==ge.read_bytes() and run(go).returncode==40
+    gf=d/'group-frozen.exe';command('--replay',gl,gf);assert gf.read_bytes()==ge.read_bytes()
+    def malformed_group(offset,field):
+        b=bytearray(groups());b[offset:offset+len(field)]=field;return bytes(b)
+    gs=struct.unpack_from('<I',groups(),8)[0]
+    badgroups=[frame(weak_call(),limit_group(17)),
+       frame(malformed_group(20,b'/9999999'),tail),
+       frame(malformed_group(20,b'/04\0\0\0\0\0'),tail),
+       frame(malformed_group(20,b'/5\0\0\0\0\0\0'),tail),
+       frame(malformed_group(20,b'.rdata$\0'),tail),
+       frame(malformed_group(20,b'.data$A\0'),tail), # flag mismatch
+       frame(malformed_group(gs+5*18+12,struct.pack('<H',1)),tail),
+       frame(malformed_group(gs+6*18+4,struct.pack('<H',3)),tail),
+       frame(malformed_group(gs+6*18+14,b'\x02'),tail)] # COMDAT selection
+    for j,packet_group in enumerate(badgroups):
+        for tool_group in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
+            result=run(tool_group,data=packet_group)
+            assert result.returncode==1 and not result.stdout,(j,tool_group,result.returncode)
+    print('COFF grouped sections: 16 per object, long names and aux, lexical layout, source packages 40->41 old40; 9 invalid packets in 3 entries',flush=True)
+    # Non-associative COMDAT selection, including a reference from a
+    # retained section of the same object as a discarded definition.
+    def comdat(name,raw,selection=2,kind=b'.text$C',wrap=False,relocs=(),keyoff=0,align=4,local=False):
+        typ=0x20 if kind.startswith(b'.text') else 0
+        secs=[(kind,raw,align,relocs)]
+        rows=[(name,keyoff,1,typ,2),(kind,0,1,0,3),(b'aux',0,0,0,3)]
+        if wrap:
+            secs.append((b'.text$W',bytes.fromhex('e900000000'),4,[(1,4 if local else 0,4)]))
+            rows.append((b'combine_arguments',0,2,0x20,2))
+            if local:rows.append((b'local_discarded',0,1,0x20,3))
+        b=bytearray(obj(secs,rows));so=struct.unpack_from('<I',b,8)[0]
+        flags=struct.unpack_from('<I',b,56)[0];struct.pack_into('<I',b,56,flags|0x1000)
+        b[so+18+17]=1
+        b[so+36:so+54]=struct.pack('<IHHIHBBH',len(raw),len(relocs),0,0,1,selection,0,0)
+        return bytes(b)
+    def fn(value,selection=2,**kw):
+        return comdat(b'combine_arguments',bytes((0x8d,0x44,0x11,value,0xc3)),selection,**kw)
+    a,b=fn(7),fn(13)
+    for j,(copies,want) in enumerate((((a,b),49),((b,a),55))):
+        carrier=check((app,*copies),want,f'comdat-any-{j}')
+        assert bytes.fromhex('8d441107c3' if j==0 else '8d44110dc3') in carrier
+        assert bytes.fromhex('8d44110dc3' if j==0 else '8d441107c3') not in carrier
+    check((app,fn(7,1)),49,'comdat-nodup-one')
+    check((app,fn(7,3),fn(13,3)),49,'comdat-same-size')
+    check((app,fn(7,4),fn(7,4)),49,'comdat-exact')
+    check((app,comdat(b'next_helper',bytes.fromhex('8d441107c3')),
+               comdat(b'next_helper',bytes.fromhex('8d44110dc3'),wrap=True)),49,'comdat-remap')
+    # Data COMDAT reference through existing independently compiled helper.
+    cdata=lambda v:comdat(b'external_constant',struct.pack('<I',v),kind=b'.rdata$C')
+    check((app,helper,cdata(13),cdata(21)),55,'comdat-data-first')
+    check((app,helper,cdata(21),cdata(13)),63,'comdat-data-other')
+    # A valid kept COMDAT itself can contain a relocation to its own key
+    # (data pointer). Relocation-free restriction applies to exact-match only.
+    ptrcomdat=comdat(b'optional_data',bytes(8),kind=b'.rdata$C',relocs=[(0,0,1)])
+    # Unused but selected ABS64 slot must encode its own fixed image address.
+    pair=frame(weak_call(),ptrcomdat,ptrcomdat)
+    rs=run(link,data=pair);assert rs.returncode==0 and rs.stdout[:4]==b'CWP1'
+    assert struct.unpack_from('<Q',rs.stdout,len(rs.stdout)-8)[0]>=0x402080
+    # Independent source packages, canonical order decides ANY selection.
+    cd_entries=[package('app','1.0.0',deps=[('native-provider','1.0.0')],source=stdlib,effect='pure'),
+      package('native-provider','1.0.0',deps=[('choice-a','^1.0.0'),('choice-b','1.0.0')],effect='pure',source_objects=[('start',emitter(app))]),
+      package('choice-a','1.0.0',effect='pure',source_objects=[('choice',emitter(a))]),
+      package('choice-b','1.0.0',effect='pure',source_objects=[('choice',emitter(b))])]
+    registry(cd_entries)
+    cd,cl,ce=d/'cd-dep',d/'cd-lock',d/'cd-app.exe'
+    command('--fresh-managed',mgr,spec,aa,cd,cl,ce);assert run(ce).returncode==26
+    assert cl.read_bytes().endswith(frame(a,b,app))
+    cu=package('choice-a','1.1.0',effect='pure',source_objects=[('choice',emitter(fn(8)))])
+    registry([*cd_entries,cu])
+    cd2,cl2,ce2=d/'cd-dep2',d/'cd-lock2',d/'cd-app2.exe'
+    command('--fresh-managed',mgr,spec,aa,cd2,cl2,ce2);assert run(ce2).returncode==27
+    co=d/'cd-old.exe';command('--reviewed-managed',mgr,spec,aa,cd,cl,co)
+    assert co.read_bytes()==ce.read_bytes() and run(co).returncode==26
+    cf=d/'cd-frozen.exe';command('--replay',cl,cf);assert cf.read_bytes()==ce.read_bytes()
+    def mangled_comdat(off,value):
+        objcopy=bytearray(a);objcopy[off:off+len(value)]=value;return bytes(objcopy)
+    cs=struct.unpack_from('<I',a,8)[0]
+    # Ordinary non-COMDAT definition with the same external key is a conflict.
+    strong_fn=obj([(b'.text',bytes.fromhex('8d441115c3'),4,[])],[(b'combine_arguments',0,1,0x20,2)])
+    badcd=[frame(app,fn(7,1),fn(7,1)),frame(app,fn(7,2),fn(7,3)),
+           frame(app,fn(7,3),comdat(b'combine_arguments',bytes.fromhex('8d44110790c3'),3)),
+           frame(app,fn(7,4),fn(8,4)),frame(app,fn(7,5)),
+           frame(app,fn(7,0)),frame(app,fn(7,2,keyoff=1)),frame(app,a,strong_fn),
+           frame(app,a,fn(7,2,align=3)),
+           frame(app,mangled_comdat(cs+18+17,b'\0')),
+           frame(app,mangled_comdat(cs+36+15,b'\1')),
+           frame(app,comdat(b'combine_arguments',bytes.fromhex('e900000000'),4,relocs=[(1,99,4)])),
+           frame(app,comdat(b'next_helper',bytes.fromhex('8d441107c3')),
+                 comdat(b'next_helper',bytes.fromhex('8d44110dc3'),wrap=True,local=True)),
+           frame(app,a,comdat(b'combine_arguments',bytes.fromhex('e9ffffff7f'),relocs=[(1,0,4)]))]
+    for j,packet_cd in enumerate(badcd):
+        for tool_cd in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
+            result=run(tool_cd,data=packet_cd)
+            assert result.returncode==1 and not result.stdout,(j,tool_cd,result.returncode)
+    broken_cd=bytearray(cl2.read_bytes());broken_cd[-1]^=1
+    cbad=d/'cd-bad-lock';cbad.write_bytes(broken_cd)
+    cbadexe=d/'cd-bad.exe';command('--replay',cbad,cbadexe,want=1);assert not cbadexe.exists()
+    print('COFF COMDAT non-associative selection 1/2/3/4 (raw exact), retained reference remap, data selection, source packages 26->27 old26, 14 invalid packets in 3 entries',flush=True)
+    # Associative COMDAT contributions can precede the root and
+    # associate transitively. The root picks a matching data/pointer
+    # cohort rather than letting each child independently select.
+    def assoc(value,root_name=b'combine_arguments',wrap=False,parent=(3,2),
+              local_ptr=False,unique_ptr=None,plain_root=False,missing_aux=False,root_selection=2,padding=0):
+        code=bytes.fromhex('8d04114c8b1500000000410302c3')+b'\x90'*padding
+        data=struct.pack('<I',value)+(b'ASSOC-'+str(value).encode()+b'!')
+        pname=unique_ptr or b'assoc_pointer'
+        secs=[(b'.data$Assoc',data,4,[]),
+              (b'.text$AC',code,4,[(6,2,4)]),
+              (b'.rdata$Ptr',bytes(8),4,[(0,1,1)])]
+        rows=[(root_name,0,2,0x20,2),(b'assoc_data',0,1,0,3),
+              (pname,0,3,0,3 if local_ptr else 2)]
+        for kind,raw,align,rel in secs:rows.extend([(kind,0,len(rows[3:])//2+1,0,3),(b'aux',0,0,0,3)])
+        if wrap:
+            secs.append((b'.text$Wrap',code,4,[(6,2,4)]))
+            rows.append((b'combine_arguments',0,4,0x20,2))
+        b=bytearray(obj(secs,rows));so=struct.unpack_from('<I',b,8)[0]
+        for j,(sel,par) in enumerate(((5,parent[0]),(0 if plain_root else root_selection,2),(5,parent[1]))):
+            if sel:
+                flags=struct.unpack_from('<I',b,56+40*j)[0];struct.pack_into('<I',b,56+40*j,flags|0x1000)
+            k=3+2*j
+            if missing_aux and j==2:continue
+            b[so+18*k+17]=1
+            b[so+18*(k+1):so+18*(k+2)]=struct.pack('<IHHIHBBH',len(secs[j][1]),len(secs[j][3]),0,0,par,sel,0,0)
+        return bytes(b)
+    ac1,ac2=assoc(7),assoc(13)
+    for j,(copies,want) in enumerate((((ac1,ac2),49),((ac2,ac1),55))):
+        packet_ac=frame(app,*copies);acr=run(link,data=packet_ac)
+        assert acr.returncode==0 and acr.stdout[:4]==b'CWP2'
+        assert (b'ASSOC-7!' if j==0 else b'ASSOC-13!') in acr.stdout
+        assert (b'ASSOC-13!' if j==0 else b'ASSOC-7!') not in acr.stdout
+        ppe=run(peel,data=acr.stdout);pde=run(dist/'cao-coff-build.exe',data=packet_ac)
+        assert ppe.returncode==pde.returncode==0 and ppe.stdout==pde.stdout
+        e=d/f'assoc-{j}.exe';e.write_bytes(pde.stdout);assert run(e).returncode==want
+    # A retained ordinary wrapper in the losing object refers to the
+    # discarded associated global. It must rebind to the selected cohort.
+    acpacket=frame(app,assoc(7,b'next_helper'),assoc(13,b'next_helper',wrap=True))
+    arun=run(dist/'cao-coff-build.exe',data=acpacket);assert arun.returncode==0
+    ax=d/'assoc-remap.exe';ax.write_bytes(arun.stdout);assert run(ax).returncode==49
+    # Same semantics when the linker sees association children before
+    # their root; local pointer symbols in the surviving cohort work.
+    arun=run(dist/'cao-coff-build.exe',data=frame(app,assoc(7,local_ptr=True),assoc(13,local_ptr=True)))
+    assert arun.returncode==0;ax=d/'assoc-local.exe';ax.write_bytes(arun.stdout);assert run(ax).returncode==49
+    # An unreferenced global exclusively in a discarded child is dead.
+    arun=run(dist/'cao-coff-build.exe',data=frame(app,ac1,assoc(13,unique_ptr=b'losing_pointer')))
+    assert arun.returncode==0;ax=d/'assoc-dead.exe';ax.write_bytes(arun.stdout);assert run(ax).returncode==49
+    ac_entries=[package('app','1.0.0',deps=[('native-provider','1.0.0')],source=stdlib,effect='pure'),
+      package('native-provider','1.0.0',deps=[('choice-a','^1.0.0'),('choice-b','1.0.0')],effect='pure',source_objects=[('start',emitter(app))]),
+      package('choice-a','1.0.0',effect='pure',source_objects=[('choice',emitter(ac1))]),
+      package('choice-b','1.0.0',effect='pure',source_objects=[('choice',emitter(ac2))])]
+    registry(ac_entries)
+    ad,al,ae=d/'ac-dep',d/'ac-lock',d/'ac-app.exe'
+    command('--fresh-managed',mgr,spec,aa,ad,al,ae);assert run(ae).returncode==26
+    assert al.read_bytes().endswith(frame(ac1,ac2,app))
+    acu=package('choice-a','1.1.0',effect='pure',source_objects=[('choice',emitter(assoc(8)))])
+    registry([*ac_entries,acu])
+    ad2,al2,ae2=d/'ac-dep2',d/'ac-lock2',d/'ac-app2.exe'
+    command('--fresh-managed',mgr,spec,aa,ad2,al2,ae2);assert run(ae2).returncode==27
+    ao=d/'ac-old.exe';command('--reviewed-managed',mgr,spec,aa,ad,al,ao)
+    assert ao.read_bytes()==ae.read_bytes() and run(ao).returncode==26
+    af=d/'ac-frozen.exe';command('--replay',al,af);assert af.read_bytes()==ae.read_bytes()
+    badac=[frame(app,assoc(7,parent=(0,2))),frame(app,assoc(7,parent=(1,2))),
+      frame(app,assoc(7,parent=(9,2))),frame(app,assoc(7,parent=(3,1))),
+      frame(app,assoc(7,plain_root=True)),frame(app,assoc(7,missing_aux=True)),
+      frame(app,assoc(7,b'next_helper'),assoc(13,b'next_helper',wrap=True,local_ptr=True)),
+      frame(app,assoc(7,b'next_helper'),assoc(13,b'next_helper',wrap=True,unique_ptr=b'losing_pointer'))]
+    for j,p in enumerate(badac):
+        for ac_tool in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
+            result=run(ac_tool,data=p);assert result.returncode==1 and not result.stdout,(j,ac_tool,result.returncode)
+    damaged=bytearray(al2.read_bytes());damaged[-1]^=1
+    bad=d/'ac-bad-lock';bad.write_bytes(damaged)
+    ex=d/'ac-bad.exe';command('--replay',bad,ex,want=1);assert not ex.exists()
+    print('COFF associative COMDAT (5): transitive parent graph, selected pointer/data cohort, retained references, source packages 26->27 old26, 8 invalid packets in 3 entries',flush=True)
+    # EXACT_MATCH compares the relocation's position, kind, addend
+    # and target identity rather than object-local symbol row numbers.
+    def exactco(target=b'external_constant',reorder=False,local=False,local_off=10,local_name=b'local_const',reltyp=4):
+        code=bytes.fromhex('8d0411030500000000c3')+(struct.pack('<II',13,13) if local else b'')
+        sym=(local_name,local_off,1,0,3) if local else (target,0,0,0,2)
+        key=(b'combine_arguments',0,1,0x20,2)
+        aux=(b'.text$E',0,1,0,3);placeholder=(b'aux',0,0,0,3)
+        if reorder:rows=[sym,key,aux,placeholder];si=0;arow=2
+        else:rows=[key,aux,placeholder,sym];si=3;arow=1
+        raw=bytearray(obj([(b'.text$E',code,4,[(5,si,reltyp)])],rows))
+        so=struct.unpack_from('<I',raw,8)[0]
+        flags=struct.unpack_from('<I',raw,56)[0];struct.pack_into('<I',raw,56,flags|0x1000)
+        raw[so+18*arow+17]=1
+        raw[so+18*(arow+1):so+18*(arow+2)]=struct.pack('<IHHIHBBH',len(code),1,0,0,1,4,0,0)
+        return bytes(raw)
+    ec1,ec2=exactco(),exactco(reorder=True)
+    first=check((app,ec1,ec2,constant(13)),55,'exact-reloc')
+    second=check((app,ec2,ec1,constant(13)),55,'exact-reloc-reorder')
+    assert first==second
+    check((app,exactco(local=True),exactco(local=True,reorder=True,local_name=b'different_name')),55,'exact-local')
+    # LARGEST must be independent of candidate order; equal size ties
+    # preserve input order. Test association cohort follows replacement.
+    lg1=fn(7,6);lg2=comdat(b'combine_arguments',bytes.fromhex('8d44110dc390'),6)
+    for j,order in enumerate(((lg1,lg2),(lg2,lg1))):
+        image=check((app,*order),55,f'largest-{j}')
+        assert bytes.fromhex('8d44110dc390') in image and bytes.fromhex('8d441107c3') not in image
+    check((app,lg1,fn(13,6)),49,'largest-tie')
+    check((app,fn(13,6),lg1),55,'largest-tie-reverse')
+    acsmall=assoc(7,root_selection=6);acbig=assoc(13,root_selection=6,padding=1)
+    for j,order in enumerate(((acsmall,acbig),(acbig,acsmall))):
+        packet_lg=frame(app,*order);carrier=run(link,data=packet_lg)
+        assert carrier.returncode==0 and b'ASSOC-13!' in carrier.stdout and b'ASSOC-7!' not in carrier.stdout
+        result=run(dist/'cao-coff-build.exe',data=packet_lg);assert result.returncode==0
+        e=d/f'largest-cohort-{j}.exe';e.write_bytes(result.stdout);assert run(e).returncode==55
+    le=[package('app','1.0.0',deps=[('native-provider','1.0.0')],source=stdlib,effect='pure'),
+       package('native-provider','1.0.0',deps=[('choice-a','^1.0.0'),('choice-b','1.0.0')],effect='pure',source_objects=[('start',emitter(app))]),
+       package('choice-a','1.0.0',effect='pure',source_objects=[('choice',emitter(acsmall))]),
+       package('choice-b','1.0.0',effect='pure',source_objects=[('choice',emitter(acbig))])]
+    registry(le)
+    ld,ll,lx=d/'lg-dep',d/'lg-lock',d/'lg-app.exe'
+    packet=frame(acsmall,acbig,app)
+    order_check=run(link,data=packet);assert order_check.returncode==0,('managed order link',order_check.returncode)
+    order_check=run(dist/'cao-coff-build.exe',data=packet);assert order_check.returncode==0,('managed order build',order_check.returncode)
+    oo.write_bytes(packet)
+    command('--fresh',reg,ws,aa,oo,d/'lg-raw-dep',d/'lg-raw-lock',d/'lg-raw.exe')
+    assert run(d/'lg-raw.exe').returncode==32
+    command('--fresh-managed',mgr,spec,aa,ld,ll,lx);assert run(lx).returncode==32
+    assert ll.read_bytes().endswith(frame(acsmall,acbig,app))
+    assert ll.read_bytes()==(d/'lg-raw-lock').read_bytes() and lx.read_bytes()==(d/'lg-raw.exe').read_bytes()
+    lu=package('choice-a','1.1.0',effect='pure',source_objects=[('choice',emitter(assoc(8,root_selection=6,padding=2)))])
+    registry([*le,lu])
+    ld2,ll2,lx2=d/'lg-dep2',d/'lg-lock2',d/'lg-app2.exe'
+    command('--fresh-managed',mgr,spec,aa,ld2,ll2,lx2);assert run(lx2).returncode==27
+    lo=d/'lg-old.exe';command('--reviewed-managed',mgr,spec,aa,ld,ll,lo)
+    assert lo.read_bytes()==lx.read_bytes() and run(lo).returncode==32
+    lf=d/'lg-frozen.exe';command('--replay',ll,lf);assert lf.read_bytes()==lx.read_bytes()
+    alt=obj([(b'.rdata',struct.pack('<I',13),4,[])],[(b'alternate_constant',0,1,0,2)])
+    badexact=[frame(app,ec1,exactco(target=b'alternate_constant'),constant(13),alt),
+        frame(app,ec1,exactco(reltyp=5),constant(13)),
+        frame(app,exactco(local=True),exactco(local=True,local_off=14)),
+        frame(app,lg1,fn(7,2)),frame(app,lg1,fn(7,6,align=3)),
+        frame(app,fn(7,8))]
+    for j,p in enumerate(badexact):
+        for tl in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
+            r=run(tl,data=p);assert r.returncode==1 and not r.stdout,(j,tl,r.returncode)
+    corrupted=bytearray(ll2.read_bytes());corrupted[-1]^=1
+    wronglock=d/'lg-bad-lock';wronglock.write_bytes(corrupted)
+    badexe=d/'lg-bad.exe';command('--replay',wronglock,badexe,want=1);assert not badexe.exists()
+    print('COFF semantic EXACT_MATCH with global/local relocation, LARGEST and associated cohort replacement, source packages 32->27 old32, 6 invalid packets in 3 entries',flush=True)
+    # NEWEST uses only unsigned timestamps in the locked COFF inputs.
+    # A tie is stable, with no consultation of the system clock.
+    def stamped(raw,ts):
+        b=bytearray(raw);struct.pack_into('<I',b,4,ts);return bytes(b)
+    na=stamped(fn(7,7),1);nb=stamped(fn(13,7),0xffffffff)
+    check((app,na,nb),55,'newest-forward')
+    check((app,nb,na),55,'newest-reverse')
+    check((app,stamped(fn(7,7),3),stamped(fn(13,7),3)),49,'newest-tie')
+    check((app,stamped(fn(13,7),0),stamped(fn(7,7),0)),55,'newest-zero')
+    newer=stamped(assoc(13,root_selection=7),5);older=stamped(assoc(7,root_selection=7),3)
+    for j,order in enumerate(((older,newer),(newer,older))):
+        packet=frame(app,*order);ca=run(link,data=packet)
+        assert ca.returncode==0 and b'ASSOC-13!' in ca.stdout and b'ASSOC-7!' not in ca.stdout
+        rr=run(dist/'cao-coff-build.exe',data=packet);assert rr.returncode==0
+        e=d/f'newest-cohort-{j}.exe';e.write_bytes(rr.stdout);assert run(e).returncode==55
+    # SECTION and SECREL are output-section positions. RX includes the
+    # 128-byte provider-call prefix; RW follows its own PE section base.
+    def section_reader():
+        code=bytearray.fromhex('8d0411');rel=[]
+        for j,prefix in enumerate(('440fb715','448b15','440fb715','448b15')):
+            code.extend(bytes.fromhex(prefix));rel.append((len(code),j+1,4))
+            code.extend(bytes(4));code.extend(bytes.fromhex('4401d0'))
+        code.append(0xc3)
+        return obj([(b'.text',bytes(code),4,rel)],
+                   [(b'cao_pfn',0,1,0x20,2),(b'rw_sec',0,0,0,2),(b'rw_off',0,0,0,2),
+                    (b'bss_sec',0,0,0,2),(b'bss_off',0,0,0,2)])
+    def meta(rw_add=0,ro_add=4,sect_add=0,align=4,overlap=False):
+        data=bytearray(32)
+        for pad in (2,10,18,26):struct.pack_into('<H',data,pad,0x5a5a)
+        struct.pack_into('<H',data,0,sect_add);struct.pack_into('<i',data,4,rw_add);struct.pack_into('<i',data,28,ro_add)
+        rel=[(0,8,10),(4,8,11),(8,9,10),(12,9,11),(16,10,10),(20,10,11),(24,11,10),(28,11,11)]
+        if overlap:rel.insert(1,(0,8,10))
+        rows=[(name,i*4,1,0,2 if i<4 else 3) for i,name in enumerate((b'rw_sec',b'rw_off',b'bss_sec',b'bss_off',b'code_sec',b'code_off',b'ro_sec',b'ro_off'))]
+        rows.extend([(b'storage_rw',0,0,0,2),(b'storage_bss',0,0,0,2),(b'cao_pfn',0,0,0x20,2),(b'ro_value',0,0,0,2)])
+        return obj([(b'.rdata$A',bytes(data)+b'SECRELTABLE!',align,rel)],rows)
+    storage=obj([(b'.data$X',bytes(8),4,[]),(b'.bss$X',16,4,[]),(b'.rdata$Z',b'ROVALUE!',4,[])],
+       [(b'storage_rw',4,1,0,2),(b'storage_bss',0,2,0,2),(b'ro_value',0,3,0,2)])
+    sr=section_reader()
+    for j,offset in enumerate((0,-4)):
+        packet=frame(sr,meta(rw_add=offset),storage)
+        car=run(link,data=packet);assert car.returncode==0 and car.stdout[:4]==b'CWP2'
+        t=car.stdout.index(b'SECRELTABLE!')-32
+        values=struct.unpack_from('<8I',car.stdout,t)
+        ro_off=car.stdout.index(b'ROVALUE!')-24+128+4
+        assert values==(0x5a5a0003,4+offset,0x5a5a0003,8,0x5a5a0002,128+struct.unpack_from('<I',car.stdout,4)[0],0x5a5a0002,ro_off),values
+        pe=run(peel,data=car.stdout);di=run(dist/'cao-coff-build.exe',data=packet)
+        assert pe.returncode==di.returncode==0 and pe.stdout==di.stdout
+        # independently check actual section table and indexed relative RO address
+        assert pe.stdout[0x188:0x18e]==b'.idata' and pe.stdout[0x1b0:0x1b5]==b'.text' and pe.stdout[0x1d8:0x1dd]==b'.data'
+        rx_file=struct.unpack_from('<I',pe.stdout,0x1b0+20)[0]
+        assert pe.stdout[rx_file+ro_off:rx_file+ro_off+4]==b'LUE!'
+        e=d/f'section-relative-{j}.exe';e.write_bytes(di.stdout);assert run(e).returncode==60+offset
+    # Native manager automatically builds newest associative objects
+    # from locked independent source packages. A later timestamp, not
+    # package/object order, changes the selected contribution.
+    ne=[package('app','1.0.0',deps=[('native-provider','1.0.0')],source=stdlib,effect='pure'),
+       package('native-provider','1.0.0',deps=[('choice-a','^1.0.0'),('choice-b','1.0.0')],effect='pure',source_objects=[('start',emitter(app))]),
+       package('choice-a','1.0.0',effect='pure',source_objects=[('choice',emitter(older))]),
+       package('choice-b','1.0.0',effect='pure',source_objects=[('choice',emitter(newer))])]
+    registry(ne)
+    nd,nl,nx=d/'newest-dep',d/'newest-lock',d/'newest-app.exe'
+    command('--fresh-managed',mgr,spec,aa,nd,nl,nx);assert run(nx).returncode==32
+    nu=package('choice-a','1.1.0',effect='pure',source_objects=[('choice',emitter(stamped(assoc(8,root_selection=7),6)))])
+    registry([*ne,nu])
+    nd2,nl2,nx2=d/'newest-dep2',d/'newest-lock2',d/'newest-app2.exe'
+    command('--fresh-managed',mgr,spec,aa,nd2,nl2,nx2);assert run(nx2).returncode==27
+    no=d/'newest-old.exe';command('--reviewed-managed',mgr,spec,aa,nd,nl,no)
+    assert no.read_bytes()==nx.read_bytes() and run(no).returncode==32
+    nf=d/'newest-frozen.exe';command('--replay',nl,nf);assert nf.read_bytes()==nx.read_bytes()
+    # Section-relative data source packages also use the official entry.
+    me=[package('app','1.0.0',deps=[('native-provider','1.0.0')],source=stdlib,effect='pure'),
+        package('native-provider','1.0.0',deps=[('meta','^1.0.0'),('section-storage','1.0.0')],effect='pure',source_objects=[('start',emitter(sr))]),
+        package('meta','1.0.0',effect='pure',source_objects=[('table',emitter(meta()))]),
+        package('section-storage','1.0.0',effect='pure',source_objects=[('storage',emitter(storage))])]
+    registry(me)
+    md,ml,mx=d/'meta-dep',d/'meta-lock',d/'meta-app.exe'
+    command('--fresh-managed',mgr,spec,aa,md,ml,mx);assert run(mx).returncode==37
+    assert ml.read_bytes().endswith(frame(meta(),sr,storage))
+    mu=package('meta','1.1.0',effect='pure',source_objects=[('table',emitter(meta(rw_add=-4)))])
+    registry([*me,mu])
+    md2,ml2,mx2=d/'meta-dep2',d/'meta-lock2',d/'meta-app2.exe'
+    command('--fresh-managed',mgr,spec,aa,md2,ml2,mx2);assert run(mx2).returncode==33
+    mo=d/'meta-old.exe';command('--reviewed-managed',mgr,spec,aa,md,ml,mo)
+    assert mo.read_bytes()==mx.read_bytes() and run(mo).returncode==37
+    mf=d/'meta-frozen.exe';command('--replay',ml,mf);assert mf.read_bytes()==mx.read_bytes()
+    # Invalid section index addends, section-relative out-of-range
+    # addends, improper slot alignment, overlapping and mixed strategies.
+    badmeta=[frame(sr,meta(sect_add=1),storage),frame(sr,meta(rw_add=-5),storage),
+      frame(sr,meta(ro_add=8),storage),frame(sr,meta(align=2),storage),frame(sr,meta(overlap=True),storage),
+      frame(sr,meta()),frame(app,na,fn(7,6)),frame(app,na,fn(7,7,align=3))]
+    for j,p in enumerate(badmeta):
+        for st_tool in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
+            r=run(st_tool,data=p);assert r.returncode==1 and not r.stdout,(j,st_tool,r.returncode)
+    for label,locked in (('newest',nl2),('meta',ml2)):
+        corrupt=bytearray(locked.read_bytes());corrupt[-1]^=1
+        bad=d/(label+'-bad-lock');bad.write_bytes(corrupt)
+        ex=d/(label+'-bad.exe');command('--replay',bad,ex,want=1);assert not ex.exists()
+    print('COFF NEWEST (7) locked timestamp and cohort; SECTION/SECREL output section indices/offsets, native packages 32->27 old32 and 37->33 old37; 8 invalid packets in 3 entries',flush=True)
+    # Fixed-base instruction-encoded absolute relocations and decorated names.
+    decorated=b'?combine@@YAHHH@Z'
+    imm_app=obj([(b'.text',bytes.fromhex('4883ec2848b80000000000000000ffd04883c428c3'),5,[(6,1,1)])],
+        [(b'cao_pfn',0,1,0x20,2),(decorated,0,0,0x20,2)])
+    def imm_helper(*, scalar_type=2, scalar_add=1, local_value=3, local_add=-1, opcode=b'\x41\xba'):
+        code=bytearray.fromhex('8d0411');rels=[]
+        def load(prefix,idx,typ,val,width):
+            code.extend(prefix);rels.append((len(code),idx,typ));code.extend(int(val).to_bytes(width,'little',signed=val<0))
+        load(bytes.fromhex('41ba'),1,2,0,4)
+        code.extend(bytes.fromhex('410302'))
+        load(bytes.fromhex('41bb'),2,3,0,4)
+        code.extend(bytes.fromhex('4981c300004000410303'))
+        load(opcode,3,scalar_type,scalar_add,4)
+        code.extend(bytes.fromhex('4401d0'))
+        load(bytes.fromhex('49bb'),4,1,local_add,8)
+        code.extend(bytes.fromhex('4401d8'))
+        load(bytes.fromhex('0305'),5,4,0,4)
+        code.extend(b'\xc3')
+        return obj([(b'.text',bytes(code),7,rels),
+                    (b'.rdata',struct.pack('<Q',2),4,[(0,3,1)])],
+                    [(decorated,0,1,0x20,2),(b'external_counter',0,0,0,2),
+                     (b'external_constant',0,0,0,2),(b'$scalar.value@1',0,0,0,2),
+                     (b'local.absolute',local_value,-1,0,3),(b'local.scalar.slot',0,2,0,3)])
+    def imm_scalar(v=5,typ=0,name=b'$scalar.value@1'):
+        return obj([(b'.rdata',b'\0',1,[])],[(name,v,-1,typ,2)])
+    ih=imm_helper()
+    def imm_packet(v=5,helper_obj=ih):
+        return frame(imm_app,helper_obj,counter(7),constant(13),imm_scalar(v))
+    # 42+7+13+6+2+7 = 77. Both code and RO scalar cells are
+    # relocated, with an independent absolute symbol for a true constant.
+    for i,v in enumerate((5,6)):
+        packet=imm_packet(v)
+        st=run(link,data=packet);assert st.returncode==0 and st.stdout[:4]==b'CWP2'
+        assert run(dist/'cao-coff-provider.exe',data=packet).stdout==st.stdout
+        out=run(peel,data=st.stdout);direct=run(dist/'cao-coff-build.exe',data=packet)
+        assert out.returncode==direct.returncode==0 and out.stdout==direct.stdout
+        ex=d/f'imm-{i}.exe';ex.write_bytes(out.stdout);assert (actual:=run(ex).returncode)==77+2*i,actual
+        assert struct.pack('<Q',v+2) in st.stdout
+    # Source packages contain decorated references and ABS constants.
+    ie=[package('app','1.0.0',deps=[('native-provider','1.0.0')],source=stdlib,effect='pure'),
+        package('native-provider','1.0.0',deps=[('imm-helper','1.0.0')],effect='pure',source_objects=[('start',emitter(imm_app))]),
+        package('imm-helper','1.0.0',deps=[('imm-values','^1.0.0')],effect='pure',source_objects=[('work',emitter(ih))]),
+        package('imm-values','1.0.0',effect='pure',source_objects=[('a-counter',emitter(counter(7))),('b-ro',emitter(constant(13))),('c-absolute',emitter(imm_scalar(5)))])]
+    registry(ie)
+    idep,il,ix=d/'imm-dep',d/'imm-lock',d/'imm-app.exe'
+    command('--fresh-managed',mgr,spec,aa,idep,il,ix)
+    assert run(ix).returncode==54
+    oo.write_bytes(frame(ih,counter(7),constant(13),imm_scalar(5),imm_app))
+    id0,il0,ix0=d/'imm-raw-dep',d/'imm-raw-lock',d/'imm-raw.exe'
+    command('--fresh',reg,ws,aa,oo,id0,il0,ix0)
+    assert il0.read_bytes()==il.read_bytes() and ix0.read_bytes()==ix.read_bytes()
+    iu=package('imm-values','1.1.0',effect='pure',source_objects=[('a-counter',emitter(counter(7))),('b-ro',emitter(constant(13))),('c-absolute',emitter(imm_scalar(6)))])
+    registry([*ie,iu]);id2,il2,ix2=d/'imm-dep2',d/'imm-lock2',d/'imm-app2.exe'
+    command('--fresh-managed',mgr,spec,aa,id2,il2,ix2);assert run(ix2).returncode==56
+    io=d/'imm-old.exe';command('--reviewed-managed',mgr,spec,aa,idep,il,io)
+    assert io.read_bytes()==ix.read_bytes() and run(io).returncode==54
+    fr=d/'imm-frozen.exe';command('--replay',il,fr);assert fr.read_bytes()==ix.read_bytes()
+    # Fail closed: code opcode/type mismatch, scalar RVA/PC-relative,
+    # under/overflow, bad symbol type, duplicate and absent definition.
+    bad_opcode=bytearray(imm_app);bad_opcode[64]=0x90
+    bad_imm=[imm_packet(helper_obj=imm_helper(opcode=b'\x49\xba')),
+       imm_packet(helper_obj=imm_helper(opcode=b'\x41\x90')),
+       imm_packet(helper_obj=imm_helper(scalar_type=3)),
+       imm_packet(helper_obj=imm_helper(scalar_type=4)),
+       imm_packet(v=0xffffffff),imm_packet(v=0,helper_obj=imm_helper(scalar_add=-1)),
+       imm_packet(helper_obj=imm_helper(local_value=0,local_add=-1)),
+       frame(imm_app,ih,counter(7),constant(13),imm_scalar(5,typ=0x20)),
+       frame(imm_app,ih,counter(7),constant(13),imm_scalar(5),imm_scalar(6)),
+       frame(imm_app,ih,counter(7),constant(13),imm_scalar(5,name=b'$SCALAR.value@1')),
+       frame(bad_opcode,ih,counter(7),constant(13),imm_scalar(5))]
+    for j,p in enumerate(bad_imm):
+        for t in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
+            r=run(t,data=p);assert r.returncode==1 and not r.stdout,(j,t,r.returncode)
+    bad=bytearray(il.read_bytes());bad[-1]^=1
+    bp=d/'imm-bad-lock';bp.write_bytes(bad)
+    be=d/'imm-bad.exe';command('--replay',bp,be,want=1);assert not be.exists()
+    print('COFF MOV immediate ADDR64/ADDR32/RVA and ABS scalar symbols, decorated names; five independent objects; managed 54->56 old54; 11 invalid packets in 3 entries',flush=True)
     # Two native generations reconstruct the executable from Cao source, with empty PATH.
     old=dist/'cao-sdk-rebuild.exe';source=repo/'source/runtime/win64-coff-multi-link.cao'
     seedsource=repo/'source/runtime/win64-sdk-rebuild.cao'

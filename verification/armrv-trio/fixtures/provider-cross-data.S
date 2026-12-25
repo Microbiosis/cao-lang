@@ -5,13 +5,37 @@
 #endif
 
 .macro add_data sym, offset=0
-#if defined(__aarch64__)
+#if defined(__aarch64__) && defined(CAO_MEMORY_ADDRESS)
+    adrp x9,\sym+\offset
+#ifdef CAO_INTERLEAVED_ADDRESS
+    nop
+#endif
+    ldr w9,[x9,:lo12:\sym+\offset]
+    add w0,w0,w9
+#elif defined(__aarch64__) && defined(CAO_PAGE_ADDRESS)
+    adrp x9,\sym+\offset
+    add x9,x9,:lo12:\sym+\offset
+    ldr w9,[x9]
+    add w0,w0,w9
+#elif defined(__aarch64__)
     adr x9,1f
     ldrsw x10,[x9]
     ldr w9,[x9,x10]
     add w0,w0,w9
     b 2f
 1:  .reloc 1b,R_AARCH64_PREL32,\sym+\offset
+#elif defined(CAO_MEMORY_ADDRESS)
+1:  auipc t0,%pcrel_hi(\sym+\offset)
+#ifdef CAO_INTERLEAVED_ADDRESS
+    nop
+#endif
+    lw t1,%pcrel_lo(1b)(t0)
+    add a0,a0,t1
+#elif defined(CAO_PAGE_ADDRESS)
+1:  auipc t0,%pcrel_hi(\sym+\offset)
+    addi t0,t0,%pcrel_lo(1b)
+    lwu t1,0(t0)
+    add a0,a0,t1
 #else
     auipc t0,0
     addi t0,t0,28
@@ -22,8 +46,10 @@
     jal zero,8
 1:  .reloc 1b,R_RISCV_32_PCREL,\sym+\offset
 #endif
+#if !defined(CAO_PAGE_ADDRESS) && !defined(CAO_MEMORY_ADDRESS)
     .word 0
 2:
+#endif
 .endm
 
 .type app_const,%object
@@ -128,7 +154,29 @@ provider_extra:
     addi a0,a0,7
 #endif
     add_data provider_zero
+#if defined(__aarch64__) && defined(CAO_MEMORY_ADDRESS)
+    adrp x9,app_const
+#ifdef CAO_INTERLEAVED_ADDRESS
+    nop
+#endif
+    ldr x9,[x9,:lo12:app_const]
+    lsr x10,x9,#32
+    sub w9,w9,w10
+    add w0,w0,w9
+#elif defined(CAO_MEMORY_ADDRESS)
+1:  auipc t0,%pcrel_hi(app_const)
+#ifdef CAO_INTERLEAVED_ADDRESS
+    nop
+#endif
+    ld t1,%pcrel_lo(1b)(t0)
+    srli t2,t1,32
+    slli t1,t1,32
+    srli t1,t1,32
+    sub t1,t1,t2
+    add a0,a0,t1
+#else
     add_data app_const
+#endif
 #if defined(__aarch64__)
     uxth w0,w0
 #else

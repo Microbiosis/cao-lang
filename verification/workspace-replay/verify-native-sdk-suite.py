@@ -96,7 +96,7 @@ mode_args = ["--host-native"] if a.host_native else [engines]
 if a.target:
     mode_args += ["--target", a.target]
 object_test = Path(__file__).with_name("verify-target-objects.py")
-for fixture in ([], ["--multi-data-sections"], ["--multi-text"], ["--all-multi-text"], ["--cross-symbol"], ["--cross-data"], ["--data-origin"], ["--absolute-data"], ["--function-pointer"], ["--provider-bundle"]):
+for fixture in ([], ["--multi-data-sections"], ["--multi-text"], ["--all-multi-text"], ["--cross-symbol"], ["--cross-data"], ["--data-origin"], ["--absolute-data"], ["--function-pointer"], ["--page-address"], ["--memory-address"], ["--interleaved-address"], ["--shared-high"], ["--provider-bundle"]):
     sp.run([sys.executable, object_test, *mode_args,
             "--rebuilt", out, "--compiler-set", out, "--sdk-entry", out,
             "--without-manager", *fixture], check=True)

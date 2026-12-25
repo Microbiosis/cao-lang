@@ -1,0 +1,92 @@
+{
+  "caolib_rebuilt": false,
+  "child_path_empty": true,
+  "direct_results": [
+    77,
+    79
+  ],
+  "full_sdk_self_hosted": false,
+  "g2_application_stdout": "20",
+  "g2_workspace_verified": true,
+  "generations": {
+    "G1": {
+      "cao-coff-build-locked.exe": "8ae167df6fcadaa6124034d2a852b70f68f2b46c9f281c9926502ec71d05cf7a",
+      "cao-coff-build-stdlib.exe": "96625b84b0c996ef83b0135af05d40c673d1545f190ae5353ed395d616569817",
+      "cao-coff-build.exe": "3d9c18fadbc8252865754c074bebb0d06bab42a876324dba7a4c24d7dfcb5b07",
+      "cao-coff-lock-author.exe": "4955e0bd06cebc15b6f462600712a8087ba62e33734e15a3dac6f04ddb00205f",
+      "cao-coff-multi-link.exe": "f639e6401d364d74044bd81c34e3999e5ac59a1e1e72ec11957c4622931e1689",
+      "cao-coff-pe-link.exe": "08e0eb00fa709a2b4102e79422ef7750e1c421968053469edac96103ae3f9a9e",
+      "cao-coff-provider.exe": "1f2be045db92e65a5e9f987c4c4b810ac2a8b8ca695caec6c209c794ebbb7264",
+      "cao-coff-workspace.exe": "0d1cd4288b42579535e10f32f86d66dc6477ff9f3ca2145f423045fe7112b3e8",
+      "cao-sdk-rebuild.exe": "69ec5f9099d6345d6fa513c31192a60dfc22c178e038cb59776b0d6d19d12e8d",
+      "cao-workspace-build.exe": "2f80eefa00930651a97f53b44503a72d1eca099ab1bb043983bcfa8ce323c162",
+      "cao-workspace-resolve.exe": "fdf562d7d874982c9e4e479af43996efa924ef69a54edf7caf2dcf2a8b571600",
+      "cao.exe": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07"
+    },
+    "G2": {
+      "cao-coff-build-locked.exe": "8ae167df6fcadaa6124034d2a852b70f68f2b46c9f281c9926502ec71d05cf7a",
+      "cao-coff-build-stdlib.exe": "96625b84b0c996ef83b0135af05d40c673d1545f190ae5353ed395d616569817",
+      "cao-coff-build.exe": "3d9c18fadbc8252865754c074bebb0d06bab42a876324dba7a4c24d7dfcb5b07",
+      "cao-coff-lock-author.exe": "4955e0bd06cebc15b6f462600712a8087ba62e33734e15a3dac6f04ddb00205f",
+      "cao-coff-multi-link.exe": "f639e6401d364d74044bd81c34e3999e5ac59a1e1e72ec11957c4622931e1689",
+      "cao-coff-pe-link.exe": "08e0eb00fa709a2b4102e79422ef7750e1c421968053469edac96103ae3f9a9e",
+      "cao-coff-provider.exe": "1f2be045db92e65a5e9f987c4c4b810ac2a8b8ca695caec6c209c794ebbb7264",
+      "cao-coff-workspace.exe": "0d1cd4288b42579535e10f32f86d66dc6477ff9f3ca2145f423045fe7112b3e8",
+      "cao-sdk-rebuild.exe": "69ec5f9099d6345d6fa513c31192a60dfc22c178e038cb59776b0d6d19d12e8d",
+      "cao-workspace-build.exe": "2f80eefa00930651a97f53b44503a72d1eca099ab1bb043983bcfa8ce323c162",
+      "cao-workspace-resolve.exe": "fdf562d7d874982c9e4e479af43996efa924ef69a54edf7caf2dcf2a8b571600",
+      "cao.exe": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07"
+    }
+  },
+  "limits": [
+    "Linux Win64 ABI fixture, not Windows OS",
+    "fixed address PE, no ASLR/base relocation",
+    "not arbitrary instruction decoding, only canonical immediate slots",
+    "ABS scalar value is unsigned 32-bit symbol plus bounded signed addend; no scalar RVA, SECTION/SECREL, or PC-relative",
+    "no DLL imports or C++ ABI/runtime compatibility",
+    "separate canonical raw single-object path unchanged"
+  ],
+  "machine": "x86_64",
+  "malformed_packets_per_entry": 11,
+  "managed_and_raw_match": true,
+  "native_coff_absolute_rva_relocations_verified": true,
+  "native_coff_associative_comdat_verified": true,
+  "native_coff_decorated_names_verified": true,
+  "native_coff_grouped_sections_verified": true,
+  "native_coff_immediate_absolute_symbols_verified": true,
+  "native_coff_newest_section_secrel_verified": true,
+  "native_coff_nonassociative_comdat_verified": true,
+  "native_coff_semantic_exact_largest_verified": true,
+  "native_coff_weak_search_alias_verified": true,
+  "native_emitter_rebuild_verified": true,
+  "native_file_workspace_verified": true,
+  "native_long_symbol_names_verified": true,
+  "native_managed_coff_emitter_sources_verified": true,
+  "native_managed_object_packages_verified": true,
+  "native_managed_results": [
+    54,
+    56,
+    54
+  ],
+  "native_multi_object_workspace_verified": true,
+  "native_named_mixed_symbols_verified": true,
+  "native_registry_resolution_verified": true,
+  "native_rel32_family_verified": true,
+  "native_section_alignment_verified": true,
+  "native_section_aux_records_verified": true,
+  "native_unified_workspace_verified": true,
+  "native_windows": false,
+  "native_writable_pe_verified": true,
+  "os_release": "#1 SMP Fri Nov 20 00:21:14 UTC 2026",
+  "rejection_count": 33,
+  "runtime": "linux-win64-abi-harness",
+  "schema": "cao-win64-coff-acceptance-v1",
+  "scope": "CMX1 fixed-base canonical MOV address immediates and scalar absolute symbols; five independent locked objects, local/global ABS; decorated opaque names",
+  "stage_and_direct_match": true,
+  "stale_lock_refused": true,
+  "test_logs_sha256": {
+    "win-abs-code-direct2.log": "5dfce26ccaf5c9997e83650351b0e05f53045f63c1aee5283d5b1cc90e1d9e8c",
+    "win-abs-code-sdk.log": "4e862203faf0f578a9b51252961442ffd1d4c844520d951f0acfa8ed70f37cc7"
+  },
+  "unified_rebuild_route": "previous-native-rebuilder"
+}

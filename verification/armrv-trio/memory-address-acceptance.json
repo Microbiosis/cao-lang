@@ -1,0 +1,27 @@
+{
+  "scope": "AArch64 canonical adjacent ADRP with scaled 32/64-bit integer LDR/STR in fixed-address native ELF links",
+  "host": "Linux x86-64; target execution QEMU-user, not physical hardware",
+  "relocations": ["R_AARCH64_ADR_PREL_PG_HI21", "R_AARCH64_LDST32_ABS_LO12_NC", "R_AARCH64_LDST64_ABS_LO12_NC"],
+  "safety": "exact opcode and zero immediate, correct base register, natural alignment, whole access inside named data symbol; RO stores rejected at author or link",
+  "source_rebuild": {
+    "PATH": "/nonexistent",
+    "linker_generations": 2,
+    "rebuilder_generations": 2,
+    "arm64_linker_sha256": "68ac6c01d869201d074862d166096ec72dce50cc088cc9b2b92bd4d1af279361",
+    "riscv64_linker_sha256": "7458599181ed0e3a815e288059a3689809ba57f184725f4422e6e87c0fb7dd72",
+    "matching_reference": true,
+    "full_sdk_rebuild_this_round": false
+  },
+  "arm64": {
+    "source_emitter_objects": 3,
+    "runtime_checks_per_generation": 21,
+    "refusals_per_generation": 26,
+    "fresh_upgrade_old_lock": [78, 79, 78],
+    "runtime": "uses both halves of local and external 64-bit data; updates and reads high and low halves of RW word; cross-object BSS write and array addend load",
+    "public_short_sdk": "passed fresh native package/object lock, upgrade, replay, resolve-only, locked source and locked bound builds; missing symbol, stale lock and occupied output rejected"
+  },
+  "page_pair_regression": {"arm64": [21,18], "riscv64": [21,26]},
+  "regressions_both_targets": ["cross-data", "data-origin", "absolute-data", "function-pointer", "provider-bundle 4–16 objects and pure data"],
+  "not_supported": ["nonadjacent pairs", "other scaled width variants", "RISC-V LO12_S", "GOT/TLS", "dynamic relocation", "PIE", "arbitrary ABI"],
+  "result": "passed"
+}

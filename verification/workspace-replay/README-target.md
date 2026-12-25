@@ -494,3 +494,19 @@ RW and cross-object RO/BSS pointers. The image is fixed-address ET_EXEC, not
 PIE or a dynamic object. See [the incremental receipt](../armrv-trio/absolute-data-acceptance.json).
 
 The `--function-pointer` fixture extends ABS64 to local and cross-object named functions and fixed ABI function entries in a static ET_EXEC image, including two independent objects using the same standard-library address. See [incremental acceptance](../armrv-trio/function-pointer-acceptance.json).
+
+### Fresh cumulative ARM64/RISC-V64 replay (2026-12-25)
+
+Each target's previous native generation reconstructed the Compiler and ten
+SDK tools from the current sources, then G1 reconstructed G2 under matching
+QEMU-user with an empty PATH. All 11 files per target are identical between
+generations and the distribution. Occupied output and incomplete source
+were refused. The rebuilt tools then passed native package/install/registry
+and bound standard-library/provider execution (65), source upgrade (2→3),
+single-application automatic role discovery (89→90→89), and the interleaved
+address workload (78→79), with lock, role, symbol and output refusal checks.
+See [focused fresh replay receipt](fresh-armrv-rebuild-2026-12-25.json).
+This is a fresh SDK rebuild and selected public regressions, not a rerun of
+every historical fixture, unrestricted ELF linking or physical hardware.
+
+The ARM64/RISC-V64 public workspace suite additionally exercises `--shared-high`: one high instruction with multiple low ADD/ADDI and load/store consumers, using native lock creation, upgrade and old-lock replay. See [shared-high acceptance](../armrv-trio/shared-high-acceptance.json); QEMU is not physical hardware.

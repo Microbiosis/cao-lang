@@ -1,0 +1,65 @@
+{
+  "schema": "cao-linux-x64-dynamic-interior-pointer-v1",
+  "runtime": "Linux x86-64 native",
+  "empty_path": true,
+  "generation_scope": "three changed tools; prior accepted compiler and unchanged workspace tools reused",
+  "full_sdk_rebuilt": false,
+  "generations": {
+    "g1": {
+      "cao-two-object": "a885d42901879ecae171b706a89d67c3f9853be31c140a720f0da27080791981",
+      "cao-bound-two": "e1f62a87ba9734cfd6699225fafe86df67d8b0bfaa545760e9b49a15999bffae",
+      "cao-dyn-bound": "f39313301b50995041addcb38d13b398c66b07fc4fe70322ddc7dbf0c3f1a178"
+    },
+    "g2": {
+      "cao-two-object": "a885d42901879ecae171b706a89d67c3f9853be31c140a720f0da27080791981",
+      "cao-bound-two": "e1f62a87ba9734cfd6699225fafe86df67d8b0bfaa545760e9b49a15999bffae",
+      "cao-dyn-bound": "f39313301b50995041addcb38d13b398c66b07fc4fe70322ddc7dbf0c3f1a178"
+    }
+  },
+  "ordinary_four_objects": {
+    "normal_data": "shared_data + 4",
+    "versioned_data": "cao_data@CAO_1 + 4",
+    "readelf_actual_R_X86_64_64": true,
+    "direct_dual_generation_and_locked_workspace_identical": true,
+    "both_run_output": "8206ffff",
+    "interior_write_and_neighbor_preservation": true,
+    "capacity_absolute_cells": 33,
+    "refusals": 14
+  },
+  "bounds": "original aligned file-backed RW zero slot, strong object addend 0 through min(st_size-1, 0x7fffffff) for positive addends; zero permitted for size-zero symbols; functions zero only",
+  "managed_source_dso": {
+    "three_objects": true,
+    "two_DSO": true,
+    "nonzero_addend": "external_data + 4",
+    "versioned_function": "choice_cao@CAO_1",
+    "upgrade": [
+      "8f06ffff",
+      "8e06ffff"
+    ],
+    "old_replay": "8f06ffff",
+    "raw_parity": true,
+    "refusals": 7
+  },
+  "regressions": [
+    "strong dynamic function pointers",
+    "weak dynamic GOT",
+    "eight-import pinned DSO",
+    "five-to-eight static object/archive",
+    "legacy bound writable dynamic",
+    "standalone writer eight imports",
+    "eight-object cohort",
+    "static weak GOT and recursive archive cohort"
+  ],
+  "runtime_dso_bytes_pinned": false,
+  "not_supported": [
+    "negative or out-of-bounds object addends",
+    "nonzero function addends",
+    "weak absolute imports",
+    "RO/RX or BSS dynamic writes",
+    "TLS",
+    "PIE",
+    "COPY",
+    "arbitrary dynamic relocation"
+  ],
+  "result": "passed"
+}

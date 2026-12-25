@@ -1,0 +1,82 @@
+{
+  "schema": "cao-linux-x64-dynamic-initialized-pointer-v1",
+  "runtime": "Linux x86-64 native",
+  "empty_path": true,
+  "generation_scope": "compiler, three changed tools and five unchanged native workspace tools; remaining released SDK reused",
+  "full_sdk_rebuilt": false,
+  "generations": {
+    "g1": {
+      "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "cao-two-object": "9ee058a6ebc862ec246315f83ccb714c3d5915fedb2cb0101a1b5cf38835303a",
+      "cao-bound-two": "2ec0e28d1edb2fa52177bec9bed689cf913807f4d369f8401971fde8a66269e2",
+      "cao-dyn-bound": "ba59febb78c41ccb5fd98924ae7d5aee73a7f87b1d6437e564e8d5787b5bb57f",
+      "cao-workspace-build": "2c4092957294c97f9990a9a31079d8e18f93c08d2ce4fe0aba9d66ed85be53c2",
+      "cao-workspace-range": "500a429dd88becbdccaf54e1af1392bd1cf34e9a3f3eb0e95e1907a60d35754b",
+      "cao-workspace-replay": "8efcafb368fae48afb213b78fc569ed1db93e9521e54bf82b68566fda69a6a28",
+      "cao-integrity": "fb9ebdd9279d8fb0c60056283297a086abb517e176f31a94807c4b478c6a135b",
+      "cao-package-pack": "872f647de7b81cc636f4899a78cd9dff5a0ca06d84fb243f6a062a3411f945aa"
+    },
+    "g2": {
+      "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "cao-two-object": "9ee058a6ebc862ec246315f83ccb714c3d5915fedb2cb0101a1b5cf38835303a",
+      "cao-bound-two": "2ec0e28d1edb2fa52177bec9bed689cf913807f4d369f8401971fde8a66269e2",
+      "cao-dyn-bound": "ba59febb78c41ccb5fd98924ae7d5aee73a7f87b1d6437e564e8d5787b5bb57f",
+      "cao-workspace-build": "2c4092957294c97f9990a9a31079d8e18f93c08d2ce4fe0aba9d66ed85be53c2",
+      "cao-workspace-range": "500a429dd88becbdccaf54e1af1392bd1cf34e9a3f3eb0e95e1907a60d35754b",
+      "cao-workspace-replay": "8efcafb368fae48afb213b78fc569ed1db93e9521e54bf82b68566fda69a6a28",
+      "cao-integrity": "fb9ebdd9279d8fb0c60056283297a086abb517e176f31a94807c4b478c6a135b",
+      "cao-package-pack": "872f647de7b81cc636f4899a78cd9dff5a0ca06d84fb243f6a062a3411f945aa"
+    }
+  },
+  "ordinary_four_objects": {
+    "dynamic_R_X86_64_64": 4,
+    "GLOB_DAT": 3,
+    "function_and_data_pointer_identity": true,
+    "versioned_function": "cao_choice@CAO_1",
+    "actual_shared_data_write": true,
+    "replacement_sequence": [
+      "8506ffff",
+      "8206ffff"
+    ],
+    "workspace_pinned_exact_parity": true
+  },
+  "capacity": {
+    "one_import_pointer_references": 32,
+    "absolute_cells": 33,
+    "next_reference_rejected": true
+  },
+  "new_and_existing_refusals": 11,
+  "managed_source_dso": {
+    "independent_objects": 3,
+    "independent_dso": 2,
+    "absolute_cells": 2,
+    "upgrade": [
+      "8f06ffff",
+      "8e06ffff"
+    ],
+    "old_replay": "8f06ffff",
+    "exact_raw_parity": true,
+    "refusals": 7
+  },
+  "regressions": [
+    "strong dynamic function pointers",
+    "weak dynamic GOT",
+    "eight-import pinned DSO",
+    "five-to-eight static object/archive",
+    "eight-object cohort",
+    "static weak GOT and recursive archives",
+    "legacy bound writable dynamic",
+    "standalone writer eight imports"
+  ],
+  "runtime_dso_bytes_pinned": false,
+  "not_supported": [
+    "nonzero dynamic addends",
+    "weak absolute imports",
+    "RO/RX or BSS dynamic writes",
+    "TLS",
+    "PIE",
+    "COPY",
+    "arbitrary dynamic relocation"
+  ],
+  "result": "passed"
+}

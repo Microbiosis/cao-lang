@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix='cao-managed-dso-') as temp:
         p=w/(name+'.o');subprocess.run(['as','--64','-o',p],input=text,check=True);return p.read_bytes()
     spark=assemble('spark',(R/'verification/two-object-ro/spark.S').read_bytes())
     bridge=assemble('bridge',(R/'verification/dynamic-auto/bridge.S').read_bytes())
-    helper=assemble('helper',b'''
+    helper_src=b'''
 .text
 .globl cao_external_bias
 .type cao_external_bias,@function
@@ -35,7 +35,23 @@ cao_external_bias:
  pop %rbx
  ret
 .symver choice,choice_cao@CAO_1
-''')
+'''
+    version_weak=os.environ.get('CAO_TEST_VERSIONED_WEAK')=='1'
+    tls=os.environ.get('CAO_TEST_TLS_IMPORTS')=='1'
+    interior=os.environ.get('CAO_TEST_INTERIOR_POINTERS')=='1'
+    initialized=interior or os.environ.get('CAO_TEST_INITIALIZED_POINTERS')=='1'
+    if initialized:
+        helper_src=helper_src.replace(b'mov external_data@GOTPCREL(%rip),%rax',b'mov data_ptr(%rip),%rax').replace(b'mov choice@GOTPCREL(%rip),%rax',b'mov choice_ptr(%rip),%rax')
+        helper_src+=b'.data\n.p2align 3\ndata_ptr: .quad external_data\nchoice_ptr: .quad choice\n'
+    if interior:helper_src=helper_src.replace(b'.quad external_data\n',b'.quad external_data+4\n')
+    if tls:
+        assert not initialized
+        helper_src=helper_src.replace(b'mov external_data@GOTPCREL(%rip),%rax\n add (%rax),%ebx',b'mov external_data@gottpoff(%rip),%rax\n add %fs:(%rax),%ebx\n mov zero_tls@gottpoff(%rip),%rax\n add %fs:(%rax),%ebx').replace(b'mov choice@GOTPCREL(%rip),%rax\n call *%rax\n add %ebx,%eax',b'mov choice@gottpoff(%rip),%rax\n mov %fs:(%rax),%eax\n add %ebx,%eax')
+    if version_weak:
+        assert not tls and not initialized
+        helper_src=helper_src.replace(b' add (%rax),%ebx',b' test %rax,%rax\n jz 1f\n add (%rax),%ebx\n1:').replace(b' call *%rax\n add %ebx,%eax',b' test %rax,%rax\n jz 2f\n call *%rax\n add %eax,%ebx\n2: mov %ebx,%eax')
+        helper_src+=b'.weak choice,external_data\n.type choice,@function\n.type external_data,@object\n.symver external_data,external_data@CAO_DATA_1\n'
+    helper=assemble('helper',helper_src)
     def dso(name,first,soname,version=False):
         p=w/(name+'.so');o=w/(name+'.o')
         if version:
@@ -43,9 +59,18 @@ cao_external_bias:
             ver=w/'version';ver.write_text('CAO_1 { global: choice_cao; local: *; };\n')
         else:
             text=f'.text\n.globl first_cao\n.type first_cao,@function\nfirst_cao: mov ${first},%eax; ret\n.data\n.globl external_data\n.type external_data,@object\nexternal_data: .long 3\n.size external_data,4\n'
+        if tls:
+            if version:text=f'.section .tdata,"awT",@progbits\n.globl old_impl\n.type old_impl,@tls_object\nold_impl: .long {first}\n.size old_impl,4\n.symver old_impl,choice_cao@CAO_1\n'
+            else:text=text.replace('.data\n.globl external_data','.section .tdata,"awT",@progbits\n.globl external_data').replace('.type external_data,@object','.type external_data,@tls_object')+'.section .tbss,"awT",@nobits\n.globl zero_tls\n.type zero_tls,@tls_object\nzero_tls: .zero 4\n.size zero_tls,4\n'
+        if interior and not version:text=text.replace('external_data: .long 3\n.size external_data,4','external_data: .long 99,3\n.size external_data,8')
+        if version_weak and not version:
+            text=text.replace('external_data','old_data')+'.symver old_data,external_data@CAO_DATA_1\n'
+            ver=w/'data-version'
+            # Keep first_cao globally visible and unversioned (no local: * rule).
+            ver.write_text('CAO_DATA_1 {};\n')
         subprocess.run(['as','--64','-o',o],input=text.encode(),check=True)
         args=['ld','-shared','-s','-z','noseparate-code','--hash-style=sysv','-soname',soname,'-o',p,o]
-        if version:args+=['--version-script',ver]
+        if version or version_weak:args+=['--version-script',ver]
         subprocess.run(args,check=True)
         subprocess.run([sys.executable,R/'verification/dynamic-versioned/strip-sections.py',p],check=True)
         return p.read_bytes()
@@ -93,6 +118,21 @@ cao_external_bias:
     replay(G2,L2,'second','first')
     assert tree(w/'first')==tree(w/'second')
     assert invoke('first')==bytes.fromhex('8f06ffff')
+    if version_weak:
+        symbols=subprocess.check_output(['readelf','-sDW',w/'first/app'],text=True)
+        assert all(any('WEAK' in row and name in row for row in symbols.splitlines()) for name in ('external_data@CAO_DATA_1','choice_cao@CAO_1'))
+        print('Explicit version weak function and data imports: native managed workspace',flush=True)
+    if tls:
+        rels=subprocess.check_output(['readelf','-rWD',w/'first/app'],text=True)
+        rows_tls=[x for x in rels.splitlines() if 'R_X86_64_TPOFF64' in x]
+        assert len(rows_tls)==3 and all(any(name in row for row in rows_tls) for name in ['external_data','zero_tls','choice_cao@CAO_1'])
+        print('Initial-exec TLS imports: initialized, zero-fill and versioned data; native managed workspace',flush=True)
+    if initialized:
+        rels=subprocess.check_output(['readelf','-rWD',w/'first/app'],text=True)
+        absolute=[line for line in rels.splitlines() if 'R_X86_64_64 ' in line]
+        assert len(absolute)==2 and any('external_data' in x for x in absolute) and any('choice_cao@CAO_1' in x for x in absolute)
+        if interior:assert any('external_data' in x and x.endswith('+ 4') for x in absolute)
+        print('Initialized RW DSO pointers: data and versioned function, native managed workspace',flush=True)
     assert (w/'first/lib/libcao_managed_a.so').read_bytes()==liba
     assert (w/'first/lib/libcao_managed_b.so').read_bytes()==libb
     cohort_text=(w/'first/cao.cohort').read_text()

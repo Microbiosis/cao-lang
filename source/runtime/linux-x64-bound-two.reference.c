@@ -250,7 +250,7 @@ __attribute__((used)) void start(U* sp) {
    for(int i=0;i<dynamic;i++){
     if(!equal(v[base+3*i],"--dynamic")){dynamic=-1;break;}
     pnames[i]=v[base+3*i+2];
-    if(!*pnames[i]||(pnames[i][0]=='+'||pnames[i][0]=='?'||pnames[i][0]=='!')){dynamic=-1;break;}
+    if(!*pnames[i]||(pnames[i][0]=='+'||pnames[i][0]=='?'||pnames[i][0]=='!'||pnames[i][0]=='~')){dynamic=-1;break;}
     imports[4*i]=v[base+3*i+1];
     imports[4*i+1]=pnames[i];
     imports[4*i+2]="func";imports[4*i+3]="-";

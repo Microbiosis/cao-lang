@@ -410,7 +410,7 @@ Linux x86-64 原生管理器还接受 [声明式对象工作区](../../native-to
 
 原生显式锁定工作区的 `--sdk-locked-bound-many` 支持 2–8 对象，并可在 ENTRY 后追加 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...` 生成动态应用。新增 `--shared-pin LIB.so SHA256 ...` 允许此原生工作区固定每个构建期 DSO 的 SHA-256，通过私有快照完成核验和导出发现；运行时宿主加载器不受该摘要限制。旧 Zig caolib 的直传参数仍为 2–4，声明式自动对象包及组合锁模式仍仅静态。
 
-原生显式锁定动态工作区也支持未版本化可选弱 GOT 数据/函数指针；`--shared-pin` 构建期校验后保留弱运行期查找，未找到时指针为零。版本化及直接弱调用不支持。
+原生显式锁定动态工作区也支持未版本化可选弱 GOT 数据/函数指针；`--shared-pin` 构建期校验后保留弱运行期查找，未找到时指针为零。版本化及直接弱调用不支持。另支持强动态初始化 RW 地址槽 R_X86_64_64（对齐、含版本化函数或数据；函数零加数，数据支持锁定 DSO 符号内非负偏移），自动发现及构建期 DSO pin 路径均可与 GOT 引用共用导入。[验收](../../verification/linux-x64-sdk-replay/dynamic-interior-pointer-acceptance.json)。
 
 ARM64/RISC-V64 单应用选择模式如下（实际制表符分隔）：
 
@@ -431,6 +431,20 @@ ABS64 / R_RISCV_64 指针，目标可为同对象或跨对象的命名 RO/RW/BSS
 
 初始化 RO/RW 绝对地址亦可绑定本地、跨对象或固定 ABI 函数入口；函数加数必须为零且类型匹配，仍是固定地址静态镜像。[函数指针验收](../../verification/armrv-trio/function-pointer-acceptance.json)。
 
+ARM64 同一公开原生工作区路径支持相邻 ADRP/ADD 页地址对，直接寻址本地及其他对象的命名 RO/RW/BSS；需规范同寄存器指令、匹配 RELA 符号及加数。[页地址增量验收](../../verification/armrv-trio/page-address-acceptance.json)。ARM64 公开构建另支持 32/64 位 LDR/STR 缩放地址对，检查访问宽度、边界、自然对齐、只读权限，[增量验收](../../verification/armrv-trio/memory-address-acceptance.json)。RISC-V64 同样接通相邻 AUIPC/ADDI PCREL HI20/LO12_I，低位标签必须实际指向同节高位指令，独立包升级与旧锁通过。[RISC-V64 页地址验收](../../verification/armrv-trio/riscv-page-address-acceptance.json)。RISC-V64 也支持 AUIPC 与相邻 LW/LWU/LD/SW/SD 的 I/S 型地址重定位，覆盖跨对象 32/64 位直接读写、BSS、自然对齐及只读权限校验。[增量验收](../../verification/armrv-trio/riscv-memory-address-acceptance.json)。RISC-V64 进一步允许一个命名函数内分离、交错的 HI20/LO12_I/S，通过低位标签匹配、独立指令槽重叠校验、任意 RELA 行顺序；[交错配对验收](../../verification/armrv-trio/riscv-interleaved-address-acceptance.json)。ARM64 亦支持分离交错 ADRP/ADD/LDST32/64，最近前置同寄存器 ADRP 与低位符号/加数相同；[ARM64 交错配对验收](../../verification/armrv-trio/arm64-interleaved-address-acceptance.json)。
+
 Windows CMX1 锁定的多对象带库构建支持固定基址初始化 RO/RW 槽的 ADDR64、ADDR32、ADDR32NB：函数指针、跨对象 RO/RW/BSS 地址及 RVA。六对象草语言发射源码包与原始对象路径一致，升级和旧锁实跑通过。[Linux Win64 ABI 验收](../../verification/windows-x64-coff-absolute-abi-acceptance.json)。不代表 Windows OS 复验或 ASLR 支持。
 
 Windows CMX1 原生管理器接受 SEARCH_ALIAS 弱外部符号的独立对象：强定义由新版本包提供时覆盖本地后备函数或数据，旧锁仍复现原对象和行为。源码独立包 26→32、旧锁 26，错误别名/类型/重复强定义拒绝；[Linux Win64 ABI 验收](../../verification/windows-x64-coff-weak-alias-abi-acceptance.json)。非 Windows OS 实机。
+
+Windows 原生 CMX1 对象包可以包含最多 16 个规范输入节，支持四种基类的 $ 后缀分组以及长节名；自动按节名排列贡献，跨对象链接与旧锁重放无需手工拆包。源码包升级实跑 40→41，旧锁 40，[Linux Win64 ABI 双代验收](../../verification/windows-x64-coff-grouped-sections-abi-acceptance.json)。不含 COMDAT 或 Windows OS 复验。
+
+Windows CMX1 原生管理器可合并包含非关联 COMDAT 的独立对象包，按锁定包顺序确定 ANY/SAME_SIZE/无重定位 EXACT_MATCH 的首个贡献；NODUPLICATES 检查冲突。源码包版本升级 26→27，旧锁 26，42 次异常拒绝。[Linux Win64 ABI 双代验收](../../verification/windows-x64-coff-comdat-abi-acceptance.json)，非 Windows OS。
+
+Windows CMX1 关联 COMDAT (5) 可将同对象的代码、RO 指针和 RW 数据按父贡献整体保留或丢弃，无需拆包；多级父链、跨对象引用和原生源码包升级 26→27、旧锁 26 已通过 [双代 Linux Win64 ABI 验收](../../verification/windows-x64-coff-associative-abi-acceptance.json)，24 次异常拒绝，非 Windows OS。
+
+Windows CMX1 现支持语义 EXACT_MATCH 和 LARGEST：符号表行号不同但目标语义相同的贡献合并；最大贡献的关联子节一并切换。独立源码包更新 32→27、旧锁 32，原始对象和源码锁及 PE 一致；[双代 Linux Win64 ABI 验收](../../verification/windows-x64-coff-exact-largest-abi-acceptance.json)，非 Windows OS。
+
+Windows CMX1 原生锁定构建支持 NEWEST (7) 按已锁定对象时间戳选择关联贡献；SECTION/SECREL 可将最终 PE 节索引和节内偏移写入对象初始化数据。独立源码包升级 32→27 及 37→33，旧锁保持 32、37；[双代 Linux Win64 ABI 验收](../../verification/windows-x64-coff-newest-secrel-abi-acceptance.json)，非 Windows OS。
+
+Linux x86-64 原生声明式对象/DSO 工作区与显式锁定入口支持强 initial-exec TLS 导入（GOTTPOFF/TPOFF64），含初始化、零填充及版本化 TLS 数据，锁定源码包可升级并复建旧锁。[验收](../../verification/linux-x64-sdk-replay/dynamic-tls-acceptance.json)。仍由宿主 ELF 加载器执行 TLS 分配及运行期解析。

@@ -1,0 +1,26 @@
+{
+  "scope": "AArch64 canonical adjacent ADRP/ADD named data address pairs in fixed-address native ELF links",
+  "host": "Linux x86-64; target execution QEMU-user, not physical hardware",
+  "relocations": ["R_AARCH64_ADR_PREL_PG_HI21", "R_AARCH64_ADD_ABS_LO12_NC"],
+  "source_rebuild": {
+    "PATH": "/nonexistent",
+    "changed_linker_generations": 2,
+    "rebuilder_generations": 2,
+    "arm64_linker_sha256": "9953e20a50db50b1b55cc20c6b8c0e1d85ad2003f096015ffe546de756014f29",
+    "arm64_rebuilder_sha256": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+    "riscv64_linker_sha256": "d2e220223d6e702291162d2b04cf0ed300274d9feaae6a1d597e8be31e215030",
+    "riscv64_rebuilder_sha256": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+    "matching_reference": true,
+    "full_sdk_rebuild_this_round": false
+  },
+  "arm64": {
+    "source_emitter_objects": 3,
+    "runtime_checks_per_generation": 21,
+    "refusals_per_generation": 18,
+    "fresh_upgrade_old_lock": [78, 79, 78],
+    "public_short_sdk": "passed fresh native lock, package upgrade, replay, resolve-only, locked source and locked bound builds; missing symbol, stale lock and occupied output rejected"
+  },
+  "regressions_both_targets": ["cross-data", "data-origin", "absolute-data", "function-pointer", "provider-bundle 4–16 objects and pure data"],
+  "not_supported": ["arbitrary instruction relocations", "RISC-V HI/LO address pairs", "dynamic relocation", "PIE", "arbitrary ABI"],
+  "result": "passed"
+}
