@@ -19,4 +19,4 @@
 
 此包通过固定 trio ABI 的标准库角色进入原生链接器；新增七个名称由跨对象符号解析器绑定。此阶段是原生静态符号接口，普通 Cao `曹操` 的任意方法分派仍以各目标已有实现为准。
 
-[验收回执](../../../verification/armrv-trio/integer-library-acceptance.json)：Linux x86-64 上两代编译器交叉编译对象发射器；ARM64/RISC-V64 在匹配 QEMU 下执行发射器、原生 CBL3 加锁链接及生成的应用。各 381 次应用对照（3048 次算术对照），三项拒绝、provider 更新和旧锁复建通过。完整目标原生工作区集成仍待完成。复现：[verify-integer-library.py](../../../verification/armrv-trio/verify-integer-library.py) `--cross-rebuild --direct-only --target arm64`（或 `riscv64`）。
+[验收回执](../../../verification/armrv-trio/integer-library-acceptance.json)：Linux x86-64 上两代编译器交叉编译对象发射器；ARM64/RISC-V64 在匹配 QEMU 下执行发射器、原生 CBL3 加锁链接及生成的应用。各 381 次应用对照（3048 次算术对照），三项拒绝、provider 更新和旧锁复建通过。两个目标原生管理工作区也通过包发现、编译、锁定构建、第三方升级和旧锁复建：各 145 次应用对照（1160 次算术对照），错误输入与覆盖拒绝。复现（快速直接路径）：[verify-integer-library.py](../../../verification/armrv-trio/verify-integer-library.py) `--cross-rebuild --direct-only --target arm64`（或 `riscv64`）；管理工作区验收去掉 `--direct-only`。

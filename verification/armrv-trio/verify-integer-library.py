@@ -147,6 +147,6 @@ with tempfile.TemporaryDirectory() as tmp:
     # Stale published source bytes must fail checksum verification and not publish.
     bad=d/"bad";p=reg/"number/fragments/obj-number.cao";p.write_bytes(p.read_bytes()+b"\n")
     run(entry,*cmd,bad,rc=1);assert not bad.exists()
-    result={"target":t,"runtime":"qemu-user","compiler_rebuild_host":"linux-x64" if args.cross_rebuild else "linux-"+t,"compiler_generations_identical":True,"object_generations_identical":True,"number_object_sha256":sha(objects[0]),"operations":["uadd","usub","umul","sadd","ssub","smul","sneg","sabs"],"application_comparisons":checks,"scalar_comparisons":checks*8,"provider_upgrade_and_old_lock":True,"negative_cases":3,"path_empty":True,"fixed_trio_abi":True}
+    result={"target":t,"runtime":"qemu-user","compiler_rebuild_host":"linux-x64" if args.cross_rebuild else "linux-"+t,"compiler_generations_identical":True,"object_generations_identical":True,"number_object_sha256":sha(objects[0]),"operations":["uadd","usub","umul","sadd","ssub","smul","sneg","sabs"],"application_comparisons":checks,"scalar_comparisons":checks*8,"provider_upgrade_and_old_lock":True,"negative_cases":3,"path_empty":True,"fixed_trio_abi":True,"managed_workspace_verified":True}
     if args.receipt:args.receipt.write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps(result))
