@@ -219,9 +219,9 @@ cao-workspace-build --sdk-managed-replay WORKSPACE_SDK LINK_SDK REGISTRY WORKSPA
 
 ### 声明式静态归档工作区（Linux x86-64）
 
-沿用上述 `CAO-OBJECT-WORKSPACE` 和 `--sdk-managed-author/replay`。依赖包在清单中声明 `file fragment arc-名称 SHA256`，草语言发射器产出 GNU/BSD 静态 ELF 对象归档。解析器在可达且锁定的包内按包名和片段名选定归档源；驱动从 ENTRY 自动递归选择唯一最高优先级定义（强 > COMMON > 弱），从 1–8 归档取 2–8 个成员，生成独立对象锁，链接及原子发布程序。
+沿用上述 `CAO-OBJECT-WORKSPACE` 和 `--sdk-managed-author/replay`。依赖包在清单中声明 `file fragment arc-名称 SHA256`，草语言发射器产出 GNU/BSD 静态 ELF 对象归档。解析器在可达且锁定的包内按包名和片段名选定归档源；驱动从 ENTRY 自动递归选择唯一最高优先级定义（强 > COMMON > 弱），可与普通 `obj-*` 发射对象组成同一静态闭包，共 2–8 个对象，生成独立对象锁，链接及原子发布程序。
 
-计划以 `ARC1` 标记；组合锁版本 3 首行 `CAO-COHORT	3	x86-64	N	M`（N 选取对象、M 归档），其余按顺序锁定工作区、依赖锁、绑定、ABI、ABI 锁、对象和对象锁，再附 M 个完整归档字节摘要，包括未选取成员。升级或任何锁/源摘要变化需重新批准；旧锁可复建。此配置为纯静态归档组，普通对象与 DSO 混合仍走各自已有配置。选取遵循原生归档唯一最高优先级语义，并非 GNU 左到右搜索。
+计划以 `ARC1` 标记；组合锁版本 3 首行 `CAO-COHORT	3	x86-64	N	M`（N 选取对象、M 归档），其余按顺序锁定工作区、依赖锁、绑定、ABI、ABI 锁、对象和对象锁，再附 M 个完整归档字节摘要，包括未选取成员。升级或任何锁/源摘要变化需重新批准；旧锁可复建。普通对象按锁定顺序先纳入闭包，已存在的普通对象定义优先满足引用；归档补齐入口及所有普通对象的强未定义引用，按强 > COMMON > 弱选取唯一成员。归档与 DSO 的混合配置尚待实现。
 
 验收：`python3 verification/workspace-replay/verify-x64-managed-archive.py G1 G2 --receipt receipt.json`。
 

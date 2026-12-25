@@ -84,7 +84,7 @@ static long managed_build(long argc,char **a,int replay_mode){
     count=(at-5)/65-1;
     if(count<0||count>8)goto done;
     if(at<n&&managed_plan[at]=='A'){
-        if(count||n-at<5+65||!selector_prefix(managed_plan+at,"ARC1\n")||(n-at-5)%65)goto done;
+        if(n-at<5+65||!selector_prefix(managed_plan+at,"ARC1\n")||(n-at-5)%65)goto done;
         managed_arc_count=(n-at-5)/65;
         if(managed_arc_count>8)goto done;
         for(int p=at+5;p<n;p+=65)if(managed_plan[p+64]!='\n')goto done;
@@ -106,10 +106,19 @@ static long managed_build(long argc,char **a,int replay_mode){
     if(!ready)goto done;
     if(managed_arc_count){
         char helper[4096];int pos=0;
+        char explicit_paths[8][4096];char *cmd[13]={helper,count?"--closure-mixed":"--closure-auto",managed_arc_selector,stage};
+        for(int i=0;i<count;i++){
+            char leaf[]="/explicit-0.o",source[]="/000.cao";leaf[10]='0'+i;number_name(source+1,i+1);
+            if(!join(explicit_paths[i],stage,leaf)||!join(snap,fresh_plan,source))goto done;
+            char *compile[]={managed_tools[2],"linux-x64",snap,managed_emitter,0};
+            char *emit[]={managed_emitter,0};
+            if(!child(compile,-1)||!managed_run_output(emit,explicit_paths[i])||!managed_header(explicit_paths[i],1)||S(unlink,managed_emitter,0,0))goto done;
+            cmd[4+i]=explicit_paths[i];
+        }
         const char *prefix="ar-symbol:";
         while(*prefix)managed_arc_selector[pos++]=*prefix++;
         for(unsigned i=0;i<managed_arc_count;i++){
-            char leaf[]="/arc-0.a",source[]="/000.cao";leaf[5]='0'+i;number_name(source+1,i+1);
+            char leaf[]="/arc-0.a",source[]="/000.cao";leaf[5]='0'+i;number_name(source+1,count+i+1);
             if(!join(managed_arc_paths[i],stage,leaf)||!join(snap,fresh_plan,source))goto done;
             char *compile[]={managed_tools[2],"linux-x64",snap,managed_emitter,0};
             char *emit[]={managed_emitter,0};
@@ -126,7 +135,6 @@ static long managed_build(long argc,char **a,int replay_mode){
         managed_arc_selector[pos]=0;
         if(!join(helper,a[3],"/native-toolchain/experimental/linux-x64/cao-archive")||!sdk_executable(helper)||
            !join(managed_arc_result,stage,"/arc-result"))goto done;
-        char *cmd[]={helper,"--closure-auto",managed_arc_selector,stage,0};
         if(!managed_run_output(cmd,managed_arc_result))goto done;
         fd=regular(AT_FDCWD,managed_arc_result);char digits[2];
         n=fd<0?-1:f_read(fd,digits,2);if(fd>=0)S(close,fd,0,0);
@@ -220,7 +228,7 @@ done:
     }
     if(managed_arc_count){
         for(unsigned i=0;i<managed_arc_count;i++)if(*managed_arc_paths[i])S(unlink,managed_arc_paths[i],0,0);
-        for(int i=0;i<8;i++){char arc[]="/archive-0.o";arc[9]='0'+i;if(join(snap,stage,arc))S(unlink,snap,0,0);}
+        for(int i=0;i<8;i++){char arc[]="/archive-0.o",obj[]="/explicit-0.o";arc[9]=obj[10]='0'+i;if(join(snap,stage,arc))S(unlink,snap,0,0);if(join(snap,stage,obj))S(unlink,snap,0,0);}
         if(*managed_arc_result)S(unlink,managed_arc_result,0,0);
     }
     if(*managed_dso_temp)S(unlink,managed_dso_temp,0,0);

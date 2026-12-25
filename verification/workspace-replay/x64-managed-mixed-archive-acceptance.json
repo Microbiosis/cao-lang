@@ -1,0 +1,34 @@
+{
+  "runtime": "linux-x86-64",
+  "path_empty": true,
+  "managed_archive_source_packages": 2,
+  "members_selected": [
+    4,
+    5
+  ],
+  "members_unused": 1,
+  "fresh_and_replay_two_generations": true,
+  "explicit_object_image_identical": true,
+  "original_stdout_hex": "0c06ffff",
+  "upgrade_stdout_hex": "e506ffff",
+  "full_archive_hash_pinned": true,
+  "unused_member_change_rejected_old_cohort": true,
+  "negative_cases": 9,
+  "old_lock_replayed": true,
+  "mixed_object_archive_profile": true,
+  "mixed_objects_selected": 6,
+  "explicit_transitive_demand": true,
+  "mixed_image_identical": true,
+  "mixed_explicit_objects": 3,
+  "mixed_archive_members": 3,
+  "dual_generation_tools": {
+    "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+    "cao-workspace-build": "f62ca9be55f7b5785cd877d3ca2a3b723368354f4f3d2ba57493c1397c7c83fe",
+    "cao-workspace-range": "dce1b134d14b158548af966fa1b8a5adff56952da8481cfe1f1d1cc56ce4fed2",
+    "cao-workspace-replay": "d436e7f1ec83a6f4fb4bfdba0103aeb89808c9f5221f896bcab45753e7a2f947",
+    "cao-integrity": "fb9ebdd9279d8fb0c60056283297a086abb517e176f31a94807c4b478c6a135b",
+    "native-toolchain/experimental/linux-x64/cao-archive": "93206932172b52ed399ad45fa8d2f5bd8e69144156c34836a2d5afb5ba8afcad"
+  },
+  "previous_object_dso_and_archive_regressions": true,
+  "full_sdk_rebuild": false
+}

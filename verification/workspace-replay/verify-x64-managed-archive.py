@@ -33,6 +33,9 @@ with tempfile.TemporaryDirectory(prefix='cao-managed-archive-') as tmp:
             if entry.startswith('arc-'):
                 raw=w/'encode.a';raw.write_bytes(data)
                 subprocess.run([sys.executable,R/'verification/armrv-pair/emit.py','--archive',raw,src],check=True)
+            elif entry.startswith('obj-'):
+                raw=w/'encode.o';raw.write_bytes(data)
+                subprocess.run([sys.executable,R/'verification/armrv-pair/emit.py',raw,src],check=True)
             else:src.write_bytes(data)
             manifest+=f'file\tfragment\t{entry}\t{h(src.read_bytes())}\n'
         (p/'cao.package').write_text(manifest)
@@ -92,8 +95,8 @@ with tempfile.TemporaryDirectory(prefix='cao-managed-archive-') as tmp:
     rows.append(package('pkg-b','1.2.0',[('arc-data',archive('missing',constants))]));write_registry();refuse(G2,'missing')
     rows.pop();rows.append(package('pkg-b','1.3.0',[('arc-data',archive('duplicate',constants,helper,spark))]));write_registry();refuse(G2,'duplicate')
     rows.pop()
-    # Archive-only plan deliberately rejects mixed object or dynamic providers.
-    rows.append(package('pkg-b','1.4.0',[('arc-data',arc2),('obj-mixed','草·'.encode())]));write_registry();refuse(G2,'mixed')
+    # Malformed ordinary object source is not an acceptable mixed input.
+    rows.append(package('pkg-b','1.4.0',[('arc-data',arc2),('obj-mixed',spark.read_bytes()),('obj-duplicate',spark.read_bytes())]));write_registry();refuse(G2,'mixed-duplicate')
     rows.pop();write_registry()
     # Full archive hash changes when only an unused member changes, even if image is identical.
     unused2=assemble('unused2',b'.text\n.globl ignored_unused\nignored_unused: ret\n')
@@ -110,5 +113,29 @@ with tempfile.TemporaryDirectory(prefix='cao-managed-archive-') as tmp:
     assert run(w/'five/app',inp=b'\x01')==new
     assert (w/'five/cao.cohort').read_text().splitlines()[0]=='CAO-COHORT\t3\tx86-64\t5\t2'
     replay(G1,'five-replay','five');assert tree(w/'five')==tree(w/'five-replay')
-    result={'runtime' :'linux-x86-64','path_empty':True,'managed_archive_source_packages':2,'members_selected':[4,5],'members_unused':1,'fresh_and_replay_two_generations':True,'explicit_object_image_identical':True,'original_stdout_hex':out.hex(),'upgrade_stdout_hex':new.hex(),'full_archive_hash_pinned':True,'unused_member_change_rejected_old_cohort':True,'negative_cases':7,'old_lock_replayed':True,'archive_only_profile':True}
+    # Explicit root and data objects, plus archive dependencies. Extra explicit
+    # object requires a member that is not reachable from the root.
+    aux=assemble('aux',b'.text\n.globl aux_entry\naux_entry: jmp aux_target\n')
+    aux_target=assemble('aux-target',b'.text\n.globl aux_target\naux_target: ret\n')
+    arc6=archive('mixed-core',unused2,ret,helper,aux_target)
+    rows.append(package('pkg-a','1.3.0',[('obj-root',spark.read_bytes()),('arc-core',arc6)],['pkg-b']))
+    rows.append(package('pkg-b','1.5.0',[('obj-constants',changed.read_bytes()),('obj-aux',aux.read_bytes())]));write_registry()
+    author(G1,'mixed');assert run(w/'mixed/app',inp=b'\x01')==new
+    replay(G2,'mixed-replay','mixed');assert tree(w/'mixed')==tree(w/'mixed-replay')
+    mc=(w/'mixed/cao.cohort').read_text().splitlines()
+    assert mc[0]=='CAO-COHORT\t3\tx86-64\t6\t1' and mc[-1]==h(arc6),mc
+    assert (w/'mixed/plan/build.csp').read_bytes().count(b'ARC1\n')==1
+    pair=[]
+    for raw in (spark,aux,changed,helper,aux_target,ret):
+        lock=w/(raw.stem+'-mixed.lock');lock.write_bytes(run(native/'cao-sha256',target,raw,'--emit-object-lock',aid,digest));pair += [raw,lock]
+    run(native/'cao-bound-schedule','--native-bound-many',G1,w/'mixed-oracle',R/'examples/native/static-provider.cao',bind,abi,al,*pair,entry)
+    assert run(w/'mixed-oracle',inp=b'\x01')==new
+    assert (w/'mixed-oracle').read_bytes()==(w/'mixed/app').read_bytes()
+    # The old archive-only lock remains replayable even after both source
+    # packages change roles. Missing explicit dependency and stale mixed lock fail.
+    replay(G1,'archive-old','first');assert tree(w/'first')==tree(w/'archive-old')
+    refuse(G2,'mixed-stale','first',lock=w/'mixed/cao.resolved')
+    rows.append(package('pkg-a','1.4.0',[('obj-root',spark.read_bytes()),('arc-core',archive('mixed-missing',ret,helper))],['pkg-b']));write_registry()
+    refuse(G2,'mixed-missing')
+    result={'runtime' :'linux-x86-64','path_empty':True,'managed_archive_source_packages':2,'members_selected':[4,5],'members_unused':1,'fresh_and_replay_two_generations':True,'explicit_object_image_identical':True,'original_stdout_hex':out.hex(),'upgrade_stdout_hex':new.hex(),'full_archive_hash_pinned':True,'unused_member_change_rejected_old_cohort':True,'negative_cases':9,'old_lock_replayed':True,'mixed_object_archive_profile':True,'mixed_objects_selected':6,'explicit_transitive_demand':True}
     a.receipt.write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result))

@@ -22,7 +22,7 @@ static unsigned char ar_bytes[ARCHIVE_LIMIT+1];
 static char ar_path[4096];
 struct member { U off,len; };
 static struct member members[ARCHIVE_MEMBER_MAX];
-static U member_count, ar_used, ar_records, archive_count;
+static U member_count, ar_used, ar_records, archive_count, explicit_count;
 static U archive_dev[ARCHIVE_FILES_MAX], archive_ino[ARCHIVE_FILES_MAX];
 static char symbol_name[256], output_name[4096];
 static int ar_prefix(const char *s,const char *prefix){
@@ -100,7 +100,16 @@ static int ar_export(const unsigned char *p,U n,const char *wanted){
 /* Resolve the unique strongest definition, independent of archive ordering.
    Strong > COMMON > weak; a tie at the highest rank is ambiguous. */
 static int member_for(const char *wanted){
+ // Explicit object definitions satisfy demands before archive extraction.
+ // Existing strong/COMMON/weak ranking still applies among archive members.
  int found=-1,rank=0,tie=0;
+ for(U j=0;j<explicit_count;j++){
+  int hit=ar_export(ar_bytes+members[j].off,members[j].len,wanted);
+  if(hit<0)return -2;
+  if(hit>rank){rank=hit;found=(int)j;}
+  else if(hit==3&&rank==3)return -2;
+ }
+ if(found>=0)return found;
  for(U j=0;j<member_count;j++){
   int hit=ar_export(ar_bytes+members[j].off,members[j].len,wanted);
   if(hit<0)return -2;
@@ -149,7 +158,8 @@ static int ar_closure(const char *wanted,const char *dir,int expected){
  int chosen[8],count=0,refs=0;
  int automatic=expected==9;if(automatic)expected=8;
  int first=member_for(wanted);if(first<0)return 1;
- chosen[count++]=first;
+ for(U j=0;j<explicit_count;j++)chosen[count++]=(int)j;
+ if((U)first>=explicit_count){if(count==expected)return 1;chosen[count++]=first;}
  for(int i=0;i<count;i++){
   const unsigned char *p=ar_bytes+members[chosen[i]].off;
   struct symtab v;if(ar_symtab(p,members[chosen[i]].len,&v))return 1;
@@ -248,6 +258,18 @@ static int ar_read(const char *path,const char *wanted,const char *out,int symbo
  if(expected)return 0;
  return !selected||tie||write_member(out,base+selected,selected_len);
 }
+static int load_explicit(const char *path){
+ if(*path!='/'||explicit_count==8)return 1;
+ long fd=sc(2,(long)path,0xa0800,0);if(fd<0)return 1;
+ struct stat st;
+ if(sc(5,fd,(long)&st,0)<0||!S_ISREG(st.st_mode)||st.st_size<64||
+    (U)st.st_size>ARCHIVE_OBJECT_MAX||(U)st.st_size>ARCHIVE_LIMIT-ar_used){sc(3,fd,0,0);return 1;}
+ unsigned char *bytes=ar_bytes+ar_used;U cap=(U)st.st_size+1,n=0;long k;
+ do{k=sc(0,fd,(long)(bytes+n),cap-n);if(k>0)n+=(U)k;}while((k>0||k==-4)&&n<cap);
+ if(sc(3,fd,0,0)||k!=0||n!=(U)st.st_size||ar_export(bytes,n,"")<0)return 1;
+ members[member_count++]=(struct member){ar_used,n};ar_used+=n;explicit_count++;
+ return 0;
+}
 static int ar_select(const char *spec,const char *out,int expected){
  int symbol=ar_prefix(spec,"ar-symbol:");
  const char *p=spec+(symbol?10:3),*last=0;
@@ -283,6 +305,10 @@ __attribute__((used)) void start(U *sp){
     rc=ar_select(v[2],v[4],v[3][0]-'0');
  if(*sp==4&&ar_prefix(v[1],"--closure-auto")&&!v[1][14]&&ar_prefix(v[2],"ar-symbol:")&&v[3][0]=='/')
     rc=ar_select(v[2],v[3],9);
+ if(*sp>=5&&*sp<=12&&ar_prefix(v[1],"--closure-mixed")&&!v[1][15]&&ar_prefix(v[2],"ar-symbol:")&&v[3][0]=='/'){
+    int ok=1;for(U i=4;i<*sp;i++)if(load_explicit(v[i])){ok=0;break;}
+    if(ok)rc=ar_select(v[2],v[3],9);
+ }
  sc(60,rc,0,0);__builtin_unreachable();
 }
 __asm__(".global _start\n_start:\n mov %rsp,%rdi\n and $-16,%rsp\n call start\n ud2\n");

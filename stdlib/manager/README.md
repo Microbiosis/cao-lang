@@ -449,4 +449,4 @@ Windows CMX1 原生锁定构建支持 NEWEST (7) 按已锁定对象时间戳选�
 
 Linux x86-64 原生声明式对象/DSO 工作区与显式锁定入口支持强 initial-exec TLS 导入（GOTTPOFF/TPOFF64），含初始化、零填充及版本化 TLS 数据，锁定源码包可升级并复建旧锁。[验收](../../verification/linux-x64-sdk-replay/dynamic-tls-acceptance.json)。仍由宿主 ELF 加载器执行 TLS 分配及运行期解析。
 
-Linux x86-64 的 [声明式静态归档工作区](../../native-toolchain/driver/README.md#声明式静态归档工作区linux-x86-64) 使用锁定依赖中的 `arc-*` 发射器，从指定入口自动解析成员并锁定完整归档。
+Linux x86-64 的 [声明式静态归档工作区](../../native-toolchain/driver/README.md#声明式静态归档工作区linux-x86-64) 使用锁定依赖中的 `arc-*` 发射器，从指定入口及普通对象的强未定义引用自动解析成员，并锁定完整归档。
