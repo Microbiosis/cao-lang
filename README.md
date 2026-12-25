@@ -30,7 +30,7 @@ Windows x64（PowerShell）：
 库包 → 依赖解析 → ABI 与对象锁 → 原生链接器
 ```
 
-编译器是精简的独立单体，普通编译不经过 C、Zig、LLVM 或外部汇编器。标准库通过统一 ABI 扩展数值、类型、函数、并发、张量和几何等能力。
+编译器由草语言实现，采用精简的单体架构：前端解析源码，中端降级与优化，原生后端编码机器指令并封装 ELF64 或 PE32+。标准库通过统一 ABI 扩展数值、类型、函数、并发、张量和几何等能力。
 
 | 目标 | 当前能力 | 验收环境 |
 |---|---|---|
@@ -39,7 +39,7 @@ Windows x64（PowerShell）：
 | Linux RISC-V64 | 原生编译、锁定静态多对象 | QEMU |
 | Windows x64 | 原生编译、COFF 多对象、命名 DLL 导入及 DIR64 | 旧版 Windows 实机；新版 Linux Win64 ABI |
 
-完整能力、限制和专项回执见 [当前状态](docs/STATUS.md)。自举不等于整个仓库已使用草语言重写。
+各平台的自举范围、能力边界与验收证据见 [当前状态](docs/STATUS.md)。
 
 ## 仓库结构
 
@@ -52,7 +52,7 @@ Windows x64（PowerShell）：
 | `examples/` | 示例程序、虚拟机 |
 | `verification/` | 测试、参考生成器与验收回执 |
 
-GitHub 的语言统计尚未识别 `.cao`。Python 脚本用于开发与验收，不是普通原生编译路径的运行依赖；既有 `caolib` 仍由 Zig 构建。
+GitHub 的语言统计尚未识别 `.cao`。Python 用于开发与验收，Zig 用于构建现有 `caolib`。
 
 ## 文档
 
