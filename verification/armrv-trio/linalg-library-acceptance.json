@@ -1,0 +1,52 @@
+{
+  "scope": "Four-object native managed workspace, five typed number methods, x86-64 compiler dual generation and target emitter QEMU; unchanged target SDK tools",
+  "package_version": "1.0.0",
+  "results": [
+    {
+      "target": "arm64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_match_reference": true,
+      "object_sha256": "6c2bc3ee69e7883083a1cbd973cf591b21eb7d62af4a62897e4ee7c2282cb6dd",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub"
+      ],
+      "application_comparisons": 227,
+      "case_count": 106,
+      "error_output_unchanged": true,
+      "provider_upgrade_and_old_lock": true,
+      "negative_build_or_process_cases": 3,
+      "path_empty": true,
+      "managed_workspace_verified": true
+    },
+    {
+      "target": "riscv64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_match_reference": true,
+      "object_sha256": "83c85b01db1bef62da63db4dfdf5d3770cb7a120e9abe8da9ef1c19bbc4115c4",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub"
+      ],
+      "application_comparisons": 227,
+      "case_count": 106,
+      "error_output_unchanged": true,
+      "provider_upgrade_and_old_lock": true,
+      "negative_build_or_process_cases": 3,
+      "path_empty": true,
+      "managed_workspace_verified": true
+    }
+  ],
+  "application_comparisons_total": 454,
+  "negative_build_or_process_cases_total": 6
+}
