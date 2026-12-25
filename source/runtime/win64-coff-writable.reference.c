@@ -9,10 +9,11 @@ typedef unsigned long long Q;
 typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { LIMIT=1048576, SEC_CAP=65534, CWP2=0x32505743 };
+enum { LIMIT=1048576, SEC_CAP=65534, CWP2=0x32505743, CWP3=0x33505743 };
 typedef struct {U size,raw,rel,nrel,align,off,kind;} Sec;
 typedef struct {const B *name;U n,val,sec,kind;} Sym;
 static U get(const B *p){return (U)p[0]|(U)p[1]<<8|(U)p[2]<<16|(U)p[3]<<24;}
+static Q get64(const B *p){return (Q)get(p)|((Q)get(p+4)<<32);}
 static U get16(const B *p){return p[0]|(U)p[1]<<8;}
 static void put(B *p,U v){for(U i=0;i<4;i++)p[i]=v>>(8*i);}
 static void cp(B *d,const B *s,U n){for(U i=0;i<n;i++)d[i]=s[i];}
@@ -104,16 +105,71 @@ B *win_writable_parse(const B *b,U n){
 }
 /* Stage/direct writer: validate carrier bounds and fixed alignment before
  * emitting a PE. Separate RX and RW section; no file bytes for BSS tail. */
+/* The ASLR profile uses an explicit CMX2/CWP3 contract. Only actual
+ * image-relative ADDR64 sites are recorded; absolute scalar values and
+ * ADDR32NB/REL32 do not require a base relocation. */
 U win_writable_pe(B *h,B *payload,const B *frame){
- U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16);
- if(get(frame)!=CWP2||!rx||rx>2*SEC_CAP+64||dl>SEC_CAP||!mem||mem<dl||mem>2*SEC_CAP+64||get(frame+4)>=rx||get(frame+20))return 0;
- U code=128+rx,cr=up(code,512),pad=cr-code,rva=0x2000+up(code,4096),dr=up(dl,512);
+ U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20),magic=get(frame);
+ int aslr=magic==CWP3;
+ if((magic!=CWP2&&!aslr)||!rx||rx>2*SEC_CAP+64||dl>SEC_CAP||mem<dl||mem>2*SEC_CAP+64||get(frame+4)>=rx||
+    (aslr?(!count||count>256||rx+mem>65536):(!mem||count)))return 0;
+ U code=128+rx,cr=up(code,512),pad=cr-code,rva=0x2000+up(code,4096),dr=up(dl,512),end=rva+up(mem,4096);
+ U sites[256];
+ if(aslr){
+  for(U i=0;i<count;i++){
+   U at=get(payload+rx+dl+4*i),off;
+   if(i&&(at<sites[i-1]||at-sites[i-1]<8))return 0;
+   if(at>=0x2080&&span(at-0x2080,8,rx))off=at-0x2080;
+   else if(at>=rva&&span(at-rva,8,dl))off=rx+at-rva;
+   else return 0;
+   Q target=get64(payload+off);
+   if(target<0x400000||target-0x400000>=end)return 0;
+   U addr=(U)(target-0x400000);
+   if(!((addr>=0x2080&&addr-0x2080<rx)||(addr>=rva&&addr-rva<mem)))return 0;
+   sites[i]=at;
+  }
+  // Rewrite the known exit calls in the built-in stub, not user code.
+  // Keep the original seven-byte extent (RIP-relative indirect call + NOP).
+  B *stub=h+0x600;const B abs_exit[]={0xff,0x14,0x25,0xa8,0x10,0x40,0};
+  U found=0;
+  for(U i=0;i+7<=128;i++)if(identical(stub+i,abs_exit,7)){
+   stub[i+1]=0x15;put(stub+i+2,0x10a8u-(0x2000+i+6));stub[i+6]=0x90;found++;i+=6;
+  }
+  if(!found||found>2)return 0;
+  // Four section headers need more than the original 0x200 header.
+  // Move the existing .idata raw bytes and the complete 128-byte stub;
+  // RVAs and IAT slots do not move. Fixed images retain their old bytes.
+  for(U i=0x480;i;i--)h[0x400+i-1]=h[0x200+i-1];
+  zero(h+0x200,0x200);
+  put(h+0xd4,0x400);put(h+0x19c,0x400);put(h+0x1c4,0x800);
+  put(h+0x904,0x880);
+ }
  /* Move initialized bytes past RX file alignment, and zero both pads. */
  for(U i=dl;i;i--)payload[rx+pad+i-1]=payload[rx+i-1];
  zero(payload+rx,pad);zero(payload+rx+pad+dl,dr-dl);
- h[0x86]=3;h[0x87]=0;
- put(h+0xa0,0x400+dr);put(h+0xa4,mem-dl);put(h+0xd0,rva+up(mem,4096));
- B *s=h+0x1d8;zero(s,40);cp(s,(const B*)(dl?".data":".bss"),dl?5:4);
- put(s+8,mem);put(s+12,rva);put(s+16,dr);put(s+20,dl?0x600+cr:0);put(s+36,dl?0xc0000040:0xc0000080);
- return rx+pad+dr;
+ h[0x86]=mem?3:2;h[0x87]=0;
+ put(h+0xa0,0x400+dr);put(h+0xa4,mem-dl);put(h+0xd0,end);
+ B *s=h+0x1d8;
+ if(mem){
+  zero(s,40);cp(s,(const B*)(dl?".data":".bss"),dl?5:4);
+  put(s+8,mem);put(s+12,rva);put(s+16,dr);put(s+20,dl?(aslr?0x800:0x600)+cr:0);put(s+36,dl?0xc0000040:0xc0000080);s+=40;
+ }
+ U bytes=rx+pad+dr;
+ if(!aslr)return bytes;
+ // Emit sorted page blocks (IMAGE_REL_BASED_DIR64), padded with ABSOLUTE.
+ // The exact site list was copied before shifting the payload.
+ B *rel=payload+bytes;U used=0;
+ for(U i=0;i<count;){
+  U page=sites[i]&~4095u,at=used;put(rel+used,page);used+=8;
+  do{U v=0xa000|(sites[i]&4095);rel[used++]=(B)v;rel[used++]=(B)(v>>8);i++;}while(i<count&&(sites[i]&~4095u)==page);
+  if((used-at)&3){rel[used++]=0;rel[used++]=0;}
+  put(rel+at+4,used-at);
+ }
+ U raw=up(used,512);zero(rel+used,raw-used);
+ zero(s,40);cp(s,(const B*)".reloc",6);
+ put(s+8,used);put(s+12,end);put(s+16,raw);put(s+20,0x800+cr+dr);put(s+36,0x42000040);
+ h[0x86]++;h[0x96]&=~1u;h[0xde]|=0x60; // clear RELOCS_STRIPPED, HIGH_ENTROPY_VA/DYNAMIC_BASE
+ put(h+0x130,end);put(h+0x134,used);
+ put(h+0xa0,0x400+dr+raw);put(h+0xd0,end+up(used,4096));
+ return bytes+raw;
 }

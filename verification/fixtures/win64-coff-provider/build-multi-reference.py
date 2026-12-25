@@ -37,17 +37,20 @@ with tempfile.TemporaryDirectory() as td:
     c('win64-coff-writable.reference.c',d/'writable.o')
     c('win64-coff-lock.reference.c',d/'lock.o')
     c('win64-coff-lock.reference.c',d/'stdlib-lock.o','-DCAO_WIN_STDLIB')
-    for stem in ('coff-multi-link','coff-provider','coff-build','coff-build-locked','coff-build-stdlib'):
+    c('win64-coff-lock-author.reference.c',d/'author.o')
+    for stem in ('coff-multi-link','coff-provider','coff-pe-link','coff-build','coff-build-locked','coff-build-stdlib','coff-lock-author'):
         if stem=='coff-multi-link':
             c('win64-coff-multi-link.reference.c',d/'entry.o')
             objs=[d/'entry.o']
         else:
-            sp.run([a.cc,*(['-DWIN64'] if stem=='coff-provider' else []),'-c',runtime/f'win64-{stem}.reference.S','-o',d/'entry.o'],check=True,cwd=repo)
-            objs=[d/'entry.o',d/'writable.o',d/'multi.o']
+            sp.run([a.cc,*(['-DWIN64'] if stem in ('coff-provider','coff-pe-link') else []),'-c',runtime/f'win64-{stem}.reference.S','-o',d/'entry.o'],check=True,cwd=repo)
+            objs=[d/'entry.o',d/'writable.o']
+            if stem!='coff-pe-link':objs.append(d/'multi.o')
             if stem=='coff-build-locked':objs.append(d/'lock.o')
             if stem=='coff-build-stdlib':objs.append(d/'stdlib-lock.o')
+            if stem=='coff-lock-author':objs.append(d/'author.o')
         sp.run(['ld','-T',script,'-o',d/'a.elf',*objs],check=True)
         sp.run(['objcopy','-O','binary','--only-section=.text',d/'a.elf',d/'a.bin'],check=True)
         regen(stem,(d/'a.bin').read_bytes())
-    for flag in ('--workspace','--build'):
+    for flag in ('--workspace','--resolve','--build'):
         sp.run(['python3',Path(__file__).with_name('build-sdk-rebuild-reference.py'),flag,'--cc',a.cc],check=True,cwd=repo)

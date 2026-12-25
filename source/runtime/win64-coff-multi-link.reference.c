@@ -13,7 +13,7 @@ typedef long long I;
 typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root;B name[64];} Sec;
 typedef struct {B name[64]; U section,value,cls,type,aux,alias;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
-typedef struct {Obj objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+1024]; U count,size,entry;} State;
+typedef struct {Obj objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+4096]; U count,size,entry;} State;
 static U u16(const B*p){return p[0]|((U)p[1]<<8);}
 static U u32(const B*p){return u16(p)|(u16(p+2)<<16);}
 static Q u64(const B*p){return u32(p)|((Q)u32(p+4)<<32);}
@@ -235,7 +235,8 @@ static int resolve(State*m,Obj*o,const Sym*s,U *out,U *kind,U *begin,U *end){
  return 1;
 }
 static int link(State*m,U n){
- B*p=m->input;if(n<12||u32(p)!=0x31584d43)return 0;
+ B*p=m->input;if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x32584d43))return 0;
+ U aslr=u32(p)==0x32584d43,sites[256],nsite=0;
  m->count=u32(p+4);if(m->count<2||m->count>MAXOBJ)return 0;
  U at=8;
  for(U i=0;i<m->count;i++){if(!range(at,4,n))return 0;U z=u32(p+at);at+=4;if(!range(at,z,n)||!parse(&m->objs[i],p+at,z))return 0;at+=z;}
@@ -247,7 +248,7 @@ static int link(State*m,U n){
   Sec*q=&m->objs[i].s[j];if(q->drop)continue;if(q->kind>=3)writable=1;
   U k=nsort++;while(k&&section_less(q,ordered[k-1])){ordered[k]=ordered[k-1];k--;}ordered[k]=q;
  }
- U hdr=writable?24:12,used=0,k=0;
+ U hdr=(writable||aslr)?24:12,used=0,k=0;
  for(;k<nsort&&ordered[k]->kind<=2;k++){
   Sec*q=ordered[k];used=(used+q->align-1)&~(q->align-1);
   if(!range(used,q->len,MAXIMG))return 0;q->off=q->imageoff=used;
@@ -334,6 +335,13 @@ static int link(State*m,U n){
    }
    if(t<begin||t>=limit)return 0;
    if(typ<4){
+    if(aslr&&typ==2)return 0; /* no base-dependent 32-bit virtual addresses */
+    if(aslr&&typ==1){
+     if(nsite==256)return 0;
+     U claim=q->off+pos+0x2080,at=nsite++;
+     while(at&&sites[at-1]>claim){sites[at]=sites[at-1];at--;}
+     sites[at]=claim;
+    }
     Q value=(Q)t+0x2080u+(typ==3?0:0x400000u);
     put(dst,(U)value);if(typ==1)put(dst+4,(U)(value>>32));
    }else if(typ==10){
@@ -351,9 +359,12 @@ static int link(State*m,U n){
    last=pos+width;
   }
  }}
- put(m->image,writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
- if(writable){put(m->image+12,dl);put(m->image+16,mem);put(m->image+20,0);}
- m->size=hdr+rx+dl;return 1;
+ if(aslr&&!nsite)return 0;
+ put(m->image,aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
+ if(writable||aslr){put(m->image+12,dl);put(m->image+16,mem);put(m->image+20,nsite);}
+ m->size=hdr+rx+dl;
+ for(U i=0;i<nsite;i++)put(m->image+m->size+4*i,sites[i]);
+ m->size+=4*nsite;return 1;
 }
 #ifdef CAO_MULTI_LIBRARY
 B *win_multi_parse(const B *p,U n){

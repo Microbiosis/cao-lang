@@ -75,6 +75,7 @@ static MS int delete_file(const uint16_t *p){
  return 0;
 }
 static MS int release(void *p,size_t n,uint32_t t){(void)p;(void)n;(void)t;return 1;}
+static uint64_t u64(unsigned char *p){uint64_t v;memcpy(&v,p,8);return v;}
 static uint32_t u32(unsigned char *p){uint32_t v;memcpy(&v,p,4);return v;}
 int main(int argc,char **argv){
  if(argc!=2&&argc!=5&&argc!=6&&argc!=7&&argc!=8&&argc!=9&&argc!=10)return 110;
@@ -111,16 +112,52 @@ int main(int argc,char **argv){
  unsigned char*b=malloc(2097152);size_t n=fread(b,1,2097152,f);fclose(f);
  if(n<0x600||u32(b+0x3c)!=0x80||u32(b+0x80)!=0x4550)return 112;
  if(argc!=2&&(u32(b+0xa8)!=0x2000||u32(b+0x84)!=0x00028664||u32(b+0x1c4)!=0x600))return 112;
- unsigned char*m=mmap((void*)0x400000,0x200000,7,MAP_FIXED_NOREPLACE|MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+ int aslr=(b[0xde]&0x40)!=0;
+ uintptr_t base=0x400000;
+ if(aslr){
+   if(argc!=2||u64(b+0xb0)!=0x400000||u32(b+0xd4)!=0x400||(b[0x96]&1))return 112;
+   base=0x180000000ULL;
+   const char *where=getenv("CAO_PE_TEST_BASE");
+   if(where){if(!strcmp(where,"preferred"))base=0x400000;else if(!strcmp(where,"alternate"))base=0x240000000ULL;else return 112;}
+ }
+ unsigned char*m=mmap((void*)base,0x200000,7,MAP_FIXED_NOREPLACE|MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
  if(m==MAP_FAILED)return 113;
  unsigned sections=b[0x86]|(unsigned)b[0x87]<<8;
- if(sections!=2&&sections!=3)return 112;
- if(sections==3&&argc!=2)return 112;
+ if(aslr?(sections<3||sections>4):(sections!=2&&sections!=3))return 112;
+ if(sections>=3&&argc!=2)return 112;
  for(unsigned i=0;i<sections;i++){
    unsigned off=0x188+40*i;
    uint32_t vs=u32(b+off+8),va=u32(b+off+12),size=u32(b+off+16),src=u32(b+off+20);
    if(src>n||size>n-src||va>0x200000||size>0x200000-va||vs>0x200000-va)return 114;
    memcpy(m+va,b+src,size);
+ }
+ if(aslr){
+   uint32_t rva=u32(b+0x130),size=u32(b+0x134),last=0,claims=0,off=0;
+   unsigned char *relsec=b+0x188+40*(sections-1);
+   if(memcmp(relsec,".reloc",6)||rva!=u32(relsec+12)||size!=u32(relsec+8)||!size||rva>=0x200000||size>0x200000-rva)return 114;
+   while(off<size){
+     if(size-off<8)return 114;
+     uint32_t page=u32(m+rva+off),block=u32(m+rva+off+4);
+     if((page&4095)||block<12||(block&3)||block>size-off)return 114;
+     for(unsigned i=8;i<block;i+=2){
+       unsigned v=m[rva+off+i]|((unsigned)m[rva+off+i+1]<<8);
+       if(!v)continue;
+       uint32_t site=page+(v&4095);
+       if((v>>12)!=10||site>=0x200000-7||site<page||(claims&&site<last+8))return 114;
+       unsigned valid=0;
+       for(unsigned j=1;j+1<sections;j++){
+         unsigned char *sec=b+0x188+40*j;
+         uint32_t va=u32(sec+12),vs=u32(sec+8),raw=u32(sec+16);
+         if(site>=va&&site-va<=vs&&vs-(site-va)>=8&&site-va<=raw&&raw-(site-va)>=8)valid++;
+       }
+       if(valid!=1)return 114;
+       uint64_t value=u64(m+site);
+       if(value<0x400000||value-0x400000>=u32(b+0xd0))return 114;
+       value+=base-0x400000;memcpy(m+site,&value,8);last=site;claims++;
+     }
+     off+=block;
+   }
+   if(!claims)return 114;
  }
  void *stubs[]={handles,rd,wr,alloc,release,done};
  memcpy(m+0x1080,stubs,sizeof stubs);
@@ -132,7 +169,7 @@ int main(int argc,char **argv){
    memcpy(m+0x1110,&parse,sizeof parse);
    if(resolve_mode){void *extra[]={get_last_error,get_attributes};memcpy(m+0x10d0,extra,sizeof extra);}
  }
- if(sections==3){
+ if(sections>=3){
    /* The new application must actually run with RX code, RW/NX data and
       zero-filled BSS, not merely in a permissive RWX fixture mapping. */
    for(unsigned i=0;i<sections;i++){

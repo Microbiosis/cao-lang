@@ -17,7 +17,7 @@ typedef struct {Candidate *c;char manifest[65],deps[65];B edge[MAXP],state;} Pin
 typedef struct {char *name,*entry;char hash[65];int effect;} Use;
 typedef struct {char *name,*v;} Approved;
 typedef struct {
- const W *root; U nc,np,nr,nu,na,visits,loads;int exhausted,budget,reviewed;
+ const W *root; U nc,np,nr,nu,na,visits,loads;int exhausted,budget,reviewed,aslr;
  Candidate cs[MAXC];Req rs[MAXR];Pin ps[MAXP];Use use[MAXC];Approved approved[MAXP];
  char registry[ROW+1],workspace[ROW+1],manifest[ROW+1],deps[ROW+1],review[ROW+1],out[ROW+1],digest[65];
  B data[FILECAP+1],composed[FILECAP+1],objects[FILECAP+1];W path[PATHCAP];U outn,composedn,objectn;
@@ -139,6 +139,7 @@ static int workspace(State *s,const W *file){
  if(eq(h,"CAO-WORKSPACE\t2")){
   if(!columns(row(&p),r,2)||!eq(r[0],"allow")||(s->budget=effects(r[1]))<0)return 0;
  }else if(!eq(h,"CAO-WORKSPACE\t1"))return 0;
+ if(eqn(p,"image\t",6)){if(!eq(row(&p),"image\taslr"))return 0;s->aslr=1;}
  for(U nrow=0;*p;nrow++){
   if(nrow==MAXC)return 0;char *r0=row(&p);
   if(eqn(r0,"require\t",8)){if(!columns(r0,r,3)||!require(s,r[1],r[2],-1))return 0;}
@@ -343,7 +344,7 @@ static int compose_objects(State *s){
   }
  }
  if(count<2)return 0;
- object_u32(s->objects,0x31584d43);object_u32(s->objects+4,count);s->objectn=at;
+ object_u32(s->objects,s->aslr?0x32584d43:0x31584d43);object_u32(s->objects+4,count);s->objectn=at;
  return 1;
 }
 /* One process: resolve, check approved dependency lock, then compose. */
@@ -358,7 +359,7 @@ int resolver_prepare(const W *root,const W *ws,const W *approved,
   int n=read_file(approved,s->data,ROW);
   if(n!=(int)s->outn||!eqn(s->out,(char*)s->data,s->outn))return 0;
  }
- if(!compose(s)||(objects&&!compose_objects(s)))return 0;
+ if((s->aslr&&!objects)||!compose(s)||(objects&&!compose_objects(s)))return 0;
  if(objects){*objects=s->objects;*objectn=s->objectn;}
  *src=s->composed;*srcn=s->composedn;*lock=(B*)s->out;*lockn=s->outn;
  return 1;

@@ -158,7 +158,10 @@ parse_coff:
     cmp ebx,12
     jb .ordinary_coff
     cmp dword ptr [r12],0x31584d43 /* CMX1 */
+    je .multi_frame
+    cmp dword ptr [r12],0x32584d43 /* CMX2 */
     jne .not_multi
+.multi_frame:
     mov rdi,r12
     mov esi,ebx
     call win_multi_parse
@@ -167,6 +170,8 @@ parse_coff:
     mov edi,[rax+4]
     mov ebp,[rax+8]
     cmp dword ptr [rax],0x32505743
+    je .writable_frame
+    cmp dword ptr [rax],0x33505743 /* CWP3 */
     je .writable_frame
     lea r14,[rax+12]
     jmp .parsed
@@ -710,6 +715,8 @@ parse_coff:
     mov edx,[r13+8]
     add edx,[r13+12]
     add edx,24
+    mov eax,[r13+20]
+    lea edx,[rdx+rax*4]
     call write_all
     xor ecx,ecx
     jmp terminate

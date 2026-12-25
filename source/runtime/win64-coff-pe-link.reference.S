@@ -76,7 +76,10 @@ parse:
 #ifdef WIN64
     mov qword ptr [rsp+56],0
     cmp dword ptr [r12],0x32505743
+    je .extended_frame
+    cmp dword ptr [r12],0x33505743
     jne .ordinary_frame
+.extended_frame:
     cmp ebx,25
     jb fail
     mov ebp,[r12+8]
@@ -86,6 +89,10 @@ parse:
     cmp eax,65534
     ja fail
     lea eax,[rax+rbp+24]
+    mov ecx,[r12+20]
+    cmp ecx,256
+    ja fail
+    lea eax,[rax+rcx*4]
     cmp eax,ebx
     jne fail
     mov r11d,[r12+4]
@@ -137,7 +144,8 @@ make_pe:
     mov [r13+0x9c],edx    /* SizeOfCode */
     mov [r13+0x1c0],edx   /* .text raw size */
     sub edx,eax
-    mov [r13+0x700],edx   /* padding count, outside emitted prefix */
+    mov [r13+0x900],edx   /* padding count, outside emitted prefix */
+    mov dword ptr [r13+0x904],0x600+app_provider-app_stub
     add eax,4095
     and eax,-4096
     add eax,0x2000
@@ -152,21 +160,21 @@ make_pe:
     test eax,eax
     jz fail
     mov ebp,eax
-    mov dword ptr [r13+0x700],0
+    mov dword ptr [r13+0x900],0
 .ordinary_image:
 #endif
 #ifdef CAO_WIN_WORKSPACE
     lea rdi,[rsp+80]
     mov rsi,r13
-    mov edx,0x600+app_provider-app_stub
+    mov edx,[r13+0x904]
     mov rcx,r14
     mov r8d,ebp
-    mov r9d,[r13+0x700]
+    mov r9d,[r13+0x900]
     call workspace_publish
     mov ecx,eax
     jmp terminate
 #endif
-    mov edx,0x600+app_provider-app_stub
+    mov edx,[r13+0x904]
     call write_all
 #ifdef DIRECT_COFF_PE
     mov r13,r14
@@ -185,10 +193,10 @@ make_pe:
 #endif
     mov edx,ebp
     call write_all
-    mov edx,[r12+LIMIT+4096+0x700]
+    mov edx,[r12+LIMIT+4096+0x900]
     test edx,edx
     jz .done
-    lea r13,[r12+LIMIT+4096+0x800]
+    lea r13,[r12+LIMIT+4096+0xa00]
     call write_all
 .done:
     xor ecx,ecx

@@ -111,3 +111,5 @@ Windows x64 CMX1 新增代码内规范 MOV r64/32 立即数 ADDR64/ADDR32/ADDR32
 Linux x86-64 显式版本弱 GOT 导入：构建时对指定 GNU 版本、符号类型与 DSO 导出匹配，生成 WEAK GLOB_DAT 及强版本节点需求；运行时版本节点保留时缺失可选数据/函数可为零，非默认版本可被精确选择。缺失或错误版本、直接弱调用、强弱冲突及类型冲突拒绝，仍由宿主 ELF 加载器执行。[增量验收](../verification/linux-x64-sdk-replay/dynamic-versioned-weak-acceptance.json)。不表示完整 TLS、PIE、COPY 或通用动态链接器完成。
 
 ARM64/RISC-V64 原生共享高位重定位：同一 ADRP/AUIPC 可供多个低位地址生成、读取及写入指令共同使用，允许 ADD/ADDI 目的寄存器与基址不同，拒绝提前覆盖基址的低位、重复槽及错配；实际读写、RELA 行乱序镜像一致，原生工作区升级/旧锁复建。[双架构增量验收](../verification/armrv-trio/shared-high-acceptance.json)，QEMU-user 非实体板卡，不代表任意指令数据流或跨不同加数的通用页共享。
+
+Windows x64 新增显式可重定位 CMX2/CWP3：COFF ADDR64 真实镜像地址在 PE .reloc 目录生成排序、分页 DIR64，代码立即数、初始化 RO/RW 地址槽均覆盖，ABS 标量和 RVA 不重定位；自动管理工作区在头部（格式2允许效果之后）指定 image\taslr，锁定清单确保构建模式一致。固定 CMX1 不变，ASLR 模式拒绝基址依赖 ADDR32、无地址槽或错误目录记录。Linux Win64 ABI 独立加载器分别在首选基址及两个超过4GiB的备选基址实际执行；源码包升级及旧锁复建通过，**并非 Windows OS ASLR 实测**。[专项验收](../verification/windows-x64-coff-dir64-aslr-abi-acceptance.json)。仍不支持 DLL/TLS/任意 PE 重定位或通用指令扫描。
