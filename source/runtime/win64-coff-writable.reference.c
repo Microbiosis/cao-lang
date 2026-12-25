@@ -9,7 +9,7 @@ typedef unsigned long long Q;
 typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { LIMIT=1048576, SEC_CAP=65534, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743 };
+enum { LIMIT=1048576, SEC_CAP=65534, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743 };
 typedef struct {U size,raw,rel,nrel,align,off,kind;} Sec;
 typedef struct {const B *name;U n,val,sec,kind;} Sym;
 static U get(const B *p){return (U)p[0]|(U)p[1]<<8|(U)p[2]<<16|(U)p[3]<<24;}
@@ -152,15 +152,22 @@ static int import_table(B*h,const B*records,U count){
 }
 U win_writable_pe(B *h,B *payload,const B *frame){
  U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20),magic=get(frame);
- int aslr=magic==CWP3, imports=magic==CWP4;
+ int both=magic==CWP5,aslr=magic==CWP3||both, imports=magic==CWP4||both;
  if((magic!=CWP2&&!aslr&&!imports)||!rx||rx>2*SEC_CAP+64||dl>SEC_CAP||mem<dl||mem>2*SEC_CAP+64||get(frame+4)>=rx||
-    (aslr?(!count||count>256||rx+mem>65536):imports?(!count||count>48||count%16||rx+mem>65536):(!mem||count)))return 0;
- if(imports&&!import_table(h,payload+rx+dl,count))return 0;
+    (both?(count<19||count>306||rx+mem>65536):aslr?(!count||count>256||rx+mem>65536):imports?(!count||count>48||count%16||rx+mem>65536):(!mem||count)))return 0;
+ const B*tail=payload+rx+dl;
+ if(both){
+  U nsite=get(tail),nimp=get(tail+4);
+  if(!nsite||nsite>256||!nimp||nimp>3||count!=2+nsite+16*nimp)return 0;
+  tail+=8;
+  if(!import_table(h,tail+4*nsite,16*nimp))return 0;
+  count=nsite;
+ }else if(imports&&!import_table(h,tail,count))return 0;
  U code=128+rx,cr=up(code,512),pad=cr-code,rva=0x2000+up(code,4096),dr=up(dl,512),end=rva+up(mem,4096);
  U sites[256];
  if(aslr){
   for(U i=0;i<count;i++){
-   U at=get(payload+rx+dl+4*i),off;
+   U at=get(tail+4*i),off;
    if(i&&(at<sites[i-1]||at-sites[i-1]<8))return 0;
    if(at>=0x2080&&span(at-0x2080,8,rx))off=at-0x2080;
    else if(at>=rva&&span(at-rva,8,dl))off=rx+at-rva;

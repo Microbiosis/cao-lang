@@ -80,6 +80,8 @@ parse:
     cmp dword ptr [r12],0x33505743
     je .extended_frame
     cmp dword ptr [r12],0x34505743
+    je .extended_frame
+    cmp dword ptr [r12],0x35505743
     jne .ordinary_frame
 .extended_frame:
     cmp ebx,25
@@ -92,7 +94,7 @@ parse:
     ja fail
     lea eax,[rax+rbp+24]
     mov ecx,[r12+20]
-    cmp ecx,256
+    cmp ecx,306
     ja fail
     lea eax,[rax+rcx*4]
     cmp eax,ebx

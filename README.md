@@ -65,4 +65,6 @@ ARM64/RISC-V64 原生链接器扩展到 1/2 字节命名数据、符号内奇数
 
 ARM64/RISC-V64 数据取址扩展：规范地址计算 ADD/ADDI 与初始化 ABS64 指针允许 1 字节对象和合法任意字节偏移（实际宽访存及 PREL32 的范围与对齐检查不变）。[QEMU 增量双代与原生工作区验收](verification/armrv-trio/byte-pointer-acceptance.json)。
 
-Windows x64 原生 CMX1 新增 AMD64 COFF 标准短导入对象（IMPORT_CODE/IMPORT_NAME）：最多 3 个独立命名函数，和普通 COFF 对象共用已锁定构建路径；解析规范 __imp_ 函数 IAT 调用、尾跳转与指针读取，CWP4 写入真实 PE import descriptors、ILT/IAT 和 hint/name 表。Linux Win64 ABI fixture 解析实际导入目录并执行三个已知函数代用实现，非真实 Windows OS/DLL loader 验收。[双代验收](verification/windows-x64-coff-named-import-abi-acceptance.json)。当前不支持序号/数据导入、完整 import .lib、ASLR 与 DLL 混合、运行时 DLL 内容锁或通用加载器。
+Windows x64 原生 CMX1 新增 AMD64 COFF 标准短导入对象（IMPORT_CODE/IMPORT_NAME）：最多 3 个独立命名函数，和普通 COFF 对象共用已锁定构建路径；解析规范 __imp_ 函数 IAT 调用、尾跳转与指针读取，CWP4 写入真实 PE import descriptors、ILT/IAT 和 hint/name 表。Linux Win64 ABI fixture 解析实际导入目录并执行三个已知函数代用实现，非真实 Windows OS/DLL loader 验收。[双代验收](verification/windows-x64-coff-named-import-abi-acceptance.json)。该初版不支持序号/数据导入、完整 import .lib、ASLR 与 DLL 混合、运行时 DLL 内容锁或通用加载器；后续已接通 ASLR 与命名 DLL 的组合。
+
+Windows x64 CMX2/CWP5 现统一命名 DLL 导入与 DIR64 ASLR：同一导入函数可由规范 __imp_ IAT 调用，也可由有函数类型的未定义名称生成一个原生 RIP 相对跳转 thunk，支持直接 CALL/JMP 及 ADDR64 指针。RO/RW 中同一函数地址经加载器重定位，真实导入表与 .reloc 同时生成；三装载基址的 Linux Win64 ABI 实跑、原生工作区升级/旧锁重建及空 PATH 完整双代通过。[验收](verification/windows-x64-coff-import-aslr-abi-acceptance.json)。仍为限定 3 名称导入，要求至少一项真实 DIR64，未覆盖 Windows OS 实际加载、序号/数据导入、导入归档、DLL 输出或 TLS/unwind。

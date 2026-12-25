@@ -13,10 +13,11 @@ typedef long long I;
 #define MAXIMP 3
 #define IAT_RVA 0x1120u
 #define IMPORT_KIND 5u
+#define IMPORT_DIRECT_KIND 6u
 typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root;B name[64];} Sec;
 typedef struct {B name[64]; U section,value,cls,type,aux,alias;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
-typedef struct {B symbol[32],dll[32]; U used;} Import;
+typedef struct {B symbol[32],dll[32]; U used,thunk;} Import;
 typedef struct {Obj objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+4096]; U count,size,entry,nimp; Import imports[MAXIMP];} State;
 static U u16(const B*p){return p[0]|((U)p[1]<<8);}
 static U u32(const B*p){return u16(p)|(u16(p+2)<<16);}
@@ -219,7 +220,7 @@ static int import_parse(State*m,const B*p,U n){
     u32(p+12)!=n-20||u16(p+18)!=4)return 0;
  Import*q=&m->imports[m->nimp];U a=0,b=0;
  for(;20+a<n&&p[20+a];a++){if(a>=31||!ident(p[20+a],a))return 0;q->symbol[a]=p[20+a];}
- if(!a||20+a>=n)return 0;
+ if(!a||20+a>=n||(a>=6&&eq(q->symbol,(const B*)"__imp_",6)))return 0;
  const B*d=p+21+a;
  for(;21+a+b<n&&d[b];b++){
   B c=d[b];if(b>=31||(!ident(c,b)&&c!='.'&&c!='-'))return 0;
@@ -234,6 +235,15 @@ static int import_index(State*m,const Sym*s){
  if(!eq(s->name,(const B*)"__imp_",6))return -1;
  for(U i=0;i<m->nimp;i++)if(eq(s->name+6,m->imports[i].symbol,32)&&!s->name[38])return (int)i;
  return -1;
+}
+static int import_direct(State*m,const Sym*s){
+ for(U i=0;i<m->nimp;i++)if(eq(s->name,m->imports[i].symbol,32)&&!s->name[32])return (int)i;
+ return -1;
+}
+static int direct_slot(const Sec*q,U pos,U typ,I add,U last){
+ if(add)return 0;
+ if(typ==1)return 1; /* canonical MOV/initialized data checked by caller */
+ return q->kind==1&&typ==4&&pos&&pos-1>=last&&(q->raw[pos-1]==0xe8||q->raw[pos-1]==0xe9);
 }
 static int import_slot(const Sec*q,U pos,U typ,I add,U last){
  if(q->kind!=1||typ!=4||add||pos<2||pos-2<last)return 0;
@@ -254,11 +264,15 @@ static int lookup(State*m,const Sym*s,U *out,U *kind,U *begin,U *end){
  return found==1;
 }
 static int resolve(State*m,Obj*o,const Sym*s,U *out,U *kind,U *begin,U *end){
- int i=import_index(m,s);
+ int i=import_index(m,s),j=import_direct(m,s);
  int r=lookup(m,s,out,kind,begin,end);
  if(i>=0){
   if(r||s->section||s->type||s->cls!=2)return 0;
   *out=IAT_RVA+16*(U)i;*kind=IMPORT_KIND;*begin=*out;*end=*out+8;return 1;
+ }
+ if(j>=0){
+  if(r||s->section||s->type!=0x20||s->cls!=2||!m->imports[j].thunk)return 0;
+  *out=m->imports[j].thunk-1;*kind=IMPORT_DIRECT_KIND;*begin=*out;*end=*out+6;return 1;
  }
  if(r)return r==1;
  if(s->cls!=105||!o)return 0;
@@ -281,7 +295,7 @@ static int link(State*m,U n){
  for(U i=0;i<total;i++){
   if(!range(at,4,n))return 0;U z=u32(p+at);at+=4;
   if(!range(at,z,n)||z<20)return 0;
-  if(!u16(p+at)&&u16(p+at+2)==0xffff){if(aslr||!import_parse(m,p+at,z))return 0;}
+  if(!u16(p+at)&&u16(p+at+2)==0xffff){if(!import_parse(m,p+at,z))return 0;}
   else {if(!parse(&m->objs[m->count],p+at,z))return 0;m->count++;}
   at+=z;
  }
@@ -298,6 +312,16 @@ static int link(State*m,U n){
   Sec*q=ordered[k];used=(used+q->align-1)&~(q->align-1);
   if(!range(used,q->len,MAXIMG))return 0;q->off=q->imageoff=used;
   for(U j=0;j<q->len;j++)m->image[hdr+used+j]=q->raw[j];used+=q->len;
+ }
+ for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsym;j++){
+  Sym*s=&m->objs[i].sym[j];int k=import_direct(m,s);
+  if(k<0||s->aux||s->section||s->cls!=2||s->type!=0x20||m->imports[k].thunk)continue;
+  used=(used+15)&~15u;
+  if(!range(used,6,MAXIMG))return 0;
+  m->imports[k].thunk=used+1;
+  B*d=m->image+hdr+used;d[0]=0xff;d[1]=0x25;
+  put(d+2,IAT_RVA+16*(U)k-(0x2080+used+6));
+  used+=6;
  }
  U rx=used,rw=((128+rx+4095)&~4095u)-128,dl=0,mem=0;
  for(;k<nsort;k++){
@@ -360,6 +384,7 @@ static int link(State*m,U n){
     }else if(!resolve(m,o,s,&target,&tgtkind,&begin,&limit))return 0;
     I rel=(I)target+add;
     if(tgtkind==IMPORT_KIND){if(!import_slot(q,pos,typ,add,last))return 0;last=pos+4;continue;}
+    if(tgtkind==IMPORT_DIRECT_KIND&&!direct_slot(q,pos,typ,add,last))return 0;
     if(!tgtkind){if((typ!=1&&typ!=2)||rel<0||(typ==2&&rel>0xffffffffLL))return 0;}
     else if(rel<begin||rel>=limit)return 0;
     last=pos+width;continue;
@@ -377,6 +402,11 @@ static int link(State*m,U n){
     I disp=(I)target-(0x2080+(I)q->off+pos+4);
     if(disp<(-2147483647LL-1)||disp>2147483647LL)return 0;
     put(dst,(U)disp);m->imports[(target-IAT_RVA)/16].used=1;last=pos+4;continue;
+   }
+   if(tgtkind==IMPORT_DIRECT_KIND){
+    if(!direct_slot(q,pos,typ,add,last))return 0;
+    int k=import_direct(m,s);if(k<0)return 0;
+    m->imports[k].used=1;tgtkind=1;
    }
    if(!tgtkind){
     /* IMAGE_SYM_ABSOLUTE is a scalar value, never an image address.
@@ -421,9 +451,10 @@ static int link(State*m,U n){
   }
   if(size>0xb0)return 0; /* .idata reserved tail, 0x1350..0x1400 */
  }
- put(m->image,m->nimp?0x34505743:aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
- if(writable||aslr||m->nimp){put(m->image+12,dl);put(m->image+16,mem);put(m->image+20,m->nimp?16*m->nimp:nsite);}
+ put(m->image,m->nimp?(aslr?0x35505743:0x34505743):aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
+ if(writable||aslr||m->nimp){put(m->image+12,dl);put(m->image+16,mem);put(m->image+20,m->nimp?(aslr?2+nsite+16*m->nimp:16*m->nimp):nsite);}
  m->size=hdr+rx+dl;
+ if(aslr&&m->nimp){put(m->image+m->size,nsite);put(m->image+m->size+4,m->nimp);m->size+=8;}
  for(U i=0;i<nsite;i++)put(m->image+m->size+4*i,sites[i]);
  m->size+=4*nsite;
  for(U i=0;i<m->nimp;i++){

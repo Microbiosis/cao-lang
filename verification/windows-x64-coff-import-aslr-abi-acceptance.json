@@ -1,0 +1,101 @@
+{
+  "base": "d9bddf2ccb5846f733779ce3ae96211d0eb3b30d",
+  "caolib_rebuilt": false,
+  "child_path_empty": true,
+  "combined_import_fixture_bases": [
+    "0x400000",
+    "0x180000000",
+    "0x240000000"
+  ],
+  "combined_import_fixture_runtime": "Linux restricted Win64 ABI loader interprets emitted PE import and relocation tables, maps only known fixture exports; no actual Windows OS/DLL execution",
+  "combined_import_managed_upgrade": [
+    42,
+    43,
+    42
+  ],
+  "combined_import_refusals": 28,
+  "combined_import_scope": "CMX2/CWP5 direct typed named function thunks and IAT, two RO/RW DIR64 claims to shared thunk, 1\u20133 ASCII named imports, 1\u2013256 DIR64 required",
+  "full_sdk_self_hosted": false,
+  "g2_application_stdout": "20",
+  "g2_workspace_verified": true,
+  "generations": {
+    "G1": {
+      "cao-coff-build-locked.exe": "e8f21371c7702d3e0da6fdf96ae0e46c8f1fc938371d8e52e4a90b943a44071a",
+      "cao-coff-build-stdlib.exe": "ca7e65629333df9ab1564bb8f2b02e8c9313f08677b7e511cc44458196defbc7",
+      "cao-coff-build.exe": "b5b92bb58e39d641a57970c9ee737c3b5fef093b511e788171c4ad84e3f48ada",
+      "cao-coff-lock-author.exe": "969d1c76292cfcfe7523891ac00bf07f55948f40db6b7c6af2a2161d4a46a15b",
+      "cao-coff-multi-link.exe": "3bcb751e2ac22884bb84ef83c53e166b3903d8e22803540e5b8a8ef1bdd50761",
+      "cao-coff-pe-link.exe": "ce76a0331bbe2fe25a5a547b935b009974225465a0e9f6aa31812202fd9ab63f",
+      "cao-coff-provider.exe": "f8c4a54dce78039f9488a05020fb3b20a6010292286dbb07fa3cd9d26b4e3e79",
+      "cao-coff-workspace.exe": "e8cb4c4bc7155c72973e9150b68bb6de40086aa03eda3c9e31f41bff54a86a7f",
+      "cao-sdk-rebuild.exe": "69ec5f9099d6345d6fa513c31192a60dfc22c178e038cb59776b0d6d19d12e8d",
+      "cao-workspace-build.exe": "dbcc39340c49ad2020128f942b21972c3f99a24ad90cee8c57658d3c52baca7a",
+      "cao-workspace-resolve.exe": "b45ce4e1d52e9aeda0d8580aebcb3da1dd64b0ea6a505ee0ca5c44274a3521cb",
+      "cao.exe": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07"
+    },
+    "G2": {
+      "cao-coff-build-locked.exe": "e8f21371c7702d3e0da6fdf96ae0e46c8f1fc938371d8e52e4a90b943a44071a",
+      "cao-coff-build-stdlib.exe": "ca7e65629333df9ab1564bb8f2b02e8c9313f08677b7e511cc44458196defbc7",
+      "cao-coff-build.exe": "b5b92bb58e39d641a57970c9ee737c3b5fef093b511e788171c4ad84e3f48ada",
+      "cao-coff-lock-author.exe": "969d1c76292cfcfe7523891ac00bf07f55948f40db6b7c6af2a2161d4a46a15b",
+      "cao-coff-multi-link.exe": "3bcb751e2ac22884bb84ef83c53e166b3903d8e22803540e5b8a8ef1bdd50761",
+      "cao-coff-pe-link.exe": "ce76a0331bbe2fe25a5a547b935b009974225465a0e9f6aa31812202fd9ab63f",
+      "cao-coff-provider.exe": "f8c4a54dce78039f9488a05020fb3b20a6010292286dbb07fa3cd9d26b4e3e79",
+      "cao-coff-workspace.exe": "e8cb4c4bc7155c72973e9150b68bb6de40086aa03eda3c9e31f41bff54a86a7f",
+      "cao-sdk-rebuild.exe": "69ec5f9099d6345d6fa513c31192a60dfc22c178e038cb59776b0d6d19d12e8d",
+      "cao-workspace-build.exe": "dbcc39340c49ad2020128f942b21972c3f99a24ad90cee8c57658d3c52baca7a",
+      "cao-workspace-resolve.exe": "b45ce4e1d52e9aeda0d8580aebcb3da1dd64b0ea6a505ee0ca5c44274a3521cb",
+      "cao.exe": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07"
+    }
+  },
+  "independent_pe_inspection": {
+    "decoded_members": [
+      "GetCurrentProcessId",
+      "lstrlenA",
+      "abs"
+    ],
+    "dir64_RVAs": [
+      "0x20f8",
+      "0x3000"
+    ],
+    "image_sha256": "b1239b1e05061f9b784065a8b9d93bed93c5150b309eb92cc0b1c6dd9a8ad91a",
+    "new_IAT_RVAs": [
+      "0x1120",
+      "0x1130",
+      "0x1140"
+    ],
+    "tool": "GNU objdump -p developer inspection"
+  },
+  "machine": "x86_64",
+  "native_coff_absolute_rva_relocations_verified": true,
+  "native_coff_associative_comdat_verified": true,
+  "native_coff_grouped_sections_verified": true,
+  "native_coff_immediate_absolute_symbols_verified": true,
+  "native_coff_named_import_aslr_verified": true,
+  "native_coff_named_imports_verified": true,
+  "native_coff_newest_section_secrel_verified": true,
+  "native_coff_nonassociative_comdat_verified": true,
+  "native_coff_opt_in_dir64_aslr_verified": true,
+  "native_coff_semantic_exact_largest_verified": true,
+  "native_coff_weak_search_alias_verified": true,
+  "native_emitter_rebuild_verified": true,
+  "native_file_workspace_verified": true,
+  "native_long_symbol_names_verified": true,
+  "native_managed_coff_emitter_sources_verified": true,
+  "native_managed_object_packages_verified": true,
+  "native_multi_object_workspace_verified": true,
+  "native_named_mixed_symbols_verified": true,
+  "native_registry_resolution_verified": true,
+  "native_rel32_family_verified": true,
+  "native_section_alignment_verified": true,
+  "native_section_aux_records_verified": true,
+  "native_unified_workspace_verified": true,
+  "native_windows": false,
+  "native_writable_pe_verified": true,
+  "os_release": "#1 SMP Fri Nov 20 00:21:14 UTC 2026",
+  "prior_cwp4_image_byte_identical": true,
+  "prior_cwp4_image_sha256": "cb9cf156d2d0c62b711d424837eb5860915efd11b388b0afa463b8c6a55bbc57",
+  "runtime": "linux-win64-abi-harness",
+  "schema": "cao-win64-coff-acceptance-v1",
+  "unified_rebuild_route": "previous-native-rebuilder"
+}
