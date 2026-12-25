@@ -147,6 +147,7 @@ static int unused_got_marker(const unsigned char *p,U n,const struct symtab *v,U
    pull members. All selections must fit the locked arity before any write. */
 static int ar_closure(const char *wanted,const char *dir,int expected){
  int chosen[8],count=0,refs=0;
+ int automatic=expected==9;if(automatic)expected=8;
  int first=member_for(wanted);if(first<0)return 1;
  chosen[count++]=first;
  for(int i=0;i<count;i++){
@@ -172,13 +173,16 @@ static int ar_closure(const char *wanted,const char *dir,int expected){
    if(!exists){if(count==expected)return 1;chosen[count++]=found;}
   }
  }
- if(count!=expected)return 1;
+ if(automatic?count<2:count!=expected)return 1;
  int written=0;
  for(;written<count;written++){
   struct member m=members[chosen[written]];
   if(output_path(dir,written)||write_member(output_name,m.off,m.len))break;
  }
- if(written==count)return 0;
+ if(written==count){
+  if(!automatic)return 0;
+  char digit=(char)(48+count);if(!write_all(1,&digit,1))return 0;
+ }
  while(written){if(!output_path(dir,--written))sc(87,(long)output_name,0,0);}
  return 1;
 }
@@ -277,6 +281,8 @@ __attribute__((used)) void start(U *sp){
  if(*sp==5&&ar_prefix(v[1],"--closure")&&!v[1][9]&&ar_prefix(v[2],"ar-symbol:")&&
     v[3][0]>='2'&&v[3][0]<='8'&&!v[3][1]&&v[4][0]=='/')
     rc=ar_select(v[2],v[4],v[3][0]-'0');
+ if(*sp==4&&ar_prefix(v[1],"--closure-auto")&&!v[1][14]&&ar_prefix(v[2],"ar-symbol:")&&v[3][0]=='/')
+    rc=ar_select(v[2],v[3],9);
  sc(60,rc,0,0);__builtin_unreachable();
 }
 __asm__(".global _start\n_start:\n mov %rsp,%rdi\n and $-16,%rsp\n call start\n ud2\n");

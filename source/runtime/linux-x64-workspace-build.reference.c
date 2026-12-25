@@ -110,7 +110,8 @@ static int cohort_mode,cohort_n,cohort_len,dynamic_work;
 static const char *approved_cohort;
 static char cohort_paths[21][4096],cohort_digest[4096],cohort_published[4096],closure_paths[8][4096];
 static char cohort_record[4096],cohort_check[4097];
-static unsigned managed_dso_count;
+static unsigned managed_dso_count,managed_arc_count;
+static char managed_arc_paths[8][4096];
 static char managed_dso_names[8][128],managed_dso_paths[8][4096],managed_dso_hashes[8][65];
 static int cohort_append(const char *p,int n) {
     if(n<0||n>(int)sizeof cohort_record-cohort_len)return 0;
@@ -191,7 +192,7 @@ static int cohort_prepare(long argc,char **a,int count) {
         int object=i>=14&&!((i-14)&1);
         if(!cohort_snapshot(&a[i],&total,object?a[9]:0))return 0;
     }
-    const char *head=managed_dso_count?"CAO-COHORT\t2\tx86-64\t":"CAO-COHORT\t1\tx86-64\t";
+    const char *head=managed_arc_count?"CAO-COHORT\t3\tx86-64\t":managed_dso_count?"CAO-COHORT\t2\tx86-64\t":"CAO-COHORT\t1\tx86-64\t";
     char arity[2]={'0'+count,'\n'};
     const char *entry=a[argc-1];
     int len=0;
@@ -202,8 +203,8 @@ static int cohort_prepare(long argc,char **a,int count) {
         len++;
     }
     if(!len||!cohort_append(head,20))return 0;
-    if(managed_dso_count){
-        char shape[4]={'0'+count,'\t','0'+managed_dso_count,'\n'};
+    if(managed_dso_count||managed_arc_count){
+        char shape[4]={'0'+count,'\t','0'+(managed_arc_count?managed_arc_count:managed_dso_count),'\n'};
         if(!cohort_append(shape,4))return 0;
     }else if(!cohort_append(arity,2))return 0;
     if(!cohort_append(entry,len)||!cohort_append("\n",1))return 0;
@@ -214,6 +215,7 @@ static int cohort_prepare(long argc,char **a,int count) {
            !cohort_hash(a[4],managed_dso_paths[i]))return 0;
         for(int j=0;j<64;j++)managed_dso_hashes[i][j]=cohort_record[cohort_len-65+j];
     }
+    for(unsigned i=0;i<managed_arc_count;i++)if(!cohort_hash(a[4],managed_arc_paths[i]))return 0;
     if(cohort_mode==2) {
         int fd=regular(AT_FDCWD,approved_cohort);
         if(fd<0)return 0;

@@ -6,7 +6,7 @@
 
 | 目标 | 原生入口 | 范围 |
 |---|---|---|
-| Linux x86-64 | `cao-workspace-build`，`cao-bound-schedule` | 原生解析/锁/构建、静态多对象及部分动态链接 |
+| Linux x86-64 | `cao-workspace-build`，`cao-bound-schedule` | 原生解析/锁/构建、静态多对象和归档源码发现、部分动态链接 |
 | ARM64/RISC-V64 | `cao-workspace-sdk --fresh/--replay/--build-locked` | 从 3–16 个显式选择或包清单声明的独立对象片段编译与锁定组合对象；同包多片段、纯数据包均可 |
 | Windows x64 | `cao-workspace-build.exe --fresh-managed` | 原生依赖解析、按清单自动合并 COFF、静态带库构建，固定标量对 ABI |
 
@@ -448,3 +448,5 @@ Windows CMX1 现支持语义 EXACT_MATCH 和 LARGEST：符号表行号不同但�
 Windows CMX1 原生锁定构建支持 NEWEST (7) 按已锁定对象时间戳选择关联贡献；SECTION/SECREL 可将最终 PE 节索引和节内偏移写入对象初始化数据。独立源码包升级 32→27 及 37→33，旧锁保持 32、37；[双代 Linux Win64 ABI 验收](../../verification/windows-x64-coff-newest-secrel-abi-acceptance.json)，非 Windows OS。
 
 Linux x86-64 原生声明式对象/DSO 工作区与显式锁定入口支持强 initial-exec TLS 导入（GOTTPOFF/TPOFF64），含初始化、零填充及版本化 TLS 数据，锁定源码包可升级并复建旧锁。[验收](../../verification/linux-x64-sdk-replay/dynamic-tls-acceptance.json)。仍由宿主 ELF 加载器执行 TLS 分配及运行期解析。
+
+Linux x86-64 的 [声明式静态归档工作区](../../native-toolchain/driver/README.md#声明式静态归档工作区linux-x86-64) 使用锁定依赖中的 `arc-*` 发射器，从指定入口自动解析成员并锁定完整归档。

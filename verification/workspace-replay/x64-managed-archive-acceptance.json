@@ -1,0 +1,33 @@
+{
+  "runtime": "linux-x86-64",
+  "path_empty": true,
+  "managed_archive_source_packages": 2,
+  "members_selected": [
+    4,
+    5
+  ],
+  "members_unused": 1,
+  "fresh_and_replay_two_generations": true,
+  "explicit_object_image_identical": true,
+  "original_stdout_hex": "0c06ffff",
+  "upgrade_stdout_hex": "e506ffff",
+  "full_archive_hash_pinned": true,
+  "unused_member_change_rejected_old_cohort": true,
+  "negative_cases": 7,
+  "old_lock_replayed": true,
+  "archive_only_profile": true,
+  "two_generation_tool_hashes": {
+    "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+    "cao-workspace-build": "fee39a3e126347d9bb6e64178b9d4f75a3bf80f5b5b236e314f45f1e783ea035",
+    "cao-workspace-replay": "cecc7662cdde7e89e3675c0ddbe9253106b6d97b8881d94f577d0d4e09d85da2",
+    "cao-workspace-range": "c931832289b532061db0111dc07412f4904f378dbb7fbd4dbce6e5762dd1d8b3",
+    "cao-integrity": "fb9ebdd9279d8fb0c60056283297a086abb517e176f31a94807c4b478c6a135b",
+    "native-toolchain/experimental/linux-x64/cao-archive": "d36d429b69df8d9d6bb8b3f71e6dbc365d92d9f51bdcc9b6f5cb61027f1b533a"
+  },
+  "legacy_regressions": [
+    "verify-native-archive.sh",
+    "verify-x64-managed-objects.py",
+    "verify-x64-managed-dso.py"
+  ],
+  "unchanged_link_toolchain": true
+}

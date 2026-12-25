@@ -332,7 +332,7 @@ static unsigned discover_explicit,discovered_count;
 struct discovered_object {char package[65],entry[65],hash[65];};
 static struct discovered_object discovered[OBJECT_DISCOVERED];
 #ifndef CAO_TARGET_REPLAY
-static struct discovered_object discovered_dso[8];static unsigned dso_count;
+static struct discovered_object discovered_dso[8],discovered_arc[8];static unsigned dso_count,arc_count;
 #endif
 // Recheck the pinned package graph, not the registry's latest versions.
 // The native solver uses at most 48 selected packages / 2048 requirements.
@@ -462,6 +462,7 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
         unsigned *count=&discovered_count,cap=OBJECT_CAP;
 #ifndef CAO_TARGET_REPLAY
         if(same(r[2],"dso-",4)&&r[2][4]){list=discovered_dso;count=&dso_count;cap=8;}
+        else if(same(r[2],"arc-",4)&&r[2][4]){list=discovered_arc;count=&arc_count;cap=8;}
         else
 #endif
         if(!same(r[2],"obj-",4)||!r[2][4])continue;
@@ -659,9 +660,15 @@ static long locked(long argc,char **a V1_ARG) {
 #ifndef CAO_TARGET_REPLAY
                 if(offset>=discovered_count){
                     offset-=discovered_count;
-                    if(offset>=dso_count)goto done;
-                    o=discovered_dso+offset;
-                    if(!offset&&!write_full(manifest,"DSO1\n",5))goto done;
+                    if(offset<dso_count){
+                        o=discovered_dso+offset;
+                        if(!offset&&!write_full(manifest,"DSO1\n",5))goto done;
+                    }else{
+                        offset-=dso_count;
+                        if(offset>=arc_count)goto done;
+                        o=discovered_arc+offset;
+                        if(!offset&&!write_full(manifest,"ARC1\n",5))goto done;
+                    }
                 }else
 #endif
                 {
@@ -699,8 +706,8 @@ static long locked(long argc,char **a V1_ARG) {
 #ifdef CAO_TARGET_REPLAY
     if(discover_mode&&discover_explicit==1&&discovered_count<2)goto done;
 #else
-    if(discover_mode&&discovered_count<2)goto done;
-    if(discover_mode)count+=(int)dso_count;
+    if(discover_mode&&(arc_count?(discovered_count||dso_count):discovered_count<2))goto done;
+    if(discover_mode)count+=(int)(dso_count+arc_count);
 #endif
     if(uses && uses==count && closed==0 && sc(__NR_renameat2,AT_FDCWD,(long)stage,AT_FDCWD,(long)a[6],1)==0)ok=1;
 done:

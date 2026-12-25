@@ -209,13 +209,21 @@ cao-workspace-build --sdk-managed-author WORKSPACE_SDK LINK_SDK REGISTRY WORKSPA
 cao-workspace-build --sdk-managed-replay WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE NEW_DIR BIND ABI ABI_LOCK ENTRY APPROVED_DEPS_LOCK APPROVED_COHORT
 ```
 
-新建入口从清单解析范围、生成依赖锁；重放只使用批准的已锁定包版本，重新验证依赖图及片段哈希。原生驱动分别编译发射器、自动生成每个对象的 ABI 锁、组合锁、链接标准库及第三方代码，并原子发布 `NEW_DIR/app`、`cao.resolved`、`cao.cohort`、`plan/`。组合锁含工作区、依赖锁、绑定、ABI、ABI 锁与按顺序的对象和锁哈希；版本更新必须生成新的批准记录。既有普通源码与显式对象入口保持不变，任意归档成员不属于此声明式配置；动态导入可由以下 `dso-*` 源码入口或显式锁定对象的 many 入口构建。
+新建入口从清单解析范围、生成依赖锁；重放只使用批准的已锁定包版本，重新验证依赖图及片段哈希。原生驱动分别编译发射器、自动生成每个对象的 ABI 锁、组合锁、链接标准库及第三方代码，并原子发布 `NEW_DIR/app`、`cao.resolved`、`cao.cohort`、`plan/`。组合锁含工作区、依赖锁、绑定、ABI、ABI 锁与按顺序的对象和锁哈希；版本更新必须生成新的批准记录。既有普通源码与显式对象入口保持不变；静态归档和共享库分别可使用下文的声明式入口。
 
 验证：`python3 verification/workspace-replay/verify-x64-managed-objects.py G1 G2 LINK_G1 LINK_G2`（测试样本的汇编与编码属于开发期，正式入口不调用外部汇编器）。
 
 动态自动发现支持受限的未版本化可选弱数据/函数 GOT 指针读取（`STB_WEAK`、`R_X86_64_GLOB_DAT`）。缺失时由宿主装载器产生零指针，出现时解析真实地址；仍需应用显式检查后再解引用或间接调用。直接弱调用、版本化弱符号、混合强弱未定义声明、类型冲突拒绝。此能力适用于 `--shared` 和 `--shared-pin`，不增加运行时 DSO 内容锁。
 
 强动态函数地址读取与调用可共用一个真实 GOT 槽，包括 GNU 版本化符号。支持规范 RIP 相对 MOV、直接 CALL/JMP 和已支持的 GOT 间接分支；自动发现构建路径保持多个对象得到同一个装载器解析的地址，而非不同跳板地址。该机制同样适用于显式 DSO 摘要 pin；不支持任意动态地址重定位。
+
+### 声明式静态归档工作区（Linux x86-64）
+
+沿用上述 `CAO-OBJECT-WORKSPACE` 和 `--sdk-managed-author/replay`。依赖包在清单中声明 `file fragment arc-名称 SHA256`，草语言发射器产出 GNU/BSD 静态 ELF 对象归档。解析器在可达且锁定的包内按包名和片段名选定归档源；驱动从 ENTRY 自动递归选择唯一最高优先级定义（强 > COMMON > 弱），从 1–8 归档取 2–8 个成员，生成独立对象锁，链接及原子发布程序。
+
+计划以 `ARC1` 标记；组合锁版本 3 首行 `CAO-COHORT	3	x86-64	N	M`（N 选取对象、M 归档），其余按顺序锁定工作区、依赖锁、绑定、ABI、ABI 锁、对象和对象锁，再附 M 个完整归档字节摘要，包括未选取成员。升级或任何锁/源摘要变化需重新批准；旧锁可复建。此配置为纯静态归档组，普通对象与 DSO 混合仍走各自已有配置。选取遵循原生归档唯一最高优先级语义，并非 GNU 左到右搜索。
+
+验收：`python3 verification/workspace-replay/verify-x64-managed-archive.py G1 G2 --receipt receipt.json`。
 
 ### 声明式共享库源码工作区（Linux x86-64）
 
