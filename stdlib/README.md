@@ -11,3 +11,5 @@ ARM64/RISC-V64 的 [原生数值包](native/armrv/README.md) 提供统一的十�
 各平台支持的 ABI、方法及验收环境见 [当前状态](../docs/STATUS.md)，不将同一方法目录等同于所有平台均已实跑。
 
 [库调用](link/README.md) · [库管理和一键构建](manager/README.md) · [包格式](FORMAT.md) · [当前平台与限制](../docs/STATUS.md)。
+
+Windows x64 的 [原生线性代数包](native/win64/linalg/README.md) 复用五项向量/矩阵方法及同一数据契约。

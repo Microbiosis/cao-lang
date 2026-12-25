@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+"""Common typed number linear-algebra conformance vectors."""
+import random, struct
+def vec(x):return bytes([0x11,len(x),*x])
+def mat(m,n,x):return bytes([0x15,m,n,*x])
+def body(x,y):return vec(x)+vec(y)
+def words(x):return struct.pack('<'+'H'*len(x),*(v&65535 for v in x))
+def cases():
+    rng=random.Random(626)
+    for n in range(1,9):
+        for x,y in [([0]*n,[255]*n),([255]*n,[255]*n),
+                    ([rng.randrange(256) for _ in range(n)],[rng.randrange(256) for _ in range(n)])]:
+            for meth in (34,35,36):
+                if meth==34:out=bytes([0x12,n])+words([a+b for a,b in zip(x,y)])
+                elif meth==36:out=bytes([0x13,n])+words([a-b for a,b in zip(x,y)])
+                else:
+                    v=sum(a*b for a,b in zip(x,y));out=b'\x02'+words([v]) if v<=65535 else b''
+                yield meth,131,body(x,y),0 if out else 6,out
+            if n==3:
+                v=[x[(i+1)%3]*y[(i+2)%3]-x[(i+2)%3]*y[(i+1)%3] for i in range(3)]
+                yield 4,131,body(x,y),0,b'\x14\x03'+struct.pack('<iii',*v)
+    for m,k,n in [(1,1,1),(1,8,8),(8,1,8),(8,8,1),(8,8,8),(3,4,5),(5,3,2),(2,2,2)]:
+        for bound in (16,256):
+            a=[rng.randrange(bound) for _ in range(m*k)]
+            b=[rng.randrange(bound) for _ in range(k*n)]
+            v=[sum(a[i*k+l]*b[l*n+j] for l in range(k)) for i in range(m) for j in range(n)]
+            out=bytes([0x16,m,n])+words(v) if max(v)<=65535 else b''
+            yield 10,131,mat(m,k,a)+mat(k,n,b),0 if out else 6,out
+    # Explicit typed/capacity/shape and forbidden method cases.
+    yield 255,131,b'',1,b''
+    yield 34,131,b'\x11',2,b''
+    yield 34,131,b'\x12\x01\x00',5,b''
+    yield 34,131,body([],[]),3,b''
+    yield 34,131,body([1],[1,2]),3,b''
+    yield 34,131,body([1],[2])+b'X',2,b''
+    yield 34,3,body([255],[255]),8,b''
+    yield 4,131,body([1,2],[3,4]),3,b''
+    yield 4,13,body([255,0,0],[0,255,0]),8,b''
+    yield 10,131,mat(2,2,[1,2,3,4])+mat(1,1,[5]),3,b''
+    yield 10,131,mat(2,2,[1,2,3,4])+mat(2,2,[1,2,3,4])[:-1],2,b''
+    yield 10,130,mat(8,1,[1]*8)+mat(1,8,[1]*8),8,b''
+    yield 10,131,mat(1,2,[255]*2)+mat(2,1,[255]*2),6,b''
+    yield 35,131,body([255,255],[255,255]),6,b''
+    yield 35,2,body([1],[2]),8,b''

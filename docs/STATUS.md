@@ -16,7 +16,7 @@
 | 自举 | 完整 83 链接 + 24 工作区产物双代曾通过；后续增量验收 | 每架构 11 项完整双代曾通过；后续增量验收 | 旧版 Windows OS 双代 12 项；新版 Linux Win64 ABI 双代 12 项 |
 | 静态链接 | 2–8 对象，GNU/BSD 归档限定递归选取；RO/RW/BSS、弱/COMMON/ABS/SIZE | 3–16 对象，ABI 角色自动识别；RO/RW/BSS、PREL32、ABS64、地址/访存配对及规范静态 GOT | 2–8 COFF、每对象最多16节；REL32、绝对/RVA/节相对、弱别名、分组节、受限 COMDAT |
 | 动态链接 | 最多 8 导入与 8 DSO；版本、函数/数据、可选弱 GOT、受限 IE TLS、COPY | 未支持通用动态链接 | 最多 3 命名函数/数据短导入，IAT、函数 thunk，显式 DIR64 ASLR |
-| 原生数值库 | 77 项已定义 ABI 方法覆盖 | 独立 `cao-number` 包十四项 16 位整数运算；`cao-linalg` 五项带类型向量/矩阵方法（管理工作区实跑） | 固定带库路径含 `number.uadd` |
+| 原生数值库 | 77 项已定义 ABI 方法覆盖 | 独立 `cao-number` 包十四项 16 位整数运算；`cao-linalg` 五项带类型向量/矩阵方法（管理工作区实跑） | 固定带库路径含 `number.uadd`；`cao-linalg` 五项带类型向量/矩阵方法 |
 | 一键构建 | 原生依赖、对象与 DSO 源码包发现、锁定及链接 | 原生依赖、对象自动发现和静态链接 | 原生依赖及 COFF 短导入/对象清单、组合锁、复建 |
 | 实跑口径 | Linux x86-64 原生 | 匹配架构 QEMU，非实体板卡 | 2026-12-23 旧版真实 Windows；后续 Linux Win64 ABI 测试，不代表 Windows OS |
 
@@ -26,7 +26,7 @@
 |---|---|---|
 | Linux x86-64 | [原生驱动](../native-toolchain/driver/README.md) | [完整 SDK](../verification/linux-x64-sdk-replay/full-sdk-replay-2026-12-25.json)、[混合 COPY](../verification/linux-x64-sdk-replay/dynamic-copy-mixed-acceptance.json)、[归档选取](../verification/linux-x64-sdk-replay/archive-ranking-acceptance.json) |
 | ARM64 / RISC-V64 | [SDK 复现](../verification/workspace-replay/README-target.md) | [完整双代](../verification/workspace-replay/fresh-armrv-rebuild-2026-12-25.json)、[静态 GOT](../verification/armrv-trio/got-address-acceptance.json)、[数值库](../verification/armrv-trio/integer-extended-library-acceptance.json)、[线性代数](../verification/armrv-trio/linalg-library-acceptance.json) |
-| Windows x64 | [COFF/PE](../verification/fixtures/win64-coff-provider/MULTI-LINK.md) | [旧版 OS](../verification/windows-x64-coff-acceptance-20261223.json)、[新版数据/函数导入双代](../verification/windows-x64-coff-data-import-abi-acceptance.json) |
+| Windows x64 | [COFF/PE](../verification/fixtures/win64-coff-provider/MULTI-LINK.md) | [旧版 OS](../verification/windows-x64-coff-acceptance-20261223.json)、[新版数据/函数导入双代](../verification/windows-x64-coff-data-import-abi-acceptance.json)、[线性代数及双代 SDK](../verification/windows-x64-linalg-sdk-acceptance.json) |
 | 库与工作区 | [统一 ABI](../stdlib/native/SPEC.md)、[库管理](../stdlib/manager/README.md) | [x64 对象/DSO](../verification/workspace-replay/x64-managed-dso-acceptance.json)、[ARM/RV 角色自动识别](../verification/workspace-replay/auto-roles-acceptance.json) |
 
 先前的逐阶段技术记录保留在 [完整历史状态快照](https://github.com/Microbiosis/cao-lang/blob/70fa4b45bd87479777ee4bffd25b8e8ff716fd24/docs/STATUS.md) 和各专项回执，避免重复抄写。

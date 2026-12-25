@@ -1,0 +1,16 @@
+# Windows x64 原生线性代数标准库
+
+`cao-linalg 1.0.0` 与 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同五项数值方法（叉积、矩阵乘法、向量加减及点积）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
+
+Win64 ABI 参数依次为方法号、输入地址、输入长度、输出地址、输出容量。前四项通过 ECX、RDX、R8D、R9 传递，第五项为栈参数；RAX 低 32 位为状态，高 32 位为输出长度。输入/输出的标签见 [标准契约](../../SPEC.md)。出错保留输出缓冲区，返回长度 0。
+
+将此包加入 Windows 原生管理工作区可通过 `file object-source` 发现、编译草语言 COFF 发射源码并生成锁定链接产物。与独立应用和第三方对象组合时使用普通原生符号，保持方法号和数值契约跨平台一致。
+
+开发参考：[共享线性代数实现](../../armrv/number-linalg.reference.c)。重新生成与验收：
+
+```sh
+python3 -B verification/fixtures/win64-coff-provider/build-linalg-reference.py clang
+python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --receipt receipt.json
+```
+
+验收回执：[Win64 ABI](../../../../verification/windows-x64-linalg-abi-acceptance.json)。Linux x86-64 Win64 ABI harness 运行同一 106 项跨平台算例，直接及管理构建、第三方更新和原锁复建；[完整 SDK 双代回执](../../../../verification/windows-x64-linalg-sdk-acceptance.json) 同时覆盖原生编译器及 11 个工具的两代重建和现有链接回归；实际 Windows OS 仍需实机验收。

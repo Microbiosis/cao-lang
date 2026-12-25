@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Run identical typed conformance cases through the Win64 COFF package."""
+import argparse, hashlib, json, os, shutil, struct, subprocess as sp, sys, tempfile
+from pathlib import Path
+from linalg_coff import obj,frame,emitter
+here=Path(__file__).resolve().parent;repo=here.parents[2]
+sys.path.insert(0,str(repo/'verification'))
+from linalg_cases import cases
+p=argparse.ArgumentParser();p.add_argument('--receipt',type=Path,required=True);p.add_argument('--reference-sha',default='83acca85585437938619867698357af87ac7d4ec9e997fdcc78d53a882adc4da');a=p.parse_args()
+if not __debug__:p.error('assertions required')
+native=os.name=='nt'
+env={'PATH':''}
+if native:
+    for k in ('SystemRoot','WINDIR','TEMP','TMP'):
+        if k in os.environ:env[k]=os.environ[k]
+sdk=Path(os.environ.get('CAO_WIN64_TEST_SDK',str(repo))).resolve()
+dist=sdk/'native-toolchain/experimental/win64'
+pkg=repo/'stdlib/native/win64/linalg'
+stdlib=(here/'stdlib-small.cao').read_bytes()
+abi=b'CAO-NATIVE-ABI\t1\tcao-winpair\t1.0.0\tcao_pfn\nwinpair.sum\t64\t1\tu8,u8\tu32\n'
+sha=lambda b:hashlib.sha256(b).hexdigest()
+rows=list(cases());data=bytearray()
+for method,cap,req,status,out in rows:data+=struct.pack('<5I',method,cap,len(req),status,len(out))+req+out
+data+=b'\xff'*4
+vectors=obj(b'.rdata',data,[(b'test_vectors',0,1,0)])
+app=(here/'linalg-test.obj').read_bytes()
+provider=lambda n:obj(b'.text',b'\xb8'+struct.pack('<I',n)+b'\xc3',[(b'test_provider',0,1,0x20)])
+with tempfile.TemporaryDirectory(prefix='cao-win-linalg-') as tmp:
+    d=Path(tmp);runner=[]
+    if not native:
+        harness=d/'harness';sp.run(['cc','-O2','-fPIE','-pie',here/'pe-abi-harness.c','-o',harness],check=True);runner=[harness]
+    def run(exe,*arg,data=b'',rc=0):
+        if native:
+            with tempfile.TemporaryFile() as s:
+                s.write(data);s.seek(0);r=sp.run([*runner,exe,*arg],stdin=s,capture_output=True,env=env,timeout=900)
+        else:r=sp.run([*runner,exe,*arg],input=data,capture_output=True,env=env,timeout=900)
+        assert r.returncode==rc,(str(exe),r.returncode,rc,r.stderr[:300],r.stdout[:100]);return r.stdout
+    prev=sdk/'bootstrap/win64/cao.exe';objects=[]
+    for gen in (1,2):
+        g=d/f'g{gen}.exe';run(prev,'win64',repo/'source/compiler.cao',g)
+        assert g.read_bytes()==(repo/'bootstrap/win64/cao.exe').read_bytes()
+        exe=d/f'emit{gen}.exe';run(g,'win64',pkg/'objects/linalg.cao',exe)
+        objects.append(run(exe));prev=g
+    assert objects[0]==objects[1] and sha(objects[0])==a.reference_sha
+    lib=objects[0]
+    def imagecheck(image,want,name):
+        exe=d/(name+'.exe');exe.write_bytes(image);run(exe,rc=want)
+    packet=frame(app,lib,vectors,provider(42));direct=run(dist/'cao-coff-build.exe',data=packet)
+    imagecheck(direct,42,'direct')
+    # Deliberately corrupt one expectation; the running checker must fail.
+    bad_data=bytearray(data);first_status=12;struct.pack_into('<I',bad_data,first_status,7)
+    bad_vec=obj(b'.rdata',bad_data,[(b'test_vectors',0,1,0)])
+    imagecheck(run(dist/'cao-coff-build.exe',data=frame(app,lib,bad_vec,provider(42))),99,'bad-checker')
+    for broken in (frame(app,vectors,provider(42)),frame(app,lib,lib,vectors,provider(42))):
+        assert not run(dist/'cao-coff-build.exe',data=broken,rc=1)
+    # Actual source package discovery: library emitter is not a prebuilt object.
+    reg=d/'registry';reg.mkdir();shutil.copytree(pkg,reg/'linalg')
+    lic=(repo/'LICENSE').read_bytes()
+    def package(name,version,objs=(),source=None,deps=(),emit=False):
+        folder=f'{name}-{version}';pp=reg/folder;pp.mkdir();(pp/'LICENSE').write_bytes(lic)
+        text=f'CAO-PACKAGE\t1\npackage\t{name}\t{version}\nlicense\t{sha(lic)}\n'
+        if source:
+            (pp/'fragments').mkdir();(pp/'fragments/main.cao').write_bytes(source);text+=f'file\tfragment\tmain\t{sha(source)}\n'
+        if objs:
+            (pp/'objects').mkdir()
+            for key,b in objs:
+                if emit:
+                    b=emitter(b);(pp/'objects'/f'{key}.cao').write_bytes(b);text+=f'file\tobject-source\t{key}\t{sha(b)}\n'
+                else:(pp/'objects'/f'{key}.obj').write_bytes(b);text+=f'file\tobject\t{key}\t{sha(b)}\n'
+        (pp/'cao.package').write_bytes(text.encode())
+        if deps:(pp/'cao.deps').write_bytes(('CAO-DEPS\t1\n'+''.join(f'require\t{n}\t{v}\n' for n,v in deps)).encode())
+        return f'package\t{name}\t{version}\t{folder}\n'
+    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.0.0\tlinalg\n'
+    registry+=package('app','1.0.0',[('app',app),('vectors',vectors)],stdlib,[('cao-linalg','1.0.0'),('provider','^1.0.0')])
+    registry+=package('provider','1.0.0',[('bias',provider(42))],emit=True)
+    db=reg/'cao.registry';db.write_bytes(registry.encode())
+    ws=d/'workspace';ws.write_bytes(b'CAO-WORKSPACE\t1\nrequire\tapp\t1.0.0\nuse\tapp\tfragment\tmain\n')
+    contract=d/'abi';contract.write_bytes(abi)
+    build=dist/'cao-workspace-build.exe'
+    dep,lock,out=(d/'dep',d/'lock',d/'out.exe');run(build,'--fresh-managed',reg,ws,contract,dep,lock,out);run(out,rc=42)
+    review=d/'review.exe';run(build,'--reviewed-managed',reg,ws,contract,dep,lock,review);assert out.read_bytes()==review.read_bytes()
+    registry+=package('provider','1.1.0',[('bias',provider(43))],emit=True);db.write_bytes(registry.encode())
+    dep2,lock2,out2=(d/'dep2',d/'lock2',d/'out2.exe');run(build,'--fresh-managed',reg,ws,contract,dep2,lock2,out2);run(out2,rc=43)
+    old=d/'old.exe';run(build,'--replay',lock,old);assert old.read_bytes()==out.read_bytes();run(old,rc=42)
+    stale=d/'stale.exe';run(build,'--reviewed-managed',reg,ws,contract,dep,lock2,stale,rc=1);assert not stale.exists()
+    source=reg/'linalg/objects/linalg.cao';source.write_bytes(source.read_bytes()+b'\n')
+    bad=[d/'bad-dep',d/'bad-lock',d/'bad.exe'];run(build,'--fresh-managed',reg,ws,contract,*bad,rc=1);assert not any(x.exists() for x in bad)
+    result={'runtime':'windows-x64-process' if native else 'linux-win64-abi-harness','native_windows_os_acceptance':False,'compiler_dual_generation_identical':True,'object_dual_generation_reference_sha256':sha(lib),'methods':['cross3','matmul','vadd','vdot','vsub'],'cases_per_application':len(rows),'applications_checked':4,'method_comparisons':len(rows)*4,'negative_link_or_build_cases':4,'deliberately_wrong_oracle_rejected':True,'error_output_unchanged':True,'provider_upgrade_and_old_lock':True,'managed_source_package_verified':True,'path_empty':True}
+    a.receipt.write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result))

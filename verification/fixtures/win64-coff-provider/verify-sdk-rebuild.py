@@ -170,6 +170,11 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         subprocess.run([sys.executable, here / verification],
             env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
             check=True, timeout=900)
+    linalg_receipt = root / "win64-linalg.json"
+    subprocess.run([sys.executable, "-B", here / "verify-linalg.py", "--receipt", linalg_receipt],
+        env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
+        check=True, timeout=1200)
+    linalg_result = json.loads(linalg_receipt.read_text())
     print("PASS:", "Windows x64 OS" if native else "Linux Win64 ABI fixture harness; not Windows OS")
     print("Existing caolib is not rebuilt; not a full Windows SDK closure.")
 
@@ -209,6 +214,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_coff_immediate_absolute_symbols_verified": True,
             "native_managed_object_packages_verified": True,
             "native_managed_coff_emitter_sources_verified": True,
+            "native_linalg_source_package": linalg_result,
             "unified_rebuild_route": "previous-native-rebuilder",
             "caolib_rebuilt": False,
             "full_sdk_self_hosted": False,
