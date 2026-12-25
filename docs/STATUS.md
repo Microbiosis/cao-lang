@@ -114,4 +114,6 @@ ARM64/RISC-V64 原生共享高位重定位：同一 ADRP/AUIPC 可供多个低�
 
 Windows x64 新增显式可重定位 CMX2/CWP3：COFF ADDR64 真实镜像地址在 PE .reloc 目录生成排序、分页 DIR64，代码立即数、初始化 RO/RW 地址槽均覆盖，ABS 标量和 RVA 不重定位；自动管理工作区在头部（格式2允许效果之后）指定 image\taslr，锁定清单确保构建模式一致。固定 CMX1 不变，ASLR 模式拒绝基址依赖 ADDR32、无地址槽或错误目录记录。Linux Win64 ABI 独立加载器分别在首选基址及两个超过4GiB的备选基址实际执行；源码包升级及旧锁复建通过，**并非 Windows OS ASLR 实测**。[专项验收](../verification/windows-x64-coff-dir64-aslr-abi-acceptance.json)。仍不支持 DLL/TLS/任意 PE 重定位或通用指令扫描。
 
-Linux x86-64 新增固定 ET_EXEC 的受限 COPY 动态数据重定位：自动发现/固定 DSO 的强、默认可见、自然对齐 4/8 字节可写数据，支持代码 PC32 规范 MOV 读写与 LEA 地址获取。生成定义于可执行文件的动态符号及 COPY 槽，由宿主加载器复制初始化/零填充数据并重绑定 DSO 访问。版本符号、跨对象与 DSO 地址一致和实际写入，原生锁定/声明式包升级旧锁通过。拒绝弱或 protected、错误宽度、混合 GOT/绝对引用及伪造私有标记；非任意 COPY 或 PIE。[增量验收](../verification/linux-x64-sdk-replay/dynamic-copy-acceptance.json)。
+Linux x86-64 新增固定 ET_EXEC 的受限 COPY 动态数据重定位：自动发现/固定 DSO 的强、默认可见、自然对齐 4/8 字节可写数据，支持代码 PC32 规范 MOV 读写与 LEA 地址获取。生成定义于可执行文件的动态符号及 COPY 槽，由宿主加载器复制初始化/零填充数据并重绑定 DSO 访问。版本符号、跨对象与 DSO 地址一致和实际写入，原生锁定/声明式包升级旧锁通过。初版拒绝弱或 protected、错误宽度、混合 GOT/绝对引用及伪造私有标记；非任意 COPY 或 PIE。[增量验收](../verification/linux-x64-sdk-replay/dynamic-copy-acceptance.json)。
+
+Linux x86-64 固定 ET_EXEC 的 COPY 混合引用升级：同一强默认可见的 4/8 字节可写导出可由 PC32、规范 GOTPCREL/REX_GOTPCRELX MOV、初始化 RW R_X86_64_64 指针（内部非负偏移）共同引用。GOT MOV 放宽为 LEA，固定地址指针与 DSO 重绑定共享 COPY 槽；拒绝非规范 GOT 指令、越界/负加数和未对齐/只读地址槽。仍非一般尺寸 COPY、PIE、任意 ELF 或独立运行时加载器。[增量验收](../verification/linux-x64-sdk-replay/dynamic-copy-mixed-acceptance.json)。

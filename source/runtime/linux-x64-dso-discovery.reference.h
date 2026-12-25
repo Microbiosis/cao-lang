@@ -79,6 +79,8 @@ static int object_names(const char *path,int gather){
    U kind=g(rel+k+8,4);
    if(kind!=R_X86_64_NONE)referenced[sym]|=1;
    if(kind==R_X86_64_PC32&&(sections[r->sh_info].sh_flags&SHF_EXECINSTR))referenced[sym]|=16;
+   else if((kind==R_X86_64_REX_GOTPCRELX||kind==R_X86_64_GOTPCREL)&&(sections[r->sh_info].sh_flags&SHF_EXECINSTR))referenced[sym]|=64;
+   else if(kind==R_X86_64_64&&(sections[r->sh_info].sh_flags&SHF_WRITE)&&sections[r->sh_info].sh_type==SHT_PROGBITS)referenced[sym]|=64;
    else if(kind!=R_X86_64_NONE)referenced[sym]|=32;
    if(kind==R_X86_64_GOTTPOFF)referenced[sym]|=4;
    else if(kind!=R_X86_64_NONE)referenced[sym]|=8;
@@ -112,7 +114,7 @@ static int object_names(const char *path,int gather){
    int i=symbol_id(name);if(i<0||(needed[i]&&needed[i]!=mode))return 1;needed[i]=mode;
    if(referenced[k/24]&2)pointer_load[i]=1;
    tls_reference[i]|=referenced[k/24]&12;
-   copy_reference[i]|=referenced[k/24]&48;
+   copy_reference[i]|=referenced[k/24]&112;
    if(addends[k/24]>absolute_addend[i])absolute_addend[i]=addends[k/24];
    if(kind!=STT_NOTYPE){
     if(types[i]&&types[i]!=kind)return 1;
@@ -325,7 +327,7 @@ static int dso_exports(const char *path,const char *original,U lib){
    }else if(tls_reference[i]&4)return 1;
    if(kind==STT_OBJECT&&(copy_reference[i]&16)){
     U size=g(p+k+16,8);
-    if(needed[i]!=1||bind!=STB_GLOBAL||vis!=STV_DEFAULT||copy_reference[i]!=16||
+    if(needed[i]!=1||bind!=STB_GLOBAL||vis!=STV_DEFAULT||(copy_reference[i]&32)||
        g(p+k+6,2)>=SHN_LORESERVE||!copy_export(g(p+k+8,8),size))return 1;
     copy_size[i]=(unsigned)size;
    }

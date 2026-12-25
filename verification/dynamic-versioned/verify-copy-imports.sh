@@ -79,10 +79,30 @@ cat >"$w/get.S" <<'ASM'
 .globl get_local
 .type get_local,@function
 .type copy_data,@object
-get_local: lea copy_data(%rip),%rax; ret
+get_local:
+ mov copy_data@GOTPCREL(%rip),%rax
+ mov ptr(%rip),%rdx
+ cmp %rax,%rdx
+ jne 1f
+ mov copy_big@GOTPCREL(%rip),%rdx
+ add $4,%rdx
+ cmp interior(%rip),%rdx
+ jne 1f
+ mov choice@GOTPCREL(%rip),%rdx
+ cmp version_ptr(%rip),%rdx
+ jne 1f
+ ret
+1: xor %eax,%eax; ret
+.type choice,@object
+.symver choice,copy_choice@CAO_1
+.data
+.p2align 3
+ptr: .quad copy_data
+interior: .quad copy_big+4
+version_ptr: .quad choice
 ASM
 as --64 "$w/helper.S" -o "$w/helper.o"
-as --64 "$w/get.S" -o "$w/get.o"
+as --64 -mrelax-relocations=no "$w/get.S" -o "$w/get.o"
 as --64 verification/dynamic-auto/bridge.S -o "$w/bridge.o"
 as --64 verification/two-object-ro/spark.S -o "$w/spark.o"
 for f in spark helper get bridge;do lock "$w/$f.o";done
@@ -137,6 +157,7 @@ cmp "$w/g1" "$w/g2";expect "$w/g2" '\210\006\377\377'
 readelf -rWD "$w/g2" >"$w/rel";cat "$w/rel"
 test "$(grep -c R_X86_64_COPY "$w/rel")" = 4
 test "$(grep -c R_X86_64_GLOB_DAT "$w/rel")" = 3
+test "$(grep -c "R_X86_64_64 " "$w/rel" || true)" = 0
 grep -q 'copy_choice@CAO_1' "$w/rel"
 readelf -sDW "$w/g2" | grep -E 'OBJECT.*GLOBAL.*copy_(data|big|zero|choice)' >"$w/syms"
 test "$(wc -l <"$w/syms")" = 4
@@ -171,13 +192,19 @@ refuse "${args[@]}" "${pair[@]}"
 build_dso '-DATTR=__attribute__((weak))'
 refuse "${args[@]}" "${pair[@]}"
 build_dso
-# Wrong access width and PC32 opcode, mixed direct/GOT, and wrong addend.
-for patch in 's/mov copy_data(%rip),%eax/mov copy_data(%rip),%rax/' 's/mov copy_data(%rip),%eax/add copy_data(%rip),%eax/' 's/mov copy_data(%rip),%eax/mov copy_data+1(%rip),%eax/' 's/mov copy_data(%rip),%eax/mov copy_data@GOTPCREL(%rip),%rax/';do
+# Wrong access width, PC32 opcode and addend, and noncanonical GOT.
+for patch in 's/mov copy_data(%rip),%eax/mov copy_data(%rip),%rax/' 's/mov copy_data(%rip),%eax/add copy_data(%rip),%eax/' 's/mov copy_data(%rip),%eax/mov copy_data+1(%rip),%eax/' 's/mov copy_data(%rip),%eax/add copy_data@GOTPCREL(%rip),%rax/';do
  sed "$patch" "$w/helper.S"|as --64 -o "$w/bad.o";lock "$w/bad.o";bad=("${args[@]}");bad[2]=$w/bad.o;bad[3]=$w/bad.o.lock
+ refuse "${bad[@]}" "${pair[@]}"
+done
+# Reject one-past or negative absolute addends, unaligned initialized pointers,
+# and a read-only address cell (all share ordinary PC32 imports).
+for patch in 's/\.quad copy_big+4/.quad copy_big+8/' 's/\.quad copy_big+4/.quad copy_big-1/' 's/^ptr:/.byte 0; ptr:/' 's/^\.data$/.section .rodata/';do
+ sed "$patch" "$w/get.S"|as --64 -o "$w/bad.o";lock "$w/bad.o";bad=("${args[@]}");bad[4]=$w/bad.o;bad[5]=$w/bad.o.lock
  refuse "${bad[@]}" "${pair[@]}"
 done
 # Weak requester must not allocate a copy; explicit dynamic interface cannot spoof marker.
 sed '/.type copy_data,@object/a .weak copy_data' "$w/helper.S"|as --64 -o "$w/bad.o";lock "$w/bad.o";bad=("${args[@]}");bad[2]=$w/bad.o;bad[3]=$w/bad.o.lock
 refuse "${bad[@]}" "${pair[@]}"
 refuse "${args[@]}" --dynamic libcao_copy_a.so '^copy_data'
-echo 'COPY objects: 4/8-byte initialized and BSS, explicit version, cross-object and DSO address identity, real writes; nine direct refusals; native pinned workspace parity and stale pin refusal when supplied.'
+echo 'COPY objects: 4/8-byte initialized and BSS, explicit version, cross-object and DSO address identity, real writes; thirteen direct refusals, mixed PC32/GOT/initialized pointers; native pinned workspace parity and stale pin refusal when supplied.'

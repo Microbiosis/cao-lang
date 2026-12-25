@@ -55,7 +55,8 @@ cao_external_bias:
     if copy_imports:
         assert not tls and not initialized and not version_weak
         helper_src=helper_src.replace(b'mov external_data@GOTPCREL(%rip),%rax\n add (%rax),%ebx',b'mov external_data(%rip),%eax\n add %eax,%ebx').replace(b'mov choice@GOTPCREL(%rip),%rax\n call *%rax',b'mov choice(%rip),%eax')
-        helper_src+=b'.type external_data,@object\n.type choice,@object\n'
+        helper_src=helper_src.replace(b' add %eax,%ebx\n mov choice(%rip),%eax',b' add %eax,%ebx\n mov external_data@GOTPCREL(%rip),%rax\n cmp data_ptr(%rip),%rax\n jne 9f\n mov choice@GOTPCREL(%rip),%rax\n cmp choice_ptr(%rip),%rax\n jne 9f\n mov choice(%rip),%eax')
+        helper_src+=b'9: mov $1000,%eax; pop %rbx; ret\n.type external_data,@object\n.type choice,@object\n.data\n.p2align 3\ndata_ptr: .quad external_data\nchoice_ptr: .quad choice\n'
     helper=assemble('helper',helper_src)
     def dso(name,first,soname,version=False):
         p=w/(name+'.so');o=w/(name+'.o')

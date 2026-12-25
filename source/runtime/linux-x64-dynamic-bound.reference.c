@@ -90,16 +90,17 @@ static int emit(const char*src,I*imp,W ni){
     // Tagged address cells are strong, initialized RW, naturally aligned,
     // original zero placeholders (now carrying an addend), and must
     // fit an actual loadable file extent.
-    if(weak(imp[i].data)||(imp[i].data!=2&&imp[i].data!=6))return 1;
+    W copy=copy_width(imp[i].data);
+    if(weak(imp[i].data)||(!copy&&imp[i].data!=2&&imp[i].data!=6))return 1;
     U f=at+(encoded&0x3fffffffU);int found=0;
     if(f<=at||(f&7)||f>size||size-f<8)return 1;
-    U a=*(U*)(b+f);if(a>0x7fffffffUL||(a&&imp[i].data!=2))return 1;
+    U a=*(U*)(b+f);if(a>0x7fffffffUL||(copy?a>=copy:(a&&imp[i].data!=2)))return 1;
     for(U k=0;k<count;k++){
      P seg=tab[k];
      if(seg.type==1&&seg.flags==6&&f>=seg.off&&f-seg.off<=seg.fs&&seg.fs-(f-seg.off)>=8&&seg.va==0x400000+seg.off)found++;
     }
     if(found!=1)return 1;
-    begin=f;end=f+8;absolute++;
+    begin=f;end=f+8;if(!copy)absolute++;
    }else{
     long f=(long)at+off;
     if(f<4098||(U)f>rx-4||*(int*)(b+f)!=(long)at-f-4)return 1;
@@ -139,7 +140,8 @@ static int emit(const char*src,I*imp,W ni){
     W encoded=*(W*)(b+at+20+4*j);
     if((encoded&0xc0000000U)==0x40000000U){
      U f=at+(encoded&0x3fffffffU);
-     rela[3*nr]=0x400000+f;rela[3*nr+1]=((U)(i+1)<<32)|1;rela[3*nr+2]=*(U*)(b+f);*(U*)(b+f)=0;nr++;
+     if(copy)*(U*)(b+f)=slot+*(U*)(b+f);
+     else{rela[3*nr]=0x400000+f;rela[3*nr+1]=((U)(i+1)<<32)|1;rela[3*nr+2]=*(U*)(b+f);*(U*)(b+f)=0;nr++;}
     }else{
      U f=(U)((long)at+(int)encoded);*(W*)(b+f)=(W)(slot-(0x400000+f+4));
     }

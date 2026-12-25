@@ -1422,13 +1422,22 @@ patch:
     jne fail
     jmp .dyn_function
 .dyn_copy:
-    cmp byte ptr [r15+0xad1],2
-    jne fail
     cmp dl,0x10
     je .copy_type
     cmp dl,0x11
     jne fail
 .copy_type:
+    cmp byte ptr [r15+0xad1],1
+    je .dyn_absolute_data
+    cmp byte ptr [r15+0xad1],42
+    jne .copy_direct
+    // The validated GOT load can use LEA of the fixed COPY slot.
+    // Mark it separately so the entire instruction is claimed first.
+    mov byte ptr [r15+0xad1],45
+    jmp .dyn_record_pointer
+.copy_direct:
+    cmp byte ptr [r15+0xad1],2
+    jne fail
     mov rdx,[r14]
     cmp rdx,2
     jb fail
@@ -1728,6 +1737,8 @@ patch:
     je .claim_rex
     cmp byte ptr [r15+0xad1],43
     je .claim_rex
+    cmp byte ptr [r15+0xad1],45
+    je .claim_rex
     cmp byte ptr [r15+0xad1],44
     je .claim_two
     cmp byte ptr [r15+0xad1],41
@@ -1752,6 +1763,8 @@ patch:
     mov [r15+rbx+CODE],eax
     cmp byte ptr [r15+0xad1],41
     je .store_branch
+    cmp byte ptr [r15+0xad1],45
+    je .store_lea
     cmp byte ptr [r15+0xad1],42
     jne .advance_reloc
     cmp byte ptr [r15+0xad0],2
@@ -1759,6 +1772,7 @@ patch:
     cmp byte ptr [r15+0xad0],0
     jne .advance_reloc
     // This statically bound reference needs no GOT entry at runtime.
+.store_lea:
     mov byte ptr [r15+rbx+CODE-2],0x8d
     jmp .advance_reloc
 .store_weak_got:

@@ -1,0 +1,78 @@
+{
+  "schema": "cao-linux-x64-dynamic-copy-mixed-v1",
+  "baseline": "9f892e1795e2aaa64805d85bba5067217bef8287",
+  "runtime": "native Linux x86-64 host ELF loader, fixed ET_EXEC",
+  "empty_path": true,
+  "scope": "compiler and three changed native tools, two successive Cao generations; unchanged workspace tools from previous verified rebuild; developer reference generation and fixture creation only use external tools",
+  "generations": {
+    "g1": {
+      "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "cao-bound-two": "09fae7e8dbd895b9310bffcd834ceb95d82e2c76a9f6550927d04361faf50309",
+      "cao-bound-two.emit": "bcf764aeebddab0ba1a6e7ca8557e963f6cea744d0e0b6412575ce4ffe243101",
+      "cao-dyn-bound": "a9d4f458b73d5248088ca37cf7903a090cc557b70d54d4d42153a2808fb30fcb",
+      "cao-dyn-bound.emit": "f68cf87d8533f918d6e32ec568ce47980d373a293f7a55d79714e05637ffa3b6",
+      "cao-two-object": "3e005d1fe7c960be8121a497204643432425aa3d467c3cc067b7bd0c6896a50a",
+      "cao-two-object.emit": "13108d6417cefa9757bbed37e3a49d617ee66d7fb2212abc1a1307ceee40aaa5"
+    },
+    "g2": {
+      "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "cao-bound-two": "09fae7e8dbd895b9310bffcd834ceb95d82e2c76a9f6550927d04361faf50309",
+      "cao-bound-two.emit": "bcf764aeebddab0ba1a6e7ca8557e963f6cea744d0e0b6412575ce4ffe243101",
+      "cao-dyn-bound": "a9d4f458b73d5248088ca37cf7903a090cc557b70d54d4d42153a2808fb30fcb",
+      "cao-dyn-bound.emit": "f68cf87d8533f918d6e32ec568ce47980d373a293f7a55d79714e05637ffa3b6",
+      "cao-two-object": "3e005d1fe7c960be8121a497204643432425aa3d467c3cc067b7bd0c6896a50a",
+      "cao-two-object.emit": "13108d6417cefa9757bbed37e3a49d617ee66d7fb2212abc1a1307ceee40aaa5"
+    }
+  },
+  "direct": {
+    "objects": 4,
+    "DSOs": 2,
+    "COPY": 4,
+    "GLOB_DAT": 3,
+    "extra_R64_dynamic": 0,
+    "mixed": [
+      "PC32",
+      "GOTPCREL",
+      "initialized RW R_X86_64_64",
+      "interior addend +4",
+      "explicit GNU version"
+    ],
+    "address_identity": true,
+    "replacement": [
+      "8806ffff",
+      "8706ffff"
+    ],
+    "pinned_workspace_same_image": true,
+    "refusals": 13,
+    "stale_pin_refusal": true
+  },
+  "managed": {
+    "objects": 3,
+    "DSOs": 2,
+    "mixed_REX_GOTPCRELX_and_initialized_address_cells": true,
+    "upgrade": [
+      "8f06ffff",
+      "8e06ffff"
+    ],
+    "old_lock": "8f06ffff",
+    "exact_bundle_and_raw_parity": true,
+    "refusals": 7
+  },
+  "regressions": {
+    "verify-tls-imports": 0,
+    "verify-initialized-pointers": 0,
+    "verify-function-pointers": 0,
+    "verify-versioned-weak": 0,
+    "verify-many": 0,
+    "verify-weak-imports": 0
+  },
+  "limitations": [
+    "4/8-byte aligned strong default-visible writable DSO objects only",
+    "canonical addressing forms only",
+    "no PIE",
+    "host ELF loader; DSO build-time pin not runtime-byte pin",
+    "incremental native SDK test, not full SDK rebuild",
+    "no new Windows or ARM/RV test"
+  ],
+  "result": "passed"
+}
