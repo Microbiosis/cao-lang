@@ -1,0 +1,32 @@
+{
+  "platform": "Linux x86-64 native",
+  "baseline": "987e332772b54e8114d00442361ebed5c6fe0f33",
+  "scope": "incremental archive ranking; other native linker executables unchanged",
+  "native_rebuild_environment": {
+    "PATH": "/nonexistent"
+  },
+  "generation_sha256": {
+    "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+    "cao-archive": "29d2e305cf366bdd2ebd5a8fba65d971e1073372e095cd1182f4e0cd68ec3ea5",
+    "cao-integrity": "fb9ebdd9279d8fb0c60056283297a086abb517e176f31a94807c4b478c6a135b",
+    "cao-package-pack": "872f647de7b81cc636f4899a78cd9dff5a0ca06d84fb243f6a062a3411f945aa",
+    "cao-workspace-build": "2c4092957294c97f9990a9a31079d8e18f93c08d2ce4fe0aba9d66ed85be53c2",
+    "cao-workspace-range": "500a429dd88becbdccaf54e1af1392bd1cf34e9a3f3eb0e95e1907a60d35754b",
+    "cao-workspace-registry": "817420f95a79258eb8665bcb42cfb2ab41635c0acc62d58a5fb18ad152ed8580",
+    "cao-workspace-replay": "8efcafb368fae48afb213b78fc569ed1db93e9521e54bf82b68566fda69a6a28",
+    "cao-workspace-solve": "0a073026564f7e3a4b42c238cf89d5cf130f5f1709a0ae720b0b7fcacd18c28e"
+  },
+  "direct_ranked_bound_builds": 5,
+  "ranked_refusals": 5,
+  "cohort_ranked_arities": [
+    2,
+    3,
+    4
+  ],
+  "cohort_author_replay_checks": 6,
+  "direct_archive_suite_exit": 0,
+  "cohort_suite_exit": 0,
+  "archive_log": "cao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\nnative archive: GNU member/symbol, BSD inline, absent index, baseline byte-exact and actual execution; 10 negative cases refused\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\nnative recursive archive: 2/3/4 slots, repack, BSD and no index, cycle closure, weak non-extraction, 8 rejected cases; byte-exact real programs\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncross archive: 4 independent GNU/mixed BSD/no-index and 8 archives, reordered byte-identical execution, 8 negative cases refused\ncross archive: 256 strong-reference boundary accepted, 257 refused before output\n     5: 0000000000000000     0 NOTYPE  GLOBAL DEFAULT  UND _GLOBAL_OFFSET_TABLE_\n0000000000000000  000000050000001d R_X86_64_GOTPC64       0000000000000000 _GLOBAL_OFFSET_TABLE_ + 0\nnative PIC archive closure: weak optional GOT pointer zero, raw and recursive programs byte-identical; referenced GOT-base marker refused\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\ncao-bound-two: locked multi-object build rejected\nnative archive ranked symbols: five actual bound builds, strong/COMMON/weak precedence, order independence, five tie/stale-lock refusals\n",
+  "cohort_log": "two archive ranking: strong overrides weak fallback in both orders; exact cohort replay.\ntwo cross-archive closure: separate packages, author/replay/direct, reordered, old lock and old cohort refused, upgraded exact replay.\ntwo recursive closure: author/replay/direct byte-equivalent; old lock and old cohort rejected; new closure approved.\ntwo archive: identical raw/selected/repacked cohort and direct build; changed object, wrong metadata and ambiguous/absent symbols refused; upgraded archive replayed.\nSnapshot size limit refused before linking.\nConcurrent same-directory cohort replay: exactly one complete result.\ntwo cohort: original and update replayed, renamed input accepted, seven refusals.  81 06 ff ff 5a 06 ff ff\nthree archive ranking: strong overrides weak fallback in both orders; exact cohort replay.\nthree cross-archive closure: separate packages, author/replay/direct, reordered, old lock and old cohort refused, upgraded exact replay.\nthree recursive closure: author/replay/direct byte-equivalent; old lock and old cohort rejected; new closure approved.\nthree archive: identical raw/selected/repacked cohort and direct build; changed object, wrong metadata and ambiguous/absent symbols refused; upgraded archive replayed.\nthree cohort: original and update replayed, renamed input accepted, seven refusals.  0c 06 ff ff e5 06 ff ff\nfour archive ranking: strong overrides weak fallback in both orders; exact cohort replay.\nfour cross-archive closure: separate packages, author/replay/direct, reordered, old lock and old cohort refused, upgraded exact replay.\nfour recursive closure: author/replay/direct byte-equivalent; old lock and old cohort rejected; new closure approved.\nfour archive: identical raw/selected/repacked cohort and direct build; changed object, wrong metadata and ambiguous/absent symbols refused; upgraded archive replayed.\nFresh valid workspace lock refused by old cohort; new cohort author succeeded.\nfour cohort: original and update replayed, renamed input accepted, seven refusals.  0c 06 ff ff e5 06 ff ff\n",
+  "limits": "Unique highest rank strong > COMMON > weak. Highest-rank ties refused. No general archive search order, COMMON coalescing, dynamic archive discovery, or full SDK closure. Fixture assembly/ar and development reference are not inputs to native rebuild or use."
+}

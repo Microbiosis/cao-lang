@@ -262,3 +262,55 @@ mkdir "$w/pic-marker-slots"
 if run "$n/cao-archive" --closure "ar-symbol:$w/pic-marker.a:cao_spark_provider" 4 "$w/pic-marker-slots"; then exit 1; fi
 test -z "$(ls -A "$w/pic-marker-slots")"
 echo 'native PIC archive closure: weak optional GOT pointer zero, raw and recursive programs byte-identical; referenced GOT-base marker refused'
+
+# Selection is now rank-based, not index/member order. A unique strong
+# definition beats COMMON and weak; equal best ranks remain ambiguous.
+for f in spark helper; do
+ sed 's/^\.global /\.weak /' "verification/four-object/$f.S" >"$w/weak-$f.S"
+ as --64 "$w/weak-$f.S" -o "$w/weak-$f.o"
+done
+cp "$w/weak-helper.o" "$w/weak-helper-copy.o"
+ar rcs "$w/weak-alternatives.a" "$w/weak-spark.o" "$w/weak-helper.o" "$w/weak-helper-copy.o"
+ar rcs "$w/strong-alternatives.a" "$w/spark.o" "$w/helper.o" "$w/constants.o" "$w/return.o"
+# Two lower-rank definitions do not obscure a later unique strong definition.
+ar rcs "$w/rank-mixed.a" "$w/weak-spark.o" "$w/weak-helper.o" "$w/weak-helper-copy.o" "$w/spark.o" "$w/helper.o" "$w/constants.o" "$w/return.o"
+formal "$w/rank-symbol" "ar-symbol:$w/rank-mixed.a:cao_spark_provider" "ar-symbol:$w/rank-mixed.a:cao_test_bias" "ar-symbol:$w/rank-mixed.a:cao_ro_bias" "ar-symbol:$w/rank-mixed.a:cao_return_core"
+check "$w/rank-symbol"
+formal "$w/rank-closure" "ar-closure:$w/rank-mixed.a:cao_spark_provider" ar-next ar-next ar-next
+check "$w/rank-closure"
+for order in forward reverse; do
+ paths="$w/weak-alternatives.a|$w/strong-alternatives.a"
+ if [ "$order" = reverse ]; then paths="$w/strong-alternatives.a|$w/weak-alternatives.a"; fi
+ formal "$w/rank-cross-$order" "ar-closure:$paths:cao_spark_provider" ar-next ar-next ar-next
+ check "$w/rank-cross-$order"
+done
+# A sole weak definition is still a genuine dependency and the raw and
+# archive paths agree, but the previous strong object lock does not approve it.
+ar rcs "$w/rank-weak-only.a" "$w/spark.o" "$w/weak-helper.o" "$w/constants.o" "$w/return.o"
+run "$n/cao-sha256" "$t" "$w/weak-helper.o" --emit-object-lock "$w/id" "$w/digest" >"$w/weak-helper.lock"
+closure_reject rank-changed-lock "ar-closure:$w/rank-weak-only.a:cao_spark_provider" ar-next ar-next ar-next
+run "$n/cao-bound-schedule" --native-bound-four "$r" "$w/rank-weak-image" "$s" "$w/bind" "$w/abi" "$w/abi.lock" "ar-closure:$w/rank-weak-only.a:cao_spark_provider" "$w/spark.lock" ar-next "$w/weak-helper.lock" ar-next "$w/constants.lock" ar-next "$w/return.lock" cao_spark_provider
+run "$n/cao-bound-schedule" --native-bound-four "$r" "$w/rank-weak-raw" "$s" "$w/bind" "$w/abi" "$w/abi.lock" "$w/spark.o" "$w/spark.lock" "$w/weak-helper.o" "$w/weak-helper.lock" "$w/constants.o" "$w/constants.lock" "$w/return.o" "$w/return.lock" cao_spark_provider
+cmp "$w/rank-weak-image" "$w/rank-weak-raw"
+printf '\001' | run "$w/rank-weak-image" | cmp "$w/expected" -
+ar rcs "$w/rank-weak-tie.a" "$w/spark.o" "$w/weak-helper.o" "$w/weak-helper-copy.o" "$w/constants.o" "$w/return.o"
+closure_reject rank-weak-tie "ar-closure:$w/rank-weak-tie.a:cao_spark_provider" ar-next ar-next ar-next
+closure_reject rank-strong-tie "ar-closure:$w/rank-mixed.a|$w/strong-alternatives.a:cao_spark_provider" ar-next ar-next ar-next
+# Exercise the exact COMMON versus initialized strong/weak definitions without
+# pretending that selecting one COMMON implements general COMMON coalescing.
+printf '.comm ranked_data,8,8\n' | as --64 -o "$w/common-data.o"
+printf '.data\n.weak ranked_data\nranked_data: .quad 1\n' | as --64 -o "$w/weak-data.o"
+printf '.data\n.globl ranked_data\nranked_data: .quad 2\n' | as --64 -o "$w/strong-data.o"
+cp "$w/common-data.o" "$w/common-copy.o"
+ar rcs "$w/rank-common.a" "$w/weak-data.o" "$w/common-data.o"
+run "$n/cao-archive" "ar-symbol:$w/rank-common.a:ranked_data" "$w/selected-common.o"
+cmp "$w/common-data.o" "$w/selected-common.o"
+ar rcs "$w/rank-data.a" "$w/common-data.o" "$w/common-copy.o" "$w/weak-data.o" "$w/strong-data.o"
+run "$n/cao-archive" "ar-symbol:$w/rank-data.a:ranked_data" "$w/selected-strong.o"
+cmp "$w/strong-data.o" "$w/selected-strong.o"
+ar rcs "$w/rank-common-tie.a" "$w/common-data.o" "$w/common-copy.o" "$w/weak-data.o"
+if run "$n/cao-archive" "ar-symbol:$w/rank-common-tie.a:ranked_data" "$w/tied.o"; then exit 1; fi
+test ! -e "$w/tied.o"
+if run "$n/cao-archive" "ar-symbol:$w/rank-weak-tie.a:cao_test_bias" "$w/tied-weak.o"; then exit 1; fi
+test ! -e "$w/tied-weak.o"
+printf 'native archive ranked symbols: five actual bound builds, strong/COMMON/weak precedence, order independence, five tie/stale-lock refusals\n'

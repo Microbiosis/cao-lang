@@ -26,7 +26,7 @@ Windows x64（PowerShell）：
 
 | 平台 | 原生编译与链接 | 已核验的构建范围 |
 |---|---|---|
-| Linux x86-64 | ELF64；标准库、静态第三方多对象及原生跨静态归档递归抽取、受限动态链接 | 空 PATH 双代（83 链接工具产物、24 工作区产物；最新一链接工具及三工作区工具增量双代重建）；最多八个归档中自动抽取 2–8 静态对象及组合锁；最多八个动态导入与八个 DSO；静态 PIC 可选弱符号指针读零；新统一静态/动态 2–8 对象入口；原生包清单发现独立对象发射器并加锁 |
+| Linux x86-64 | ELF64；标准库、静态第三方多对象及原生跨静态归档递归抽取、受限动态链接 | 空 PATH 双代（83 链接工具产物、24 工作区产物；最新一链接工具及三工作区工具增量双代重建）；最多八个归档中按唯一最高符号优先级（强 > COMMON > 弱）抽取 2–8 静态对象及组合锁；最多八个动态导入与八个 DSO；静态 PIC 可选弱符号指针读零；新统一静态/动态 2–8 对象入口；原生包清单发现独立对象发射器并加锁 |
 | Linux ARM64 | ELF64；原生锁定静态链接 | 匹配架构 QEMU；应用、标准库与多个独立包；可写/只读/BSS、跨包 PREL32 与初始化数据 ABS64（含函数指针），ADRP/ADD 或 8/16/32/64 位整数访存命名数据地址对（支持分离、交错及共享高位） |
 | Linux RISC-V64 | ELF64；原生锁定静态链接 | 匹配架构 QEMU；与 ARM64 同类独立包和固定地址数据；AUIPC/ADDI、LB/LBU/LH/LHU/LW/LWU/LD/SB/SH/SW/SD PCREL HI20/LO12_I/S（支持分离及共享高位） |
 | Windows x64 | PE32+；COFF、标准库与受限第三方多对象；REL32/ADDR64/ADDR32/ADDR32NB/SECTION/SECREL、规范 MOV 立即数、ABS 常量、修饰符号、弱外部别名、分组节、受限 COMDAT 1–7；固定基址短导入对象与 PE DLL 名称导入 | 2026-12-23 旧版 Windows OS 空 PATH 双代实跑；新原生管理器自动合并 2–8 COFF 对象，Linux Win64 ABI 完整双代各 12 项及实跑，待 Windows OS 复验 |
@@ -68,3 +68,5 @@ ARM64/RISC-V64 数据取址扩展：规范地址计算 ADD/ADDI 与初始化 ABS
 Windows x64 原生 CMX1 新增 AMD64 COFF 标准短导入对象（IMPORT_CODE/IMPORT_NAME）：最多 3 个独立命名函数，和普通 COFF 对象共用已锁定构建路径；解析规范 __imp_ 函数 IAT 调用、尾跳转与指针读取，CWP4 写入真实 PE import descriptors、ILT/IAT 和 hint/name 表。Linux Win64 ABI fixture 解析实际导入目录并执行三个已知函数代用实现，非真实 Windows OS/DLL loader 验收。[双代验收](verification/windows-x64-coff-named-import-abi-acceptance.json)。该初版不支持序号/数据导入、完整 import .lib、ASLR 与 DLL 混合、运行时 DLL 内容锁或通用加载器；后续已接通 ASLR 与命名 DLL 的组合。
 
 Windows x64 CMX2/CWP5 现统一命名 DLL 导入与 DIR64 ASLR：同一导入函数可由规范 __imp_ IAT 调用，也可由有函数类型的未定义名称生成一个原生 RIP 相对跳转 thunk，支持直接 CALL/JMP 及 ADDR64 指针。RO/RW 中同一函数地址经加载器重定位，真实导入表与 .reloc 同时生成；三装载基址的 Linux Win64 ABI 实跑、原生工作区升级/旧锁重建及空 PATH 完整双代通过。[验收](verification/windows-x64-coff-import-aslr-abi-acceptance.json)。仍为限定 3 名称导入，要求至少一项真实 DIR64，未覆盖 Windows OS 实际加载、序号/数据导入、导入归档、DLL 输出或 TLS/unwind。
+
+Linux x86-64 静态归档选取支持强、COMMON、弱定义的确定性优先级；多个低优先级候选不妨碍唯一高优先级定义，最高优先级并列仍拒绝。直接与递归跨归档选取复用独立对象锁和组合锁，重排不改变已批准产物；不等于一般 GNU 链接器的顺序搜索或 COMMON 自动合并。[增量验收](verification/linux-x64-sdk-replay/archive-ranking-acceptance.json)。

@@ -141,6 +141,19 @@ PY
   split_closure[0]="ar-closure:$reverse_list:cao_spark_provider"
   cmd "$G2" replay "$d/split-reordered" "${split_closure[@]}" cao_spark_provider "$approval"
   diff -qr "$d/G2" "$d/split-reordered"
+  # The native cohort must retain its exact approved objects even when
+  # another archive offers a weak fallback with different machine code.
+  printf '.text\n.weak cao_test_bias\ncao_test_bias: ud2\n' | as --64 -o "$d/rank-fallback.o"
+  ar rcs "$d/rank-fallback.a" "$d/rank-fallback.o"
+  ranked=("${closure[@]}")
+  ranked[0]="ar-closure:$d/rank-fallback.a|$split_list:cao_spark_provider"
+  cmd "$G1" author "$d/rank-author" "${ranked[@]}" cao_spark_provider
+  diff -qr "$d/G1" "$d/rank-author"
+  ranked[0]="ar-closure:$reverse_list|$d/rank-fallback.a:cao_spark_provider"
+  cmd "$G2" replay "$d/rank-replay" "${ranked[@]}" cao_spark_provider "$approval"
+  diff -qr "$d/G2" "$d/rank-replay"
+  printf '\001' | empty "$d/rank-replay/app" | cmp "$d/initial" -
+  echo "$count archive ranking: strong overrides weak fallback in both orders; exact cohort replay."
   bad_split=("${split_closure[@]}");bad_split[0]="ar-closure:$split_list|${split_paths[1]}:cao_spark_provider"
   reject "${bad_split[@]}" cao_spark_provider "$approval"
   bad_archive=("${archive_pairs[@]}");bad_archive[2]="ar-symbol:$d/objects.a:unknown_export"

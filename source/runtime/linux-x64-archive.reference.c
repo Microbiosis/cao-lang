@@ -56,7 +56,8 @@ static int ar_elf(const unsigned char *p,U n){
  return n>=64&&n<=ARCHIVE_OBJECT_MAX&&g(p,8)==0x00010102464c457fUL&&
         g(p+16,4)==0x003e0001&&g(p+20,4)==1&&g(p+52,2)==64&&g(p+58,2)==64;
 }
-/* Return -1 for a malformed ELF, 0 for absent, 1 for one global/weak definition.
+/* Return -1 for a malformed ELF, 0 for absent, 1 weak, 2 COMMON,
+   3 strong definition.
    Reject ambiguous within-object exports rather than relying on symbol index. */
 struct symtab { U at,len,str,tl,count,index; };
 static int ar_symtab(const unsigned char *p,U n,struct symtab *v){
@@ -88,21 +89,25 @@ static int ar_export(const unsigned char *p,U n,const char *wanted){
   if(k==v.tl)return -1;
   if(sec&&(bind==1||bind==2)){
    if(sec>=v.count&&sec!=0xfff1&&sec!=0xfff2)return -1;
-   if(ar_equal(p+v.str+key,k-key,wanted)){if(found)return -1;found=1;}
+   if(ar_equal(p+v.str+key,k-key,wanted)){
+    if(found)return -1;
+    found=bind==2?1:sec==0xfff2?2:3;
+   }
   }
  }
  return found;
 }
-/* Resolve one unique definition, ignoring archive index order. Strictly reject
-   ambiguity, including weak/strong alternatives, rather than silently selecting. */
+/* Resolve the unique strongest definition, independent of archive ordering.
+   Strong > COMMON > weak; a tie at the highest rank is ambiguous. */
 static int member_for(const char *wanted){
- int found=-1;
+ int found=-1,rank=0,tie=0;
  for(U j=0;j<member_count;j++){
   int hit=ar_export(ar_bytes+members[j].off,members[j].len,wanted);
   if(hit<0)return -2;
-  if(hit){if(found>=0)return -2;found=(int)j;}
+  if(hit>rank){rank=hit;found=(int)j;tie=0;}
+  else if(hit&&hit==rank)tie=1;
  }
- return found;
+ return tie?-2:found;
 }
 static int output_path(const char *dir,int index){
  U n=0;while(dir[n]){if(n>=sizeof output_name-16)return 1;output_name[n]=dir[n];n++;}
@@ -195,6 +200,7 @@ static int ar_read(const char *path,const char *wanted,const char *out,int symbo
  do{k=sc(0,fd,(long)(bytes+n),cap-n);if(k>0)n+=(U)k;}while((k>0||k==-4)&&n<cap);
  if(sc(3,fd,0,0)||k!=0||n!=(U)st.st_size||n>ARCHIVE_LIMIT-ar_used||!ar_equal(bytes,8,"!<arch>\n"))return 1;
  U at=8,table=0,tablelen=0,selected=0,selected_len=0;
+ int rank=0,tie=0;
  while(at<n){
   if(++ar_records>ARCHIVE_MEMBER_MAX||!ar_range(at,60,n))return 1;
   const unsigned char *h=bytes+at;U width=10,size=0,nn=16;
@@ -230,12 +236,13 @@ static int ar_read(const char *path,const char *wanted,const char *out,int symbo
   }
   int hit=symbol?ar_export(bytes+obj,len,wanted):ar_equal(name,nn,wanted);
   if(hit<0)return 1;
-  if(hit){if(selected)return 1;selected=obj;selected_len=len;}
+  if(hit>rank){rank=hit;selected=obj;selected_len=len;tie=0;}
+  else if(hit&&hit==rank)tie=1;
  }
  if(at!=n)return 1;
  U base=ar_used;ar_used+=n;
  if(expected)return 0;
- return !selected||write_member(out,base+selected,selected_len);
+ return !selected||tie||write_member(out,base+selected,selected_len);
 }
 static int ar_select(const char *spec,const char *out,int expected){
  int symbol=ar_prefix(spec,"ar-symbol:");
