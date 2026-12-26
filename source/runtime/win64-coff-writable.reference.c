@@ -136,14 +136,21 @@ static int import_table(B*h,const B*records,U count){
  for(U i=0x1a0;i<0x1d0;i++)if(d[i])return 0;
  for(U i=0x350;i<0x400;i++)if(d[i])return 0;
  for(U i=0;i<n;i++){
-  const B*r=records+64*i;U a=import_len(r,0),b=import_len(r+32,1);
-  if(!a||!b)return 0;
-  for(U j=0;j<i;j++)if(identical(records+64*j,r,32))return 0;
-  U hn=up(a+3,2),dn=up(b+1,2);
+  const B*r=records+64*i;U ordinal=0,a=0,b=import_len(r+32,1);
+  if(r[0]==0xff){ordinal=get16(r+1);if(!ordinal)return 0;for(U j=3;j<32;j++)if(r[j])return 0;}
+  else a=import_len(r,0);
+  if((!a&&!ordinal)||!b)return 0;
+  for(U j=0;j<i;j++)if(identical(records+64*j,r,ordinal?64:32))return 0;
+  U hn=ordinal?0:up(a+3,2),dn=up(b+1,2);
   if(used+hn+dn>0xb0)return 0;
   U hint=0x350+used,dll=hint+hn,iat=0x120+16*i,ilt=0x1a0+16*i;
-  cp(d+hint+2,r,a);cp(d+dll,r+32,b);
-  put(d+iat,0x1000+hint);put(d+ilt,0x1000+hint);
+  cp(d+dll,r+32,b);
+  if(ordinal){
+   put(d+iat,ordinal);put(d+iat+4,0x80000000u);
+   put(d+ilt,ordinal);put(d+ilt+4,0x80000000u);
+  }else{
+   cp(d+hint+2,r,a);put(d+iat,0x1000+hint);put(d+ilt,0x1000+hint);
+  }
   B*desc=d+40+i*20;put(desc,0x1000+ilt);put(desc+12,0x1000+dll);put(desc+16,0x1000+iat);
   used+=hn+dn;
  }

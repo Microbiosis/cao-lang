@@ -36,9 +36,22 @@ static int fixture_imports(unsigned char*m,const unsigned char*b){
   memcpy(&ilt,d,4);memcpy(&dll,d+12,4);memcpy(&slot,d+16,4);
   if(ilt!=0x11a0+16*i||slot!=0x1120+16*i||dll<0x1350||dll>=0x1400||!memchr(m+dll,0,0x1400-dll))return 0;
   uint64_t name,initial,zero;memcpy(&name,m+ilt,8);memcpy(&initial,m+slot,8);memcpy(&zero,m+ilt+8,8);
-  if(name!=initial||zero||name<0x1350||name>=0x13fe||!memchr(m+name+2,0,0x1400-name-2))return 0;
+  if(name!=initial||zero)return 0;
+  int ordinal=(name>>63)!=0;
+  if(ordinal){if((name&UINT64_C(0x7fffffffffff0000))||!(name&0xffff))return 0;}
+  else if(name<0x1350||name>=0x13fe||!memchr(m+name+2,0,0x1400-name-2))return 0;
   memcpy(&zero,m+slot+8,8);if(zero)return 0;
-  const char*lib=(const char*)m+dll,*sym=(const char*)m+name+2;void*fn=0;unsigned bit=0;
+  const char*lib=(const char*)m+dll,*sym=ordinal?NULL:(const char*)m+name+2;void*fn=0;unsigned bit=0;
+  if(ordinal){
+   // Synthetic ordinal mapping for the Linux fixture. Windows tests discover
+   // the actual system DLL ordinals from the loaded export table.
+   unsigned id=(unsigned)(name&0xffff);
+   if(!strcmp(lib,"kernel32.dll")&&id==101)sym="GetCurrentProcessId";
+   if(!strcmp(lib,"kernel32.dll")&&id==102)sym="lstrlenA";
+   if(!strcmp(lib,"msvcrt.dll")&&id==101)sym="abs";
+   if(!strcmp(lib,"msvcrt.dll")&&id==102)sym="_fmode";
+   if(!sym)return 0;
+  }
   if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcessId")){fn=fixture_pid;bit=1;}
   if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"lstrlenA")){fn=fixture_strlen;bit=2;}
   if(!strcmp(lib,"msvcrt.dll")&&!strcmp(sym,"abs")){fn=fixture_abs;bit=4;}

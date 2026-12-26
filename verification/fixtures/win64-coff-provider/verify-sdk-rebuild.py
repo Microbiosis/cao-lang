@@ -180,6 +180,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
         check=True, timeout=1200)
     integer_result = json.loads(integer_receipt.read_text())
+    assert linalg_result["native_windows_os_acceptance"] == integer_result["native_windows_os_acceptance"] == native
     print("PASS:", "Windows x64 OS" if native else "Linux Win64 ABI fixture harness; not Windows OS")
     print("Existing caolib is not rebuilt; not a full Windows SDK closure.")
 
@@ -208,6 +209,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_coff_absolute_rva_relocations_verified": True,
             "native_coff_opt_in_dir64_aslr_verified": True,
             "native_coff_named_imports_verified": True,
+            "native_coff_ordinal_imports_verified": True,
             "native_coff_named_data_imports_verified": True,
             "native_coff_named_import_aslr_verified": True,
             "native_coff_weak_search_alias_verified": True,

@@ -17,7 +17,7 @@ typedef long long I;
 typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root;B name[64];} Sec;
 typedef struct {B name[64]; U section,value,cls,type,aux,alias;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
-typedef struct {B symbol[32],dll[32]; U used,thunk,data;} Import;
+typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
 typedef struct {Obj objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+4096]; U count,size,entry,nimp; Import imports[MAXIMP];} State;
 static U u16(const B*p){return p[0]|((U)p[1]<<8);}
 static U u32(const B*p){return u16(p)|(u16(p+2)<<16);}
@@ -212,13 +212,17 @@ static int select_comdats(State*m){
  }}
  return 1;
 }
-/* Standard AMD64 short import objects: IMPORT_CODE/IMPORT_DATA, IMPORT_NAME,
- * no export-as/ordinal semantics. Data uses only a loaded IAT address. The import symbol is __imp_NAME.
+/* Standard AMD64 short import objects: IMPORT_CODE/IMPORT_DATA, IMPORT_NAME or nonzero IMPORT_ORDINAL.
+ * No export-as semantics. Data uses only a loaded IAT address. The import symbol is __imp_NAME.
  * Canonical names and case-insensitive DLL uniqueness avoid ambiguity. */
 static int import_parse(State*m,const B*p,U n){
  if(m->nimp==MAXIMP||n<24||u16(p)||u16(p+2)!=0xffff||u16(p+4)||u16(p+6)!=0x8664||
-    u32(p+12)!=n-20||(u16(p+18)!=4&&u16(p+18)!=5))return 0;
- Import*q=&m->imports[m->nimp];q->data=u16(p+18)==5;U a=0,b=0;
+    u32(p+12)!=n-20)return 0;
+ U flags=u16(p+18);
+ if(flags!=4&&flags!=5&&flags!=0&&flags!=1)return 0;
+ Import*q=&m->imports[m->nimp];q->data=flags&1;
+ if(flags<2){q->ordinal=u16(p+16);if(!q->ordinal)return 0;}
+ U a=0,b=0;
  for(;20+a<n&&p[20+a];a++){if(a>=31||!ident(p[20+a],a))return 0;q->symbol[a]=p[20+a];}
  if(!a||20+a>=n||(a>=6&&eq(q->symbol,(const B*)"__imp_",6)))return 0;
  const B*d=p+21+a;
@@ -228,7 +232,8 @@ static int import_parse(State*m,const B*p,U n){
  }
  if(b<5||21+a+b+1!=n||!eq(q->dll+b-4,(const B*)".dll",4))return 0;
  for(U j=0;j<b-4;j++)if(q->dll[j]=='.')return 0;
- for(U j=0;j<m->nimp;j++)if(eq(q->symbol,m->imports[j].symbol,32))return 0;
+ for(U j=0;j<m->nimp;j++)if(eq(q->symbol,m->imports[j].symbol,32)||
+   (q->ordinal&&q->ordinal==m->imports[j].ordinal&&eq(q->dll,m->imports[j].dll,32)))return 0;
  m->nimp++;return 1;
 }
 static int import_index(State*m,const Sym*s){
@@ -447,7 +452,7 @@ static int link(State*m,U n){
   for(U i=0;i<m->nimp;i++){
    Import*q=&m->imports[i];if(!q->used)return 0;
    U a=0,b=0;while(q->symbol[a])a++;while(q->dll[b])b++;
-   size+=(a+3+1)&~1u;size+=(b+1+1)&~1u;
+   if(!q->ordinal)size+=(a+3+1)&~1u;size+=(b+1+1)&~1u;
   }
   if(size>0xb0)return 0; /* .idata reserved tail, 0x1350..0x1400 */
  }
@@ -458,7 +463,9 @@ static int link(State*m,U n){
  for(U i=0;i<nsite;i++)put(m->image+m->size+4*i,sites[i]);
  m->size+=4*nsite;
  for(U i=0;i<m->nimp;i++){
-  for(U j=0;j<32;j++){m->image[m->size+j]=m->imports[i].symbol[j];m->image[m->size+32+j]=m->imports[i].dll[j];}
+  Import*q=&m->imports[i];
+  for(U j=0;j<32;j++){m->image[m->size+j]=q->ordinal?0:q->symbol[j];m->image[m->size+32+j]=q->dll[j];}
+  if(q->ordinal){m->image[m->size]=0xff;m->image[m->size+1]=q->ordinal;m->image[m->size+2]=q->ordinal>>8;}
   m->size+=64;
  }
  return 1;

@@ -39,9 +39,9 @@ def obj(sections,rows):
     return struct.pack('<HHIIIHH',0x8664,count,0,off,len(rows),0,0)+b''.join(struct.pack('<8sIIIIIIHHI',*h) for h in headers)+b''.join(data)+b''.join(reloc)+b''.join(sym)+table
 def frame(*objects):
     return b'CMX1'+struct.pack('<I',len(objects))+b''.join(struct.pack('<I',len(x))+x for x in objects)
-def imp(name,dll,flags=4):
+def imp(name,dll,flags=4,ordinal=0):
     data=name+b'\0'+dll+b'\0'
-    return struct.pack('<HHHHIIHH',0,0xffff,0,0x8664,0,len(data),0,flags)+data
+    return struct.pack('<HHHHIIHH',0,0xffff,0,0x8664,0,len(data),ordinal,flags)+data
 def u32(b,at):return struct.unpack_from('<I',b,at)[0]
 def u64(b,at):return struct.unpack_from('<Q',b,at)[0]
 # Cross-object call then an imported function pointer loaded through MOV.
@@ -240,3 +240,93 @@ with tempfile.TemporaryDirectory() as td:
     stale=d/'data-stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists();rejects+=1
     print('Named IMPORT_DATA + IMPORT_CODE: IAT data write/read across objects, locked and managed 42->43 old42; 13 data-specific refusals.')
     print(f'CMX1/CWP4 three named imports across two DLLs, real indirect calls and pointers, managed 42->43 old42, {rejects} refusals. '+('Windows OS execution' if native else 'Linux Win64 ABI fixture imports, not Windows OS'))
+    # Ordinal short imports use the PE32+ ordinal bit, not a hint/name RVA.
+    # On Windows select actual exported ordinals at test time; on Linux use
+    # only the explicitly synthetic harness mappings (same ordinal, two DLLs).
+    def exported_ordinal(dll,name,fallback):
+        if not native:return fallback
+        import ctypes
+        lib=ctypes.WinDLL(dll.decode());base=lib._handle
+        def read(off,n):return ctypes.string_at(base+off,n)
+        pe=struct.unpack('<I',read(0x3c,4))[0]
+        assert read(pe,4)==b'PE\0\0' and struct.unpack('<H',read(pe+24,2))[0]==0x20b
+        er,es=struct.unpack('<II',read(pe+24+112,8));assert er and es>=40
+        ordinal_base,nf,nn,fr,nr,orr=struct.unpack('<6I',read(er+16,24))
+        for i in range(nn):
+            nrva=struct.unpack('<I',read(nr+4*i,4))[0]
+            if ctypes.string_at(base+nrva)==name:
+                index=struct.unpack('<H',read(orr+2*i,2))[0]
+                assert index<nf and 0<ordinal_base+index<=65535
+                return ordinal_base+index
+        raise AssertionError((dll,name,'missing actual export'))
+    num_pid=exported_ordinal(b'kernel32.dll',b'GetCurrentProcessId',101)
+    num_abs=exported_ordinal(b'msvcrt.dll',b'abs',101)
+    num_data=exported_ordinal(b'msvcrt.dll',b'_fmode',102)
+    ord_pid=imp(b'GetCurrentProcessId',b'KERNEL32.DLL',0,num_pid)
+    ord_abs=imp(b'abs',b'msvcrt.dll',0,num_abs)
+    ord_data=imp(b'_fmode',b'msvcrt.dll',1,num_data)
+    def check_table(image,expected,both=False):
+        raw=0x400 if both else 0x200
+        result=[]
+        for i,want in enumerate(expected):
+            ilt,_,_,dll,slot=struct.unpack_from('<5I',image,raw+40+20*i)
+            at=lambda r:raw+r-0x1000
+            v=u64(image,at(ilt));assert v==u64(image,at(slot))
+            assert u64(image,at(ilt)+8)==u64(image,at(slot)+8)==0
+            dn=image[at(dll):].split(b'\0',1)[0]
+            if v>>63:
+                assert v==0x8000000000000000|want[1]
+                result.append((dn,v&65535))
+            else:result.append((dn,image[at(v)+2:].split(b'\0',1)[0]))
+        assert result==expected,(result,expected)
+    ordinal_packet=frame(app,helper(),ord_pid,strlen,ord_abs)
+    ca=ok('cao-coff-multi-link.exe',ordinal_packet)
+    assert ca[:4]==b'CWP4'
+    pe=ok('cao-coff-pe-link.exe',ca);assert pe==ok('cao-coff-build.exe',ordinal_packet)
+    check_table(pe,[(b'kernel32.dll',num_pid),(b'kernel32.dll',b'lstrlenA'),(b'msvcrt.dll',num_abs)])
+    execheck(pe,42,'ordinal-mixed')
+    # Local symbol need not match the name of the export; exercise direct tail thunk.
+    alias=imp(b'abs_alias',b'msvcrt.dll',0,num_abs)
+    alias_helper=obj([(b'.text',bytes.fromhex('b9d6ffffffe900000000'),5,[(6,1,4)])],
+        [(b'helper_sum',0,1,0x20,2),(b'abs_alias',0,0,0x20,2)])
+    execheck(ok('cao-coff-build.exe',frame(small,alias_helper,alias)),42,'ordinal-direct-alias')
+    # Full 16-bit ordinal range in PE metadata, no assumption that this
+    # arbitrary high ordinal exists on the host's DLL.
+    high=ok('cao-coff-build.exe',frame(small,alias_helper,imp(b'abs_alias',b'msvcrt.dll',0,65535)))
+    check_table(high,[(b'msvcrt.dll',65535)])
+    # Ordinal data and function compose with actual DIR64 relocation sites.
+    ord_aslr=b'CMX2'+frame(aslr_app,data_helper(),ord_data,ord_abs)[4:]
+    ca2=ok('cao-coff-multi-link.exe',ord_aslr);assert ca2[:4]==b'CWP5'
+    image=ok('cao-coff-pe-link.exe',ca2);assert image==ok('cao-coff-build.exe',ord_aslr)
+    check_table(image,[(b'msvcrt.dll',num_data),(b'msvcrt.dll',num_abs)],True)
+    f=d/'ordinal-aslr.exe';f.write_bytes(image)
+    for base in (None,) if native else (None,'preferred','alternate'):
+        r=run(f,base=base);assert r.returncode==42,(base,r.returncode,r.stderr)
+    ordinal_req=b'CWA1'+struct.pack('<II',len(stdlib),len(abi))+stdlib+abi+ordinal_packet
+    ordinal_lock=ok('cao-coff-lock-author.exe',ordinal_req)
+    execheck(ok('cao-coff-build-stdlib.exe',ordinal_lock),42,'ordinal-locked')
+    before=rejects
+    for broken in (frame(app,helper(),imp(b'GetCurrentProcessId',b'kernel32.dll',0),strlen,ord_abs),
+                   frame(app,helper(),ord_pid,strlen,imp(b'abs',b'msvcrt.dll',2,num_abs)),
+                   frame(app,helper(),ord_pid,strlen,ord_abs,alias),
+                   frame(small,bare,ord_data),frame(small,through,ord_data)):
+        for toolname in ('cao-coff-multi-link.exe','cao-coff-provider.exe','cao-coff-build.exe'):bad(toolname,broken)
+    at=24+u32(ca,8)+u32(ca,12)
+    for bad_carrier in (mut(ca,at+1,0),mut(ca,at+3,1,'B'),mut(ca,at,0,'B')):
+        bad('cao-coff-pe-link.exe',bad_carrier)
+    # A fresh managed package emits ordinal objects from Cao source, then
+    # upgrade/replay preserves exact old objects and the DLL/ordinal pair.
+    registry=d/'ordinal-registry'
+    rows=[pack('app','1.0.0',[('app',data_app)],stdlib,[('provider','^1.0.0')]),
+          pack('provider','1.0.0',[('helper',data_helper())],deps=[('imports','1.0.0')],emit=True),
+          pack('imports','1.0.0',[('a-data',ord_data),('b-abs',ord_abs)],emit=True)]
+    reg(rows)
+    dep=d/'ordinal-dep';lk=d/'ordinal-lk';out=d/'ordinal-out.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep,lk,out);execheck(out.read_bytes(),42,'managed-ordinal')
+    review=d/'ordinal-reviewed.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk,review);assert review.read_bytes()==out.read_bytes()
+    rows.append(pack('provider','1.1.0',[('helper',data_helper(43))],deps=[('imports','1.0.0')],emit=True));reg(rows)
+    dep2=d/'ordinal-dep2';lk2=d/'ordinal-lk2';out2=d/'ordinal-out2.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep2,lk2,out2);execheck(out2.read_bytes(),43,'managed-ordinal-upgrade')
+    old=d/'ordinal-old.exe';cmd('--replay',lk,old);assert old.read_bytes()==out.read_bytes();execheck(old.read_bytes(),42,'managed-ordinal-old')
+    stale=d/'ordinal-stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists();rejects+=1
+    print(f'Ordinal IMPORT_CODE/DATA: named+ordinal, direct alias thunk, DIR64 three Linux bases or native OS, managed upgrade/replay, {rejects-before} refusals.')
