@@ -941,6 +941,93 @@ with tempfile.TemporaryDirectory() as td:
     bp=d/'imm-bad-lock';bp.write_bytes(bad)
     be=d/'imm-bad.exe';command('--replay',bp,be,want=1);assert not be.exists()
     print('COFF MOV immediate ADDR64/ADDR32/RVA and ABS scalar symbols, decorated names; five independent objects; managed 54->56 old54; 11 invalid packets in 3 entries',flush=True)
+    # Archive extraction must also coalesce selected COMDAT groups.
+    # Each selected member has an independently demanded ordinary symbol.
+    # An unselected duplicate is not part of COMDAT selection.
+    def ar(*members):
+        result=bytearray(b'!<arch>\n')
+        for i,m in enumerate(members):
+            head=(f'm{i}.obj/'.ljust(16)+'0'.ljust(12)+'0'.ljust(6)+'0'.ljust(6)+'644'.ljust(8)+str(len(m)).ljust(10)+'`\n').encode()
+            assert len(head)==60
+            result.extend(head+m+(b'\n' if len(m)&1 else b''))
+        return bytes(result)
+    def archive_exec(objects,want,label):
+        packet=frame(*objects)
+        r=run(link,data=packet);assert r.returncode==0,(label,'link',r.returncode)
+        p=run(peel,data=r.stdout);v=run(dist/'cao-coff-build.exe',data=packet)
+        assert p.returncode==v.returncode==0 and p.stdout==v.stdout,(label,'direct')
+        assert run(dist/'cao-coff-provider.exe',data=packet).stdout==r.stdout
+        exe=d/(label+'.exe');exe.write_bytes(v.stdout)
+        assert run(exe).returncode==want,(label,run(exe).returncode,want)
+        return r.stdout,v.stdout
+    # First ordinary demand chooses one COMDAT member only, even NODUP.
+    for sel in (1,2,3,4,6,7):
+        one=fn(7,sel);other=fn(13,sel)
+        assert archive_exec((app,ar(one,other)),49,f'archive-only-{sel}')==archive_exec((app,one),49,f'explicit-only-{sel}')
+    # Explicit root, archive wrapper demands its member; loser wrapper
+    # rebounds to the winner. LARGEST must replace the previous winner.
+    for sel in (2,3,4,6,7):
+        first=assoc(7,b'next_helper',root_selection=sel)
+        # Exact match includes relocation targets: use identical value for exact,
+        # and distinct data with a longer root for largest.
+        second=assoc(7 if sel==4 else 13,b'next_helper',wrap=True,root_selection=sel,padding=int(sel==6))
+        # EXACT_MATCH local relocated association is not supported in root
+        # (already bounded by explicit-object rules); test ordinary EXACT root.
+        if sel==4:
+            first=comdat(b'next_helper',bytes.fromhex('8d441107c3'),4)
+            second=comdat(b'next_helper',bytes.fromhex('8d441107c3'),4,wrap=True)
+        if sel==7:
+            second=bytearray(second);struct.pack_into('<I',second,4,1);second=bytes(second)
+        want=55 if sel in (6,7) else 49
+        got=archive_exec((app,first,ar(second)),want,f'archive-assoc-{sel}')
+        assert got==archive_exec((app,first,second),want,f'explicit-assoc-{sel}')
+        if sel!=4:
+            assert (b'ASSOC-13!' if want==55 else b'ASSOC-7!') in got[0]
+            assert (b'ASSOC-7!' if want==55 else b'ASSOC-13!') not in got[0]
+    # Two archive members independently demanded by distinct ordinary
+    # symbols, in a single archive or across two archives.
+    alt=b'combine_alternate'; assert len(alt)==len(b'combine_arguments')
+    first=assoc(7,b'next_helper',wrap=True,root_selection=6)
+    second=assoc(13,b'next_helper',wrap=True,root_selection=6,padding=1).replace(b'combine_arguments\0',alt+b'\0')
+    assert second!=assoc(13,b'next_helper',wrap=True,root_selection=6,padding=1)
+    # Entry calls first and then second; second sees same original args
+    # (callee leaves ecx,edx unchanged) and returns selected winner.
+    dual=obj([(b'.text',bytes.fromhex('4883ec28e800000000e8000000004883c428c3'),5,[(5,1,4),(10,2,4)])],
+             [(b'cao_pfn',0,1,0x20,2),(b'combine_arguments',0,0,0x20,2),(alt,0,0,0x20,2)])
+    expected=archive_exec((dual,first,second),55,'archive-explicit-cohort')
+    assert archive_exec((dual,ar(first,second)),55,'archive-two-cohorts')==expected
+    assert archive_exec((dual,ar(first),ar(second)),55,'archive-two-archives')==expected
+    assert archive_exec((dual,ar(second,first)),55,'archive-reversed-cohorts')[0].find(b'ASSOC-7!')<0
+    # Reject selected incompatible duplicate groups and malformed
+    # association graphs, including members which would never be selected.
+    bad_archive=[frame(app,assoc(7,b'next_helper',root_selection=1),ar(assoc(13,b'next_helper',wrap=True,root_selection=1))),
+        frame(app,assoc(7,b'next_helper',root_selection=2),ar(assoc(13,b'next_helper',wrap=True,root_selection=3))),
+        frame(app,comdat(b'next_helper',bytes.fromhex('8d441107c3'),4),ar(comdat(b'next_helper',bytes.fromhex('8d44110dc3'),4,wrap=True))),
+        frame(app,ar(fn(7),assoc(7,parent=(1,2)))),
+        frame(app,ar(fn(7),assoc(7,parent=(3,1)))),
+        frame(app,ar(fn(7),assoc(7,missing_aux=True)))]
+    for j,packet in enumerate(bad_archive):
+        for archive_tool in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
+            bad=run(archive_tool,data=packet);assert bad.returncode==1 and not bad.stdout,(j,archive_tool,bad.returncode)
+    # Public managed source package retains complete archive and replays
+    # previous lock after a newer winning associative group is published.
+    creg=[package('app','1.0.0',deps=[('native-provider','1.0.0')],source=stdlib,effect='pure'),
+          package('native-provider','1.0.0',deps=[('choice-archive','^1.0.0')],effect='pure',source_objects=[('entry',emitter(dual))]),
+          package('choice-archive','1.0.0',effect='pure',source_objects=[('cohort',emitter(ar(first,second)))])]
+    registry(creg)
+    dd,lk,ex=d/'ca-dep',d/'ca-lock',d/'ca-app.exe'
+    oo.write_bytes(frame(ar(first,second),dual))
+    command('--fresh',reg,ws,aa,oo,d/'ca-raw-dep',d/'ca-raw-lock',d/'ca-raw.exe')
+    command('--fresh-managed',mgr,spec,aa,dd,lk,ex);assert run(ex).returncode==32
+    assert lk.read_bytes().endswith(frame(ar(first,second),dual))
+    assert lk.read_bytes()==(d/'ca-raw-lock').read_bytes() and ex.read_bytes()==(d/'ca-raw.exe').read_bytes()
+    second_new=assoc(14,b'next_helper',wrap=True,root_selection=6,padding=1).replace(b'combine_arguments\0',alt+b'\0')
+    registry([*creg,package('choice-archive','1.1.0',effect='pure',source_objects=[('cohort',emitter(ar(first,second_new)))])])
+    dd2,lk2,ex2=d/'ca-dep2',d/'ca-lock2',d/'ca-app2.exe'
+    command('--fresh-managed',mgr,spec,aa,dd2,lk2,ex2);assert run(ex2).returncode==33
+    oldex=d/'ca-old.exe';command('--reviewed-managed',mgr,spec,aa,dd,lk,oldex);assert oldex.read_bytes()==ex.read_bytes() and run(oldex).returncode==32
+    frozen=d/'ca-frozen.exe';command('--replay',lk,frozen);assert frozen.read_bytes()==ex.read_bytes()
+    print('COFF archive COMDAT selected members: canonical selection 1/2/3/4/6/7 and transitive association 5, two archives, 18 invalid entry checks, managed 32->33 old32',flush=True)
     # Two native generations reconstruct the executable from Cao source, with empty PATH.
     old=dist/'cao-sdk-rebuild.exe';source=repo/'source/runtime/win64-coff-multi-link.cao'
     seedsource=repo/'source/runtime/win64-sdk-rebuild.cao'

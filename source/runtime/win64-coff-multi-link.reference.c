@@ -190,6 +190,9 @@ static int exact_match(const Obj*o,const Sec*q,const Obj*p,const Sec*t){
  return 1;
 }
 static int select_comdats(State*m){
+ // Archive extraction can add a larger or newer candidate. Recompute
+ // all selections from the retained object order, including associations.
+ for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsec;j++)m->objs[i].s[j].drop=0;
  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsec;j++){
   Sec*q=&o->s[j];if(!q->comdat||q->selection==5)continue;Sym*key=&o->sym[q->key];
   if(q->selection==4)for(U k=0;k<q->nrel;k++)
@@ -373,7 +376,6 @@ static int archive_read(State*m,const B*p,U n){
    // Validate all ordinary candidates, even when not eventually selected.
    m->scratch=(Obj){0};
    if(m->nstatic==MAXARCHMEM||!parse(&m->scratch,q,z))return 0;
-   for(U j=0;j<m->scratch.nsec;j++)if(m->scratch.s[j].comdat)return 0;
    m->statics[m->nstatic++]=(ArchiveObj){q,z,0};
   }
  }
@@ -385,8 +387,8 @@ static int archive_match(const Import*q,const Sym*s){
 }
 /* Select ordinary archive members in input order, to a fixed point.
  * Only unresolved strong externals pull a member; an explicit object or
- * explicit short import satisfies the demand first. Archive COMDAT remains
- * outside this profile, avoiding changes to already-selected COMDAT groups. */
+ * explicit short import satisfies the demand first. COMDAT winners and
+ * their associative groups are recalculated after every extraction. */
 static int archive_static_select(State*m){
  for(;;){
   int changed=0;
@@ -406,6 +408,7 @@ static int archive_static_select(State*m){
    if(!demand)continue;
    if(m->count+m->nimp>=MAXOBJ)return 0;
    m->objs[m->count++]=m->scratch;a->used=1;changed=1;
+   if(!select_comdats(m))return 0;
   }
   if(!changed)return 1;
  }

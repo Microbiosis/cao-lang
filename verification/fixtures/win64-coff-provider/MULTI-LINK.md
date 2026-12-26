@@ -229,7 +229,7 @@ The normal verifier consumes these checked-in fixtures, checks the actual PE ima
 
 ## Ordinary COFF static archive selection
 
-A canonical AMD64 COFF member can supply an unresolved strong external, recursively pulling additional ordinary members from the same or another archive. Explicit object definitions and explicit imports take priority; candidates are visited in input/member order until no new member is needed. Import selection follows the static closure, including imports demanded by selected ordinary members. Unselected members and archive index records do not contribute to the image. The same eight-selected-object limit applies; archive COMDAT members are outside this profile, while explicit object COMDAT remains supported.
+A canonical AMD64 COFF member can supply an unresolved strong external, recursively pulling additional ordinary members from the same or another archive. Explicit object definitions and explicit imports take priority; candidates are visited in input/member order until no new member is needed. Import selection follows the static closure, including imports demanded by selected ordinary members. Unselected members and archive index records do not contribute to the image. The same eight-selected-object limit applies. Selected ordinary archive members participate in the bounded COMDAT selection profile below.
 
 The checked-in `static-recursive.lib` was created with LLVM 19 `llvm-lib` from the leaf, provider and unused canonical COFF objects defined in `verify-imports.py`, in that order. The provider references the leaf, which must be selected on a later scan. The verifier checks exact equality to the explicit-object build, mixed ordinary/short-import archives, separate archives, actual execution, managed source packages, unused-member lock changes, upgrades and old-lock replay. [Double-generation acceptance](../../windows-x64-coff-static-archive-abi-acceptance.json) uses the Linux Win64 ABI harness; native Windows OS acceptance remains separate.
 
@@ -238,3 +238,23 @@ The checked-in `static-recursive.lib` was created with LLVM 19 `llvm-lib` from t
 The native multi-object linker accepts up to six named or ordinal function/data imports, with at least two and at most eight total selected COFF objects plus imports. The established CWP4/CWP5 carriers are unchanged; import records, ordinal markers and IAT/ILT slots retain their format. For one to three imports the original PE layout is retained. For four to six, the import descriptor directory starts at RVA 0x1348, including both built-in descriptors and the terminator. Names occupy the vacated 128-byte descriptor area at RVA 0x1000; repeated DLL names share one string. New IAT slots start at 0x1120 and ILT slots at 0x11a0, in 16-byte pairs. Oversized name pools, malformed records and excess imports fail before publication. Runtime resolution is by the host Windows loader.
 
 The public native managed workflow accepts locked short-import archives and ordinary objects in this profile. CWP5 additionally supports actual DIR64 sites. Verification: `python -B verification/fixtures/win64-coff-provider/verify-imports.py` and [two-generation SDK receipt](../../windows-x64-coff-wide-import-abi-acceptance.json). The Linux harness validates Win64 calls and relocated PE images at three load bases, not Windows OS loading.
+
+
+## Selected archive members with COMDAT
+
+Ordinary COFF archive members may contain the supported COMDAT contributions:
+NODUPLICATES, ANY, SAME_SIZE, EXACT_MATCH, associative children, LARGEST and
+NEWEST. Only members selected by unresolved strong external demands
+participate. After each extraction, selection is recalculated in stable
+object order so a later selected larger or newer root can replace the
+previous winner and its entire associative cohort. External references from
+retained ordinary sections rebind to the selected definition. Unselected
+duplicates do not affect the executable; selected incompatible groups and
+invalid association graphs are refused.
+
+The native managed workspace consumes complete locked archive source
+emitters, supports exact raw/managed parity, upgrades 32 to 33 and recreates
+the previous executable from its original lock. The fixtures exercise
+independently demanded members, two archives and 18 rejection checks across
+three entry points. See the [double-generation SDK receipt](../../windows-x64-coff-archive-comdat-abi-acceptance.json).
+The Linux Win64 ABI harness is not an actual Windows OS test.
