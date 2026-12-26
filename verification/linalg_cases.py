@@ -5,7 +5,7 @@ def vec(x):return bytes([0x11,len(x),*x])
 def mat(m,n,x):return bytes([0x15,m,n,*x])
 def body(x,y):return vec(x)+vec(y)
 def words(x):return struct.pack('<'+'H'*len(x),*(v&65535 for v in x))
-def cases(include_signed=True):
+def cases(include_signed=True,include_matrix=True):
     rng=random.Random(626)
     for n in range(1,9):
         for x,y in [([0]*n,[255]*n),([255]*n,[255]*n),
@@ -77,3 +77,32 @@ def cases(include_signed=True):
     yield 36,5,sb([-32768],[32767]),8,b''
     yield 35,2,sb([-1],[1]),8,b''
     yield 4,131,sb([1,2],[3,4]),3,b''
+
+    if not include_matrix:return
+    def sm(m,n,x):return bytes([0x18,m,n])+words(x)
+    # Rectangular, full dimensions, signed extrema and cancellation after
+    # intermediate sums exceed 32 bits; result must remain an exact i16.
+    for m,k,n in [(1,1,1),(1,8,8),(8,1,8),(8,8,1),(8,8,8),(3,4,5),(5,3,2),(2,2,2)]:
+        for bound in (16,32768):
+            a=[rng.randrange(-bound,bound) for _ in range(m*k)]
+            b=[rng.randrange(-bound,bound) for _ in range(k*n)]
+            v=[sum(a[i*k+l]*b[l*n+j] for l in range(k)) for i in range(m) for j in range(n)]
+            out=sm(m,n,v) if all(-32768<=z<=32767 for z in v) else b''
+            yield 10,131,sm(m,k,a)+sm(k,n,b),0 if out else 6,out
+    a=[-32768]*8;b=[-32768]*4+[32767]*4
+    yield 10,131,sm(1,8,a)+sm(8,1,b),6,b''
+    a=[-32768]*8;b=[-32768]*4+[32767]*4
+    # Four positive products followed by four negative products, plus
+    # exact final cancellation by choosing symmetric representable factors.
+    a=[-32768]*8;b=[32767]*4+[-32767]*4
+    yield 10,131,sm(1,8,a)+sm(8,1,b),0,sm(1,1,[0])
+    for x,y,status in [(-32768,1,0),(32767,1,0),(-32768,-1,6),(32767,2,6)]:
+        yield 10,131,sm(1,1,[x])+sm(1,1,[y]),status,sm(1,1,[x*y]) if not status else b''
+    yield 10,131,sm(1,1,[1])+mat(1,1,[1]),5,b''
+    yield 10,131,sm(1,2,[1,2])+sm(1,1,[1]),3,b''
+    yield 10,131,sm(1,1,[1])+sm(1,1,[2])[:-1],2,b''
+    yield 10,131,sm(1,1,[1])+sm(1,1,[2])+b'X',2,b''
+    yield 10,4,sm(1,1,[1])+sm(1,1,[2]),8,b''
+    yield 10,130,sm(8,1,[1]*8)+sm(1,8,[1]*8),8,b''
+    yield 10,131,sm(0,1,[])+sm(1,1,[2]),3,b''
+    yield 10,131,sm(1,9,[1]*9)+sm(9,1,[1]*9),3,b''

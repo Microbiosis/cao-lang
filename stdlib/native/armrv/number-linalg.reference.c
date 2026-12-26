@@ -20,20 +20,26 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
     if(!in)return 2;
     if(method==10){
         if(len<3)return 2;
-        if(in[0]!=0x15)return 5;
-        U m=in[1],k=in[2],off=3+m*k;
+        U tag=in[0];
+        if(tag!=0x15&&tag!=0x18)return 5;
+        U w=tag==0x18?2:1;
+        U m=in[1],k=in[2],off=3+w*m*k;
         if(!m||!k||m>8||k>8)return 3;
         if(len<off+3)return 2;
-        if(in[off]!=0x15)return 5;
+        if(in[off]!=tag)return 5;
         U k2=in[off+1],n=in[off+2];
         if(!n||n>8||k2!=k)return 3;
-        if(len!=off+3+k*n)return 2;
+        if(len!=off+3+w*k*n)return 2;
         const B *a=in+3,*b=in+off+3;
-        result[0]=0x16;result[1]=(B)m;result[2]=(B)n;size=3+2*m*n;
+        result[0]=tag==0x18?0x18:0x16;result[1]=(B)m;result[2]=(B)n;size=3+2*m*n;
         for(U i=0;i<m;i++)for(U j=0;j<n;j++){
-            U sum=0;
-            for(U l=0;l<k;l++)sum+=(U)a[i*k+l]*b[l*n+j];
-            if(sum>65535)return 6;
+            I64 sum=0;
+            for(U l=0;l<k;l++){
+                U x=i*k+l,y=l*n+j;
+                if(w==2)sum+=(I64)get_i16(a+2*x)*get_i16(b+2*y);
+                else sum+=(U)a[x]*b[y];
+            }
+            if(w==2?(sum<-32768||sum>32767):sum>65535)return 6;
             put16(result+3+2*(i*n+j),sum);
         }
     }else{
