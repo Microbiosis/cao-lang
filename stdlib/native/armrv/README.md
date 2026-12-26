@@ -21,6 +21,8 @@
 | `cao_number_ugcd` | u16 最大公约数（0,0 → 0） |
 | `cao_number_uisqrt` | u16 整数平方根（向下取整） |
 
+[Windows x64 同版本](../win64/number/) 以 Win64 原生返回布局提供相同方法及数值契约。
+
 此包通过固定 trio ABI 的标准库角色进入原生链接器；其余十三个名称由跨对象符号解析器绑定。此阶段是原生静态符号接口，普通 Cao `曹操` 的任意方法分派仍以各目标已有实现为准。
 
 [验收回执](../../../verification/armrv-trio/integer-extended-library-acceptance.json)：两个目标的直接 CBL3 路径及原生管理工作区，验证全部十四项方法、第三方包升级、旧锁复建与错误拒绝。复现：[verify-integer-library.py](../../../verification/armrv-trio/verify-integer-library.py) `QEMU_BIN_DIR --cross-rebuild --direct-only --target arm64`（或 `riscv64`）；管理工作区去掉 `--direct-only`。

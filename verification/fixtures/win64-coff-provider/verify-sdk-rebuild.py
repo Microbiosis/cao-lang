@@ -175,6 +175,11 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
         check=True, timeout=1200)
     linalg_result = json.loads(linalg_receipt.read_text())
+    integer_receipt = root / "win64-integer.json"
+    subprocess.run([sys.executable, "-B", here / "verify-integer.py", "--receipt", integer_receipt],
+        env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
+        check=True, timeout=1200)
+    integer_result = json.loads(integer_receipt.read_text())
     print("PASS:", "Windows x64 OS" if native else "Linux Win64 ABI fixture harness; not Windows OS")
     print("Existing caolib is not rebuilt; not a full Windows SDK closure.")
 
@@ -215,6 +220,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_managed_object_packages_verified": True,
             "native_managed_coff_emitter_sources_verified": True,
             "native_linalg_source_package": linalg_result,
+            "native_integer_source_package": integer_result,
             "unified_rebuild_route": "previous-native-rebuilder",
             "caolib_rebuilt": False,
             "full_sdk_self_hosted": False,

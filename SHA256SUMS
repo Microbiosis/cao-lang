@@ -11,7 +11,7 @@ ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8  ./bootstrap/li
 993258a0e66f8d9c869e2396485e071f3c0905340269907f7fdb28562e776387  ./docs/HISTORY.md
 1782588262c6c45222ed7aa162732cd861723ac15741fede36228af30b46cc50  ./docs/LANGUAGE.md
 c1af13a85a40b27221140af046b6b778a7040e2c219c657088c1d5f8b02c6a9d  ./docs/NO-COMPAT.md
-ce941ecf90a7cc31c6f9e28d3dc619fd52af5a78b668faacddd55614f24e092f  ./docs/STATUS.md
+b8fd350876bae7cf68829317058f480b78989c447a6c64093787144cefb2c596  ./docs/STATUS.md
 ae66801c2e9e5465b8ab8ecaab7df09e00b3c347c343ce6a76f4f4ab7b5d9fe9  ./examples/cao-assemble.cao
 5514ba655ef1e347ad64afae3a4906544c991f90d195a4e0163792b52e2528b7  ./examples/cao-vm.cao
 61c312727934ef7ad5b49607845d6dbda432fb20bb69fb78ed80c426ac437f3c  ./examples/multiline/README.md
@@ -471,7 +471,7 @@ ac2781ef42f5a872aa3aa4e5811b787be4515ec188a6461062432e8340e357d5  ./source/tools
 b79d6716c4c7980851064874a7138b82ceb255bc2e7c42ae34dd24860bed2979  ./source/tools/workspace-lock-write.cao
 07a682494208c15afd3402943e8adb58f8243722ae3ae36b7bcaf502219fea07  ./source/tools/workspace-version-match.cao
 9ca6f819c8c504b13aa4e87d38ce65dee9c1e46b29d5cd353458b194ec0ecf69  ./stdlib/FORMAT.md
-c10e37425fe9ad6846b7819bee3924473f0beac3bcb6c84d324290caba8091f3  ./stdlib/README.md
+22733c05999bba80e544deb71eeb4f5a9dfa0431a5cd5482ef1fec827b8245b7  ./stdlib/README.md
 69edc50a2cb6448159ae6c05ef43c13da18a9eab30e4b4e05f1d95fc14970db4  ./stdlib/link/DIRECT-IMAGE.md
 31591fba36c9954f6baaa29eb761e4848828ac89e2aabc21b7ace915a54c941f  ./stdlib/link/README.md
 d7a5a3bff7a1fc72aa95cb2fb8be13c8449ecdec50e404181613bf21829b38a1  ./stdlib/link/STATIC-PROVIDER.md
@@ -498,7 +498,7 @@ b2bf681bb22f033385e965d3806e3c199f0533a9c84ed08b34e21d8b19f00729  ./stdlib/nativ
 51cb4b4537fe58d7026ed58566cc2cce22497481eede7505b461629ed31008ef  ./stdlib/native/SPEC.md
 aa5872cdf61917f95ac825cc295856032c840705d97d9be5da9fd93f2fc493ee  ./stdlib/native/abi.lock
 d9b66f341b01de2e6f6dd8796684cc24cc3f52ad2c8c3fa5bc4e3ef8cad384a0  ./stdlib/native/abi.tsv
-9c301c2ad685dadc639dbc7ac8dbaf07ea875881b02a7cf9fb019e5502a503c1  ./stdlib/native/armrv/README.md
+5a594bca239a506ec7f03375f3a65f95c56494e76e2897375e5dbdf248ac4ff3  ./stdlib/native/armrv/README.md
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./stdlib/native/armrv/linux-arm64-linalg/LICENSE
 b5c26a9e7ffad0182886d241cee1fac2e837be0bede520f88d4a66f9537de3c7  ./stdlib/native/armrv/linux-arm64-linalg/cao.package
 addc6667f86c89e998c4faa56479f2a87297e94c37958d7777b9b89da538605b  ./stdlib/native/armrv/linux-arm64-linalg/fragments/obj-linalg.cao
@@ -543,6 +543,11 @@ ed866139f2f24a990ae8f88386a8275626961e4c5286c50a524515ece438bcfe  ./stdlib/nativ
 0ae157defe7432c641915f5e513f0b3597d745b3f463053c4ae270bba576e514  ./stdlib/native/win64/linalg/README.md
 3d3b1d79f9db8f2e1a9808324cd652ba97427aeaee130e900be6cacf5cd98c77  ./stdlib/native/win64/linalg/cao.package
 267b1b8a63490e2cab716fa8a9ef20f5e3457508ba491cd6720a6bcdceee767e  ./stdlib/native/win64/linalg/objects/linalg.cao
+7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./stdlib/native/win64/number/LICENSE
+998a1e448db86f71e0dc4c26c045963dfa2c0f1e03a27ff7a4c9bafa57f795f8  ./stdlib/native/win64/number/README.md
+8e1c1876a8915eed775d0de066534eb6ac85d4e29676d57cc02973e342fe1bf8  ./stdlib/native/win64/number/cao.package
+8efadec5065f23b05c3aa63382f2e3fc6858dff871e0cdc4f6f51c3eceec722d  ./stdlib/native/win64/number/number-integer.reference.S
+b1a74e21b6d0187222acd4278064b2c4c4f4fb9ccaa9f47c7c5c74cef0a3b695  ./stdlib/native/win64/number/objects/number.cao
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./stdlib/source/LICENSE
 d07d62074df4a059ac4f898bc0161f312a001bd8d4729d3e07f719e81321b9d5  ./stdlib/source/cao.index
 38a5d6d31931ce74548c65f8d6ed9eb736732772df038504aa3f314c8cd3cec5  ./stdlib/source/cao.package
@@ -907,7 +912,7 @@ d66c925cea4c279e4189f68383d441e2e7fefaae46080d1d586973886648b327  ./verification
 b6593e5c5ad4d130556c0f293c298f5a5e4e095a631435fba347af26d92737bf  ./verification/armrv-trio/verify-data-origin.py
 71f7ecabb0992fab2c6b39054c15436cdc0135bf63a41200cdc417aed387d9ab  ./verification/armrv-trio/verify-function-pointer.py
 db40f8c1ad4f1e29e97550ee9f80a5227fcd5112e0b96bf8b5fb5c4a296f1259  ./verification/armrv-trio/verify-got-address.py
-3cd4c438f448f25b021b9d7bec74a47a7039bac0306c4ff958b0d8e35e14825f  ./verification/armrv-trio/verify-integer-library.py
+dce8a31bd513d6255021616759a679473c3b4a862f9b4a300d322efcba2b4e7a  ./verification/armrv-trio/verify-integer-library.py
 82081ce91d947c51f4f7c0c98713615055ac1b33662a5404a73528882f5626a5  ./verification/armrv-trio/verify-interleaved-address.py
 d25170005f2f10c68ab55dbeaa5e81913227cdda4f3b7d40ef8dd7976f54ac1b  ./verification/armrv-trio/verify-linalg-library.py
 a94582b16d3935bdd6fdd47b2bb1bb0b7369167fe25ed6c2bab687e7105713e2  ./verification/armrv-trio/verify-multi-text.py
@@ -1012,9 +1017,12 @@ f4fbf05099403a88805ee3a6e33bd962a7fb7ba1ac41a255dbed4fe3fb272a87  ./verification
 5ef87c8414e1c5a12726685e7c4077167d4971d596163ad1217f9b960b22978f  ./verification/f16-expansion.txt
 672557e9ff8ee4d1320c3307a30d9546f16bde503de26d4f3702e783fac2adff  ./verification/fixtures/win64-coff-provider/MULTI-LINK.md
 d94da7c8091d48521c40d15a2b9ad312d82ac4ff24fc82c788cc1d59eef69e5b  ./verification/fixtures/win64-coff-provider/SECTION-AUX.md
+7a04231128b1cd6091b28665f042c0b20fe411ca42fee531ce17ce61e81fb545  ./verification/fixtures/win64-coff-provider/build-integer-reference.py
 0afa5d3a0b7fc699ec82b09cb5ee97834db0b0a51f70aa922296adf56e7b99e1  ./verification/fixtures/win64-coff-provider/build-linalg-reference.py
 ce99825260b46efbe1a76ecad82e1a68f975c034b9311c5bd561317a918bc1be  ./verification/fixtures/win64-coff-provider/build-multi-reference.py
 9ecb7a82ec83c95790513daf91003250c11d67a87a805f88f9b9307ae85fce6e  ./verification/fixtures/win64-coff-provider/build-sdk-rebuild-reference.py
+f56371a99fa44c786904b68b2994fb9e1efdebd1c5c5b0bfdad4671d476d0c96  ./verification/fixtures/win64-coff-provider/integer-test.obj
+82204ff4daaa6fd5a0f7e424be6e23ddbf783ffcfe3ae2b32d8f5738ae0fae09  ./verification/fixtures/win64-coff-provider/integer-test.reference.S
 8c09105e2bd5823394ffdce56c6ff807337a2a86fa0811b25f9fd969fe6b30c3  ./verification/fixtures/win64-coff-provider/linalg-test.obj
 f15c17991175ac65a86b0316b771c3965d6d5bb616c7d2dcd30c95bf8ba81449  ./verification/fixtures/win64-coff-provider/linalg-test.reference.S
 3b3ae3c654854e729b9a2abb0697522338dc914ff63709d662bd061514fceaa7  ./verification/fixtures/win64-coff-provider/linalg_coff.py
@@ -1040,6 +1048,7 @@ abcbd106dd88ae5c86c066ec187c366ee6818e3ec12cca53be6c95dbcf0ca074  ./verification
 8cddba7e7b690ce74ef795d919232689e92769ca50358720f49971eac2429bc0  ./verification/fixtures/win64-coff-provider/verify-direct.py
 3bb3b6ddda14c5b720194de854ea16da9686edbba6132d3838739f89fb7af185  ./verification/fixtures/win64-coff-provider/verify-import-aslr.py
 f721e348b1e9a1159afdbe2febed0b24e9c29f2b602bc2fa61c0184a6976483f  ./verification/fixtures/win64-coff-provider/verify-imports.py
+353f948d6a98d92d40a03cfabb5ae3cd5dbdcbf3dddd62cdb6e60c134c5c99b4  ./verification/fixtures/win64-coff-provider/verify-integer.py
 903448dd7bc580fa0a53b492c6af904bb6a1b7f75ffe9a8b2bde392a1ce1f36f  ./verification/fixtures/win64-coff-provider/verify-linalg.py
 69828270235ca245b6f60489d74f80d57a5f26c473338953df58cd513bf69788  ./verification/fixtures/win64-coff-provider/verify-locks.py
 efcee502e26a74adc2453022d9a98347a09e8e8e8af0a9f8c279830366ad3dd4  ./verification/fixtures/win64-coff-provider/verify-long-names.py
@@ -1050,7 +1059,7 @@ a7d3a5c30a70d333d52befece32cd86a20fed68bdc5805c566e13aeb9a246ab5  ./verification
 d18e6f7e33f9102fa29b719589101d9df9e7a06c855975e9086c9db8190c7d9b  ./verification/fixtures/win64-coff-provider/verify-native-workspace.py
 ddb4258157f1eef029329239f47b801a785ada0de2dc9d313ee43a879a2cd797  ./verification/fixtures/win64-coff-provider/verify-rel32.py
 d3d113ecfb000804a8686a4a76c10e21f3acfc493770a2b83bc79f9b32c465ea  ./verification/fixtures/win64-coff-provider/verify-ro.py
-f5dc2d2f3a8800d95a6ff9a0d2b7203b46ce77e152993af849fcaf0b825fda9f  ./verification/fixtures/win64-coff-provider/verify-sdk-rebuild.py
+47915d7cd84ef40ee06672254b6ce2023da2e9d83a6069078c892ea1eadb159b  ./verification/fixtures/win64-coff-provider/verify-sdk-rebuild.py
 034bf745d21f96b9069efc7b22339dee2ca7cb4841c418694fcf970cdf3f4040  ./verification/fixtures/win64-coff-provider/verify-source.py
 3b9893b3b7be7851a4475e1a5e8c0e25d5ceed45b4f77b3fe9f384a2ecb01275  ./verification/fixtures/win64-coff-provider/verify-stdlib.py
 ed910af890b3c42a311a606501e99563703d1d362a1b08fa30b7c716c9158b3c  ./verification/fixtures/win64-coff-provider/verify-workspace.py
@@ -1075,6 +1084,7 @@ e3cb9b0ecb366c97127c7301713fc6cc3c72299b1dd442e7724e209cafac0194  ./verification
 5eac442f0322dcd1e53e141f55d0a4a6f8babd97ebacc484e6ebbed962c36bd4  ./verification/four-object/verify-native-archive.sh
 3ec2b80e42a753e597d6cc934940ee9518400caf55285965a454d3254c3c98e0  ./verification/geometry-differential.txt
 78b14efbd2afb7566f801bfd3147382add20bb1f7f3b7f1ac2933a8d4db584ac  ./verification/geometry-expansion.txt
+434c20e1562b6760524fb5fb2aca74b0e00ce099fbd96a393b527c02c67f150e  ./verification/integer_cases.py
 0b6ae34b9128fdf7a5fff7288fab3e5f87037a9a71f5351b3e8b015cc1e424ef  ./verification/library-effects/verify.sh
 0f033ccc1bade26c8676615ed360ab756c52acd623c1f1111ff3564741bb115d  ./verification/linalg_cases.py
 ca69437dd2c7ff7528501df30d16c662c164650f47f91177cc0225a0e4081bc3  ./verification/linux-x64-bound-two-public.txt
@@ -1217,6 +1227,8 @@ e011955303ba4a42b517b6d055c415285f8c72c6d535b2f3a7722c9014f66e8c  ./verification
 6a2ad44bb1385319207418feeba21e4d0b4b06d8e6eb415165944bc03b696d7f  ./verification/windows-x64-coff-named-import-abi-acceptance.json
 7e1cdacd425dd3e81ded46f85282026c980bf9f869fb70cd4caa6952289518f2  ./verification/windows-x64-coff-newest-secrel-abi-acceptance.json
 5ba05a8c91fcda40881cfbf59adba3b36a1bdf30966a9d4db195757cbf6dd4f5  ./verification/windows-x64-coff-weak-alias-abi-acceptance.json
+bc5e91de0d25bb57221af5d1fda3e10f512062f4cda6d5bd7591f5abfd4c78ac  ./verification/windows-x64-integer-abi-acceptance.json
+41a6cbca62c8b65321a9c6cbd5b1099c59f00a47d634bb56636522ce7c7e4869  ./verification/windows-x64-integer-sdk-acceptance.json
 445dd75238bba26184f7e84dbb9a8605f010aac560a0fe8cf5648e78ecc62564  ./verification/windows-x64-linalg-abi-acceptance.json
 d3098d2e95d59d64b65ad6fc37f6d2003b278eca72e3ab16fc6d877e58882876  ./verification/windows-x64-linalg-sdk-acceptance.json
 a507d843b5bbb8ef2cac8635033f59e521df0bba42e388b649b34a3320fc9976  ./verification/windows-x64-managed-abi-acceptance.json

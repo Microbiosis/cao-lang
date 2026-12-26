@@ -12,4 +12,4 @@ ARM64/RISC-V64 的 [原生数值包](native/armrv/README.md) 提供统一的十�
 
 [库调用](link/README.md) · [库管理和一键构建](manager/README.md) · [包格式](FORMAT.md) · [当前平台与限制](../docs/STATUS.md)。
 
-Windows x64 的 [原生线性代数包](native/win64/linalg/README.md) 复用五项向量/矩阵方法及同一数据契约。
+Windows x64 的 [原生整数包](native/win64/number/README.md) 与 [原生线性代数包](native/win64/linalg/README.md) 分别复用十四项整数、五项向量/矩阵方法及同一数值契约。

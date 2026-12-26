@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """ARM64/RV64 standard-library integer exports, locked SDK and two-generation object emitters."""
-import argparse, math, hashlib, json, os, random, shutil, struct, subprocess, tempfile
+import argparse, hashlib, json, os, shutil, struct, subprocess, tempfile, sys
 from pathlib import Path
 here=Path(__file__).resolve().parent
 repo=here.parents[1]
+sys.path.insert(0,str(repo/"verification"))
+from integer_cases import cases as integer_cases, results
 ap=argparse.ArgumentParser()
 ap.add_argument("qemu_bin_dir",type=Path)
 ap.add_argument("--target",choices=("arm64","riscv64"),required=True)
@@ -30,21 +32,12 @@ def run(exe,*argv,data=b"",rc=0):
     r=subprocess.run([q,exe,*argv],input=data,capture_output=True,env=env,timeout=1200)
     assert r.returncode==rc,(str(exe),argv,r.returncode,r.stderr[:200],r.stdout[:100])
     return r.stdout
-def signed(n):return n-65536 if n&32768 else n
 def expect(x,y,bias):
-    sx,sy=signed(x),signed(y)
-    vals=[(x+y,0,65535),(x-y,0,65535),(x*y,0,65535),
-          (sx+sy,-32768,32767),(sx-sy,-32768,32767),(sx*sy,-32768,32767),
-          (-sx,-32768,32767),(abs(sx),-32768,32767)]
-    pairs=[(v&65535,0) if lo<=v<=hi else (x,6) for v,lo,hi in vals]
-    compare=lambda a,b: ((a>b)-(a<b))&65535
-    def divmod16(a,b):
-        if not b or (a==-32768 and b==-1):return x,6,0
-        q=abs(a)//abs(b)
-        if (a<0)!=(b<0):q=-q
-        return q&65535,0,(a-q*b)&65535
-    tail=(compare(x,y),0,compare(sx,sy),0,*divmod16(x,y),*divmod16(sx,sy),math.gcd(x,y),0,math.isqrt(x),0)
-    return struct.pack("<31H",*[v for p in pairs for v in p],*tail,(x+bias)&65535)
+    values=[]
+    for i,(value,status,rem) in enumerate(results(x,y)):
+        values.extend((value,status))
+        if i in (10,11):values.append(rem)
+    return struct.pack("<31H",*values,(x+bias)&65535)
 def package(reg,folder,name,version,src,deps=()):
     d=reg/folder;(d/"fragments").mkdir(parents=True)
     lic=(repo/"LICENSE").read_bytes();(d/"LICENSE").write_bytes(lic)
@@ -103,10 +96,7 @@ with tempfile.TemporaryDirectory() as tmp:
         changed=run(link,data=a+b+n)
         assert original!=changed and original==run(link,data=a+b+c)
         test=d/"app";checks=0
-        cases=[(x,y) for x in (0,1,2,255,32767,32768,32769,65534,65535) for y in (0,1,2,255,32767,32768,65535)]
-        rng=random.Random(4609);cases.extend((rng.randrange(65536),rng.randrange(65536)) for _ in range(64))
-        cases.extend((n*n+delta, (n+1)&65535) for n in (2,15,16,127,128,181,254,255) for delta in (-1,0,1))
-        cases.extend([(65535,65534),(65529,3),(7,65533),(65529,65533),(46368,28657),(28657,17711),(65535,255),(65535,65535)])
+        cases=integer_cases()
         for image,bias in ((original,23),(changed,24),(original,23)):
             test.write_bytes(image);test.chmod(0o700)
             for x,y in cases:
@@ -133,10 +123,7 @@ with tempfile.TemporaryDirectory() as tmp:
     entry=stage/"cao-workspace-sdk"
     cmd=("--runner",q,"--fresh",stage,reg,ws,contract)
     first=d/"first";run(entry,*cmd,first)
-    cases=[(x,y) for x in (0,1,2,255,32767,32768,32769,65534,65535) for y in (0,1,2,255,32767,32768,65535)]
-    rng=random.Random(4609);cases.extend((rng.randrange(65536),rng.randrange(65536)) for _ in range(64))
-    cases.extend((n*n+delta, (n+1)&65535) for n in (2,15,16,127,128,181,254,255) for delta in (-1,0,1))
-    cases.extend([(65535,65534),(65529,3),(7,65533),(65529,65533),(46368,28657),(28657,17711),(65535,255),(65535,65535)])
+    cases=integer_cases()
     checks=0
     for x,y in cases:
         result=run(first/"app",data=struct.pack("<HH",x,y))
