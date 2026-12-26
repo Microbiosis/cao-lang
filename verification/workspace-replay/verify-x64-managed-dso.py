@@ -39,7 +39,8 @@ cao_external_bias:
 .symver choice,choice_cao@CAO_1
 '''
     copy_imports=os.environ.get('CAO_TEST_COPY_IMPORTS')=='1'
-    version_weak=os.environ.get('CAO_TEST_VERSIONED_WEAK')=='1'
+    weak_call=os.environ.get('CAO_TEST_WEAK_CALLS')=='1'
+    version_weak=weak_call or os.environ.get('CAO_TEST_VERSIONED_WEAK')=='1'
     tls=os.environ.get('CAO_TEST_TLS_IMPORTS')=='1'
     interior=os.environ.get('CAO_TEST_INTERIOR_POINTERS')=='1'
     initialized=interior or os.environ.get('CAO_TEST_INITIALIZED_POINTERS')=='1'
@@ -54,6 +55,7 @@ cao_external_bias:
         assert not tls and not initialized
         helper_src=helper_src.replace(b' add (%rax),%ebx',b' test %rax,%rax\n jz 1f\n add (%rax),%ebx\n1:').replace(b' call *%rax\n add %ebx,%eax',b' test %rax,%rax\n jz 2f\n call *%rax\n add %eax,%ebx\n2: mov %ebx,%eax')
         helper_src+=b'.weak choice,external_data\n.type choice,@function\n.type external_data,@object\n.symver external_data,external_data@CAO_DATA_1\n'
+        if weak_call:helper_src=helper_src.replace(b'call *%rax',b'call choice')
     if copy_imports:
         assert not tls and not initialized and not version_weak
         helper_src=helper_src.replace(b'mov external_data@GOTPCREL(%rip),%rax\n add (%rax),%ebx',b'mov external_data(%rip),%eax\n add %eax,%ebx').replace(b'mov choice@GOTPCREL(%rip),%rax\n call *%rax',b'mov choice(%rip),%eax')
@@ -146,7 +148,7 @@ cao_external_bias:
     if version_weak:
         symbols=subprocess.check_output(['readelf','-sDW',w/'first/app'],text=True)
         assert all(any('WEAK' in row and name in row for row in symbols.splitlines()) for name in ('external_data@CAO_DATA_1','choice_cao@CAO_1'))
-        print('Explicit version weak function and data imports: native managed workspace',flush=True)
+        print('Explicit version weak direct call and data imports: native managed workspace' if weak_call else 'Explicit version weak function and data imports: native managed workspace',flush=True)
     if tls:
         rels=subprocess.check_output(['readelf','-rWD',w/'first/app'],text=True)
         rows_tls=[x for x in rels.splitlines() if 'R_X86_64_TPOFF64' in x]

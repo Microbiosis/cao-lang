@@ -1,0 +1,124 @@
+{
+  "runtime": "native-linux-x86-64",
+  "path_empty": true,
+  "link_catalogue_products_per_generation": 83,
+  "workspace_products_per_generation": 24,
+  "native_dynamic_writers_per_generation": 2,
+  "both_generations_byte_identical": true,
+  "link_catalogue_matches": true,
+  "all_staged_tools_from_native_generations": true,
+  "changed_tools": {
+    "two-object": "ce35058ffc212e2b96f71af2d04f097a48fb395d7565c68e5654c4a2727b30e1",
+    "bound-two": "839c36f749ad45300cd5814ea12b70e4e97f5625bf75a3c6480524848fabd191",
+    "dynamic-bound": "e19910eb3fcdefe5fb9c37a1dc0a09981e538ec235539d797ee4830d734960ad"
+  },
+  "weak_calls": {
+    "modes": [
+      "unversioned",
+      "explicit GNU version"
+    ],
+    "relocations": [
+      "PLT32",
+      "PC32",
+      "GOTPCREL",
+      "GOTPCRELX"
+    ],
+    "transfers": [
+      "CALL",
+      "JMP"
+    ],
+    "weak_func_glob_dat_slots": 2,
+    "direct_only_slot_verified": true,
+    "total_glob_dat_slots": 4,
+    "runtime_present": "7b06ffff",
+    "runtime_absent": "9706ffff",
+    "raw_and_locked_workspace_equal": true,
+    "ordinary_refusals": 3,
+    "versioned_refusals": 4
+  },
+  "managed_sources": {
+    "three_objects_two_dsos": true,
+    "author_replay_exact": true,
+    "raw_equivalent": true,
+    "upgrade": [
+      "8f06ffff",
+      "8e06ffff"
+    ],
+    "old_lock_reproduced": true,
+    "refusals": 7
+  },
+  "dynamic_regressions": [
+    "weak GOT",
+    "explicit version weak GOT",
+    "strong function pointers",
+    "COPY",
+    "initial-exec TLS",
+    "eight imports"
+  ],
+  "numeric_regressions": {
+    "integer": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "b7dd3d322c4a88ddc832ac26f18b7232a720ce2fd5bca86285d0fb9e02413f7c",
+      "methods": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt"
+      ],
+      "case_count": 159,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 8904,
+      "packed_result_status_remainder_checked": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "2d401fbfc0d4b1ed2917663528e8948708ff1f2fc9b1ba529b9f228323218a40",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub"
+      ],
+      "case_count": 142,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 568,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    }
+  },
+  "full_combined_gate_executed": false,
+  "scope": "Fresh complete dual catalogues and targeted rebuilt SDK integration; remaining historical workspace regressions not all rerun."
+}

@@ -53,7 +53,7 @@ static const unsigned char *records(const Elf64_Shdr *s,U size){
  return s&&s->sh_size&&s->sh_entsize==size&&!(s->sh_size%size)?section(s):0;
 }
 static char imports[64][128],soname[8][128], versions[64][64];
-static unsigned defined[64],needed[64],match[64],types[64],pointer_load[64],tls_reference[64],copy_reference[64],copy_size[64];
+static unsigned defined[64],needed[64],match[64],types[64],pointer_load[64],branch_reference[64],tls_reference[64],copy_reference[64],copy_size[64];
 static U nimports,absolute_addend[64];
 static int symbol_id(const char *name){
  for(U i=0;i<nimports;i++)if(equal(imports[i],name))return (int)i;
@@ -82,6 +82,15 @@ static int object_names(const char *path,int gather){
    else if((kind==R_X86_64_REX_GOTPCRELX||kind==R_X86_64_GOTPCREL)&&(sections[r->sh_info].sh_flags&SHF_EXECINSTR))referenced[sym]|=64;
    else if(kind==R_X86_64_64&&(sections[r->sh_info].sh_flags&SHF_WRITE)&&sections[r->sh_info].sh_type==SHT_PROGBITS)referenced[sym]|=64;
    else if(kind!=R_X86_64_NONE)referenced[sym]|=32;
+   if((sections[r->sh_info].sh_flags&SHF_EXECINSTR)&&
+      (kind==R_X86_64_PLT32||kind==R_X86_64_PC32||kind==R_X86_64_GOTPCRELX||kind==R_X86_64_GOTPCREL)){
+    U site=g(rel+k,8);const Elf64_Shdr *target=sections+r->sh_info;const unsigned char *code=section(target);
+    if(code&&site<=target->sh_size&&
+       ((kind==R_X86_64_PLT32)||(kind==R_X86_64_PC32&&site>=1&&(code[site-1]==0xe8||code[site-1]==0xe9))||
+        ((kind==R_X86_64_GOTPCRELX||kind==R_X86_64_GOTPCREL)&&site>=2&&code[site-2]==0xff&&(code[site-1]==0x15||code[site-1]==0x25))))
+     referenced[sym]|=128;
+   }
+
    if(kind==R_X86_64_GOTTPOFF)referenced[sym]|=4;
    else if(kind!=R_X86_64_NONE)referenced[sym]|=8;
    // An initialized writable address cell also requires the combined
@@ -113,6 +122,7 @@ static int object_names(const char *path,int gather){
    unsigned mode=binding==STB_WEAK?2:1;
    int i=symbol_id(name);if(i<0||(needed[i]&&needed[i]!=mode))return 1;needed[i]=mode;
    if(referenced[k/24]&2)pointer_load[i]=1;
+   if(referenced[k/24]&128)branch_reference[i]=1;
    tls_reference[i]|=referenced[k/24]&12;
    copy_reference[i]|=referenced[k/24]&112;
    if(addends[k/24]>absolute_addend[i])absolute_addend[i]=addends[k/24];
@@ -352,7 +362,9 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
   if(match[i])used|=1U<<(match[i]-1);
   const int object=types[i]==STT_OBJECT;
   const int func_pointer=!weak&&!object&&pointer_load[i];
-  if(join(link_name[dyn],129,tls?"~":copy_size[i]==4?"^":copy_size[i]==8?"%":weak?"?":object?"+":func_pointer?"!":"",imports[i]))return -1;
+  const int weak_call=weak&&branch_reference[i];
+  if(weak_call&&types[i]!=STT_FUNC)return -1;
+  if(join(link_name[dyn],129,tls?"~":copy_size[i]==4?"^":copy_size[i]==8?"%":weak_call?"&":weak?"?":object?"+":func_pointer?"!":"",imports[i]))return -1;
   U end=0;
   for(;imports[i][end]&&imports[i][end]!='@';end++)elf_name[dyn][end]=imports[i][end];
   elf_name[dyn][end]=0;
@@ -362,7 +374,7 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
   // Every supplied library still has to satisfy a real match below.
   dynamic[4*dyn]=soname[match[i]?match[i]-1:0];
   dynamic[4*dyn+1]=elf_name[dyn];
-  dynamic[4*dyn+2]=tls?"tls":copy_size[i]==4?"copy4":copy_size[i]==8?"copy8":weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
+  dynamic[4*dyn+2]=tls?"tls":copy_size[i]==4?"copy4":copy_size[i]==8?"copy8":weak_call?"weak-call":weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
   dynamic[4*dyn+3]=match[i]?versions[i]:"-";
   dyn++;
  }

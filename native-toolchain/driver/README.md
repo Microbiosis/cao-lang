@@ -213,7 +213,7 @@ cao-workspace-build --sdk-managed-replay WORKSPACE_SDK LINK_SDK REGISTRY WORKSPA
 
 验证：`python3 verification/workspace-replay/verify-x64-managed-objects.py G1 G2 LINK_G1 LINK_G2`（测试样本的汇编与编码属于开发期，正式入口不调用外部汇编器）。
 
-动态自动发现支持受限的未版本化可选弱数据/函数 GOT 指针读取（`STB_WEAK`、`R_X86_64_GLOB_DAT`）。缺失时由宿主装载器产生零指针，出现时解析真实地址；仍需应用显式检查后再解引用或间接调用。直接弱调用、版本化弱符号、混合强弱未定义声明、类型冲突拒绝。此能力适用于 `--shared` 和 `--shared-pin`，不增加运行时 DSO 内容锁。
+动态自动发现支持可选弱数据/函数 GOT 指针读取（`STB_WEAK`、`R_X86_64_GLOB_DAT`）。已知函数类型的可选弱符号可使用规范的 CALL/JMP（PLT32、PC32 或 GOT 间接分支），调用跳板与函数指针读取共用同一装载器槽；GNU 显式版本引用在构建时要求精确匹配，运行时仍可以缺失（版本节点须保留）。缺失时槽为零，**应用必须先检查函数地址再调用，或保证当前路径不调用缺失函数**；弱数据不能用作控制转移。此能力适用于 `--shared`、`--shared-pin` 及声明式工作区，不增加运行期 DSO 内容锁。
 
 强动态函数地址读取与调用可共用一个真实 GOT 槽，包括 GNU 版本化符号。支持规范 RIP 相对 MOV、直接 CALL/JMP 和已支持的 GOT 间接分支；自动发现构建路径保持多个对象得到同一个装载器解析的地址，而非不同跳板地址。该机制同样适用于显式 DSO 摘要 pin；不支持任意动态地址重定位。
 

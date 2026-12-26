@@ -103,8 +103,8 @@ lock "$w/mixed.o"
 if direct "$L2" "$w/bad-mixed" "${args[@]:0:6}" "$w/mixed.o" "$w/mixed.o.lock" cao_spark_provider "${pair[@]}";then exit 1;fi
 test ! -e "$w/bad-mixed"
 build_dso
-# Explicit weak direct CALL remains refused; only canonical GOT pointer loads allowed.
-sed 's/mov optional_fn@GOTPCREL(%rip),%rax/call optional_fn\n mov $0,%rax/' "$w/helper.S" | as --64 -o "$w/bad.o"
+# Direct call of a weak data symbol remains refused.
+sed 's/mov optional_fn@GOTPCREL(%rip),%rax/call optional_data\n mov $0,%rax/' "$w/helper.S" | as --64 -o "$w/bad.o"
 lock "$w/bad.o"
 bad=("${args[@]}");bad[2]=$w/bad.o;bad[3]=$w/bad.o.lock
 if direct "$L2" "$w/bad-call" "${bad[@]}" "${pair[@]}";then exit 1;fi

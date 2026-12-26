@@ -17,8 +17,8 @@ and independently mapped writable storage and absolute relocations in the
 freestanding path. Missing static weak symbol addresses in canonical 64-bit
 GOT loads are folded to same-size immediate zero without changing flags;
 assembled plain/relaxable forms, GCC PIC fixture and fixed ELF execution are
-checked. Dynamic weak imports, GOT branch-to-undefined and other GOT forms
-remain unsupported.
+checked. That initial static-only acceptance did not cover dynamic weak
+imports or GOT branch-to-undefined; subsequent dynamic profiles are below.
 Both generations separately reproduce the single-import and bound dynamic
 ELF writers. The dynamic fixture suite then uses those reconstructed tools
 in the isolated SDK and runs different shared-library configurations. Earlier builds may be compared by passing two extra absolute
@@ -176,3 +176,24 @@ high-level caolib self-hosting, or cross-platform SDK closure.
 The opt-in automatic dynamic COPY path accepts bounded PC32 MOV/LEA references to 4/8-byte default-visible strong writable DSO objects. A defined executable dynamic symbol and R_X86_64_COPY slot preserve executable/DSO address identity. Declared-source and pinned native workspace builds, replacement, old lock and refusal checks are covered in dynamic-copy-acceptance.json; this incremental stage does not imply a whole SDK replay or general COPY/PIE support.
 
 The fixed-address COPY profile additionally accepts mixed canonical PC32 and GOTPCREL/REX_GOTPCRELX address loads, and initialized writable R_X86_64_64 pointers with in-object nonnegative addends. GOT loads are relaxed to LEA of the executable COPY slot, while initialized cells hold its fixed address; the host loader still performs the COPY and DSO rebinding. See dynamic-copy-mixed-acceptance.json; this is not PIE or arbitrary COPY.
+
+
+### Weak function call and tail-call profile
+
+A known weak function uses one WEAK FUNC/GLOB_DAT loader slot for both
+canonical GOT address loads and direct PC32/PLT32 CALL/JMP or
+GOTPCREL/GOTPCRELX control transfers. Direct-only imports also emit a
+jump thunk, with no fabricated address-taking relocation. Missing optional
+functions yield a null slot; the caller must guard execution. Weak
+data, unknown callable types without a verified function export,
+noncanonical instructions/addends, and weak absolute address cells are
+not accepted by this profile.
+
+`verify-weak-calls.sh` checks ordinary and explicit GNU version modes,
+runtime presence and absence, canonical direct and indirect CALL/JMP,
+direct-only functions, and incorrect targets. The explicit-version
+managed source package (`CAO_TEST_WEAK_CALLS=1`) verifies fresh locks,
+upgrade, exact old-lock replay, and raw equivalent. The combined SDK
+gate also reruns the existing integer and linalg packages using the
+same rebuilt G1/G2 tools. See
+[acceptance](dynamic-weak-call-acceptance.json).

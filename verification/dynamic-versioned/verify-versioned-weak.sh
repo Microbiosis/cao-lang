@@ -116,8 +116,8 @@ printf '.text\n.globl force_strong\n.symver optional_fn,optional_fn@CAO_WEAK_1\n
 lock "$w/mixed.o"
 if direct "$L2" "$w/bad-mixed" "${args[@]:0:6}" "$w/mixed.o" "$w/mixed.o.lock" cao_spark_provider "${pair[@]}";then exit 1;fi
 test ! -e "$w/bad-mixed"
-# Explicit versioned weak direct calls remain rejected.
-sed 's/mov optional_fn@GOTPCREL(%rip),%rax/call optional_fn\n mov $0,%rax/' "$w/helper.S" | as --64 -o "$w/bad.o"
+# Direct call of a versioned weak data symbol remains refused.
+sed 's/mov optional_fn@GOTPCREL(%rip),%rax/call optional_data\n mov $0,%rax/' "$w/helper.S" | as --64 -o "$w/bad.o"
 lock "$w/bad.o"
 bad=("${args[@]}");bad[2]=$w/bad.o;bad[3]=$w/bad.o.lock
 if direct "$L2" "$w/bad-call" "${bad[@]}" "${pair[@]}";then exit 1;fi

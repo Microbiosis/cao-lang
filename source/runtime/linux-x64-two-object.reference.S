@@ -61,6 +61,8 @@ _start:
     je .import_pointer
     cmp byte ptr [rdx],'?'
     je .import_pointer
+    cmp byte ptr [rdx],'&'
+    je .import_pointer
     cmp byte ptr [rdx],'!'
     je .import_pointer
     cmp byte ptr [rdx],'~'
@@ -1379,6 +1381,8 @@ patch:
     mov rsi,r11
     mov rdi,[r15+r10*8+0xb00]
     xor r8d,r8d
+    cmp byte ptr [rdi],'&'
+    je .dyn_weak_call_prefix
     cmp byte ptr [rdi],'^'
     je .dyn_copy4_prefix
     cmp byte ptr [rdi],'%'
@@ -1396,6 +1400,10 @@ patch:
     inc r8d
 .dyn_plus:
     inc r8d
+    inc rdi
+    jmp .dyn_compare
+.dyn_weak_call_prefix:
+    mov r8d,7
     inc rdi
     jmp .dyn_compare
 .dyn_copy4_prefix:
@@ -1416,6 +1424,8 @@ patch:
     inc r10
     jmp .dyn_match
 .dyn_found:
+    cmp r8d,7
+    je .dyn_weak_call
     cmp r8d,5
     jae .dyn_copy
     cmp r8d,4
@@ -1508,6 +1518,17 @@ patch:
 .dyn_tls_kind:
     mov byte ptr [r15+0xad1],42
     jmp .dyn_pointer_kind
+.dyn_weak_call:
+    cmp dl,0x20
+    je .dyn_weak_call_kind
+    cmp dl,0x22
+    jne fail
+.dyn_weak_call_kind:
+    cmp byte ptr [r15+0xad1],42
+    je .dyn_pointer_kind
+    // Guarded direct transfers and pointer tests share the weak GLOB_DAT
+    // slot. The loader may leave it null; callers must test before use.
+    jmp .dyn_function
 .dyn_func_pointer:
     cmp dl,0x10
     je .dyn_func_pointer_kind
@@ -1539,6 +1560,8 @@ patch:
     jne fail
 .dyn_function_marker:
     cmp r8d,3
+    je .dyn_combined_marker
+    cmp r8d,7
     je .dyn_combined_marker
     lea rsi,[rip+dyn_stub_one]
     jmp .dyn_emit
