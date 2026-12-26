@@ -97,7 +97,13 @@ provider:
 .globl provider_extra
 .type provider_extra,%function
 provider_extra:
+#if defined(CAO_TAIL_BRANCH)
 #if defined(__aarch64__)
+    b std_extra
+#else
+    tail std_extra
+#endif
+#elif defined(__aarch64__)
     add w0,w0,#7
     uxth w0,w0
     ret

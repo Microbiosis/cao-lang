@@ -516,3 +516,21 @@ The public native workspace suite adds `--narrow-address` for ARM64 and RISC-V64
 The public native workspace suite adds `--byte-pointer`: the application emitter combines local and cross-object ADRP/ADD or AUIPC/ADDI byte addresses with initialized ABS64 pointers, preserving narrow signed loads and shared-high memory relocation. Named data offsets must be strictly within the symbol; actual access width, pointer-cell alignment and PREL32 rules remain checked. See [byte-pointer acceptance](../armrv-trio/byte-pointer-acceptance.json); QEMU only.
 
 The public native workspace suite adds `--got-address`: locked application/stdlib/provider emitters contain canonical static GOT address pairs, indirect calls and RO/RW/BSS data references. The SDK authors the native ELF and dependency/object locks, upgrades a provider, and rebuilds the old lock. See [GOT relaxation acceptance](../armrv-trio/got-address-acceptance.json); QEMU only, no runtime GOT or DSO support.
+
+### Native tail branches
+
+ARM64 `R_AARCH64_JUMP26` resolves a canonical zero-immediate B to a
+defined function. RISC-V64 `R_RISCV_JAL` accepts JAL x0 as well as the
+normal JAL ra; non-relaxable `R_RISCV_CALL` / `R_RISCV_CALL_PLT` accept
+the canonical AUIPC t1; JALR x0,t1,0 tail sequence in addition to the
+ordinary ra call sequence. Relocation preserves the destination
+register and therefore does not overwrite the caller's return address.
+Only function targets, zero addends, proper bounds and nonoverlapping
+relocation slots are admitted. Existing direct calls and static GOT
+semantics remain unchanged.
+
+The fixture crosses the fixed standard-library ABI, a local function and
+a third-party/standard-library boundary. The native managed workspace
+runs 52, upgrades to 53 and replays the old lock. See
+[tail-branch acceptance](../armrv-trio/tail-branch-acceptance.json)
+and `verify-target-objects.py QEMU_DIR --tail-branch --without-manager`.

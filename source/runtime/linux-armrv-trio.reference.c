@@ -46,12 +46,20 @@ static U width(U type){
 #if defined(__riscv)
  if(type==18||type==19)return 8; /* non-relaxable CALL / CALL_PLT */
 #endif
+#if defined(__aarch64__)
+ if(type==282)return 4; /* R_AARCH64_JUMP26 */
+#endif
  return type==DIRECT||type==RELOC?4:0;
 }
 static int call_slot(const B *text,U type){
+#if defined(__aarch64__)
+ if(type==282)return read32(text)==0x14000000u;
  if(type==DIRECT)return read32(text)==CALL;
-#if defined(__riscv)
- if(type==18||type==19)return read32(text)==0x00000097&&read32(text+4)==0x000080e7;
+#else
+ if(type==DIRECT)return read32(text)==CALL||read32(text)==0x0000006fu;
+ if(type==18||type==19)return
+   (read32(text)==0x00000097&&read32(text+4)==0x000080e7)||
+   (read32(text)==0x00000317&&read32(text+4)==0x00030067);
 #endif
  return 0;
 }
@@ -552,14 +560,18 @@ static int packet(U role,int mint,Piece *piece,U *count){
 static void put(B *p,Q x,U n){for(U i=0;i<n;i++)p[i]=(B)(x>>(8*i));}
 static int howto(U type,long delta,U *word){
  if(type==RELOC){if(delta < -2147483648l||delta > 2147483647l)return 0;*word=(U)delta;return 1;}
+#if defined(__aarch64__)
+ if((type!=DIRECT&&type!=282)||(delta&3))return 0;
+#else
  if(type!=DIRECT||(delta&3))return 0;
+#endif
  U off=(U)delta;
 #if defined(__aarch64__)
  if(delta<-(1l<<27)||delta>=(1l<<27))return 0;
- *word=CALL|((off>>2)&0x03ffffff);
+ *word=(type==282?0x14000000u:CALL)|((off>>2)&0x03ffffff);
 #else
  if(delta<-(1l<<20)||delta>=(1l<<20))return 0;
- *word=CALL|((off&0x100000)<<11)|((off&0x7fe)<<20)|((off&0x800)<<9)|((off&0xff000));
+ *word=(*word&0xfffu)|((off&0x100000)<<11)|((off&0x7fe)<<20)|((off&0x800)<<9)|((off&0xff000));
 #endif
  return 1;
 }
@@ -568,12 +580,12 @@ static int apply(B *site,U type,long delta){
  if(type==18||type==19){
   if((delta&3)||delta< -2147483648l||delta>2147481599l)return 0;
   long hi=(delta+2048)>>12,lo=delta-hi*4096;
-  write32(site,0x00000097|((U)hi<<12));
-  write32(site+4,0x000080e7|(((U)lo&0xfff)<<20));
+  write32(site,read32(site)|((U)hi<<12));
+  write32(site+4,read32(site+4)|(((U)lo&0xfff)<<20));
   return 1;
  }
 #endif
- U word;
+ U word=read32(site);
  if(!howto(type,delta,&word))return 0;
  write32(site,word);return 1;
 }

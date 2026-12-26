@@ -43,7 +43,13 @@ std_helper:
 .globl cao_number_uadd
 .type cao_number_uadd,%function
 cao_number_uadd:
+#if defined(CAO_TAIL_BRANCH)
 #if defined(__aarch64__)
+    b std_helper
+#else
+    tail std_helper
+#endif
+#elif defined(__aarch64__)
     stp x19,x30,[sp,#-16]!
     bl std_helper
     ldp x19,x30,[sp],#16

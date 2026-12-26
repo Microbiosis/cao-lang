@@ -96,7 +96,7 @@ mode_args = ["--host-native"] if a.host_native else [engines]
 if a.target:
     mode_args += ["--target", a.target]
 object_test = Path(__file__).with_name("verify-target-objects.py")
-for fixture in ([], ["--multi-data-sections"], ["--multi-text"], ["--all-multi-text"], ["--cross-symbol"], ["--cross-data"], ["--data-origin"], ["--absolute-data"], ["--function-pointer"], ["--page-address"], ["--memory-address"], ["--interleaved-address"], ["--shared-high"], ["--narrow-address"], ["--byte-pointer"], ["--provider-bundle"]):
+for fixture in ([], ["--multi-data-sections"], ["--multi-text"], ["--all-multi-text"], ["--cross-symbol"], ["--tail-branch"], ["--cross-data"], ["--data-origin"], ["--absolute-data"], ["--function-pointer"], ["--page-address"], ["--memory-address"], ["--interleaved-address"], ["--shared-high"], ["--narrow-address"], ["--byte-pointer"], ["--provider-bundle"]):
     sp.run([sys.executable, object_test, *mode_args,
             "--rebuilt", out, "--compiler-set", out, "--sdk-entry", out,
             "--without-manager", *fixture], check=True)
@@ -140,7 +140,7 @@ for arch, _ in pairs:
     assert generations["g1"] == generations["g2"]
     receipt["targets"][arch] = {
         "generations": generations, "release_products_match": True,
-        "ordinary_bound_build": True, "multi_data_upgrade_and_replay": True, "multi_text_upgrade_and_replay": True, "all_multi_text_upgrade_and_replay": True, "cross_symbol_upgrade_and_replay": True, "cross_data_upgrade_and_replay": True, "data_origin_upgrade_and_replay": True, "absolute_data_upgrade_and_replay": True, "function_pointer_upgrade_and_replay": True, "provider_bundle_upgrade_and_replay": True, "managed_provider_packages_upgrade_and_replay": True, "managed_data_only_packages_upgrade_and_replay": True, "managed_multi_fragment_packages_upgrade_and_replay": True, "managed_large_chain_upgrade_and_replay": True, "managed_declared_object_discovery": True, "managed_single_app_auto_roles": True, "managed_auto_large_chain": True, "managed_object_locked_graph_validation": True,
+        "ordinary_bound_build": True, "multi_data_upgrade_and_replay": True, "multi_text_upgrade_and_replay": True, "all_multi_text_upgrade_and_replay": True, "cross_symbol_upgrade_and_replay": True, "tail_branch_upgrade_and_replay": True, "cross_data_upgrade_and_replay": True, "data_origin_upgrade_and_replay": True, "absolute_data_upgrade_and_replay": True, "function_pointer_upgrade_and_replay": True, "provider_bundle_upgrade_and_replay": True, "managed_provider_packages_upgrade_and_replay": True, "managed_data_only_packages_upgrade_and_replay": True, "managed_multi_fragment_packages_upgrade_and_replay": True, "managed_large_chain_upgrade_and_replay": True, "managed_declared_object_discovery": True, "managed_single_app_auto_roles": True, "managed_auto_large_chain": True, "managed_object_locked_graph_validation": True,
         "package_registry_and_bound_build": True,
     }
 with (out / "receipt.json").open("x", encoding="utf-8") as f:

@@ -37,6 +37,7 @@ fixtures.add_argument('--function-pointer',action='store_true',help='exercise AB
 fixtures.add_argument('--absolute-data',action='store_true',help='exercise ABS64 pointers originating in initialized RO/RW data')
 fixtures.add_argument('--data-origin',action='store_true',help='exercise PREL32 entries originating in initialized RO/RW data')
 fixtures.add_argument('--cross-data',action='store_true',help='exercise cross-object named data and RO/RW/BSS pools in all roles')
+fixtures.add_argument('--tail-branch',action='store_true',help='exercise cross-object and local tail branches')
 fixtures.add_argument('--cross-symbol',action='store_true',help='exercise additional named calls across independent objects')
 fixtures.add_argument('--all-multi-text',action='store_true',help='exercise separate code sections and named helpers in all three ABI roles')
 fixtures.add_argument('--multi-text',action='store_true',help='exercise provider with two separately aligned code sections and a helper function')
@@ -51,6 +52,7 @@ p.add_argument('--sdk-entry',type=Path,help='directory with source-rebuilt cao-w
 a=p.parse_args()
 if not __debug__:
     p.error("acceptance requires Python assertions (do not use -O)")
+if a.tail_branch:a.cross_symbol=True
 if a.shared_high or a.narrow_address or a.byte_pointer or a.got_address:a.cross_data=True
 if a.interleaved_address:
     a.cross_data=True
@@ -61,7 +63,7 @@ if a.function_pointer:a.absolute_data=True
 if a.absolute_data:a.data_origin=True
 if a.data_origin:a.cross_data=True
 if a.bss_provider or a.multi_data_sections:a.writable_provider=True
-bump=-18 if a.provider_bundle else 36 if a.cross_data else 12 if a.cross_symbol else 5 if a.multi_text or a.all_multi_text else 57 if a.multi_data_sections else 39 if a.bss_provider else 38 if a.writable_provider else 29 if a.ro_named else 23 if a.multi_call_fixture or a.ro_pool or a.repeat_provider else 0
+bump=-18 if a.provider_bundle else 36 if a.cross_data else 10 if a.tail_branch else 12 if a.cross_symbol else 5 if a.multi_text or a.all_multi_text else 57 if a.multi_data_sections else 39 if a.bss_provider else 38 if a.writable_provider else 29 if a.ro_named else 23 if a.multi_call_fixture or a.ro_pool or a.repeat_provider else 0
 extra=int(a.multi_call_fixture or a.ro_pool or a.writable_provider or a.repeat_provider)
 if a.host_native:
     if a.qemu_bin_dir is not None or sys.platform!='linux' or platform.machine() not in ('aarch64','riscv64'):
@@ -76,7 +78,7 @@ if a.sdk_entry is not None and a.compiler_set is None:p.error('--sdk-entry requi
 if a.provider_bundle or a.cross_data or a.cross_symbol or a.multi_text or a.all_multi_text or a.ro_pool or a.ro_named or a.writable_provider or a.repeat_provider:a.without_manager=True
 if a.without_manager:a.fresh_only=True
 def run(*cmd,inp=b'',ok=True):
-    r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=300 if a.cross_data or a.provider_bundle else 150)
+    r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=300 if a.cross_data or a.provider_bundle or a.tail_branch else 150)
     if ok: assert r.returncode==0,(cmd,r.returncode,r.stderr)
     return r
 def h(data):return sha256(data).hexdigest()
@@ -119,6 +121,7 @@ def verify(t,isa,tag,other):
         reg=d/'registry';reg.mkdir()
         roles=('app','stdlib','provider')
         kinds=('app-function-pointer' if a.function_pointer else 'app-absolute-data' if a.absolute_data else 'app-data-origin' if a.data_origin else 'app-cross-data' if a.cross_data else 'app-cross-symbol' if a.cross_symbol else 'app-multi-text' if a.all_multi_text else 'app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib-absolute-data' if a.absolute_data else 'stdlib-data-origin' if a.data_origin else 'stdlib-cross-data' if a.cross_data else 'stdlib-cross-symbol' if a.cross_symbol else 'stdlib-multi-text' if a.all_multi_text else 'stdlib','provider-bundle-3' if a.provider_bundle else 'provider-function-pointer' if a.function_pointer else 'provider-data-origin' if a.data_origin else 'provider-cross-data' if a.cross_data else 'provider-cross-symbol' if a.cross_symbol else 'provider-multi-text' if a.multi_text or a.all_multi_text else 'provider-repeat' if a.repeat_provider else 'provider-sections' if a.multi_data_sections else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
+        if a.tail_branch:kinds=tuple(k+'-tail' for k in roles)
         if a.page_address:kinds=tuple(k+'-page-address' for k in roles)
         if a.memory_address:kinds=tuple(k+'-memory-address' for k in roles)
         if a.interleaved_address:kinds=tuple(k+'-interleaved-address' for k in roles)

@@ -77,6 +77,9 @@ rebuild() {
         done
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_MEMORY_ADDRESS -DCAO_NARROW_ADDRESS -DCAO_BYTE_POINTER -c \
             verification/armrv-trio/fixtures/app-cross-data.S -o "verification/armrv-trio/fixtures/$tag-app-byte-pointer.o"
+        for role in app stdlib provider; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_TAIL_BRANCH -c "verification/armrv-trio/fixtures/$role-cross-symbol.S" -o "verification/armrv-trio/fixtures/$tag-$role-tail.o"
+        done
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c stdlib/native/armrv/number-uadd.S -o "verification/armrv-trio/fixtures/$tag-stdlib.o"
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -fuse-ld=lld \
             -Oz -ffreestanding -fno-builtin -fno-pic -fno-stack-protector \
@@ -96,6 +99,7 @@ rebuild() {
         cmp "$dst" "$stem.rebuilt"
     fi
     local roles=(app app-direct app-multi stdlib provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data app-data-origin stdlib-data-origin provider-data-origin stdlib-local-data-origin app-absolute-data stdlib-absolute-data app-function-pointer provider-function-pointer provider-limit-16 provider-limit-17)
+    roles+=(app-tail stdlib-tail provider-tail)
     roles+=(app-page-address stdlib-page-address provider-page-address app-got-address stdlib-got-address provider-got-address)
     roles+=(app-memory-address stdlib-memory-address provider-memory-address)
     roles+=(app-interleaved-address stdlib-interleaved-address provider-interleaved-address)

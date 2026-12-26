@@ -8,7 +8,13 @@
 .globl app_helper
 .type app_helper,%function
 app_helper:
+#if defined(CAO_TAIL_BRANCH)
 #if defined(__aarch64__)
+    b cao_number_uadd
+#else
+    jal zero,cao_number_uadd
+#endif
+#elif defined(__aarch64__)
     stp x19,x30,[sp,#-16]!
     bl cao_number_uadd
     ldp x19,x30,[sp],#16
