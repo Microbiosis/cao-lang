@@ -537,7 +537,7 @@ static int parse(const B *p,U n,U role,Piece *o){
    first member owns the fixed ABI export; remaining code or data objects expose
    independently named symbols. All lengths and the whole packet hash
    are checked before linking; no external linker or archive extraction. */
-/* Ordinary GNU ar containers of independently parsed EXTRA ELF objects.
+/* Ordinary GNU/BSD ar containers of independently parsed EXTRA ELF objects.
    Archive index metadata is bounded but not used for resolution: the target
    symbol tables are authoritative. Only selected members consume link slots. */
 enum { ARCHIVE_MAX=64 };
@@ -554,6 +554,14 @@ static int archive_decimal(const B *p,U n,U *value){
  for(;i<n;i++)if(p[i]!=' ')return 0;
  *value=v;return 1;
 }
+static int archive_name_is(const B *p,U n,const char *name){
+ U k=0;while(name[k])k++;
+ return n==k&&same(p,(const B*)name,k);
+}
+static int archive_bsd_index(const B *p,U n){
+ return archive_name_is(p,n,"__.SYMDEF")||archive_name_is(p,n,"__.SYMDEF SORTED")||
+        archive_name_is(p,n,"__.SYMDEF_64")||archive_name_is(p,n,"__.SYMDEF_64 SORTED");
+}
 static int archive_scan(const B *p,U n,ArchiveState *a){
  if(!archive_magic(p,n))return 0;
  U at=8,before=a->count,index=0,long_size=0;const B *long_names=0;
@@ -563,27 +571,38 @@ static int archive_scan(const B *p,U n,ArchiveState *a){
   if(h[58]!='`'||h[59]!='\n'||!archive_decimal(h+48,10,&len))return 0;
   at+=60;
   if(!within(at,len,n))return 0;
-  U end=16;while(end&&h[end-1]==' ')end--;
-  if((end==1&&h[0]=='/')||(end==7&&same(h,(const B*)"/SYM64/",7))){
-   if(index++||a->count!=before||long_names)return 0;
-  }else if(end==2&&h[0]=='/'&&h[1]=='/'){
+  const B *name=h,*obj=p+at;U size=len,end=16;
+  while(end&&h[end-1]==' ')end--;
+  if(!end)return 0;
+  if(archive_name_is(h,end,"//")){
    if(long_names||a->count!=before||!len)return 0;
-   long_names=p+at;long_size=len;
+   long_names=obj;long_size=len;
+  }else if(archive_name_is(h,end,"/")||archive_name_is(h,end,"/SYM64/")){
+   if(index++||a->count!=before||long_names)return 0;
   }else{
-   if(!end||a->count==ARCHIVE_MAX||len<64)return 0;
-   if(h[0]=='/'){
+   if(end>3&&same(h,(const B*)"#1/",3)){
+    U inline_len;
+    if(!archive_decimal(h+3,end-3,&inline_len)||!inline_len||inline_len>size)return 0;
+    name=obj;end=0;while(end<inline_len&&name[end])end++;
+    for(U j=end;j<inline_len;j++)if(name[j])return 0;
+    obj+=inline_len;size-=inline_len;
+   }else if(h[0]=='/'){
     U off;
     if(!long_names||!archive_decimal(h+1,end-1,&off)||off>=long_size||
-       (off&&long_names[off-1]!='\n'))return 0;
-    U j=off;while(j+1<long_size&&long_names[j]!='\n'&&!(long_names[j]=='/'&&long_names[j+1]=='\n'))j++;
-    if(j==off||j+1>=long_size||long_names[j]!='/'||long_names[j+1]!='\n')return 0;
+       (off&&(off<2||long_names[off-2]!='/'||long_names[off-1]!='\n')))return 0;
+    name=long_names+off;end=0;
+    while(end+1<long_size-off&&name[end]!='\n'&&!(name[end]=='/'&&name[end+1]=='\n'))end++;
+    if(!end||end+1>=long_size-off||name[end]!='/'||name[end+1]!='\n')return 0;
+   }else if(h[end-1]=='/')end--;
+   if(archive_bsd_index(name,end)){
+    if(index++||a->count!=before||long_names)return 0;
    }else{
-    if(end<2||h[end-1]!='/')return 0;
-    for(U j=0;j+1<end;j++)if(h[j]<33||h[j]>126||h[j]=='/')return 0;
+    if(!end||a->count==ARCHIVE_MAX||size<64)return 0;
+    for(U j=0;j<end;j++)if(name[j]<32||name[j]>126||name[j]=='/')return 0;
+    if(!parse(obj,size,EXTRA,&a->scratch))return 0;
+    ArchiveMember *m=&a->members[a->count++];
+    m->raw=obj;m->len=size;m->selected=0;
    }
-   if(!parse(p+at,len,EXTRA,&a->scratch))return 0;
-   ArchiveMember *m=&a->members[a->count++];
-   m->raw=p+at;m->len=len;m->selected=0;
   }
   at+=len;
   if(len&1){if(at==n||p[at]!='\n')return 0;at++;}

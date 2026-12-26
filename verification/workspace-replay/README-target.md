@@ -559,10 +559,10 @@ and `verification/armrv-trio/verify-conditional-branch.py QEMU_DIR --target arm6
 QEMU-user execution does not constitute physical hardware acceptance.
 
 
-### Native GNU ar dependency selection
+### Native GNU/BSD ar dependency selection
 
 The ARM64/RISC-V64 single-app object workspace can discover an independently
-locked `obj-*` Cao fragment that emits a regular GNU ar archive. The primary
+locked `obj-*` Cao fragment that emits a regular GNU or BSD ar archive. The primary
 app, standard ABI entry and provider ABI entry remain explicit ELF objects
 in the CBL3 record; the manager accepts archive bytes as supplemental CMR1
 members. The target linker verifies archive framing and each member's ELF
@@ -572,16 +572,19 @@ index, determines selection. Explicit objects take precedence; archive order
 breaks ties; selected duplicate definitions are rejected. An unselected
 member's unresolved imports do not enter the linked image.
 
-Supported containers: normal GNU ar, short names and GNU long-name table,
-optional bounded index metadata. Each archive member must be a supported
+Supported containers: regular GNU and BSD ar, short names, GNU long-name tables,
+BSD inline padded extended names and optional bounded index records (including
+BSD SYMDEF variants). GNU and BSD archives can be linked together. Each archive member must be a supported
 same-target EXTRA object, at most 64 candidates across archives and 16
 selected objects including the three ABI roles; the existing 64 KiB source
-and object packet limits remain. Thin/BSD archives, weak selection, arbitrary
+and object packet limits remain. Thin archives, weak selection, arbitrary
 ELF relocations and shared objects are outside this profile.
 
 Run `python3 verification/armrv-trio/verify-archive-selection.py QEMU_DIR
 --target arm64 --sdk SDK --receipt result.json` (repeat for riscv64); SDK is
-the rebuilt native tool directory with `compiler`. The verifier produces
-regular archives with development `ar`, then the target SDK independently
+the rebuilt native tool directory with `compiler`. Pass `--llvm-ar /path/to/llvm-ar` for actual BSD-format fixtures and mixed GNU/BSD
+selection. The verifier produces archives with development `ar` or `llvm-ar`,
+then the target SDK independently
 compiles the pinned Cao emitter sources in an empty PATH. See the
-[acceptance receipt](../armrv-trio/archive-selection-acceptance.json).
+[GNU acceptance receipt](../armrv-trio/archive-selection-acceptance.json)
+and [BSD acceptance receipt](../armrv-trio/bsd-archive-selection-acceptance.json).

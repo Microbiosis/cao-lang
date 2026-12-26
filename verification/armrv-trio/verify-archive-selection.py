@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""GNU ar selection, transitive closure, old pins and native public workspace."""
+"""GNU/BSD ar selection, transitive closure, old pins and native public workspace."""
 import argparse, hashlib, json, shutil, struct, subprocess, sys, tempfile
 from pathlib import Path
 root=Path(__file__).resolve().parents[2]
@@ -9,6 +9,7 @@ p=argparse.ArgumentParser()
 p.add_argument('qemu_dir',type=Path)
 p.add_argument('--target',choices=('arm64','riscv64'),required=True)
 p.add_argument('--link',type=Path)
+p.add_argument('--llvm-ar',type=Path,help='LLVM ar executable for BSD archives')
 p.add_argument('--sdk',type=Path)
 p.add_argument('--receipt',type=Path,required=True)
 a=p.parse_args(); assert __debug__
@@ -45,12 +46,12 @@ dead=helper.replace(b'helper1\0',b'unused1\0').replace(b'helper2\0',b'missing\0'
 assert dead!=helper
 with tempfile.TemporaryDirectory(prefix='cao-armrv-archive-') as tmp:
     d=Path(tmp)
-    def ar(name,*items):
+    def ar(name,*items,gnu=False):
         out=d/(name+'.a');members=[]
         for i,raw in enumerate(items):
             # Exercise GNU long-name table as well as index and regular members.
             f=d/f'{name}-very-long-member-name-{i}.o';f.write_bytes(raw);members.append(f)
-        subprocess.run(['ar','crs',out,*members],check=True)
+        subprocess.run((['ar'] if gnu or not a.llvm_ar else [a.llvm_ar,'--format=bsd'])+['crs',out,*members],check=True)
         return out.read_bytes()
     selected=ar('reverse',leaf,dead,helper)
     direct=author(1,app),author(2,standard)
@@ -61,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix='cao-armrv-archive-') as tmp:
     assert run(link,'--classify',data=selected)==b'\x04'
     # Two independent archives, explicit symbol takes precedence, dead unresolved
     # member is not linked. Selection restarts from first archive.
-    left=ar('left',leaf,dead);right=ar('right',helper)
+    left=ar('left',leaf,dead,gnu=True);right=ar('right',helper)
     assert image((*direct,author(3,bundle(provider,left,right))))==ref
     assert image((*direct,author(3,bundle(provider,helper,left))))==ref
     missing=ar('missing',helper,dead)
@@ -69,15 +70,24 @@ with tempfile.TemporaryDirectory(prefix='cao-armrv-archive-') as tmp:
     # Corrupt member header/trailer, truncate body, wrong target, invalid long name.
     foreign=bytearray(leaf);struct.pack_into('<H',foreign,18,243 if m==183 else 183)
     wrongisa=ar('wrongisa',bytes(foreign),helper)
-    # Find the first regular member's GNU long-name reference and make it
-    # point out of the long-name table. Its content still has a valid ELF.
-    at=8
-    while selected[at:at+16].rstrip() in (b'/',b'//',b'/SYM64/'):
-        n=int(selected[at+48:at+58]);at+=60+n+(n&1)
-    assert selected[at:at+1]==b'/'
-    badname=selected[:at]+b'/999999         '+selected[at+16:]
-    bad=[selected[:8]+b'X'+selected[9:],selected[:-1],selected.replace(b'`\n',b'!?',1),wrongisa,badname]
-    # The first mutation changes the archive index name and must not parse as ELF.
+    if a.llvm_ar:
+        assert selected[8:11]==b'#1/'
+        # Invalid inline name length; corrupt padding NUL before the index
+        # payload rather than trusting the filename as an ELF boundary.
+        badname=selected[:8]+b'#1/999999       '+selected[24:]
+        inline_size=int(selected[11:24])
+        assert inline_size>=len(b'__.SYMDEF')+1
+        badpadding=bytearray(selected);badpadding[68+inline_size-1]=88
+        extra_bad=[bytes(badpadding)]
+    else:
+        # First regular member's GNU long-name offset outside name table.
+        at=8
+        while selected[at:at+16].rstrip() in (b'/',b'//',b'/SYM64/'):
+            n=int(selected[at+48:at+58]);at+=60+n+(n&1)
+        assert selected[at:at+1]==b'/'
+        badname=selected[:at]+b'/999999         '+selected[at+16:]
+        extra_bad=[]
+    bad=[selected[:8]+b'X'+selected[9:],selected[:-1],selected.replace(b'`\n',b'!?',1),wrongisa,badname,*extra_bad]
     for raw in bad:author(3,bundle(provider,raw),False)
     changed=bytearray(leaf);sh=struct.unpack_from('<Q',leaf,40)[0]
     rows=[struct.unpack_from('<IIQQQQIIQQ',leaf,sh+64*j) for j in range(struct.unpack_from('<H',leaf,60)[0])]
@@ -88,7 +98,7 @@ with tempfile.TemporaryDirectory(prefix='cao-armrv-archive-') as tmp:
     upgrade=image((*direct,author(3,bundle(provider,newarc))))
     check(d/'new',upgrade,25)
     assert image((*direct,author(3,bundle(provider,selected))))==ref
-    result={'target':t,'runtime':'qemu-user','empty_path':True,'direct_archive_selection':True,'cross_archive_closure':True,'explicit_priority':True,'unselected_missing_dependency_ignored':True,'archive_rejections':len(bad)+1,'old_image_exact':True,'linked_image_sha256':h(ref),'managed_workspace':False}
+    result={'target':t,'archive_format':'bsd' if a.llvm_ar else 'gnu','runtime':'qemu-user','empty_path':True,'direct_archive_selection':True,'cross_archive_closure':True,'explicit_priority':True,'unselected_missing_dependency_ignored':True,'archive_rejections':len(bad)+1,'old_image_exact':True,'linked_image_sha256':h(ref),'managed_workspace':False}
     if a.sdk:
         sdk=a.sdk.resolve();reg=d/'registry';reg.mkdir();lic=(root/'LICENSE').read_bytes()
         def pkg(name,ver,raw,folder,deps=()):

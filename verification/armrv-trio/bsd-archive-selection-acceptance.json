@@ -1,0 +1,87 @@
+{
+  "scope": "Regular BSD inline-extended and GNU long names; LLVM BSD archives through native public workspace, mixed GNU/BSD recursive selection; unchanged workspace driver",
+  "results": [
+    {
+      "bsd": {
+        "target": "arm64",
+        "archive_format": "bsd",
+        "runtime": "qemu-user",
+        "empty_path": true,
+        "direct_archive_selection": true,
+        "cross_archive_closure": true,
+        "explicit_priority": true,
+        "unselected_missing_dependency_ignored": true,
+        "archive_rejections": 7,
+        "old_image_exact": true,
+        "linked_image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+        "managed_workspace": true,
+        "provider_upgrade_and_old_lock": true,
+        "managed_rejections": 1
+      },
+      "gnu_direct_regression": {
+        "target": "arm64",
+        "archive_format": "gnu",
+        "runtime": "qemu-user",
+        "empty_path": true,
+        "direct_archive_selection": true,
+        "cross_archive_closure": true,
+        "explicit_priority": true,
+        "unselected_missing_dependency_ignored": true,
+        "archive_rejections": 6,
+        "old_image_exact": true,
+        "linked_image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+        "managed_workspace": false
+      },
+      "native_dual_generation": {
+        "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "cao-prel-link-trio": "467e4baec08d519333256f334faa6c77cf9fae9f52027d50b76d26ec4ae0cd88"
+      },
+      "ordinary_regression": [
+        "arm64: taken and untaken conditional branches, 28 runs, 70 malformed author/replay refusals, 1 layout overflow refusal, upgrade and old replay",
+        "arm64: local, fixed ABI and independent tail branches, 21 run checks, 30 malformed author/replay refusals, upgrade and old replay"
+      ]
+    },
+    {
+      "bsd": {
+        "target": "riscv64",
+        "archive_format": "bsd",
+        "runtime": "qemu-user",
+        "empty_path": true,
+        "direct_archive_selection": true,
+        "cross_archive_closure": true,
+        "explicit_priority": true,
+        "unselected_missing_dependency_ignored": true,
+        "archive_rejections": 7,
+        "old_image_exact": true,
+        "linked_image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+        "managed_workspace": true,
+        "provider_upgrade_and_old_lock": true,
+        "managed_rejections": 1
+      },
+      "gnu_direct_regression": {
+        "target": "riscv64",
+        "archive_format": "gnu",
+        "runtime": "qemu-user",
+        "empty_path": true,
+        "direct_archive_selection": true,
+        "cross_archive_closure": true,
+        "explicit_priority": true,
+        "unselected_missing_dependency_ignored": true,
+        "archive_rejections": 6,
+        "old_image_exact": true,
+        "linked_image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+        "managed_workspace": false
+      },
+      "native_dual_generation": {
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-prel-link-trio": "230ceea14b4460cd213ad7792c9accd6a9076a6b317ef3bc9c451b61c09446dc"
+      },
+      "ordinary_regression": [
+        "riscv64: taken and untaken conditional branches, 35 runs, 78 malformed author/replay refusals, 1 layout overflow refusal, upgrade and old replay",
+        "riscv64: local, fixed ABI and independent tail branches, 21 run checks, 28 malformed author/replay refusals, upgrade and old replay"
+      ]
+    }
+  ],
+  "archive_negative_cases": 28,
+  "physical_armrv_hardware": false
+}
