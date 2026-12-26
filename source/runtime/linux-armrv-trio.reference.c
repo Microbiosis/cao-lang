@@ -6,9 +6,9 @@
 enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, LIMIT_SRC=65536, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
        REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096, MAX_CALLS=16 };
 #if defined(__aarch64__)
-enum { MACHINE=183, RELOC=261, ABS64=257, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
+enum { MACHINE=183, RELOC=261, ABS64=257, ABS32=258, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
 #else
-enum { MACHINE=243, RELOC=57, ABS64=2, DIRECT=17, CALL=0x000000ef, PAGE_ALIGN=4096 };
+enum { MACHINE=243, RELOC=57, ABS64=2, ABS32=1, DIRECT=17, CALL=0x000000ef, PAGE_ALIGN=4096 };
 #endif
 
 static const B trio_contract[]="cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16\nprovider(u16)->u16\n";
@@ -22,6 +22,8 @@ typedef struct {const B *text,*pool[3]; B data[2][LIMIT_TEXT],code[LIMIT_TEXT]; 
 /* Static resolution of canonical adjacent GOT load pairs. A known strong
    symbol has a fixed address in the emitted ET_EXEC; replace the load of a
    GOT pointer with direct address formation. No dynamic GOT is created. */
+static int absolute_data(U type){return type==ABS64||type==ABS32;}
+static U data_width(U type){return type==ABS64?8:(type==ABS32||type==RELOC)?4:0;}
 static int got_pair(U type){
 #if defined(__aarch64__)
  return (type&65535)==311;
@@ -389,31 +391,31 @@ static int parse(const B *p,U n,U role,Piece *o){
       read64(s+56)!=24||!within(at,bytes,n))return 0;
    for(U j=0;j<bytes/24;j++){
     const B *r=p+at+24*j;Q where=read64(r),addend=read64(r+16);
-    U id=read32(r+12),type=read32(r+8),w=type==ABS64?8:type==RELOC?4:0;
+    U id=read32(r+12),type=read32(r+8),w=data_width(type);
     if(!w||(where&(w-1))||!within(where,w,section_len[codeid])||
-       (type==ABS64&&read64(section(p,base,count,codeid)+48)<8)||
-       (type==ABS64?addend>=LIMIT_TEXT:((addend&3)||addend>LIMIT_TEXT-4))||o->nrel==MAX_CALLS)return 0;
+       (absolute_data(type)&&read64(section(p,base,count,codeid)+48)<w)||
+       (absolute_data(type)?addend>=LIMIT_TEXT:((addend&3)||addend>LIMIT_TEXT-4))||o->nrel==MAX_CALLS)return 0;
     where+=section_base[codeid];
     if(where&(w-1))return 0;
     if(read32(o->data[slot]+where)||(w==8&&read32(o->data[slot]+where+4)))return 0;
     U inside=0;
     for(U k=0;k<ndata;k++)if(data_slot[k]==slot&&where>=data_off[k]&&within(where-data_off[k],w,data_size[k]))inside=1;
     if(!inside)return 0;
-    for(U k=0;k<o->nrel;k++)if(o->rel[k].slot==slot&&intersects((U)where,w,o->rel[k].site,o->rel[k].type==ABS64?8:4))return 0;
+    for(U k=0;k<o->nrel;k++)if(o->rel[k].slot==slot&&intersects((U)where,w,o->rel[k].site,data_width(o->rel[k].type)))return 0;
     U target=0;while(target<ndata&&data_id[target]!=id)target++;
     U im=find_import(o,id),fn=0;while(fn<nfunc&&func_id[fn]!=id)fn++;
     DataRel *f=&o->rel[o->nrel++];f->slot=slot;f->site=(U)where;f->addend=(U)addend;f->type=type;
     if(target<ndata){
-     if(type==ABS64?addend>=data_size[target]:(data_size[target]<4||addend>data_size[target]-4))return 0;
+     if(absolute_data(type)?addend>=data_size[target]:(data_size[target]<4||addend>data_size[target]-4))return 0;
      f->cross=0;f->target=data_off[target];f->target_slot=data_slot[target];
      if(role>=PROVIDER)rid|=1u<<(2*data_slot[target]);else data_seen|=1u<<(2*data_slot[target]);
-    }else if(type==ABS64&&!addend&&(fn<nfunc||id==def||id==start)&&id){
+    }else if(absolute_data(type)&&!addend&&(fn<nfunc||id==def||id==start)&&id){
      f->cross=0;f->target=fn<nfunc?func_off[fn]:o->entry;f->target_slot=4;
-    }else if(type==ABS64&&!addend&&id&&(id==undef[0]||id==undef[1])){
+    }else if(absolute_data(type)&&!addend&&id&&(id==undef[0]||id==undef[1])){
      U fixed=id==undef[0]?0:1;
      f->cross=0;f->target=0;f->target_slot=5+fixed;
      rid|=role>=PROVIDER?2u:1u<<fixed;
-    }else if(im<o->nimport&&(o->imports[im].data||(type==ABS64&&!addend))){
+    }else if(im<o->nimport&&(o->imports[im].data||(absolute_data(type)&&!addend))){
      f->cross=1;f->target=im;used_imports|=1u<<im;
     }else return 0;
    }
@@ -710,7 +712,7 @@ static int link_trio(const Piece *all,U count){
   U at=offsets[k]+piece->data_sites[i];
   if(!apply_address(code+at,piece->data_type[i],at,base[slot]+data_offsets[k][slot]+piece->data_targets[i]-LOAD_CODE))return 1;
  }
- /* Apply initialized-data PREL32 and ABS64 references after copying all data pools.
+ /* Apply initialized-data PREL32, ABS32 and ABS64 references after copying all data pools.
     Use image-relative addresses for both ends, including cross-role BSS. */
  for(U k=0;k<count;k++)for(U i=0;i<pieces[k]->nrel;i++){
   const DataRel *f=&pieces[k]->rel[i];
@@ -728,18 +730,22 @@ static int link_trio(const Piece *all,U count){
      if(found||ex->data!=im->data)return 1;
      found=1;
      if(ex->data){
-      if(f->type==ABS64?f->addend>=ex->size:(ex->size<4||f->addend>ex->size-4))return 1;
+      if(absolute_data(f->type)?f->addend>=ex->size:(ex->size<4||f->addend>ex->size-4))return 1;
       target=base[ex->pool]+data_offsets[h][ex->pool]+ex->at+f->addend;
      }else{
-      if(f->type!=ABS64||f->addend)return 1;
+      if(!absolute_data(f->type)||f->addend)return 1;
       target=LOAD_CODE+offsets[h]+ex->at;
      }
     }
    }
    if(!found)return 1;
   }
-  if(f->type!=ABS64&&(target&3))return 1;
-  if(f->type==ABS64)put(p+at,0x400000ull+target,8);
+  if(!absolute_data(f->type)&&(target&3))return 1;
+  if(absolute_data(f->type)){
+   Q address=0x400000ull+target;
+   if(f->type==ABS32&&address>0xffffffffull)return 1;
+   put(p+at,address,data_width(f->type));
+  }
   else if(!apply(p+at,RELOC,(long)target-at))return 1;
  }
  return write_exact(p,size)?2:0;

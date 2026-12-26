@@ -70,7 +70,11 @@ std_extra:
     add x9,x9,x10
 #ifdef CAO_LOCAL_DATA_PTR
 #ifdef CAO_ABSOLUTE_PTR
+#ifdef CAO_ABSOLUTE32
+    ldr w9,[x9]
+#else
     ldr x9,[x9]
+#endif
     nop
 #else
     ldrsw x10,[x9]
@@ -92,7 +96,11 @@ std_extra:
     ldrsw x10,[x9]
     add x9,x9,x10
 #ifdef CAO_ABSOLUTE_PTR
+#ifdef CAO_ABSOLUTE32
+    ldr w10,[x9]
+#else
     ldr x10,[x9]
+#endif
     mov w11,#1
     str w11,[x10]
 #else
@@ -116,7 +124,11 @@ std_extra:
     add t0,t0,t1
 #ifdef CAO_LOCAL_DATA_PTR
 #ifdef CAO_ABSOLUTE_PTR
+#ifdef CAO_ABSOLUTE32
+    lwu t0,0(t0)
+#else
     ld t0,0(t0)
+#endif
     nop
 #else
     lw t1,0(t0)
@@ -139,7 +151,11 @@ std_extra:
     lw t1,0(t0)
     add t0,t0,t1
 #ifdef CAO_ABSOLUTE_PTR
+#ifdef CAO_ABSOLUTE32
+    lwu t0,0(t0)
+#else
     ld t0,0(t0)
+#endif
     nop
 #else
     lw t1,0(t0)
@@ -171,7 +187,11 @@ std_counter: .word 7
 .type std_ptr,%object
 std_ptr:
 #ifdef CAO_ABSOLUTE_PTR
+#ifdef CAO_ABSOLUTE32
+.word provider_zero
+#else
 .quad provider_zero
+#endif
 #else
 #if defined(__aarch64__)
 .reloc std_ptr,R_AARCH64_PREL32,provider_zero
@@ -193,7 +213,11 @@ std_ptr:
 .type std_local_ptr,%object
 std_local_ptr:
 #ifdef CAO_ABSOLUTE_PTR
+#ifdef CAO_ABSOLUTE32
+.word std_counter
+#else
 .quad std_counter
+#endif
 #else
 #if defined(__aarch64__)
 .reloc std_local_ptr,R_AARCH64_PREL32,std_counter

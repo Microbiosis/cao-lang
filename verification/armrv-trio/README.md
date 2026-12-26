@@ -384,8 +384,7 @@ The same locked native linker supports R_AARCH64_ABS64 and R_RISCV_64
 in initialized RO and RW sections of a fixed-address ET_EXEC image. A named
 data cell contains an aligned, zero-filled eight-byte slot; local or named
 cross-object RO/RW/BSS data targets are resolved before writing the actual
-virtual address. Addends must be four-byte aligned and stay within the
-target's named extent. Mixed-width overlap, nonzero placeholder, invalid
+virtual address. Data addends can address individual bytes within the target's named extent. Mixed-width overlap, nonzero placeholder, invalid
 alignment, bad target extent and stale lock fail without output.
 PIE, dynamic relocations and unrestricted ELF remain
 outside this profile.
@@ -410,6 +409,21 @@ or arbitrary machine-specific instruction relocation is added.
 Run `verify-function-pointer.py` with `QEMU_BIN_DIR` and the public native SDK
 fixture `verify-target-objects.py QEMU_DIR --function-pointer --without-manager`.
 See the [incremental receipt](function-pointer-acceptance.json).
+
+### Fixed-address ABS32 data and function pointers
+
+The same native linker resolves `R_AARCH64_ABS32` and `R_RISCV_32` in
+four-byte, aligned, zero-initialized named RO/RW cells. It writes the
+unsigned 32-bit virtual address in the fixed-address ELF image and checks
+representability. These may reference local and cross-object RO/RW/BSS
+data, or named and fixed ABI functions (zero function addend). The
+architecture remains 64-bit; the consumer explicitly zero-extends these
+four-byte addresses. Invalid widths, overlapping relocations, nonzero
+placeholders, wrong symbol kinds, invalid extents and stale locks fail.
+
+Run `verify-absolute32.py` with `QEMU_BIN_DIR`; the public SDK fixture is
+`verify-target-objects.py QEMU_DIR --absolute32 --without-manager`.
+See [incremental acceptance](absolute32-acceptance.json).
 
 ### AArch64 page-relative data addresses
 

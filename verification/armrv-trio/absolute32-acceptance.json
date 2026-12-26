@@ -1,0 +1,60 @@
+{
+  "runtime": "qemu-user x86-64 host",
+  "physical_hardware_verified": false,
+  "path_empty": true,
+  "changed_linker_and_native_rebuilder_two_generations_identical": true,
+  "full_sdk_rebuilt_this_round": false,
+  "full_sdk_rebuild_note": "Unchanged compiler and other SDK tools reused; changed linker and rebuilder reconstructed with previous native tool, then G1 to G2.",
+  "managed_public_sdk_verified": true,
+  "managed_output_before": 78,
+  "managed_output_after": 79,
+  "old_lock_replayed": true,
+  "targets": {
+    "arm64": {
+      "absolute32_relocation": "R_AARCH64_ABS32",
+      "g1_g2_sha256": {
+        "link": "bdcb78c682dab443a6c50deef7716d8f1a5d6ec6a16f263499dbe0dd341ea5f9",
+        "rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65"
+      },
+      "run_cases": 21,
+      "malformed_author_replay_refusals": 33,
+      "absolute64_data_regression_runtime": 21,
+      "absolute64_data_regression_refusals": 25,
+      "absolute64_function_regression_runtime": 21,
+      "absolute64_function_regression_refusals": 23,
+      "prel32_regression_runtime": 17,
+      "prel32_regression_refusals": 27,
+      "tail_regression_runtime": 21,
+      "tail_regression_refusals": 30,
+      "managed_upgrade_old_lock_and_negative_cases": true,
+      "managed_log": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    },
+    "riscv64": {
+      "absolute32_relocation": "R_RISCV_32",
+      "g1_g2_sha256": {
+        "link": "e0a0c548afb2f4edf31c0d1acb7254887ce5d4e5ad4c63b098608cf6a2faa47e",
+        "rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6"
+      },
+      "run_cases": 21,
+      "malformed_author_replay_refusals": 33,
+      "absolute64_data_regression_runtime": 21,
+      "absolute64_data_regression_refusals": 25,
+      "absolute64_function_regression_runtime": 21,
+      "absolute64_function_regression_refusals": 23,
+      "prel32_regression_runtime": 17,
+      "prel32_regression_refusals": 27,
+      "tail_regression_runtime": 21,
+      "tail_regression_refusals": 28,
+      "managed_upgrade_old_lock_and_negative_cases": true,
+      "managed_log": [
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    }
+  }
+}

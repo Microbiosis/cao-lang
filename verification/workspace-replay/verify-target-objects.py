@@ -34,6 +34,7 @@ fixtures.add_argument('--interleaved-address',action='store_true',help='ARM64/RI
 fixtures.add_argument('--memory-address',action='store_true',help='ARM64 and RISC-V64 adjacent memory-address pairs')
 fixtures.add_argument('--page-address',action='store_true',help='adjacent AArch64 ADRP/ADD or RISC-V PCREL HI/LO_I address relocations')
 fixtures.add_argument('--function-pointer',action='store_true',help='exercise ABS64 data pointers to named and ABI functions')
+fixtures.add_argument('--absolute32',action='store_true',help='exercise 32-bit absolute data and function pointers')
 fixtures.add_argument('--absolute-data',action='store_true',help='exercise ABS64 pointers originating in initialized RO/RW data')
 fixtures.add_argument('--data-origin',action='store_true',help='exercise PREL32 entries originating in initialized RO/RW data')
 fixtures.add_argument('--cross-data',action='store_true',help='exercise cross-object named data and RO/RW/BSS pools in all roles')
@@ -59,6 +60,7 @@ if a.interleaved_address:
 if a.memory_address:
     a.cross_data=True
 if a.page_address:a.cross_data=True
+if a.absolute32:a.function_pointer=True
 if a.function_pointer:a.absolute_data=True
 if a.absolute_data:a.data_origin=True
 if a.data_origin:a.cross_data=True
@@ -121,6 +123,7 @@ def verify(t,isa,tag,other):
         reg=d/'registry';reg.mkdir()
         roles=('app','stdlib','provider')
         kinds=('app-function-pointer' if a.function_pointer else 'app-absolute-data' if a.absolute_data else 'app-data-origin' if a.data_origin else 'app-cross-data' if a.cross_data else 'app-cross-symbol' if a.cross_symbol else 'app-multi-text' if a.all_multi_text else 'app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib-absolute-data' if a.absolute_data else 'stdlib-data-origin' if a.data_origin else 'stdlib-cross-data' if a.cross_data else 'stdlib-cross-symbol' if a.cross_symbol else 'stdlib-multi-text' if a.all_multi_text else 'stdlib','provider-bundle-3' if a.provider_bundle else 'provider-function-pointer' if a.function_pointer else 'provider-data-origin' if a.data_origin else 'provider-cross-data' if a.cross_data else 'provider-cross-symbol' if a.cross_symbol else 'provider-multi-text' if a.multi_text or a.all_multi_text else 'provider-repeat' if a.repeat_provider else 'provider-sections' if a.multi_data_sections else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
+        if a.absolute32:kinds=tuple(k+'-absolute32' for k in roles)
         if a.tail_branch:kinds=tuple(k+'-tail' for k in roles)
         if a.page_address:kinds=tuple(k+'-page-address' for k in roles)
         if a.memory_address:kinds=tuple(k+'-memory-address' for k in roles)

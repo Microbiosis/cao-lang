@@ -162,7 +162,11 @@ provider_indirect_std:
     adr x9,1f
     ldrsw x10,[x9]
     add x9,x9,x10
+#ifdef CAO_ABSOLUTE32
+    ldr w9,[x9]
+#else
     ldr x9,[x9]
+#endif
     br x9
 1:  .reloc 1b,R_AARCH64_PREL32,provider_std_ptr
 #else
@@ -170,7 +174,11 @@ provider_indirect_std:
     addi t0,t0,24
     lw t1,0(t0)
     add t0,t0,t1
+#ifdef CAO_ABSOLUTE32
+    lwu t0,0(t0)
+#else
     ld t0,0(t0)
+#endif
     jalr zero,0(t0)
 1:  .reloc 1b,R_RISCV_32_PCREL,provider_std_ptr
 #endif
@@ -180,6 +188,11 @@ provider_indirect_std:
 .p2align 3
 .globl provider_std_ptr
 .type provider_std_ptr,%object
-provider_std_ptr: .quad cao_number_uadd
+provider_std_ptr:
+#ifdef CAO_ABSOLUTE32
+    .word cao_number_uadd
+#else
+    .quad cao_number_uadd
+#endif
 .size provider_std_ptr,.-provider_std_ptr
 #endif

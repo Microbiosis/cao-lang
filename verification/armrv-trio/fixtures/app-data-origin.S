@@ -163,7 +163,11 @@ app_data:
     ldrsw x10,[x9]
     add x9,x9,x10
 #ifdef CAO_ABSOLUTE_PTR
+#ifdef CAO_ABSOLUTE32
+    ldr w10,[x9]
+#else
     ldr x10,[x9]
+#endif
     ldr w9,[x10]
 #else
     ldrsw x10,[x9]
@@ -178,7 +182,11 @@ app_data:
     lw t1,0(t0)
     add t0,t0,t1
 #ifdef CAO_ABSOLUTE_PTR
+#ifdef CAO_ABSOLUTE32
+    lwu t0,0(t0)
+#else
     ld t0,0(t0)
+#endif
     nop
 #else
     lw t1,0(t0)
@@ -211,7 +219,11 @@ app_const: .word 2
 .type app_ptr,%object
 app_ptr:
 #ifdef CAO_ABSOLUTE_PTR
+#ifdef CAO_ABSOLUTE32
+.word cao_provider_bias+4
+#else
 .quad cao_provider_bias+4
+#endif
 #else
 #if defined(__aarch64__)
 .reloc app_ptr,R_AARCH64_PREL32,cao_provider_bias+4
@@ -235,7 +247,11 @@ ic_\name:
     adr x9,1f
     ldrsw x10,[x9]
     add x9,x9,x10
+#ifdef CAO_ABSOLUTE32
+    ldr w9,[x9]
+#else
     ldr x9,[x9]
+#endif
     br x9
 1:  .reloc 1b,R_AARCH64_PREL32,ptr_\name
 #else
@@ -243,7 +259,11 @@ ic_\name:
     addi t0,t0,24
     lw t1,0(t0)
     add t0,t0,t1
+#ifdef CAO_ABSOLUTE32
+    lwu t0,0(t0)
+#else
     ld t0,0(t0)
+#endif
     jalr zero,0(t0)
 1:  .reloc 1b,R_RISCV_32_PCREL,ptr_\name
 #endif
@@ -254,7 +274,11 @@ ic_\name:
 .globl ptr_\name
 .type ptr_\name,%object
 ptr_\name:
+#ifdef CAO_ABSOLUTE32
+    .word \sym
+#else
     .quad \sym
+#endif
 .size ptr_\name,.-ptr_\name
 .endm
 .type provider_extra,%function
