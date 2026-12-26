@@ -1,6 +1,6 @@
 # 草语言 Cao 2.5.1
 
-草语言是一门实验性、娱乐性的极简编程语言，使用 16 个字符、36 条指令。它以自举、直接生成机器码和标准库扩展为设计目标。
+草语言是一门实验性、娱乐性的极简编程语言，使用 16 个字符、36 条核心指令及 1 条通用 ABI 调用指令。它以自举、直接生成机器码和标准库扩展为设计目标。
 
 ## 快速开始
 
@@ -20,7 +20,7 @@ Windows x64（PowerShell）：
 .\hello.exe
 ```
 
-示例均输出 `20`。完整语法见 [Cao16](docs/CAO16.md)。
+示例均输出 `20`。完整语法见 [Cao16 语言规范](docs/CAO16.md)及 [EBNF 形式文法](docs/cao16.ebnf)。
 
 ## 架构
 
@@ -56,7 +56,7 @@ GitHub 的语言统计尚未识别 `.cao`。Python 用于开发与验收，Zig �
 
 ## 文档
 
-- [语法](docs/CAO16.md) · [架构与自举](source/README.md) · [当前状态](docs/STATUS.md) · [历史](docs/HISTORY.md)
+- [语言规范](docs/CAO16.md) · [EBNF](docs/cao16.ebnf) · [架构与自举](source/README.md) · [当前状态](docs/STATUS.md) · [历史](docs/HISTORY.md)
 - [标准库](stdlib/README.md) · [ABI](stdlib/native/SPEC.md) · [库管理](stdlib/manager/README.md)
 - [Linux x86-64](native-toolchain/driver/README.md) · [ARM64/RISC-V64](verification/workspace-replay/README-target.md) · [Windows x64](verification/fixtures/win64-coff-provider/MULTI-LINK.md)
 

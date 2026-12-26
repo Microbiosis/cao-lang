@@ -1,0 +1,22 @@
+(* Cao 16, normative concrete syntax for core and bound source.
+   Input is strict UTF-8, without BOM; literals are exact Unicode code points.
+   SP, HT, LF and CR are defined by their Unicode code points below.
+   Concatenation is literal: whitespace is permitted only by gap. *)
+source       = gap, sequence, EOF ;
+sequence     = { statement, gap } ;
+statement    = primitive | compound | loop | call ;
+loop         = "？草", gap, sequence, "？？" ;
+primitive    = "草·" | "草艹" | "艹草" | "艹艹"
+             | "·草" | "·艹" | "？艹" | "··" ;
+compound     = "曹·" | "操·" | "曹草" | "操草" | "曹？" | "操？"
+             | "曹曹" | "操操" | "草曹" | "草操" | "艹曹" | "艹操"
+             | "·曹" | "·操" | "？曹" | "？操"
+             | "屮·" | "槽·" | "䒑·" | "糙·" | "嘈·" | "襙·"
+             | "曺·" | "漕·" | "艚·" | "螬·" ;
+call         = "曹操" ;
+gap          = { SP | HT | LF | CR } ;
+(* SP = U+0020; HT = U+0009; LF = U+000A; CR = U+000D.
+   EOF = end of byte stream, not a character.
+   Static constraint: call is permitted only in a bound compilation,
+   with one validated ABI binding per lexical call occurrence.
+   See CAO16.md for semantics and implementation limits. *)

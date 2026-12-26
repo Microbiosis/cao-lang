@@ -1,0 +1,18 @@
+Cao16 specification conformance — Linux x86-64, 2026-12-26
+Baseline: 9a9fe4a655d195690dd184236ffa5bd97a0a0591 (compiler/tools unchanged).
+Command: python3 -B verification/syntax/verify.py
+PASS: 256 glyph pairs (37 accepted, 219 rejected), 11 malformed lexical cases,
+3 whitespace cases, 34 straight-line core operations plus loops, EOF and
+empty-source behavior; 16383/16384 empty-loop nesting boundary and standalone
+ABI rejection. Native compiler and decoder subprocesses used PATH=/nonexistent.
+Documented scratch-cell behavior follows the verified primitive expansion table.
+The standalone compiler accepts 16383 nested empty loops and rejects 16384;
+the 120-layer limit belongs to the Linux x86-64 bound structure checker.
+
+Bound regression, also with empty PATH:
+env -i PATH=/nonexistent ./native-toolchain/experimental/linux-x64/cao-bound-schedule --native-bound "$PWD" OUTPUT examples/native/tensor-geometry.cao examples/native/tensor-geometry.caobind
+OUTPUT < examples/native/tensor-geometry.bin
+Actual output (hex): 00001703010200080008000000031000
+
+Scope: syntax/documentation only; no change to compiler, runtime, ABI, standard
+library or SDK, and no new cross-platform execution claim.
