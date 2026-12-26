@@ -1,0 +1,69 @@
+{
+  "baseline": "0b85d19a5ad2dd611dae45de0989506eec48a1ce",
+  "package": "cao-linalg 1.3.0",
+  "runtime": "linux-x86-64",
+  "empty_path": true,
+  "compiler_generations_identical": true,
+  "full_link_generations_identical": 83,
+  "full_workspace_generations_identical": 24,
+  "dynamic_writers_generations_identical": 2,
+  "case_count": 272,
+  "method_comparisons_lower_bound": 1088,
+  "suites": [
+    {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "1bc68fe592c8a8f06c543f7eff9e3ab2508643fb5666b17b9a7f0243b595fe04",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub"
+      ],
+      "suite": "legacy",
+      "case_count": 172,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 688,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": true,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "1bc68fe592c8a8f06c543f7eff9e3ab2508643fb5666b17b9a7f0243b595fe04",
+      "methods": [
+        "transpose",
+        "det"
+      ],
+      "suite": "geometry",
+      "case_count": 100,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 400,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    }
+  ],
+  "link_manifest_sha256": "03439be8a6ba11a27e7150cc3021bde1101ee350641aa0642d8fd2617d18c42f",
+  "workspace_manifest_sha256": "141b5c6dc1e3fd7a39701f593b9ca7366f72d96138f9a3cc4149c59c06b344f7"
+}

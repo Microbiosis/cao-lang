@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * Freestanding readable reference for the target-native number object.
- * Existing service 1 methods 4/10/34/35/36; byte contract per SPEC.md.
+ * Service 1 methods 4/10/34/35/36/37/38; byte contract per SPEC.md.
  * Returns low32 status, high32 output length; errors preserve output.
  */
 typedef unsigned char B;
@@ -13,12 +13,38 @@ static inline int get_i16(const B *p){
 }
 static inline void put16(B *p,U v){p[0]=(B)v;p[1]=(B)(v>>8);}
 static inline void put32(B *p,U v){put16(p,v);put16(p+2,v>>16);}
+static inline I64 matrix_element(const B *p,U tag,U i){
+    if(tag==0x15)return p[i];
+    if(tag==0x18)return get_i16(p+2*i);
+    return (U)p[2*i]|((U)p[2*i+1]<<8);
+}
 Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
     B result[131];
     U size=0;
-    if(method!=4&&method!=10&&method!=34&&method!=35&&method!=36)return 1;
+    if(method!=4&&method!=10&&method!=34&&method!=35&&method!=36&&method!=37&&method!=38)return 1;
     if(!in)return 2;
-    if(method==10){
+    if(method==37||method==38){
+        if(len<3)return 2;
+        U tag=in[0],m=in[1],n=in[2];
+        if(tag!=0x15&&tag!=0x16&&tag!=0x18)return 5;
+        if(!m||!n||m>8||n>8||(method==38&&(m!=n||m>3)))return 3;
+        U w=tag==0x15?1:2;
+        if(len!=3+w*m*n)return 2;
+        if(method==37){
+            result[0]=(B)tag;result[1]=(B)n;result[2]=(B)m;size=len;
+            for(U i=0;i<m;i++)for(U j=0;j<n;j++)for(U k=0;k<w;k++)
+                result[3+w*(j*m+i)+k]=in[3+w*(i*n+j)+k];
+        }else{
+            /* Laplace expansion, exact in signed 64 bits for <=3x3
+               even at u16 extrema: six products each < 2^48. */
+            I64 a[9],v=0;
+            for(U i=0;i<m*n;i++)a[i]=matrix_element(in+3,tag,i);
+            if(m==1)v=a[0];
+            else if(m==2)v=a[0]*a[3]-a[1]*a[2];
+            else v=a[0]*(a[4]*a[8]-a[5]*a[7])-a[1]*(a[3]*a[8]-a[5]*a[6])+a[2]*(a[3]*a[7]-a[4]*a[6]);
+            result[0]=0x0a;put32(result+1,(U)(Q)v);put32(result+5,(U)((Q)v>>32));size=9;
+        }
+    }else if(method==10){
         if(len<3)return 2;
         U tag=in[0];
         if(tag!=0x15&&tag!=0x18)return 5;

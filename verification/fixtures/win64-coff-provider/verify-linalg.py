@@ -7,7 +7,7 @@ from linalg_coff import obj,frame,emitter
 here=Path(__file__).resolve().parent;repo=here.parents[2]
 sys.path.insert(0,str(repo/'verification'))
 from linalg_cases import cases
-p=argparse.ArgumentParser();p.add_argument('--receipt',type=Path,required=True);p.add_argument('--reference-sha',default='2d93f76e065962d4dcc551f61f1edb7fad24823f84cb867ff2db14288d7a3b7c');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--receipt',type=Path,required=True);p.add_argument('--reference-sha',default='12676386b920912befb2d9354adb071b1532a5d7371ee0436a478a12aa241c88');a=p.parse_args()
 if not __debug__:p.error('assertions required')
 native=os.name=='nt'
 env={'PATH':''}
@@ -71,8 +71,8 @@ with tempfile.TemporaryDirectory(prefix='cao-win-linalg-') as tmp:
         (pp/'cao.package').write_bytes(text.encode())
         if deps:(pp/'cao.deps').write_bytes(('CAO-DEPS\t1\n'+''.join(f'require\t{n}\t{v}\n' for n,v in deps)).encode())
         return f'package\t{name}\t{version}\t{folder}\n'
-    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.2.0\tlinalg\n'
-    registry+=package('app','1.0.0',[('app',app),('vectors',vectors)],stdlib,[('cao-linalg','1.2.0'),('provider','^1.0.0')])
+    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.3.0\tlinalg\n'
+    registry+=package('app','1.0.0',[('app',app),('vectors',vectors)],stdlib,[('cao-linalg','1.3.0'),('provider','^1.0.0')])
     registry+=package('provider','1.0.0',[('bias',provider(42))],emit=True)
     db=reg/'cao.registry';db.write_bytes(registry.encode())
     ws=d/'workspace';ws.write_bytes(b'CAO-WORKSPACE\t1\nrequire\tapp\t1.0.0\nuse\tapp\tfragment\tmain\n')
@@ -86,5 +86,5 @@ with tempfile.TemporaryDirectory(prefix='cao-win-linalg-') as tmp:
     stale=d/'stale.exe';run(build,'--reviewed-managed',reg,ws,contract,dep,lock2,stale,rc=1);assert not stale.exists()
     source=reg/'linalg/objects/linalg.cao';source.write_bytes(source.read_bytes()+b'\n')
     bad=[d/'bad-dep',d/'bad-lock',d/'bad.exe'];run(build,'--fresh-managed',reg,ws,contract,*bad,rc=1);assert not any(x.exists() for x in bad)
-    result={'runtime':'windows-x64-process' if native else 'linux-win64-abi-harness','native_windows_os_acceptance':native,'compiler_dual_generation_identical':True,'object_dual_generation_reference_sha256':sha(lib),'methods':['cross3','matmul','vadd','vdot','vsub'],'cases_per_application':len(rows),'applications_checked':4,'method_comparisons':len(rows)*4,'negative_link_or_build_cases':4,'deliberately_wrong_oracle_rejected':True,'error_output_unchanged':True,'provider_upgrade_and_old_lock':True,'managed_source_package_verified':True,'path_empty':True}
+    result={'runtime':'windows-x64-process' if native else 'linux-win64-abi-harness','native_windows_os_acceptance':native,'compiler_dual_generation_identical':True,'object_dual_generation_reference_sha256':sha(lib),'methods':['cross3','matmul','vadd','vdot','vsub','transpose','det'],'cases_per_application':len(rows),'applications_checked':4,'method_comparisons':len(rows)*4,'negative_link_or_build_cases':4,'deliberately_wrong_oracle_rejected':True,'error_output_unchanged':True,'provider_upgrade_and_old_lock':True,'managed_source_package_verified':True,'path_empty':True}
     a.receipt.write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result))

@@ -1,0 +1,26 @@
+{
+  "runtime": "linux-win64-abi-harness",
+  "native_windows_os_acceptance": false,
+  "compiler_dual_generation_identical": true,
+  "object_dual_generation_reference_sha256": "12676386b920912befb2d9354adb071b1532a5d7371ee0436a478a12aa241c88",
+  "methods": [
+    "cross3",
+    "matmul",
+    "vadd",
+    "vdot",
+    "vsub",
+    "transpose",
+    "det"
+  ],
+  "cases_per_application": 272,
+  "applications_checked": 4,
+  "method_comparisons": 1088,
+  "negative_link_or_build_cases": 4,
+  "deliberately_wrong_oracle_rejected": true,
+  "error_output_unchanged": true,
+  "provider_upgrade_and_old_lock": true,
+  "managed_source_package_verified": true,
+  "path_empty": true,
+  "baseline": "0b85d19a5ad2dd611dae45de0989506eec48a1ce",
+  "package": "cao-linalg 1.3.0"
+}

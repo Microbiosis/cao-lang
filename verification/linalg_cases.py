@@ -5,7 +5,7 @@ def vec(x):return bytes([0x11,len(x),*x])
 def mat(m,n,x):return bytes([0x15,m,n,*x])
 def body(x,y):return vec(x)+vec(y)
 def words(x):return struct.pack('<'+'H'*len(x),*(v&65535 for v in x))
-def cases(include_signed=True,include_matrix=True):
+def cases(include_signed=True,include_matrix=True,include_geometry=True):
     rng=random.Random(626)
     for n in range(1,9):
         for x,y in [([0]*n,[255]*n),([255]*n,[255]*n),
@@ -106,3 +106,47 @@ def cases(include_signed=True,include_matrix=True):
     yield 10,130,sm(8,1,[1]*8)+sm(1,8,[1]*8),8,b''
     yield 10,131,sm(0,1,[])+sm(1,1,[2]),3,b''
     yield 10,131,sm(1,9,[1]*9)+sm(9,1,[1]*9),3,b''
+
+
+    if not include_geometry:return
+    def matrix(tag,m,n,x):
+        return bytes([tag,m,n])+(bytes(x) if tag==0x15 else words(x))
+    # All element domains, non-square and boundary sizes, and an
+    # independent transpose oracle. Re-transpose tests include u16
+    # matrices produced by the preexisting u8 multiplication method.
+    for tag,lo,hi in ((0x15,0,255),(0x16,0,65535),(0x18,-32768,32767)):
+        for m,n in ((1,1),(1,8),(8,1),(2,3),(3,2),(4,7),(8,8)):
+            x=[rng.randint(lo,hi) for _ in range(m*n)]
+            x[0]=lo;x[-1]=hi
+            y=[x[i*n+j] for j in range(n) for i in range(m)]
+            before=matrix(tag,m,n,x);after=matrix(tag,n,m,y)
+            yield 37,131,before,0,after
+            yield 37,131,after,0,before
+        # Determinant oracle via permutation expansion, independent of
+        # the implementation's explicit cofactor expansion.
+        import itertools
+        for n in (1,2,3):
+            entries=[[0]*(n*n),[hi]*(n*n),[hi if i==j else lo for i in range(n) for j in range(n)],
+                     [rng.randint(lo,hi) for _ in range(n*n)]]
+            if n==3:entries.append([lo,hi,lo,hi,lo,hi,hi,lo,lo])
+            for x in entries:
+                det=0
+                for perm in itertools.permutations(range(n)):
+                    v=1;inv=sum(perm[i]>perm[j] for i in range(n) for j in range(i+1,n))
+                    for i in range(n):v*=x[i*n+perm[i]]
+                    det+=(-1 if inv&1 else 1)*v
+                yield 38,9,matrix(tag,n,n,x),0,b'\x0a'+struct.pack('<q',det)
+    yield 38,9,mat(2,2,[0,255,255,0]),0,b'\x0a'+struct.pack('<q',-65025)
+    yield 38,9,matrix(0x16,3,3,[65535,0,0,0,65535,0,0,0,65535]),0,b'\x0a'+struct.pack('<q',65535**3)
+    yield 38,9,sm(3,3,[-32768,0,0,0,-32768,0,0,0,-32768]),0,b'\x0a'+struct.pack('<q',(-32768)**3)
+    for method in (37,38):
+        yield method,131,b'\x15\x01',2,b''
+        yield method,131,b'\x14\x01\x01',5,b''
+        yield method,131,mat(0,1,[]),3,b''
+        yield method,131,mat(1,9,[0]*9),3,b''
+        yield method,131,sm(1,1,[1])[:-1],2,b''
+        yield method,131,sm(1,1,[1])+b'X',2,b''
+    yield 37,130,sm(8,8,[-32768]*64),8,b''
+    yield 38,8,sm(3,3,[1,0,0,0,1,0,0,0,1]),8,b''
+    yield 38,131,sm(2,3,[0]*6),3,b''
+    yield 38,131,sm(4,4,[0]*16),3,b''

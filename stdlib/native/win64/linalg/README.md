@@ -1,6 +1,6 @@
 # Windows x64 原生线性代数标准库
 
-`cao-linalg 1.2.0` 与 [Linux x86-64](../../linux-x64/linalg/) 和 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同五项数值方法（叉积、矩阵乘法、向量加减及点积）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
+`cao-linalg 1.3.0` 与 [Linux x86-64](../../linux-x64/linalg/) 和 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同七项数值方法（叉积、矩阵乘法、向量加减、点积、矩阵转置与行列式）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
 
 Win64 ABI 参数依次为方法号、输入地址、输入长度、输出地址、输出容量。前四项通过 ECX、RDX、R8D、R9 传递，第五项为栈参数；RAX 低 32 位为状态，高 32 位为输出长度。输入/输出的标签见 [标准契约](../../SPEC.md)。出错保留输出缓冲区，返回长度 0。
 
@@ -15,4 +15,6 @@ python3 -B verification/fixtures/win64-coff-provider/build-linalg-reference.py c
 python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --receipt receipt.json
 ```
 
-验收回执：[Win64 ABI](../../../../verification/windows-x64-linalg-signed-matrix-abi-acceptance.json)。Linux x86-64 Win64 ABI harness 运行同一 172 项跨平台算例，直接及管理构建、第三方更新和原锁复建；[既有完整 SDK 双代回执](../../../../verification/windows-x64-linalg-signed-sdk-acceptance.json) 记录上一版本的工具链验收；实际 Windows OS 仍需实机验收。
+验收回执：[Win64 ABI](../../../../verification/windows-x64-linalg-transpose-det-abi-acceptance.json)。Linux x86-64 Win64 ABI harness 运行同一 272 项跨平台算例，直接及管理构建、第三方更新和原锁复建；[既有完整 SDK 双代回执](../../../../verification/windows-x64-linalg-signed-sdk-acceptance.json) 记录上一版本的工具链验收；实际 Windows OS 仍需实机验收。
+
+方法 37 接受 u8/u16/i16 矩阵并返回同类型转置；方法 38 接受 1–3 阶同类方阵并返回精确 i64 行列式（标签 0A）。

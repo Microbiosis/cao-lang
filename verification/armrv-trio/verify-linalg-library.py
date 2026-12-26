@@ -72,8 +72,8 @@ with tempfile.TemporaryDirectory(prefix='cao-linalg-') as tmp:
         objs.append(run(dst))
     assert objs[0]==objs[1]==args.reference_object.read_bytes()
     reg=d/'registry';reg.mkdir();shutil.copytree(std,reg/'number');shutil.copytree(lin,reg/'linalg')
-    deps=[('cao-number','1.1.0'),('cao-linalg','1.2.0')]
-    rows='CAO-REGISTRY\t1\npackage\tcao-number\t1.1.0\tnumber\npackage\tcao-linalg\t1.2.0\tlinalg\n'
+    deps=[('cao-number','1.1.0'),('cao-linalg','1.3.0')]
+    rows='CAO-REGISTRY\t1\npackage\tcao-number\t1.1.0\tnumber\npackage\tcao-linalg\t1.3.0\tlinalg\n'
     rows+=package(reg,'app','linalg-app','1.0.0',app.read_bytes(),deps+[('linalg-provider','^1.0.0')])
     rows+=package(reg,'provider','linalg-provider','1.0.0',prov.read_bytes(),[])
     registry=reg/'cao.registry';registry.write_text(rows)
@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory(prefix='cao-linalg-') as tmp:
     entry=stage/'cao-workspace-sdk'
     cmd=('--runner',q,'--fresh',stage,reg,ws,contract)
     first=d/'first';run(entry,*cmd,first)
-    assert b'cao-linalg\t1.2.0' in (first/'cao.resolved').read_bytes()
+    assert b'cao-linalg\t1.3.0' in (first/'cao.resolved').read_bytes()
     checks=validate(first/'app',23)
     print(t,'fresh',checks,flush=True)
     run(first/'app',data=b'',rc=1)
@@ -99,5 +99,5 @@ with tempfile.TemporaryDirectory(prefix='cao-linalg-') as tmp:
     # No success when a locked library's source bytes change.
     bad=d/'bad';p=reg/'linalg/fragments/obj-linalg.cao';p.write_bytes(p.read_bytes()+b'\n')
     run(entry,*cmd,bad,rc=1);assert not bad.exists()
-    result={'target':t,'runtime':'qemu-user','compiler_rebuild_host':'linux-x64','compiler_generations_identical':True,'object_generations_match_reference':True,'object_sha256':h(objs[0]),'methods':['cross3','matmul','vadd','vdot','vsub'],'application_comparisons':checks,'case_count':len(list(cases())),'error_output_unchanged':True,'provider_upgrade_and_old_lock':True,'negative_build_or_process_cases':3,'path_empty':True,'managed_workspace_verified':True}
+    result={'target':t,'runtime':'qemu-user','compiler_rebuild_host':'linux-x64','compiler_generations_identical':True,'object_generations_match_reference':True,'object_sha256':h(objs[0]),'methods':['cross3','matmul','vadd','vdot','vsub','transpose','det'],'application_comparisons':checks,'case_count':len(list(cases())),'error_output_unchanged':True,'provider_upgrade_and_old_lock':True,'negative_build_or_process_cases':3,'path_empty':True,'managed_workspace_verified':True}
     args.receipt.write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result))

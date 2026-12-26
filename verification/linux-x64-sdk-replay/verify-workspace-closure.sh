@@ -87,5 +87,6 @@ python3 verification/workspace-replay/verify-x64-native-pack.py "$a" "$b"
 python3 verification/workspace-replay/verify-x64-native-install.py "$a" "$b"
 python3 verification/workspace-replay/verify-x64-native-registry.py "$a" "$b"
 python3 -B verification/linux-x64-integer/verify.py "$a" "$b" --receipt "$result/integer.json"
-python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --receipt "$result/linalg.json"
+python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite legacy --receipt "$result/linalg-legacy.json"
+python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite geometry --receipt "$result/linalg-geometry.json"
 echo 'Both rebuilt static profiles combined: 83 linker SDK and 24 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.'

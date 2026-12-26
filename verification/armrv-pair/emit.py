@@ -5,8 +5,10 @@ from heapq import heappop, heappush
 import sys
 
 args=sys.argv[1:]
-compact='--compact' in args
-if compact:args.remove('--compact')
+dense='--dense' in args
+if dense:args.remove('--dense')
+compact='--compact' in args or dense
+if '--compact' in args:args.remove('--compact')
 profile=args[0] if args and args[0] in ('--bundle','--archive') else ''
 src, dst = map(Path, args[1:] if profile else args)
 code = src.read_bytes()
@@ -20,9 +22,11 @@ def shortest(start):
     while queue:
         cost,seq,value=heappop(queue)
         if best[value]!=(cost,seq):continue
-        for op,nxt in [('草·',value+1),('草艹',value-1),('曹·',value+10),
+        ops=[('草·',value+1),('草艹',value-1),('曹·',value+10),
                        ('操·',value-10),('曹草',value+16),('操草',value-16),
-                       ('··',0),('曹？',255),('操？',1)]:
+                       ('··',0),('曹？',255),('操？',1)]
+        if dense:ops.append(('糙·',-value))
+        for op,nxt in ops:
             nxt%=256;candidate=(cost+len(op.encode()),seq+op)
             if nxt not in best or candidate<best[nxt]:
                 best[nxt]=candidate;heappush(queue,(*candidate,nxt))
@@ -45,4 +49,5 @@ for byte in code:
     p16, p10, p1 = ('曹草','曹·','草·') if delta >= 0 else ('操草','操·','草艹')
     lines.append(p16*q + p10*t + p1*u + '·艹')
     current = byte
+if dense:lines=[''.join(lines[i:i+128]) for i in range(0,len(lines),128)]
 dst.write_bytes(('\n'.join(lines) + '\n').encode())

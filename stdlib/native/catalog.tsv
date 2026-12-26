@@ -35,6 +35,8 @@ service	method	name
 1	34	number.vadd
 1	35	number.vdot
 1	36	number.vsub
+1	37	number.transpose
+1	38	number.det
 2	64	vars.set
 2	65	vars.get
 2	66	vars.clear
