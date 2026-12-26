@@ -1,0 +1,61 @@
+{
+  "scope": "Regular GNU ar supplemental members in CMR1, selected strong named extra objects; native public workspace closure",
+  "results": [
+    {
+      "target": "arm64",
+      "runtime": "qemu-user",
+      "empty_path": true,
+      "direct_archive_selection": true,
+      "cross_archive_closure": true,
+      "explicit_priority": true,
+      "unselected_missing_dependency_ignored": true,
+      "archive_rejections": 6,
+      "old_image_exact": true,
+      "linked_image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+      "managed_workspace": true,
+      "provider_upgrade_and_old_lock": true,
+      "managed_rejections": 1,
+      "native_dual_generation": {
+        "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "cao-prel-link-trio": "d825f238f1d0bc0f5c7298b50d5c49042fdd970cb02e9d153b966d2eebbfec1b",
+        "cao-workspace-build": "ccc7cbd42b6fb324c44bb5220ab7caf472dc7ccbbcf7f860f7981bb4db9dc9c2"
+      },
+      "ordinary_regression": [
+        "arm64: taken and untaken conditional branches, 28 runs, 70 malformed author/replay refusals, 1 layout overflow refusal, upgrade and old replay",
+        "arm64: local, fixed ABI and independent tail branches, 21 run checks, 30 malformed author/replay refusals, upgrade and old replay",
+        "arm64 static GOT relaxation: 28 runtime checks, 23 refusals, role and local function pointers plus RO/RW/BSS addresses, reordered rows and upgrade/old lock"
+      ]
+    },
+    {
+      "target": "riscv64",
+      "runtime": "qemu-user",
+      "empty_path": true,
+      "direct_archive_selection": true,
+      "cross_archive_closure": true,
+      "explicit_priority": true,
+      "unselected_missing_dependency_ignored": true,
+      "archive_rejections": 6,
+      "old_image_exact": true,
+      "linked_image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+      "managed_workspace": true,
+      "provider_upgrade_and_old_lock": true,
+      "managed_rejections": 1,
+      "native_dual_generation": {
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-prel-link-trio": "81fbe80fa11aa39cf3079e3ec0aee3147a43f96e94222721f9589f778f9108d2",
+        "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138"
+      },
+      "ordinary_regression": [
+        "riscv64: taken and untaken conditional branches, 35 runs, 78 malformed author/replay refusals, 1 layout overflow refusal, upgrade and old replay",
+        "riscv64: local, fixed ABI and independent tail branches, 21 run checks, 28 malformed author/replay refusals, upgrade and old replay",
+        "riscv64 static GOT relaxation: 28 runtime checks, 27 refusals, role and local function pointers plus RO/RW/BSS addresses, reordered rows and upgrade/old lock"
+      ]
+    }
+  ],
+  "absolute32_regression": [
+    "arm64 five ABS32 indirect calls, local/named/fixed ABI; 21 runtime cases / 33 refusals; 78 -> 79 -> 78",
+    "riscv64 five ABS32 indirect calls, local/named/fixed ABI; 21 runtime cases / 33 refusals; 78 -> 79 -> 78"
+  ],
+  "archive_negative_cases": 14,
+  "physical_armrv_hardware": false
+}

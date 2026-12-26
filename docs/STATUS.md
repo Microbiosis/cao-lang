@@ -14,10 +14,10 @@
 |---|---|---|---|
 | 普通编译 | ELF64 | ELF64 | PE32+ |
 | 自举 | 完整 83 链接 + 24 工作区产物双代曾通过；后续增量验收 | 每架构 11 项完整双代曾通过；后续增量验收 | 旧版 Windows OS 双代 12 项；新版 Linux Win64 ABI 双代 12 项 |
-| 静态链接 | 2–8 对象，GNU/BSD 归档限定递归选取；RO/RW/BSS、弱/COMMON/ABS/SIZE、8/16 位绝对常量（对象兼容扩展） | 3–16 对象，ABI 角色自动识别；RO/RW/BSS、PREL32、ABS32/64、地址/访存配对、规范静态 GOT、尾调用及条件分支 | 2–16 COFF、每对象最多16节；REL32、绝对/RVA/节相对、弱别名、分组节、受限 COMDAT（含已选归档成员）、归档递归选取 |
+| 静态链接 | 2–8 对象，GNU/BSD 归档限定递归选取；RO/RW/BSS、弱/COMMON/ABS/SIZE、8/16 位绝对常量（对象兼容扩展） | 3–16 已选对象，ABI 角色自动识别、限定 GNU ar 递归选取；RO/RW/BSS、PREL32、ABS32/64、地址/访存配对、规范静态 GOT、尾调用及条件分支 | 2–16 COFF、每对象最多16节；REL32、绝对/RVA/节相对、弱别名、分组节、受限 COMDAT（含已选归档成员）、归档递归选取 |
 | 动态链接 | 最多 8 导入与 8 DSO；版本、函数/数据、可选弱函数调用及 GOT、受限 IE TLS、COPY | 未支持通用动态链接 | 最多 6 命名或序号函数/数据导入，与 COFF 合计最多16项，短导入归档选取，IAT、函数 thunk，显式 DIR64 ASLR |
 | 原生数值库 | 77 项已定义 ABI 方法；独立 `cao-number` 十四项整数运算及 `cao-linalg` 五项带类型向量/矩阵方法（含 i16 向量和矩阵） | 独立 `cao-number` 包十四项 16 位整数运算；`cao-linalg` 五项带类型向量/矩阵方法（含 i16 向量和矩阵，管理工作区实跑） | `cao-number` 十四项 16 位整数运算；`cao-linalg` 五项带类型向量/矩阵方法（含 i16 向量和矩阵） |
-| 一键构建 | 原生依赖、普通对象、静态归档及 DSO 源码包混合发现、锁定及链接 | 原生依赖、对象自动发现和静态链接 | 原生依赖及 COFF 对象/静态归档/短导入清单、组合锁、复建 |
+| 一键构建 | 原生依赖、普通对象、静态归档及 DSO 源码包混合发现、锁定及链接 | 原生依赖、对象与归档自动发现和静态链接 | 原生依赖及 COFF 对象/静态归档/短导入清单、组合锁、复建 |
 | 实跑口径 | Linux x86-64 原生 | 匹配架构 QEMU，非实体板卡 | 2026-12-23 旧版真实 Windows；后续 Linux Win64 ABI 测试，不代表 Windows OS |
 
 ## 3. 证据与使用入口
@@ -25,7 +25,7 @@
 | 目标 | 技术文档 | 代表性验收回执 |
 |---|---|---|
 | Linux x86-64 | [原生驱动](../native-toolchain/driver/README.md) | [完整 SDK](../verification/linux-x64-sdk-replay/full-sdk-replay-2026-12-25.json)、[可选弱函数调用](../verification/linux-x64-sdk-replay/dynamic-weak-call-acceptance.json)、[混合 COPY](../verification/linux-x64-sdk-replay/dynamic-copy-mixed-acceptance.json)、[归档选取](../verification/linux-x64-sdk-replay/archive-ranking-acceptance.json)、[窄绝对重定位双代](../verification/linux-x64-sdk-replay/narrow-absolute-acceptance.json)、[混合对象与归档](../verification/workspace-replay/x64-managed-mixed-archive-acceptance.json)、[混合归档与 DSO](../verification/workspace-replay/x64-managed-archive-dso-acceptance.json)、[整数库](../verification/linux-x64-integer/acceptance.json)、[线性代数](../verification/linux-x64-linalg/signed-matrix-acceptance.json) |
-| ARM64 / RISC-V64 | [SDK 复现](../verification/workspace-replay/README-target.md) | [完整双代](../verification/workspace-replay/fresh-armrv-rebuild-2026-12-25.json)、[静态 GOT](../verification/armrv-trio/got-address-acceptance.json)、[原生尾调用](../verification/armrv-trio/tail-branch-acceptance.json)、[条件分支](../verification/armrv-trio/conditional-branch-acceptance.json)、[32 位绝对地址](../verification/armrv-trio/absolute32-acceptance.json)、[数值库](../verification/armrv-trio/integer-extended-library-acceptance.json)、[线性代数](../verification/armrv-trio/signed-matrix-library-acceptance.json) |
+| ARM64 / RISC-V64 | [SDK 复现](../verification/workspace-replay/README-target.md) | [完整双代](../verification/workspace-replay/fresh-armrv-rebuild-2026-12-25.json)、[GNU ar 归档选取](../verification/armrv-trio/archive-selection-acceptance.json)、[静态 GOT](../verification/armrv-trio/got-address-acceptance.json)、[原生尾调用](../verification/armrv-trio/tail-branch-acceptance.json)、[条件分支](../verification/armrv-trio/conditional-branch-acceptance.json)、[32 位绝对地址](../verification/armrv-trio/absolute32-acceptance.json)、[数值库](../verification/armrv-trio/integer-extended-library-acceptance.json)、[线性代数](../verification/armrv-trio/signed-matrix-library-acceptance.json) |
 | Windows x64 | [COFF/PE](../verification/fixtures/win64-coff-provider/MULTI-LINK.md) | [旧版 OS](../verification/windows-x64-coff-acceptance-20261223.json)、[静态及导入归档双代](../verification/windows-x64-coff-static-archive-abi-acceptance.json)、[六导入双代](../verification/windows-x64-coff-wide-import-abi-acceptance.json)、[归档 COMDAT 双代](../verification/windows-x64-coff-archive-comdat-abi-acceptance.json)、[16 项对象/导入闭包](../verification/windows-x64-coff-sixteen-sdk-acceptance.json)、[整数库及双代 SDK](../verification/windows-x64-integer-sdk-acceptance.json)、[线性代数](../verification/windows-x64-linalg-signed-matrix-abi-acceptance.json) |
 | 库与工作区 | [统一 ABI](../stdlib/native/SPEC.md)、[库管理](../stdlib/manager/README.md) | [x64 对象/DSO](../verification/workspace-replay/x64-managed-dso-acceptance.json)、[ARM/RV 角色自动识别](../verification/workspace-replay/auto-roles-acceptance.json) |
 

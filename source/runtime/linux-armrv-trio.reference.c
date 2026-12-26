@@ -537,20 +537,102 @@ static int parse(const B *p,U n,U role,Piece *o){
    first member owns the fixed ABI export; remaining code or data objects expose
    independently named symbols. All lengths and the whole packet hash
    are checked before linking; no external linker or archive extraction. */
-static int provider_bundle(const B *p,U n,Piece *pieces,U *count){
+/* Ordinary GNU ar containers of independently parsed EXTRA ELF objects.
+   Archive index metadata is bounded but not used for resolution: the target
+   symbol tables are authoritative. Only selected members consume link slots. */
+enum { ARCHIVE_MAX=64 };
+typedef struct {const B *raw;U len,selected;} ArchiveMember;
+typedef struct {ArchiveMember members[ARCHIVE_MAX]; U count; Piece scratch;} ArchiveState;
+static int archive_magic(const B *p,U n){return n>=8&&same(p,(const B*)"!<arch>\n",8);}
+static int archive_decimal(const B *p,U n,U *value){
+ U i=0,v=0;
+ while(i<n&&p[i]>='0'&&p[i]<='9'){
+  if(v>(LIMIT_OBJ-(p[i]-'0'))/10)return 0;
+  v=v*10+p[i++]-'0';
+ }
+ if(!i)return 0;
+ for(;i<n;i++)if(p[i]!=' ')return 0;
+ *value=v;return 1;
+}
+static int archive_scan(const B *p,U n,ArchiveState *a){
+ if(!archive_magic(p,n))return 0;
+ U at=8,before=a->count,index=0,long_size=0;const B *long_names=0;
+ while(at<n){
+  if(!within(at,60,n))return 0;
+  const B *h=p+at;U len;
+  if(h[58]!='`'||h[59]!='\n'||!archive_decimal(h+48,10,&len))return 0;
+  at+=60;
+  if(!within(at,len,n))return 0;
+  U end=16;while(end&&h[end-1]==' ')end--;
+  if((end==1&&h[0]=='/')||(end==7&&same(h,(const B*)"/SYM64/",7))){
+   if(index++||a->count!=before||long_names)return 0;
+  }else if(end==2&&h[0]=='/'&&h[1]=='/'){
+   if(long_names||a->count!=before||!len)return 0;
+   long_names=p+at;long_size=len;
+  }else{
+   if(!end||a->count==ARCHIVE_MAX||len<64)return 0;
+   if(h[0]=='/'){
+    U off;
+    if(!long_names||!archive_decimal(h+1,end-1,&off)||off>=long_size||
+       (off&&long_names[off-1]!='\n'))return 0;
+    U j=off;while(j+1<long_size&&long_names[j]!='\n'&&!(long_names[j]=='/'&&long_names[j+1]=='\n'))j++;
+    if(j==off||j+1>=long_size||long_names[j]!='/'||long_names[j+1]!='\n')return 0;
+   }else{
+    if(end<2||h[end-1]!='/')return 0;
+    for(U j=0;j+1<end;j++)if(h[j]<33||h[j]>126||h[j]=='/')return 0;
+   }
+   if(!parse(p+at,len,EXTRA,&a->scratch))return 0;
+   ArchiveMember *m=&a->members[a->count++];
+   m->raw=p+at;m->len=len;m->selected=0;
+  }
+  at+=len;
+  if(len&1){if(at==n||p[at]!='\n')return 0;at++;}
+ }
+ return at==n&&a->count>before;
+}
+/* Parse chosen members into their final Piece slots (the structure contains
+   pointers into itself). Each pass resolves one previously undefined symbol;
+   no member can be chosen twice, and all ordinary duplicates remain errors. */
+static int archive_select(Piece *pieces,U *count,ArchiveState *a){
+ for(;;){
+  U selected=0;
+  for(U j=0;j<a->count&&!selected;j++){
+   ArchiveMember *m=&a->members[j];
+   if(m->selected)continue;
+   if(!parse(m->raw,m->len,EXTRA,&a->scratch))return 0;
+   int needed=0;
+   for(U k=0;k<*count&&!needed;k++)for(U i=0;i<pieces[k].nimport&&!needed;i++){
+    const Named *im=&pieces[k].imports[i];int defined=0;
+    for(U h=0;h<*count;h++)for(U z=0;z<pieces[h].nexport;z++)
+     if(same_name(im,&pieces[h].exports[z]))defined=1;
+    if(defined)continue;
+    for(U z=0;z<a->scratch.nexport;z++)
+     if(same_name(im,&a->scratch.exports[z])){needed=1;break;}
+   }
+   if(needed){
+    if(*count==MAX_PIECES||!parse(m->raw,m->len,EXTRA,&pieces[*count]))return 0;
+    (*count)++;m->selected=1;selected=1;
+   }
+  }
+  if(!selected)return 1;
+ }
+}
+static int provider_bundle(const B *p,U n,Piece *pieces,U *count,ArchiveState *a){
  if(read32(p)!=BUNDLE){*count=1;return parse(p,n,PROVIDER,pieces);}
- U members=read32(p+4),at=8;
+ U members=read32(p+4),at=8,used=0;
  if(members<2||members>MAX_PIECES-2)return 0;
  for(U i=0;i<members;i++){
   if(!within(at,4,n))return 0;
   U len=read32(p+at);at+=4;
-  if(len<64||!within(at,len,n)||!parse(p+at,len,i?EXTRA:PROVIDER,pieces+i))return 0;
+  if(len<64||!within(at,len,n))return 0;
+  if(i&&archive_magic(p+at,len)){if(!archive_scan(p+at,len,a))return 0;}
+  else{if(!parse(p+at,len,i?EXTRA:PROVIDER,pieces+used))return 0;used++;}
   at+=len;
  }
  if(at!=n)return 0;
- *count=members;return 1;
+ *count=used;return 1;
 }
-static int packet(U role,int mint,Piece *piece,U *count){
+static int packet(U role,int mint,Piece *piece,U *count,ArchiveState *archives){
  B h[REC_SIZE],dig[192];
  if(read_exact(h,mint?16:REC_SIZE))return 0;
  if(read32(h)!=(mint?REQUEST:RECORD))return 0;
@@ -563,7 +645,7 @@ static int packet(U role,int mint,Piece *piece,U *count){
  if(mint&&io(63,0,&tail,1)!=0)return 0;
  hexsha(buf,a,dig);hexsha(abi,b,dig+64);hexsha(elf,c,dig+128);
  if(!mint&&!same(h+24,dig,sizeof dig))return 0;
- if(role==PROVIDER){if(!provider_bundle(elf,c,piece,count))return 0;}else if(!parse(elf,c,role,piece))return 0;
+ if(role==PROVIDER){if(!provider_bundle(elf,c,piece,count,archives))return 0;}else if(!parse(elf,c,role,piece))return 0;
  if(!mint)return 1;
  write32(h,RECORD);write32(h+4,MACHINE);write32(h+8,role);
  write32(h+12,a);write32(h+16,b);write32(h+20,c);
@@ -773,7 +855,7 @@ static int link_trio(const Piece *all,U count){
  return write_exact(p,size)?2:0;
 }
 long trio_main(const long *sp){
- Piece pieces[MAX_PIECES];U count=0;
+ Piece pieces[MAX_PIECES];U count=0;ArchiveState archives;archives.count=0;
  if(*sp==2){
   const B *s=(const B*)sp[2];
   const B *x=(const B*)"--author-app",*y=(const B*)"--author-provider";
@@ -792,6 +874,7 @@ long trio_main(const long *sp){
    }
    if(at<64||at>LIMIT_OBJ)return 1;
    B found=0;
+   if(archive_magic(raw,at)){if(!archive_scan(raw,at,&archives))return 1;found=EXTRA;return write_exact(&found,1);}
    for(U k=STANDARD;k<=EXTRA;k++)if(parse(raw,at,k,pieces)){
     if(found)return 1;
     found=(B)k;
@@ -805,9 +888,11 @@ long trio_main(const long *sp){
   else{i=0;while(s[i]&&y[i]&&s[i]==y[i])i++;if(!s[i]&&!y[i])role=PROVIDER;}
   if(!role){i=0;while(s[i]&&z[i]&&s[i]==z[i])i++;if(!s[i]&&!z[i])role=STANDARD;}
   if(!role)return 1;
-  int result=packet(role,1,pieces,&count);return result==1?0:result==0?1:2;
+  int result=packet(role,1,pieces,&count,&archives);return result==1?0:result==0?1:2;
  }
  B tail;
- if(*sp!=1||packet(APP,0,pieces,&count)!=1||packet(STANDARD,0,pieces+1,&count)!=1||packet(PROVIDER,0,pieces+2,&count)!=1||io(63,0,&tail,1)!=0)return 1;
- return link_trio(pieces,count+2);
+ if(*sp!=1||packet(APP,0,pieces,&count,&archives)!=1||packet(STANDARD,0,pieces+1,&count,&archives)!=1||packet(PROVIDER,0,pieces+2,&count,&archives)!=1||io(63,0,&tail,1)!=0)return 1;
+ count+=2;
+ if(!archive_select(pieces,&count,&archives))return 1;
+ return link_trio(pieces,count);
 }

@@ -162,7 +162,7 @@ static int prepare_role(char **a,unsigned role) {
         for(unsigned j=0;j<64;j++)if(!((rowhash[j]>='0'&&rowhash[j]<='9')||(rowhash[j]>='a'&&rowhash[j]<='f')))return 0;
         if(!load_role_object(a,r))return 0;
         unsigned sl=emit_source_len,ol=emit_object_len;
-        if(objat>object_max-4||ol>object_max-objat-4||!same(object_compare,"\177ELF\2\1\1",7))return 0;
+        if(objat>object_max-4||ol>object_max-objat-4||(!same(object_compare,"\177ELF\2\1\1",7)&&!(r>3&&ol>=8&&same(object_compare,"!<arch>\n",8))))return 0;
         set32(bundle_source+srcat,(unsigned)sl);srcat+=4;
         for(unsigned j=0;j<64;j++)bundle_source[srcat++]=rowhash[j];
         set32(bundle_bytes+objat,(unsigned)ol);objat+=4;
