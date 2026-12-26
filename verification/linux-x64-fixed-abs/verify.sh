@@ -351,3 +351,93 @@ ASM
   lock "$w/start.o"; reject --locked-exec-four
   echo 'SHN_ABS fixed ET_EXEC, independently linked ET_REL and GNU reference execute; absolute ABI entry refused'
 fi
+
+if [[ ${CAO_TEST_ABS_NARROW:-0} == 1 ]]; then
+  cat >"$w/start-narrow.S" <<'ASM'
+.text
+.globl cao_spark_provider
+.type cao_spark_provider,@function
+cao_spark_provider:
+    call narrow_check
+    mov %eax,%edi
+    mov $60,%eax
+    syscall
+ASM
+  cat >"$w/read-narrow.S" <<'ASM'
+.text
+.globl narrow_check
+narrow_check:
+    mov $constant8,%al
+    cmp $255,%al
+    jne bad
+    mov $constant16,%ax
+    cmp $-32768,%ax
+    jne bad
+    cmpb $255,narrow_table(%rip)
+    jne bad
+    cmpw $-32768,narrow_table+1(%rip)
+    jne bad
+    cmpb $-128,narrow_table+3(%rip)
+    jne bad
+#ifdef IMAGE_ADDRESS
+    lea narrow_address(%rip),%rax
+    sub $0x400000,%rax
+    movzwq narrow_table+4(%rip),%rdx
+    cmp %rdx,%rax
+    jne bad
+#endif
+    mov $42,%eax
+    ret
+bad:
+    mov $3,%eax
+    ret
+ASM
+  cat >"$w/table-narrow.S" <<'ASM'
+.text
+ret
+.section .rodata,"a",@progbits
+.globl narrow_table
+.weak optional_narrow
+narrow_table: .byte constant8
+.word constant16
+.byte optional_narrow-128
+#ifdef IMAGE_ADDRESS
+.word narrow_address-0x400000
+#endif
+ASM
+  cat >"$w/data-narrow.S" <<'ASM'
+.text
+ret
+.global constant8,constant16
+.set constant8,255
+.set constant16,-32768
+.section .rodata,"a",@progbits
+.global narrow_address
+narrow_address: .byte 42
+ASM
+  for mode in image constant; do
+    opts=(); [[ $mode == image ]] && opts=(-DIMAGE_ADDRESS)
+    for item in start read table data; do
+      cc -E -P -x assembler-with-cpp "${opts[@]}" "$w/$item-narrow.S" | as --64 -o "$w/$item.o"
+      lock "$w/$item.o"
+    done
+    emit --locked-exec-four "$w/narrow-$mode"
+    emit --locked-exec-four "$w/narrow-$mode-replay"
+    cmp "$w/narrow-$mode" "$w/narrow-$mode-replay"
+    chmod +x "$w/narrow-$mode"
+    status=0; run "$w/narrow-$mode" || status=$?
+    test "$status" = 42
+    if [[ $mode == image ]]; then
+      reject --locked-rel-four
+    else
+      emit --locked-rel-four "$w/narrow-rel.o"
+      ld -e cao_spark_provider "$w/narrow-rel.o" -o "$w/narrow-rel-run"
+      status=0; run "$w/narrow-rel-run" || status=$?
+      test "$status" = 42
+      ld -e cao_spark_provider "$w/start.o" "$w/read.o" "$w/table.o" "$w/data.o" -o "$w/narrow-gnu"
+      status=0; run "$w/narrow-gnu" || status=$?
+      test "$status" = 42
+    fi
+  done
+  echo 'ABS8/ABS16 fixed image address + constants, ET_REL constants independently linked, GNU reference all return 42; prelink image address refused'
+fi

@@ -685,6 +685,61 @@ PY
   echo 'ELF ABS symbol overflow, underflow, overlap, PC-relative and missing definition refused by both entrances'
 fi
 
+if [[ ${CAO_TEST_ABS_NARROW:-0} == 1 ]]; then
+  reset_feature_objects
+  zdir="$w/abs-narrow"; mkdir "$zdir"
+  sed '/^    add eax,dword ptr/i\    cmp byte ptr [rip+.Lu8],255\n    jne bad_alignment\n    cmp byte ptr [rip+.Ls8],-128\n    jne bad_alignment\n    cmp word ptr [rip+.Lu16],65535\n    jne bad_alignment\n    cmp word ptr [rip+.Ls16],-32768\n    jne bad_alignment\n    cmp byte ptr [rip+.Lw8],127\n    jne bad_alignment\n    cmp word ptr [rip+.Lw16],-1\n    jne bad_alignment\n    mov cl,0\n    .reloc .-1,R_X86_64_8,narrow_small\n    cmp cl,42\n    jne bad_alignment\n    mov cx,0\n    .reloc .-2,R_X86_64_16,narrow_wide\n    cmp cx,0x1234\n    jne bad_alignment' verification/four-object/helper.S >"$zdir/helper.S"
+  cat >>"$zdir/helper.S" <<'ASM'
+.section .rodata,"a",@progbits
+.Lu8: .byte narrow_small+213
+.Ls8: .byte narrow_negative-121
+.Lu16: .word narrow_wide+60875
+.Ls16: .word narrow_negative-32761
+.weak narrow_absent
+.Lw8: .byte narrow_absent+127
+.Lw16: .word narrow_absent-1
+ASM
+  cp verification/four-object/constants.S "$zdir/constants.S"
+  cat >>"$zdir/constants.S" <<'ASM'
+.global narrow_small,narrow_wide,narrow_negative
+.set narrow_small,42
+.set narrow_wide,0x1234
+.set narrow_negative,-7
+ASM
+  narrow_obj() { as --64 "$2" -o "$w/$1.o"; lock "$w/$1.o"; }
+  narrow_obj constants "$zdir/constants.S"
+  for section in ro rw; do
+    if [[ $section == ro ]]; then cp "$zdir/helper.S" "$zdir/active.S"; else
+      sed 's/^\.section \.rodata,"a",@progbits$/.data/' "$zdir/helper.S" >"$zdir/active.S"
+    fi
+    narrow_obj helper "$zdir/active.S"
+    readelf -Wr "$w/helper.o" | grep -E 'R_X86_64_(8|16)[[:space:]]'
+    formal "$w/narrow-$section"; manager "$w/narrow-managed-$section"
+    cmp "$w/narrow-$section" "$w/narrow-managed-$section"
+    printf '\001' | run "$w/narrow-$section" | cmp "$w/expected" -
+    printf '\001' | run "$w/narrow-managed-$section" | cmp "$w/expected" -
+    echo "ELF ABS8/ABS16 $section: both public entrances run"
+  done
+  for bad in positive8 negative8 positive16 negative16 weak8 weak16 overlap missing address extent; do
+    case "$bad" in
+      positive8) sed 's/narrow_small+213/narrow_small+214/' "$zdir/helper.S" ;;
+      negative8) sed 's/narrow_negative-121/narrow_negative-122/' "$zdir/helper.S" ;;
+      positive16) sed 's/narrow_wide+60875/narrow_wide+60876/' "$zdir/helper.S" ;;
+      negative16) sed 's/narrow_negative-32761/narrow_negative-32762/' "$zdir/helper.S" ;;
+      weak8) sed 's/narrow_absent+127/narrow_absent+256/' "$zdir/helper.S" ;;
+      weak16) sed 's/narrow_absent-1/narrow_absent-32769/' "$zdir/helper.S" ;;
+      overlap) cat "$zdir/helper.S"; printf '\n.reloc .Lu16+1,R_X86_64_8,narrow_small\n' ;;
+      missing) sed 's/narrow_small+213/narrow_missing+213/' "$zdir/helper.S" ;;
+      address) sed 's/narrow_small+213/cao_ro_bias/' "$zdir/helper.S" ;;
+      extent) cat "$zdir/helper.S"; printf '\n.reloc .Lw16+1,R_X86_64_16,narrow_small\n' ;;
+    esac >"$zdir/$bad.S"
+    narrow_obj helper "$zdir/$bad.S"
+    reject formal "$w/narrow-refuse-$bad"
+    reject manager "$w/narrow-refuse-manager-$bad"
+  done
+  echo 'ELF ABS8/ABS16 signed/unsigned limits, weak zero, overlap, missing, image address and extent: 10 refusals per entrance'
+fi
+
 if [[ ${CAO_TEST_VISIBILITY:-0} == 1 ]]; then
   reset_feature_objects
   vdir="$w/visibility"; mkdir "$vdir"

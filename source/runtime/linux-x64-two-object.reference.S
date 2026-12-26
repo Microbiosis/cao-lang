@@ -1015,7 +1015,11 @@ patch:
     je .kind
     cmp ebx,24
     je .kind
+    cmp ebx,12
+    je .kind
     cmp ebx,13
+    je .kind
+    cmp ebx,14
     je .kind
     cmp ebx,15
     je .kind
@@ -1059,9 +1063,13 @@ patch:
     ja fail
     sub rax,rbx
     mov edx,1
+    cmp byte ptr [r15+0xad1],14
+    je .check_patch_extent
     cmp byte ptr [r15+0xad1],15
     je .check_patch_extent
     mov edx,2
+    cmp byte ptr [r15+0xad1],12
+    je .check_patch_extent
     cmp byte ptr [r15+0xad1],13
     je .check_patch_extent
     mov edx,4
@@ -1308,6 +1316,10 @@ patch:
     cmp byte ptr [r15+0xad1],10
     je .weak_absolute
     cmp byte ptr [r15+0xad1],11
+    je .weak_absolute
+    cmp byte ptr [r15+0xad1],12
+    je .weak_absolute
+    cmp byte ptr [r15+0xad1],14
     je .weak_absolute
     // Only data-section PC32/PC64 can express a fixed-address weak zero.
     cmp byte ptr [r15+0xa68],2
@@ -1627,6 +1639,10 @@ patch:
     je .absolute
     cmp byte ptr [r15+0xad1],11
     je .absolute
+    cmp byte ptr [r15+0xad1],12
+    je .absolute
+    cmp byte ptr [r15+0xad1],14
+    je .absolute
     // S and P are bounded image offsets, so their subtraction cannot overflow.
     sub rax,rbx
     cmp byte ptr [r15+0xad1],24
@@ -1695,6 +1711,10 @@ patch:
     je .constant_add
     cmp byte ptr [r15+0xad1],10
     je .constant_add
+    cmp byte ptr [r15+0xad1],12
+    je .absolute_value
+    cmp byte ptr [r15+0xad1],14
+    je .absolute_value
     cmp byte ptr [r15+0xad1],11
     jne fail
 .constant_add:
@@ -1722,6 +1742,10 @@ patch:
     mov edx,8
     cmp byte ptr [r15+0xad1],1
     je .claim_patch
+    cmp byte ptr [r15+0xad1],12
+    je .absolute16_width
+    cmp byte ptr [r15+0xad1],14
+    je .absolute8_width
     mov edx,eax
     cmp byte ptr [r15+0xad1],10
     je .absolute32_range
@@ -1730,6 +1754,28 @@ patch:
     cmp rdx,rax
     jne fail
     mov edx,4
+    jmp .claim_patch
+.absolute16_width:
+    // Accept exactly the zero- or sign-extended 16-bit representation.
+    // Values outside [-32768,65535] must not silently truncate.
+    movzx edx,ax
+    cmp rdx,rax
+    je .absolute16_ok
+    movsx rdx,ax
+    cmp rdx,rax
+    jne fail
+.absolute16_ok:
+    mov edx,2
+    jmp .claim_patch
+.absolute8_width:
+    movzx edx,al
+    cmp rdx,rax
+    je .absolute8_ok
+    movsx rdx,al
+    cmp rdx,rax
+    jne fail
+.absolute8_ok:
+    mov edx,1
 .claim_patch:
     mov rcx,rbx
     lea rsi,[rbx+rdx]

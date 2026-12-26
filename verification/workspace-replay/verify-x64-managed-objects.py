@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """Native declared object workspace: fixture assembly/encoding is development-only."""
-import hashlib, pathlib, subprocess, sys, tempfile
+import hashlib, os, pathlib, subprocess, sys, tempfile
 P=pathlib.Path
 R=P(__file__).resolve().parents[2]
 G1,G2,L1,L2=map(lambda x:P(x).resolve(),sys.argv[1:])
@@ -22,8 +22,14 @@ with tempfile.TemporaryDirectory(prefix="cao-managed-x64-") as tmp:
     objects.append(("return",assemble("return",(fix/"return.S").read_bytes().replace(b"jmp cao_bias_core",b"jmp extra_1"))))
     for i in (1,2):
         objects.append((f"extra{i}",assemble(f"extra{i}",f".intel_syntax noprefix\n.text\n.globl extra_{i}\nextra_{i}: add eax,1\njmp extra_{i+1}\n".encode())))
-    objects.append(("extra3",assemble("extra3",b".intel_syntax noprefix\n.text\n.globl extra_3\nextra_3: inc dword ptr [rip+extra_counter]\nadd eax,dword ptr [rip+extra_counter]\ninc dword ptr [rip+extra_zero]\nadd eax,dword ptr [rip+extra_zero]\njmp extra_4\n")))
+    extra3=b".intel_syntax noprefix\n.text\n.globl extra_3\nextra_3: inc dword ptr [rip+extra_counter]\nadd eax,dword ptr [rip+extra_counter]\ninc dword ptr [rip+extra_zero]\nadd eax,dword ptr [rip+extra_zero]\njmp extra_4\n"
     tail=b".intel_syntax noprefix\n.text\n.globl extra_4\nextra_4: jmp cao_bias_core\n.data\n.p2align 4\n.globl extra_counter\nextra_counter: .long 7\n.bss\n.p2align 4\n.globl extra_zero\nextra_zero: .zero 16\n"
+    narrow=os.environ.get("CAO_TEST_ABS_NARROW")=="1"
+    if narrow:
+        extra3=extra3.replace(b"extra_3: ", b"extra_3: cmp byte ptr [rip+.Lsmall],250\njne .Lbad\ncmp word ptr [rip+.Lsigned],-32768\njne .Lbad\n")
+        extra3+=b".Lbad: ud2\n.section .rodata,\"a\",@progbits\n.Lsmall: .byte narrow_small\n.data\n.Lsigned: .word narrow_signed\n"
+        tail+=b".global narrow_small,narrow_signed\n.set narrow_small,250\n.set narrow_signed,-32768\n"
+    objects.append(("extra3",assemble("extra3",extra3)))
     objects.append(("extra4",assemble("extra4",tail)))
     lic=(R/"LICENSE").read_bytes()
     def pack(name,version,items,deps):
@@ -116,4 +122,12 @@ with tempfile.TemporaryDirectory(prefix="cao-managed-x64-") as tmp:
     manifest.write_text(original_manifest);extra.unlink()
     # Existing output is never replaced.
     author(G2,L2,"first",False);assert run(w/"first/app",inp=b"\x01")==out
+    if narrow:
+        rows.append(pack("pkg-e","1.2.0",[("obj-00-extra4",assemble("bad-narrow",tail.replace(b".set narrow_small,250",b".set narrow_small,256")),True)],[]))
+        registry.write_text("CAO-REGISTRY\t1\n"+"".join(rows))
+        author(G2,L2,"narrow-overflow",False)
+        assert not (w/"narrow-overflow").exists()
+        replay(G2,L2,"old-after-overflow","first")
+        assert tree(w/"first")==tree(w/"old-after-overflow")
+        print("Native workspace ABS8/ABS16 across packages: RO/RW, overflow refused, old lock replayed",flush=True)
     print("managed source 8 objects, deterministic raw parity, old/new lock, eight refusal checks",out.hex(),new.hex(),flush=True)

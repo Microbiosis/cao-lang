@@ -52,3 +52,21 @@ GOT, control-transfer and dynamic-image absolute-symbol relocations
 remain unsupported; an absolute constant cannot serve as the ABI
 entry. The tests cover both public library build entrances, and compare
 fixed ET_EXEC and independently linked ET_REL execution with GNU ld.
+
+## Narrow absolute constants
+
+The native multi-object path supports R_X86_64_8 and R_X86_64_16 for
+static constants, including SHN_ABS and undefined default-visible weak
+symbols (S=0). Code immediates and file-backed RO/RW storage use S+A,
+accepting only values representable by zero or sign extension of the
+destination: [-128,255] and [-32768,65535]. A named image address uses
+the fixed executable base and must satisfy the same range, while a
+relocatable provider cannot bake in its future address. Dynamic imports,
+overflow, overlapping relocations and out-of-section writes are rejected.
+
+Run `CAO_TEST_ABS_NARROW=1 bash verification/four-object/verify-entrypoints.sh`
+for the direct and caolib paths, including independent relocated code
+immediates and signed/unsigned data limits. The same flag on
+`verification/workspace-replay/verify-x64-managed-objects.py` tests
+cross-package RO/RW constants, upgrade, overflow rejection and replay of
+the old lock through the native workspace entry.

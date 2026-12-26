@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-26",
+  "baseline": "b16ed7c977786aa428edab024bacc8e4af54025d",
+  "platform": "Linux x86-64 native",
+  "path_during_native_build": "/nonexistent",
+  "change": "R_X86_64_8/16 static absolute relocation, signed/unsigned extension checks, image address only for ET_EXEC, local/strong/weak absolute constants; no dynamic narrow import",
+  "source": "source/runtime/linux-x64-two-object.cao",
+  "rebuilt": {
+    "linker_products_per_generation": 83,
+    "workspace_products_per_generation": 24,
+    "both_full_generations_byte_identical": true,
+    "release_link_catalogue_sha256": "b84f6d5bf66f87e63c8e4b2831b042291970c04ba74a064a93eae2b40208c6ba",
+    "changed_linker_sha256": "bcc45aa05518748879feea2f8d50598f39797dbe288164c9f81d61e72aaf848a",
+    "changed_emitter_sha256": "70a20de804f9f2bc6452066255cd9539f0f6603f7d1cb6c33be0e6a8312f8717"
+  },
+  "tests": {
+    "normal_direct_and_caolib": {
+      "RO_RW_code_immediate_and_weak": true,
+      "executed": 4,
+      "specialized_rejections": 20
+    },
+    "fixed_exec_and_independently_linked_ET_REL": {
+      "GNU_reference_exit": 42,
+      "image_and_constant_exit": 42,
+      "ET_REL_constant_exit": 42,
+      "replay_byte_identical": true,
+      "ET_REL_image_address_refused": true
+    },
+    "native_workspace": {
+      "independent_objects": 8,
+      "G1_G2_and_raw_parity": true,
+      "original_output": "4106ffff",
+      "updated_output": "f306ffff",
+      "old_lock_replayed_after_upgrade_and_overflow": true,
+      "refusals": 9
+    },
+    "regressions": [
+      "PC8/PC16 six rejections per entry",
+      "32/32S/64 fixed addresses",
+      "SHN_ABS constants",
+      "eight versioned dynamic imports, GOT branches and sectionless DSOs"
+    ]
+  },
+  "log_sha256": {
+    "narrow-test.log": "0173fc60b83aa43672cb1d0d1c3afa324d0db7d95e596d873ba7a1fe6528f194",
+    "narrow-fixed.log": "866d89f3a77302c2a6f5b2f95ce3d5a8a893e884ac3dcdcde3eb8f4afb293648",
+    "narrow-pc-regression.log": "c24b57b924c100b554de5eb42d0ecd45739dbc88e5022249617753a38897de55",
+    "narrow-dynamic-regression.log": "fe0e5b702fde297227f81badf9460301f1aa2c7d80146db332cb136ae3b5cb8b",
+    "managed.log": "42e77f6f76ae9eaf5fc828e0241e8dbce35174aa8182866137a99194e51533ee"
+  },
+  "limits": "C/assembly development references remain; generation emits native executable bytes, not proof of high-level self-host; no general ELF or other OS claim."
+}
