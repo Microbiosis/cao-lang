@@ -94,7 +94,7 @@ parse:
     ja fail
     lea eax,[rax+rbp+24]
     mov ecx,[r12+20]
-    cmp ecx,306
+    cmp ecx,354
     ja fail
     lea eax,[rax+rcx*4]
     cmp eax,ebx

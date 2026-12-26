@@ -446,3 +446,106 @@ with tempfile.TemporaryDirectory() as td:
     stale=d/'static-stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists();rejects+=1
     review=d/'static-review.exe';cmd('--reviewed-managed',registry,ws,aa,dep2,lk2,review);assert review.read_bytes()==out2.read_bytes()
     print(f'Ordinary COFF archives: real LLVM .lib; recursively selected members, mixed short imports, explicit precedence, source-managed upgrade 42->43 and old lock, {rejects-before} refusals.')
+
+    # Wide import directory: four, five and six actual imported symbols.
+    # Preserve the original IAT/ILT addresses; directory moves to tail only
+    # for wide profiles. Calls check pseudo-handles, data write/read/restore.
+    process_imp=imp(b'GetCurrentProcess',b'kernel32.dll')
+    thread_imp=imp(b'GetCurrentThread',b'kernel32.dll')
+    def wide_helper(n,text=b'hello\0',aslr=False):
+        code=bytearray();rels=[];jumps=[]
+        rows=[(b'helper_sum',0,1,0x20,2),(b'text',0,2,0,3)]
+        def e(h): code.extend(bytes.fromhex(h))
+        def refer(h,symbol):
+            e(h);rels.append((len(code),symbol,4));e('00000000')
+        def ext(name):
+            rows.append((b'__imp_'+name,0,0,0,2));return len(rows)-1
+        def fail_if_ne():
+            e('0f85');jumps.append(len(code));e('00000000')
+        e('4883ec38');refer('488d0d',1);refer('ff15',ext(b'lstrlenA'));e('89442420')
+        e('b9dbffffff');refer('ff15',ext(b'abs'));e('01442420')
+        refer('ff15',ext(b'GetCurrentProcess'));e('4883f8ff');fail_if_ne()
+        if n>=5:
+            refer('ff15',ext(b'GetCurrentThread'));e('4883f8fe');fail_if_ne()
+        if n>=6:
+            refer('488b05',ext(b'_fmode'));e('8b08c70025000000833825');fail_if_ne();e('8908')
+        if aslr:
+            rows.append((b'pointer',0,3,0,3))
+            refer('488b05',len(rows)-1);refer('488d0d',0);e('4839c8');fail_if_ne()
+        e('8b4424204883c438c3');fail=len(code);e('31c04883c438c3')
+        for j in jumps:struct.pack_into('<i',code,j,fail-j-4)
+        sections=[(b'.text',bytes(code),5,rels),(b'.rdata',text,1,[])]
+        if aslr:sections.append((b'.data',bytes(8),4,[(0,0,1)]))
+        return obj(sections,rows)
+    before=rejects
+    all_imports=[pid,strlen,ab,process_imp,thread_imp,datum]
+    for n in (4,5,6):
+        wide=frame(app,wide_helper(n),*all_imports[:n])
+        carrier_w=ok('cao-coff-multi-link.exe',wide)
+        assert u32(carrier_w,20)==16*n and carrier_w==ok('cao-coff-provider.exe',wide)
+        image=ok('cao-coff-pe-link.exe',carrier_w)
+        assert image==ok('cao-coff-build.exe',wide)
+        assert u32(image,0x110)==0x1348 and u32(image,0x114)==20*(3+n) and u32(image,0x16c)==160+16*n
+        assert image[0x200+0x348:0x200+0x348+40]==pe[0x200:0x200+40]
+        actual=[];dlls={}
+        for i in range(n):
+            ilt,_,_,dll,slot=struct.unpack_from('<5I',image,0x200+0x348+40+20*i)
+            assert ilt==0x11a0+i*16 and slot==0x1120+i*16
+            hint=u64(image,ilt-0xe00)
+            assert hint==u64(image,slot-0xe00) and 0x1000<=hint<0x107e and 0x1000<=dll<0x1080
+            lib=image[dll-0xe00:].split(b'\0',1)[0]
+            name=image[hint+2-0xe00:].split(b'\0',1)[0]
+            if lib in dlls:assert dlls[lib]==dll
+            dlls[lib]=dll
+            actual.append((lib,name))
+        assert len(actual)==n and len(dlls)==2
+        execheck(image,42,f'wide-{n}')
+    wide_packet=frame(app,wide_helper(6),*all_imports)
+    wide_aslr=frame(app,wide_helper(6,aslr=True),*all_imports).replace(b'CMX1',b'CMX2',1)
+    wide_carrier=ok('cao-coff-multi-link.exe',wide_aslr);assert wide_carrier[:4]==b'CWP5'
+    wide_image=ok('cao-coff-pe-link.exe',wide_carrier)
+    assert wide_image==ok('cao-coff-build.exe',wide_aslr)
+    execheck(wide_image,42,'wide-aslr')
+    wf=d/'wide-aslr-base.exe';wf.write_bytes(wide_image)
+    if not native:
+        for base in (None,'preferred','alternate'):
+            assert run(wf,base=base).returncode==42
+    # Wide mixed named/ordinal metadata also shares DLL name storage.
+    wide_ord=frame(app,wide_helper(6),ord_pid,strlen,ord_abs,process_imp,thread_imp,ord_data)
+    oi=ok('cao-coff-build.exe',wide_ord);execheck(oi,42,'wide-ordinal')
+    for index,ordinal in ((0,num_pid),(2,num_abs),(5,num_data)):
+        assert u64(oi,0x200+0x120+16*index)==(0x8000000000000000|ordinal)
+    # Full archive extraction of six named imports produces the same image
+    # if archive order and resolved demand order agree on the final IAT.
+    ka=archive(pid,strlen,process_imp,thread_imp)
+    ma=archive(ab,datum)
+    archive_image=ok('cao-coff-build.exe',frame(app,wide_helper(6),ka,ma))
+    execheck(archive_image,42,'wide-archives')
+    for malformed in (frame(app,wide_helper(6),*all_imports[:-1]),
+                      frame(app,wide_helper(6),*all_imports,imp(b'unused',b'kernel32.dll')),
+                      frame(app,wide_helper(6),*all_imports[:-1],all_imports[0])):
+        for name in ('cao-coff-multi-link.exe','cao-coff-provider.exe','cao-coff-build.exe'):bad(name,malformed)
+    # Invalid or oversized wide CWP metadata must never generate a PE.
+    c=ok('cao-coff-multi-link.exe',wide_packet);rx=u32(c,8)
+    for raw in (c[:-1],mut(c,20,112,'I'),mut(c,24+rx+32,ord('/'),'B')):
+        bad('cao-coff-pe-link.exe',raw)
+    oversized=bytearray(c)
+    for i in range(6):
+        at=24+rx+64*i
+        oversized[at:at+32]=bytes([65+i])*31+b'\0'
+    bad('cao-coff-pe-link.exe',oversized)
+    # Use the normal public managed entry with archive-emitter inputs;
+    # upgrading the selected provider retains the old locked application.
+    registry=d/'wide-registry'
+    rows=[pack('app','1.0.0',[('app',app)],stdlib,[('provider','^1.0.0')]),
+          pack('provider','1.0.0',[('helper',wide_helper(6))],deps=[('imports','1.0.0')],emit=True),
+          pack('imports','1.0.0',[('a-kernel',ka),('b-msvcrt',ma)],emit=True)]
+    reg(rows)
+    dep=d/'wide-dep';lk=d/'wide-lk';out=d/'wide-out.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep,lk,out);execheck(out.read_bytes(),42,'wide-managed')
+    rows.append(pack('provider','1.1.0',[('helper',wide_helper(6,b'hello!\0'))],deps=[('imports','1.0.0')],emit=True));reg(rows)
+    dep2=d/'wide-dep2';lk2=d/'wide-lk2';out2=d/'wide-out2.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep2,lk2,out2);execheck(out2.read_bytes(),43,'wide-managed-upgrade')
+    old=d/'wide-old.exe';cmd('--replay',lk,old);assert old.read_bytes()==out.read_bytes()
+    stale=d/'wide-stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists();rejects+=1
+    print(f'Wide import directory: 4/5/6 named imports, six mixed function/data + DIR64 at three Linux bases, source-archive managed 42->43 old42; {rejects-before} refusals.')

@@ -23,23 +23,27 @@ static MS uint32_t fixture_pid(void){return (uint32_t)getpid();}
 static MS int fixture_strlen(const char*p){return (int)strlen(p);}
 static MS int fixture_abs(int x){return abs(x);}
 static uint32_t fixture_fmode=0;
+static MS intptr_t fixture_process(void){return -1;}
+static MS intptr_t fixture_thread(void){return -2;}
 /* Interpret the newly emitted named import directory and lookup/IAT
  * tables. Only these known test exports get Linux ABI stubs. */
 static int fixture_imports(unsigned char*m,const unsigned char*b){
  uint32_t dir,size,iat,isz;memcpy(&dir,b+0x110,4);memcpy(&size,b+0x114,4);memcpy(&iat,b+0x168,4);memcpy(&isz,b+0x16c,4);
- if(dir!=0x1000||iat!=0x1080)return 0;
+ if((dir!=0x1000&&dir!=0x1348)||iat!=0x1080)return 0;
  if(size==60)return isz==160;
- if(size<80||size>120||size%20||isz!=160+16*(size/20-3))return 0;
+ if(size<80||size>180||size%20||isz!=160+16*(size/20-3))return 0;
  unsigned n=size/20-3;unsigned seen=0;
+ if(dir!=(n>3?0x1348:0x1000))return 0;
+ uint32_t lo=n>3?0x1000:0x1350,hi=n>3?0x1080:0x1400;
  for(unsigned i=0;i<n;i++){
   uint32_t ilt,dll,slot;unsigned char*d=m+dir+40+20*i;
   memcpy(&ilt,d,4);memcpy(&dll,d+12,4);memcpy(&slot,d+16,4);
-  if(ilt!=0x11a0+16*i||slot!=0x1120+16*i||dll<0x1350||dll>=0x1400||!memchr(m+dll,0,0x1400-dll))return 0;
+  if(ilt!=0x11a0+16*i||slot!=0x1120+16*i||dll<lo||dll>=hi||!memchr(m+dll,0,hi-dll))return 0;
   uint64_t name,initial,zero;memcpy(&name,m+ilt,8);memcpy(&initial,m+slot,8);memcpy(&zero,m+ilt+8,8);
   if(name!=initial||zero)return 0;
   int ordinal=(name>>63)!=0;
   if(ordinal){if((name&UINT64_C(0x7fffffffffff0000))||!(name&0xffff))return 0;}
-  else if(name<0x1350||name>=0x13fe||!memchr(m+name+2,0,0x1400-name-2))return 0;
+  else if(name<lo||name>=hi-2||!memchr(m+name+2,0,hi-name-2))return 0;
   memcpy(&zero,m+slot+8,8);if(zero)return 0;
   const char*lib=(const char*)m+dll,*sym=ordinal?NULL:(const char*)m+name+2;void*fn=0;unsigned bit=0;
   if(ordinal){
@@ -56,6 +60,8 @@ static int fixture_imports(unsigned char*m,const unsigned char*b){
   if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"lstrlenA")){fn=fixture_strlen;bit=2;}
   if(!strcmp(lib,"msvcrt.dll")&&!strcmp(sym,"abs")){fn=fixture_abs;bit=4;}
   if(!strcmp(lib,"msvcrt.dll")&&!strcmp(sym,"_fmode")){fn=&fixture_fmode;bit=8;}
+  if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcess")){fn=fixture_process;bit=16;}
+  if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentThread")){fn=fixture_thread;bit=32;}
   if(!fn||(seen&bit))return 0;seen|=bit;memcpy(m+slot,&fn,8);
  }
  for(unsigned i=0;i<20;i++)if(m[dir+40+20*n+i])return 0;

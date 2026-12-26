@@ -126,32 +126,39 @@ static U import_len(const B*p,int dll){
  return n;
 }
 static int import_table(B*h,const B*records,U count){
- if(!count||count>48||count%16)return 0;
- U n=count/16,used=0;
+ if(!count||count>96||count%16)return 0;
+ U n=count/16,used=0,wide=n>3,dlls[6];
  /* RVA 0x1000 at raw 0x200; output layout remains fixed. */
  B*d=h+0x200;
  if(get(h+0x110)!=0x1000||get(h+0x114)!=60||get(h+0x168)!=0x1080||get(h+0x16c)!=160)return 0;
  for(U i=40;i<120;i++)if(d[i])return 0;
- for(U i=0x120;i<0x150;i++)if(d[i])return 0;
- for(U i=0x1a0;i<0x1d0;i++)if(d[i])return 0;
- for(U i=0x350;i<0x400;i++)if(d[i])return 0;
+ for(U i=0x120;i<(wide?0x180:0x150);i++)if(d[i])return 0;
+ for(U i=0x1a0;i<(wide?0x200:0x1d0);i++)if(d[i])return 0;
+ for(U i=wide?0x348:0x350;i<0x400;i++)if(d[i])return 0;
+ /* For four to six imports relocate descriptor directory into the tail.
+  * Built-in IAT slots and all new thunk RVAs remain fixed; the vacated
+  * 128-byte descriptor area stores names with shared DLL strings. */
+ U descbase=wide?0x348:0,base=wide?0:0x350,cap=wide?0x80:0xb0;
+ if(wide){cp(d+descbase,d,40);zero(d,0x80);put(h+0x110,0x1000+descbase);}
  for(U i=0;i<n;i++){
   const B*r=records+64*i;U ordinal=0,a=0,b=import_len(r+32,1);
   if(r[0]==0xff){ordinal=get16(r+1);if(!ordinal)return 0;for(U j=3;j<32;j++)if(r[j])return 0;}
   else a=import_len(r,0);
   if((!a&&!ordinal)||!b)return 0;
   for(U j=0;j<i;j++)if(identical(records+64*j,r,ordinal?64:32))return 0;
-  U hn=ordinal?0:up(a+3,2),dn=up(b+1,2);
-  if(used+hn+dn>0xb0)return 0;
-  U hint=0x350+used,dll=hint+hn,iat=0x120+16*i,ilt=0x1a0+16*i;
-  cp(d+dll,r+32,b);
+  U hn=ordinal?0:up(a+3,2),dn=up(b+1,2),prior=i;
+  if(wide)for(U j=0;j<i;j++)if(identical(records+64*j+32,r+32,32)){prior=j;dn=0;break;}
+  if(used+hn+dn>cap)return 0;
+  U hint=base+used,dll=prior<i?dlls[prior]:hint+hn,iat=0x120+16*i,ilt=0x1a0+16*i;
+  dlls[i]=dll;
+  if(dn)cp(d+dll,r+32,b);
   if(ordinal){
    put(d+iat,ordinal);put(d+iat+4,0x80000000u);
    put(d+ilt,ordinal);put(d+ilt+4,0x80000000u);
   }else{
    cp(d+hint+2,r,a);put(d+iat,0x1000+hint);put(d+ilt,0x1000+hint);
   }
-  B*desc=d+40+i*20;put(desc,0x1000+ilt);put(desc+12,0x1000+dll);put(desc+16,0x1000+iat);
+  B*desc=d+descbase+40+i*20;put(desc,0x1000+ilt);put(desc+12,0x1000+dll);put(desc+16,0x1000+iat);
   used+=hn+dn;
  }
  put(h+0x114,20*(3+n));put(h+0x16c,160+16*n);
@@ -161,11 +168,11 @@ U win_writable_pe(B *h,B *payload,const B *frame){
  U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20),magic=get(frame);
  int both=magic==CWP5,aslr=magic==CWP3||both, imports=magic==CWP4||both;
  if((magic!=CWP2&&!aslr&&!imports)||!rx||rx>2*SEC_CAP+64||dl>SEC_CAP||mem<dl||mem>2*SEC_CAP+64||get(frame+4)>=rx||
-    (both?(count<19||count>306||rx+mem>65536):aslr?(!count||count>256||rx+mem>65536):imports?(!count||count>48||count%16||rx+mem>65536):(!mem||count)))return 0;
+    (both?(count<19||count>354||rx+mem>65536):aslr?(!count||count>256||rx+mem>65536):imports?(!count||count>96||count%16||rx+mem>65536):(!mem||count)))return 0;
  const B*tail=payload+rx+dl;
  if(both){
   U nsite=get(tail),nimp=get(tail+4);
-  if(!nsite||nsite>256||!nimp||nimp>3||count!=2+nsite+16*nimp)return 0;
+  if(!nsite||nsite>256||!nimp||nimp>6||count!=2+nsite+16*nimp)return 0;
   tail+=8;
   if(!import_table(h,tail+4*nsite,16*nimp))return 0;
   count=nsite;

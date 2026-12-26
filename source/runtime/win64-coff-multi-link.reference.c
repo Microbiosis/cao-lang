@@ -10,7 +10,7 @@ typedef long long I;
 #define MAXSEC 16
 #define MAXIMG 65536u
 #define ABSSEC 0xffffu
-#define MAXIMP 3
+#define MAXIMP 6
 #define MAXARCHMEM 4096
 #define IAT_RVA 0x1120u
 #define IMPORT_KIND 5u
@@ -586,9 +586,12 @@ static int link(State*m,U n){
   for(U i=0;i<m->nimp;i++){
    Import*q=&m->imports[i];if(!q->used)return 0;
    U a=0,b=0;while(q->symbol[a])a++;while(q->dll[b])b++;
-   if(!q->ordinal)size+=(a+3+1)&~1u;size+=(b+1+1)&~1u;
+   if(!q->ordinal)size+=(a+3+1)&~1u;
+   U duplicate=0;
+   if(m->nimp>3)for(U j=0;j<i;j++)if(eq(q->dll,m->imports[j].dll,32))duplicate=1;
+   if(!duplicate)size+=(b+1+1)&~1u;
   }
-  if(size>0xb0)return 0; /* .idata reserved tail, 0x1350..0x1400 */
+  if(size>(m->nimp>3?0x80:0xb0))return 0; /* wide names reuse original descriptor area */
  }
  put(m->image,m->nimp?(aslr?0x35505743:0x34505743):aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
  if(writable||aslr||m->nimp){put(m->image+12,dl);put(m->image+16,mem);put(m->image+20,m->nimp?(aslr?2+nsite+16*m->nimp:16*m->nimp):nsite);}
