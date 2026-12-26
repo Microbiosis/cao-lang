@@ -130,7 +130,7 @@ CMX1 accepts IMAGE_SYM_CLASS_WEAK_EXTERNAL (105) with one canonical auxiliary ro
 
 ## Grouped COFF sections
 
-The bounded CMX1 profile accepts 1–16 nonempty contributions per object, including the four base section names and a nonempty $ suffix composed of letters, digits, underscores and dots. Short names are inline, long section names (9–63 bytes) use canonical decimal /offset into the COFF string table; auxiliary symbol rows use ordinary 0/offset and must match the referenced section. Input section flags must match the base. Across objects, layout is stable by base kind and full section name, with equal names in input order. Section-local bounds remain independent. The fixture executes cross-section and cross-object calls/data, inspects RO/RW contribution order (including equal-name stability), accepts 16 and rejects 17 sections, and rebuilds source-only managed packages 40 to 41, old lock 40. Nine malformed inputs are rejected at all three public link entries. Full double-generation [Linux Win64 ABI receipt](../../windows-x64-coff-grouped-sections-abi-acceptance.json) is not Windows OS testing. General COMDAT selection and arbitrary custom section classes remain out of scope.
+The bounded CMX1 profile accepts 1–16 section headers per object (nonempty contributions become image bytes), including the four base section names and a nonempty $ suffix composed of letters, digits, underscores and dots. Short names are inline, long section names (9–63 bytes) use canonical decimal /offset into the COFF string table; auxiliary symbol rows use ordinary 0/offset and must match the referenced section. Input section flags must match the base. Across objects, layout is stable by base kind and full section name, with equal names in input order. Section-local bounds remain independent. The fixture executes cross-section and cross-object calls/data, inspects RO/RW contribution order (including equal-name stability), accepts 16 and rejects 17 sections, and rebuilds source-only managed packages 40 to 41, old lock 40. Nine malformed inputs are rejected at all three public link entries. Full double-generation [Linux Win64 ABI receipt](../../windows-x64-coff-grouped-sections-abi-acceptance.json) is not Windows OS testing. General COMDAT selection and arbitrary custom section classes remain out of scope.
 
 ## Non-associative COMDAT selection
 
@@ -281,3 +281,34 @@ and execute the imported functions. A seventeenth entry or expanded
 member is refused before publishing output; invalid/tampered locks also
 fail. See [dual-generation SDK acceptance](../../windows-x64-coff-sixteen-sdk-acceptance.json).
 The run is Linux Win64 ABI, not a Windows OS test.
+
+
+## Compiler-produced COFF files
+
+The native multi-object linker reads the ordinary COFF section and relocation
+offsets, rather than requiring all raw sections before all relocation tables.
+Occupied file ranges must be disjoint, bounded between the headers and symbol
+table, and separated only by zero padding. Empty default .text/.rdata/.data/.bss
+sections may carry section-definition auxiliary rows but are omitted from
+the image; normal definitions and relocation targets cannot occupy them.
+IMAGE_SYM_CLASS_FILE rows (including multi-row filename auxiliaries) are
+validated as inert metadata and cannot participate in symbol resolution.
+
+The six checked-in `compiler-objects/*.obj` files are original LLVM Clang
+19.1.7 AMD64 COFF outputs, in ordinary and function/data-section COMDAT modes.
+Generate from the same directory using:
+
+```sh
+clang --target=x86_64-pc-windows-msvc -O2 -ffreestanding \
+  -fno-stack-protector -fno-unwind-tables -fno-asynchronous-unwind-tables \
+  -fno-addrsig -c compiler_fixture_application.c -o app.obj
+```
+
+Apply the same flags to helper.c and state.c, with
+`-ffunction-sections -fdata-sections` for the three split objects.
+`ar crs dependency.lib state.obj helper.obj` builds the recursive static
+archive fixture. The native linker consumes the original bytes, including
+COFF metadata, directly and through locked mixed-source packages. This
+profile covers the supported code/data/BSS and relocation classes; it does
+not implement .pdata/.xdata exception handling or .llvm_addrsig.
+[Dual-generation Linux Win64 ABI acceptance](../../windows-x64-compiler-coff-abi-acceptance.json).

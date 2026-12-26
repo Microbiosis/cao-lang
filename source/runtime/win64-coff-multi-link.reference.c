@@ -86,27 +86,62 @@ static int section_less(const Sec*a,const Sec*b){
 static int parse(Obj *o,const B*p,U n){
  if(n<64||u16(p)!=0x8664||u32(p+16))return 0;
  U count=u16(p+2),ns=u32(p+12),so=u32(p+8),at=20+40*count;
- if(!count||count>MAXSEC||!ns||ns>MAXSYM||!range(at,0,n)||!range(so,ns*18+4,n))return 0;
+ if(!count||count>MAXSEC||!ns||ns>MAXSYM||so<at||!range(at,0,n)||!range(so,ns*18+4,n))return 0;
  o->nsec=count;o->nsym=ns;o->stamp=u32(p+4);
  const B*str=p+so+ns*18;U stlen=u32(str);if(stlen<4||stlen>16384||stlen!=n-(so+ns*18)||str[stlen-1])return 0;
+ /* COFF permits data and relocation tables in either file order.
+    Track every occupied span, then require disjoint, bounded ranges.
+    Padding between occupied spans must be zero. */
+ U starts[2*MAXSEC],ends[2*MAXSEC],nranges=0;
  for(U i=0;i<count;i++){
   const B*h=p+20+40*i;Sec*s=&o->s[i];U flag=u32(h+36),a=(flag>>20)&15;
   if(a>7||u32(h+8)||u32(h+12)||u32(h+28)||u16(h+34))return 0;
   s->comdat=(flag&0x1000)!=0;
   if(!section_name(s->name,h,str,stlen,0)||(s->kind=section_kind(s->name,flag&~0x1000u))==0)return 0;
   s->align=a?1u<<(a-1):16;s->len=u32(h+16);s->nrel=u16(h+32);
-  if(!s->len||s->len>65534||s->nrel>256)return 0;
-  if(s->kind==4){if(u32(h+20)||s->nrel||u32(h+24))return 0;}
-  else {if(u32(h+20)!=at||!range(at,s->len,n))return 0;s->raw=p+at;at+=s->len;}
+  U raw=u32(h+20),rel=u32(h+24);
+  if(s->len>65534||s->nrel>256||(!s->len&&(s->nrel||s->comdat)))return 0;
+  if(s->kind==4){if(raw||s->nrel||rel)return 0;}
+  else if(s->len){
+   if(raw<at||!range(raw,s->len,so))return 0;
+   s->raw=p+raw;starts[nranges]=raw;ends[nranges++]=raw+s->len;
+  }else if(raw&&(raw<at||raw>so))return 0;
+  if(s->nrel){
+   if(rel<at||!range(rel,s->nrel*10,so))return 0;
+   s->rel=p+rel;starts[nranges]=rel;ends[nranges++]=rel+s->nrel*10;
+  }else if(rel)return 0;
  }
- for(U i=0;i<count;i++){const B*h=p+20+40*i;Sec*s=&o->s[i];
-  if(!s->nrel){if(u32(h+24))return 0;continue;}
-  if(u32(h+24)!=at||!range(at,s->nrel*10,n))return 0;s->rel=p+at;at+=s->nrel*10;
+ for(U i=1;i<nranges;i++){
+  U a=starts[i],b=ends[i],j=i;
+  while(j&&starts[j-1]>a){starts[j]=starts[j-1];ends[j]=ends[j-1];j--;}
+  starts[j]=a;ends[j]=b;
  }
- if(at!=so)return 0;
+ for(U i=0;i<nranges;i++){
+  if(starts[i]<at)return 0;
+  while(at<starts[i])if(p[at++])return 0;
+  at=ends[i];
+ }
+ while(at<so)if(p[at++])return 0;
+ /* Empty contributions are metadata only. A nonzero raw pointer must
+    refer to a boundary, not bytes in another contribution. */
+ for(U i=0;i<count;i++)if(!o->s[i].len){
+  U raw=u32(p+20+40*i+20);
+  for(U j=0;j<nranges;j++)if(raw>starts[j]&&raw<ends[j])return 0;
+ }
  U secaux=0;
  for(U i=0;i<ns;i++){
   const B*r=p+so+i*18;Sym*s=&o->sym[i];s->value=u32(r+8);s->section=u16(r+12);s->type=u16(r+14);s->cls=r[16];
+  /* IMAGE_SYM_CLASS_FILE, DEBUG section (-2): inert filename auxiliary
+     rows. They are never definitions, imports or relocation targets. */
+  if(s->cls==103){
+   U aux=r[17];const B *f=r+18;
+   if(!eq(r,(const B*)".file\0\0\0",8)||s->section!=0xfffe||s->value||s->type||
+      !aux||aux>4||i+aux>=ns||!f[0])return 0;
+   U n=0;while(n<18*aux&&f[n])n++;
+   for(U j=n;j<18*aux;j++)if(f[j])return 0;
+   for(U j=0;j<=aux;j++)o->sym[i+j].aux=1;
+   i+=aux;continue;
+  }
   if((s->section>count&&s->section!=ABSSEC)|| (s->cls!=2&&s->cls!=3&&s->cls!=105)|| (s->type!=0&&s->type!=0x20))return 0;
   if(s->cls==105){
    // IMAGE_SYM_CLASS_WEAK_EXTERNAL, SEARCH_ALIAS only. A local
@@ -160,7 +195,7 @@ static int parse(Obj *o,const B*p,U n){
  }
  for(U i=0;i<ns;i++){Sym*s=&o->sym[i];if(s->cls!=105)continue;
   Sym*t=&o->sym[s->alias];
-  if(t->aux||!t->section||t->section==ABSSEC||t->cls==105||
+  if(t->aux||!t->section||t->section==ABSSEC||t->cls==105||!o->s[t->section-1].len||
      (s->type==0x20&&(t->type!=0x20||o->s[t->section-1].kind!=1)))return 0;
  }
  return 1;
@@ -193,7 +228,7 @@ static int exact_match(const Obj*o,const Sec*q,const Obj*p,const Sec*t){
 static int select_comdats(State*m){
  // Archive extraction can add a larger or newer candidate. Recompute
  // all selections from the retained object order, including associations.
- for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsec;j++)m->objs[i].s[j].drop=0;
+ for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsec;j++)m->objs[i].s[j].drop=!m->objs[i].s[j].len;
  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsec;j++){
   Sec*q=&o->s[j];if(!q->comdat||q->selection==5)continue;Sym*key=&o->sym[q->key];
   if(q->selection==4)for(U k=0;k<q->nrel;k++)
