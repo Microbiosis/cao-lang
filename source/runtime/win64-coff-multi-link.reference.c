@@ -19,7 +19,8 @@ typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,sel
 typedef struct {B name[64]; U section,value,cls,type,aux,alias;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
-typedef struct {Obj objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+4096]; U count,size,entry,nimp,narch,arrecords; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
+typedef struct {const B *raw; U len,used;} ArchiveObj;
+typedef struct {Obj scratch,objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+4096]; U count,size,entry,nimp,narch,nstatic,arrecords; ArchiveObj statics[MAXARCHMEM]; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
 static U u16(const B*p){return p[0]|((U)p[1]<<8);}
 static U u32(const B*p){return u16(p)|(u16(p+2)<<16);}
 static Q u64(const B*p){return u32(p)|((Q)u32(p+4)<<32);}
@@ -344,7 +345,7 @@ static int ar_dec(const B*p,U n,U*out){
 }
 static int archive_read(State*m,const B*p,U n){
  if(n<8||!eq(p,(const B*)"!<arch>\n",8))return 0;
- U at=8,table=0,ts=0,indexes=0,first=m->narch;
+ U at=8,table=0,ts=0,indexes=0,first=m->narch+m->nstatic;
  while(at<n){
   if(++m->arrecords>MAXARCHMEM||!range(at,60,n))return 0;
   const B*h=p+at;U nn=16,sz=10,z=0;
@@ -368,13 +369,46 @@ static int archive_read(State*m,const B*p,U n){
   if(z>=20&&!u16(q)&&u16(q+2)==0xffff){
    if(m->narch==MAXARCHMEM||!import_read(&m->archive[m->narch],q,z))return 0;
    m->narch++;
-  }else if(!archive_meta(q,z))return 0;
+  }else if(!archive_meta(q,z)){
+   // Validate all ordinary candidates, even when not eventually selected.
+   m->scratch=(Obj){0};
+   if(m->nstatic==MAXARCHMEM||!parse(&m->scratch,q,z))return 0;
+   for(U j=0;j<m->scratch.nsec;j++)if(m->scratch.s[j].comdat)return 0;
+   m->statics[m->nstatic++]=(ArchiveObj){q,z,0};
+  }
  }
- return at==n&&first<m->narch;
+ return at==n&&first<m->narch+m->nstatic;
 }
 static int archive_match(const Import*q,const Sym*s){
  return (eq(s->name,q->symbol,32)&&!s->name[32])||
    (eq(s->name,(const B*)"__imp_",6)&&eq(s->name+6,q->symbol,32)&&!s->name[38]);
+}
+/* Select ordinary archive members in input order, to a fixed point.
+ * Only unresolved strong externals pull a member; an explicit object or
+ * explicit short import satisfies the demand first. Archive COMDAT remains
+ * outside this profile, avoiding changes to already-selected COMDAT groups. */
+static int archive_static_select(State*m){
+ for(;;){
+  int changed=0;
+  for(U i=0;i<m->nstatic;i++){
+   ArchiveObj*a=&m->statics[i];if(a->used)continue;
+   m->scratch=(Obj){0};if(!parse(&m->scratch,a->raw,a->len))return 0;
+   int demand=0;
+   for(U j=0;j<m->count&&!demand;j++)for(U k=0;k<m->objs[j].nsym&&!demand;k++){
+    Sym*s=&m->objs[j].sym[k];U x,y,z,w;
+    if(s->aux||s->section||s->cls!=2)continue;
+    int defined=lookup(m,s,&x,&y,&z,&w);if(defined<0)return 0;
+    if(defined||import_index(m,s)>=0||import_direct(m,s)>=0)continue;
+    for(U l=0;l<m->scratch.nsym;l++){
+     Sym*t=&m->scratch.sym[l];if(!t->aux&&t->cls==2&&t->section&&same(s,t)){demand=1;break;}
+    }
+   }
+   if(!demand)continue;
+   if(m->count+m->nimp>=MAXOBJ)return 0;
+   m->objs[m->count++]=m->scratch;a->used=1;changed=1;
+  }
+  if(!changed)return 1;
+ }
 }
 static int archive_select(State*m){
  U explicit=m->nimp;
@@ -404,7 +438,7 @@ static int link(State*m,U n){
   else {if(!parse(&m->objs[m->count],p+at,z))return 0;m->count++;}
   at+=z;
  }
- if(at!=n||m->count<2||!select_comdats(m)||!archive_select(m))return 0;
+ if(at!=n||!m->count||!select_comdats(m)||!archive_static_select(m)||m->count<2||!archive_select(m))return 0;
  // Stable global grouping by base kind then lexical full section name.
  // Equal names preserve object/section input order.
  U writable=0,nsort=0;Sec*ordered[MAXOBJ*MAXSEC];

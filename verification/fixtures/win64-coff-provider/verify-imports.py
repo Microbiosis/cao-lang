@@ -369,7 +369,6 @@ with tempfile.TemporaryDirectory() as td:
     for malformed in (frame(app,helper(),karchive,marchive[:-1]),
                       frame(app,helper(),karchive,archive(ab,ab)),
                       frame(app,helper(),karchive,archive(datum)),
-                      frame(app,helper(),karchive,archive(ab,helper())),
                       frame(app,helper(),karchive,archive(imp(b'abs',b'msvcrt.dll',0))),
                       frame(app,helper(),karchive,marchive+b'junk'),
                       frame(small,tail,b'!<arch>\n'+record(b'/99',ord_abs))):
@@ -396,3 +395,54 @@ with tempfile.TemporaryDirectory() as td:
     cmd('--fresh-managed',registry,ws,aa,dep3,lk3,out3);execheck(out3.read_bytes(),43,'managed-archive-upgrade')
     review=d/'archive-review.exe';cmd('--reviewed-managed',registry,ws,aa,dep3,lk3,review);assert review.read_bytes()==out3.read_bytes()
     print(f'Native import archives: real LLVM dual-index and descriptor members, unused import selection, ordinal DIR64, full archive lock/replay, upgrade 42->43; {rejects-before} refusals.')
+
+    # Ordinary static COFF members: a provider pulls a previously scanned
+    # leaf; a third, unreferenced member never contributes to the image.
+    leaf=lambda v:obj([(b'.text',b'\xb8'+struct.pack('<I',v)+b'\xc3',5,[])],[(b'leaf',0,1,0x20,2)])
+    provider=obj([(b'.text',bytes.fromhex('e900000000'),5,[(1,1,4)])],
+                 [(b'helper_sum',0,1,0x20,2),(b'leaf',0,0,0x20,2)])
+    unused=obj([(b'.text',bytes.fromhex('b863000000c3'),5,[])],[(b'unused',0,1,0x20,2)])
+    static=(here/'static-recursive.lib').read_bytes()
+    direct=frame(small,provider,leaf(42))
+    expect=ok('cao-coff-build.exe',direct)
+    assert ok('cao-coff-build.exe',frame(small,static))==expect
+    assert ok('cao-coff-build.exe',frame(small,archive(leaf(42),provider,unused)))==expect
+    assert ok('cao-coff-build.exe',frame(small,provider,static))==expect
+    assert ok('cao-coff-build.exe',frame(small,archive(leaf(42)),archive(provider)))==expect
+    execheck(expect,42,'static-recursive')
+    # Mixed ordinary member and actual DLL import archive, with explicit
+    # provider precedence and imports demanded by the selected member.
+    mixed=frame(small,archive(tail),marchive)
+    assert ok('cao-coff-build.exe',mixed)==ok('cao-coff-build.exe',frame(small,tail,ab))
+    execheck(ok('cao-coff-build.exe',mixed),42,'mixed-static-import')
+    assert ok('cao-coff-build.exe',frame(small,archive(ab,tail)))==ok('cao-coff-build.exe',mixed)
+    assert ok('cao-coff-build.exe',frame(app,helper(),karchive,archive(ab,helper())))==archive_pe
+    before=rejects
+    conflict=obj([(b'.text',bytes.fromhex('b82a000000c3'),5,[])],
+                 [(b'leaf',0,1,0x20,2),(b'cao_pfn',0,1,0x20,2)])
+    corrupt=bytearray(unused);corrupt[0]=0
+    for malformed in (frame(small,archive(provider)),frame(small,archive(leaf(42))),
+                      frame(small,archive(provider,conflict)),frame(small,archive(provider,leaf(42),corrupt)),
+                      frame(small,static[:-1])):
+        for t in ('cao-coff-multi-link.exe','cao-coff-provider.exe','cao-coff-build.exe'):bad(t,malformed)
+    registry=d/'static-registry'
+    rows=[pack('app','1.0.0',[('app',small)],stdlib,[('provider','^1.0.0')]),
+          pack('provider','1.0.0',[('static',static)],emit=True)]
+    reg(rows)
+    dep=d/'static-dep';lk=d/'static-lk';out=d/'static-out.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep,lk,out);execheck(out.read_bytes(),42,'managed-static')
+    lock=out.read_bytes()
+    unused_changed=unused.replace(b'\x63\x00\x00\x00',b'\x64\x00\x00\x00')
+    assert unused_changed!=unused and static.count(unused)==1
+    changed_static=static.replace(unused,unused_changed)
+    rows.append(pack('provider','1.0.1',[('static',changed_static)],emit=True));reg(rows)
+    du=d/'static-depu';lu=d/'static-lku';ou=d/'static-outu.exe'
+    cmd('--fresh-managed',registry,ws,aa,du,lu,ou)
+    assert ou.read_bytes()==lock and lu.read_bytes()!=lk.read_bytes()
+    rows.append(pack('provider','1.1.0',[('static',archive(leaf(43),provider,unused))],emit=True));reg(rows)
+    dep2=d/'static-dep2';lk2=d/'static-lk2';out2=d/'static-out2.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep2,lk2,out2);execheck(out2.read_bytes(),43,'managed-static-upgrade')
+    old=d/'static-old.exe';cmd('--replay',lk,old);assert old.read_bytes()==lock
+    stale=d/'static-stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists();rejects+=1
+    review=d/'static-review.exe';cmd('--reviewed-managed',registry,ws,aa,dep2,lk2,review);assert review.read_bytes()==out2.read_bytes()
+    print(f'Ordinary COFF archives: real LLVM .lib; recursively selected members, mixed short imports, explicit precedence, source-managed upgrade 42->43 and old lock, {rejects-before} refusals.')
