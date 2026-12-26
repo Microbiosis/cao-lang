@@ -43,7 +43,20 @@ std_helper:
 .globl cao_number_uadd
 .type cao_number_uadd,%function
 cao_number_uadd:
-#if defined(CAO_TAIL_BRANCH)
+#if defined(CAO_CONDITIONAL_BRANCH)
+#if defined(__aarch64__)
+    cmp wzr,wzr
+    b.ne stdlib_branch_trap
+    b.eq std_helper
+    brk #0
+#else
+    .reloc ., R_RISCV_BRANCH, stdlib_branch_trap
+    .word 0x00001063
+    .reloc ., R_RISCV_BRANCH, std_helper
+    .word 0x00000063
+    .word 0
+#endif
+#elif defined(CAO_TAIL_BRANCH)
 #if defined(__aarch64__)
     b std_helper
 #else
@@ -77,3 +90,17 @@ std_extra:
     ret
 #endif
 .size std_extra,.-std_extra
+
+#ifdef CAO_CONDITIONAL_BRANCH
+.section .text.stdlib_branch_trap,"ax",@progbits
+.p2align 2
+.globl stdlib_branch_trap
+.type stdlib_branch_trap,%function
+stdlib_branch_trap:
+#if defined(__aarch64__)
+    brk #0
+#else
+    .word 0
+#endif
+.size stdlib_branch_trap,.-stdlib_branch_trap
+#endif

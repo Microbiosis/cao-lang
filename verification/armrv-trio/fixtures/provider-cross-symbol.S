@@ -97,7 +97,19 @@ provider:
 .globl provider_extra
 .type provider_extra,%function
 provider_extra:
-#if defined(CAO_TAIL_BRANCH)
+#if defined(CAO_CONDITIONAL_BRANCH)
+#if defined(__aarch64__)
+    tbnz wzr,#0,provider_branch_trap
+    tbz wzr,#0,std_extra
+    brk #0
+#else
+    .reloc ., R_RISCV_BRANCH, provider_branch_trap
+    .word 0x00001063
+    .reloc ., R_RISCV_BRANCH, std_extra
+    .word 0x00000063
+    .word 0
+#endif
+#elif defined(CAO_TAIL_BRANCH)
 #if defined(__aarch64__)
     b std_extra
 #else
@@ -114,3 +126,17 @@ provider_extra:
     ret
 #endif
 .size provider_extra,.-provider_extra
+
+#ifdef CAO_CONDITIONAL_BRANCH
+.section .text.provider_branch_trap,"ax",@progbits
+.p2align 2
+.globl provider_branch_trap
+.type provider_branch_trap,%function
+provider_branch_trap:
+#if defined(__aarch64__)
+    brk #0
+#else
+    .word 0
+#endif
+.size provider_branch_trap,.-provider_branch_trap
+#endif

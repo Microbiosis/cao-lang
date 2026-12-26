@@ -534,3 +534,26 @@ a third-party/standard-library boundary. The native managed workspace
 runs 52, upgrades to 53 and replays the old lock. See
 [tail-branch acceptance](../armrv-trio/tail-branch-acceptance.json)
 and `verify-target-objects.py QEMU_DIR --tail-branch --without-manager`.
+
+### Conditional branches
+
+ARM64 supports `R_AARCH64_CONDBR19` on B.cond and CBZ/CBNZ, and
+`R_AARCH64_TSTBR14` on TBZ/TBNZ. RISC-V64 supports `R_RISCV_BRANCH`
+on BEQ/BNE/BLT/BGE/BLTU/BGEU with 4-byte alignment. The fixed-image
+linker preserves condition and register fields, encoding the signed
+PC-relative displacement without changing the continuation address.
+Canonical zero-immediate instructions, defined function targets, zero
+addends, signed range and disjoint sites are required. No veneer,
+arbitrary labels, compressed branches or relaxations are implied.
+
+The fixture executes both a false branch to a trapped local function
+and a true branch across local/ABI/independent-object boundaries.
+The native SDK accepts the three locked source objects, upgrades the
+provider and replays the old lock. The direct suite checks malformed
+instructions and rejects valid-object layouts exceeding the ISA's
+branch range (ARM64 TSTBR14 and RISC-V64 BRANCH).
+
+Reproduce with `verify-target-objects.py QEMU_DIR --conditional-branch --without-manager`
+and `verification/armrv-trio/verify-conditional-branch.py QEMU_DIR --target arm64`
+(or `--target riscv64`). [Acceptance record](../armrv-trio/conditional-branch-acceptance.json).
+QEMU-user execution does not constitute physical hardware acceptance.

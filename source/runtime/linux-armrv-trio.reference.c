@@ -47,17 +47,27 @@ static U width(U type){
  if(address_pair(type))return low_offset(type)+4;
 #if defined(__riscv)
  if(type==18||type==19)return 8; /* non-relaxable CALL / CALL_PLT */
+ if(type==16)return 4; /* R_RISCV_BRANCH */
 #endif
 #if defined(__aarch64__)
- if(type==282)return 4; /* R_AARCH64_JUMP26 */
+ if(type==282||type==280||type==279)return 4; /* JUMP26, CONDBR19, TSTBR14 */
 #endif
  return type==DIRECT||type==RELOC?4:0;
 }
 static int call_slot(const B *text,U type){
 #if defined(__aarch64__)
- if(type==282)return read32(text)==0x14000000u;
+ U word=read32(text);
+ if(type==280)return !(word&0x00ffffe0u)&&
+   (((word&0xff000010u)==0x54000000u&&(word&15)<14)||
+    (word&0x7e000000u)==0x34000000u);
+ if(type==279)return !(word&0x0007ffe0u)&&(word&0x7e000000u)==0x36000000u;
+ if(type==282)return word==0x14000000u;
  if(type==DIRECT)return read32(text)==CALL;
 #else
+ if(type==16){
+  U word=read32(text),funct=(word>>12)&7;
+  return (word&127)==0x63&&!(word&0xfe000f80u)&&funct!=2&&funct!=3;
+ }
  if(type==DIRECT)return read32(text)==CALL||read32(text)==0x0000006fu;
  if(type==18||type==19)return
    (read32(text)==0x00000097&&read32(text+4)==0x000080e7)||
@@ -563,8 +573,20 @@ static void put(B *p,Q x,U n){for(U i=0;i<n;i++)p[i]=(B)(x>>(8*i));}
 static int howto(U type,long delta,U *word){
  if(type==RELOC){if(delta < -2147483648l||delta > 2147483647l)return 0;*word=(U)delta;return 1;}
 #if defined(__aarch64__)
+ if(type==280||type==279){
+  long limit=type==280?(1l<<20):(1l<<15);
+  if((delta&3)||delta<-limit||delta>=limit)return 0;
+  U mask=type==280?0x7ffffu:0x3fffu;
+  *word|=(((U)delta>>2)&mask)<<5;return 1;
+ }
  if((type!=DIRECT&&type!=282)||(delta&3))return 0;
 #else
+ if(type==16){
+  if((delta&3)||delta<-4096||delta>=4096)return 0;
+  U off=(U)delta;
+  *word|=((off&0x1000)<<19)|((off&0x7e0)<<20)|((off&0x1e)<<7)|((off&0x800)>>4);
+  return 1;
+ }
  if(type!=DIRECT||(delta&3))return 0;
 #endif
  U off=(U)delta;

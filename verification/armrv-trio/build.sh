@@ -79,7 +79,12 @@ rebuild() {
             verification/armrv-trio/fixtures/app-cross-data.S -o "verification/armrv-trio/fixtures/$tag-app-byte-pointer.o"
         for role in app stdlib provider; do
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_TAIL_BRANCH -c "verification/armrv-trio/fixtures/$role-cross-symbol.S" -o "verification/armrv-trio/fixtures/$tag-$role-tail.o"
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_CONDITIONAL_BRANCH -c "verification/armrv-trio/fixtures/$role-cross-symbol.S" -o "verification/armrv-trio/fixtures/$tag-$role-conditional.o"
+            python3 verification/armrv-pair/emit.py "verification/armrv-trio/fixtures/$tag-$role-conditional.o" "verification/armrv-trio/fixtures/$tag-$role-conditional-object.cao"
         done
+        if [[ "$arch" == arm64 ]]; then
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -c verification/armrv-trio/fixtures/arm-conditional-far.S -o verification/armrv-trio/fixtures/arm-conditional-far.o
+        fi
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c stdlib/native/armrv/number-uadd.S -o "verification/armrv-trio/fixtures/$tag-stdlib.o"
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -fuse-ld=lld \
             -Oz -ffreestanding -fno-builtin -fno-pic -fno-stack-protector \

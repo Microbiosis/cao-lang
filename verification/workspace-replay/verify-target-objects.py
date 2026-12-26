@@ -38,6 +38,7 @@ fixtures.add_argument('--absolute32',action='store_true',help='exercise 32-bit a
 fixtures.add_argument('--absolute-data',action='store_true',help='exercise ABS64 pointers originating in initialized RO/RW data')
 fixtures.add_argument('--data-origin',action='store_true',help='exercise PREL32 entries originating in initialized RO/RW data')
 fixtures.add_argument('--cross-data',action='store_true',help='exercise cross-object named data and RO/RW/BSS pools in all roles')
+fixtures.add_argument('--conditional-branch',action='store_true',help='exercise fixed-image conditional branches')
 fixtures.add_argument('--tail-branch',action='store_true',help='exercise cross-object and local tail branches')
 fixtures.add_argument('--cross-symbol',action='store_true',help='exercise additional named calls across independent objects')
 fixtures.add_argument('--all-multi-text',action='store_true',help='exercise separate code sections and named helpers in all three ABI roles')
@@ -53,6 +54,7 @@ p.add_argument('--sdk-entry',type=Path,help='directory with source-rebuilt cao-w
 a=p.parse_args()
 if not __debug__:
     p.error("acceptance requires Python assertions (do not use -O)")
+if a.conditional_branch:a.tail_branch=True
 if a.tail_branch:a.cross_symbol=True
 if a.shared_high or a.narrow_address or a.byte_pointer or a.got_address:a.cross_data=True
 if a.interleaved_address:
@@ -125,6 +127,7 @@ def verify(t,isa,tag,other):
         kinds=('app-function-pointer' if a.function_pointer else 'app-absolute-data' if a.absolute_data else 'app-data-origin' if a.data_origin else 'app-cross-data' if a.cross_data else 'app-cross-symbol' if a.cross_symbol else 'app-multi-text' if a.all_multi_text else 'app-multi' if a.multi_call_fixture or a.writable_provider else 'app-direct','stdlib-absolute-data' if a.absolute_data else 'stdlib-data-origin' if a.data_origin else 'stdlib-cross-data' if a.cross_data else 'stdlib-cross-symbol' if a.cross_symbol else 'stdlib-multi-text' if a.all_multi_text else 'stdlib','provider-bundle-3' if a.provider_bundle else 'provider-function-pointer' if a.function_pointer else 'provider-data-origin' if a.data_origin else 'provider-cross-data' if a.cross_data else 'provider-cross-symbol' if a.cross_symbol else 'provider-multi-text' if a.multi_text or a.all_multi_text else 'provider-repeat' if a.repeat_provider else 'provider-sections' if a.multi_data_sections else 'provider-bss' if a.bss_provider else 'provider-rw' if a.writable_provider else 'provider-ro-named' if a.ro_named else 'provider-ro-pool' if a.ro_pool else 'provider-long' if a.multi_call_fixture and t=='riscv64' else 'provider-stdlib')
         if a.absolute32:kinds=tuple(k+'-absolute32' for k in roles)
         if a.tail_branch:kinds=tuple(k+'-tail' for k in roles)
+        if a.conditional_branch:kinds=tuple(k+'-conditional' for k in roles)
         if a.page_address:kinds=tuple(k+'-page-address' for k in roles)
         if a.memory_address:kinds=tuple(k+'-memory-address' for k in roles)
         if a.interleaved_address:kinds=tuple(k+'-interleaved-address' for k in roles)

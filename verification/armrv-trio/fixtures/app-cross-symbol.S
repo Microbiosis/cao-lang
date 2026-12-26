@@ -8,7 +8,19 @@
 .globl app_helper
 .type app_helper,%function
 app_helper:
-#if defined(CAO_TAIL_BRANCH)
+#if defined(CAO_CONDITIONAL_BRANCH)
+#if defined(__aarch64__)
+    cbnz wzr,app_branch_trap
+    cbz wzr,cao_number_uadd
+    brk #0
+#else
+    .reloc ., R_RISCV_BRANCH, app_branch_trap
+    .word 0x00001063
+    .reloc ., R_RISCV_BRANCH, cao_number_uadd
+    .word 0x00000063
+    .word 0
+#endif
+#elif defined(CAO_TAIL_BRANCH)
 #if defined(__aarch64__)
     b cao_number_uadd
 #else
@@ -97,3 +109,17 @@ _start:
     ecall
 #endif
 .size _start,.-_start
+
+#ifdef CAO_CONDITIONAL_BRANCH
+.section .text.app_branch_trap,"ax",@progbits
+.p2align 2
+.globl app_branch_trap
+.type app_branch_trap,%function
+app_branch_trap:
+#if defined(__aarch64__)
+    brk #0
+#else
+    .word 0
+#endif
+.size app_branch_trap,.-app_branch_trap
+#endif

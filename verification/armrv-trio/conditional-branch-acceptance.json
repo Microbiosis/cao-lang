@@ -1,0 +1,55 @@
+{
+  "runtime": "qemu-user x86-64 host",
+  "physical_hardware_verified": false,
+  "path_empty": true,
+  "changed_linker_and_native_rebuilder_two_generations_identical": true,
+  "full_sdk_rebuilt_this_round": false,
+  "unchanged_compiler_and_sdk_tools_reused": true,
+  "managed_public_sdk_verified": true,
+  "managed_output_before": 52,
+  "managed_output_after": 53,
+  "old_lock_replayed": true,
+  "targets": {
+    "arm64": {
+      "conditional_relocations": [
+        "R_AARCH64_CONDBR19",
+        "R_AARCH64_TSTBR14"
+      ],
+      "g1_g2_sha256": {
+        "link": "dac035088ffe34584ca634e99c29d2d17172a75699d1d8e88687197865e0ef26",
+        "rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65"
+      },
+      "runtime_checks": 28,
+      "malformed_author_replay_refusals": 70,
+      "layout_overflow_refusals": 1,
+      "managed_five_refusals": true,
+      "tail_branch_regression_runtime": 21,
+      "tail_branch_regression_refusals": 30,
+      "absolute32_regression_runtime": 21,
+      "absolute32_regression_refusals": 33,
+      "static_got_regression_runtime": 28,
+      "static_got_regression_refusals": 23,
+      "managed_upgrade_old_lock_verified": true
+    },
+    "riscv64": {
+      "conditional_relocations": [
+        "R_RISCV_BRANCH"
+      ],
+      "g1_g2_sha256": {
+        "link": "2ef574ca160160f1d865ee7add4eeadab85b9848bffdd8b9cf077b2ec104fe38",
+        "rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6"
+      },
+      "runtime_checks": 35,
+      "malformed_author_replay_refusals": 78,
+      "layout_overflow_refusals": 1,
+      "managed_five_refusals": true,
+      "tail_branch_regression_runtime": 21,
+      "tail_branch_regression_refusals": 28,
+      "absolute32_regression_runtime": 21,
+      "absolute32_regression_refusals": 33,
+      "static_got_regression_runtime": 28,
+      "static_got_regression_refusals": 27,
+      "managed_upgrade_old_lock_verified": true
+    }
+  }
+}
