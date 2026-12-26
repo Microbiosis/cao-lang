@@ -72,8 +72,8 @@ with tempfile.TemporaryDirectory(prefix='cao-linalg-') as tmp:
         objs.append(run(dst))
     assert objs[0]==objs[1]==args.reference_object.read_bytes()
     reg=d/'registry';reg.mkdir();shutil.copytree(std,reg/'number');shutil.copytree(lin,reg/'linalg')
-    deps=[('cao-number','1.1.0'),('cao-linalg','1.0.0')]
-    rows='CAO-REGISTRY\t1\npackage\tcao-number\t1.1.0\tnumber\npackage\tcao-linalg\t1.0.0\tlinalg\n'
+    deps=[('cao-number','1.1.0'),('cao-linalg','1.1.0')]
+    rows='CAO-REGISTRY\t1\npackage\tcao-number\t1.1.0\tnumber\npackage\tcao-linalg\t1.1.0\tlinalg\n'
     rows+=package(reg,'app','linalg-app','1.0.0',app.read_bytes(),deps+[('linalg-provider','^1.0.0')])
     rows+=package(reg,'provider','linalg-provider','1.0.0',prov.read_bytes(),[])
     registry=reg/'cao.registry';registry.write_text(rows)
@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory(prefix='cao-linalg-') as tmp:
     entry=stage/'cao-workspace-sdk'
     cmd=('--runner',q,'--fresh',stage,reg,ws,contract)
     first=d/'first';run(entry,*cmd,first)
-    assert b'cao-linalg\t1.0.0' in (first/'cao.resolved').read_bytes()
+    assert b'cao-linalg\t1.1.0' in (first/'cao.resolved').read_bytes()
     checks=validate(first/'app',23)
     print(t,'fresh',checks,flush=True)
     run(first/'app',data=b'',rc=1)

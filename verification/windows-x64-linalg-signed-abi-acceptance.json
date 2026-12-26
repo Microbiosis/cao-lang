@@ -1,0 +1,22 @@
+{
+  "applications_checked": 4,
+  "cases_per_application": 142,
+  "compiler_dual_generation_identical": true,
+  "deliberately_wrong_oracle_rejected": true,
+  "error_output_unchanged": true,
+  "managed_source_package_verified": true,
+  "method_comparisons": 568,
+  "methods": [
+    "cross3",
+    "matmul",
+    "vadd",
+    "vdot",
+    "vsub"
+  ],
+  "native_windows_os_acceptance": false,
+  "negative_link_or_build_cases": 4,
+  "object_dual_generation_reference_sha256": "faaba3ea164314249b8d5b8cdf43ba5e407967ce35dd1eb81228d116accf28f8",
+  "path_empty": true,
+  "provider_upgrade_and_old_lock": true,
+  "runtime": "linux-win64-abi-harness"
+}

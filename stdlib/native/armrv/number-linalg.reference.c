@@ -6,6 +6,11 @@
 typedef unsigned char B;
 typedef unsigned U;
 typedef unsigned long long Q;
+typedef long long I64;
+static inline int get_i16(const B *p){
+    U u=(U)p[0]|((U)p[1]<<8);
+    return (int)(u&32767)-(int)(u&32768);
+}
 static inline void put16(B *p,U v){p[0]=(B)v;p[1]=(B)(v>>8);}
 static inline void put32(B *p,U v){put16(p,v);put16(p+2,v>>16);}
 Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
@@ -33,15 +38,36 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
         }
     }else{
         if(len<2)return 2;
-        if(in[0]!=0x11)return 5;
-        U n=in[1],off=2+n;
+        U tag=in[0];
+        if(tag!=0x11&&tag!=0x13)return 5;
+        U width=tag==0x13?2:1;
+        U n=in[1],off=2+width*n;
         if(!n||n>8||(method==4&&n!=3))return 3;
         if(len<off+2)return 2;
-        if(in[off]!=0x11)return 5;
+        if(in[off]!=tag)return 5;
         if(in[off+1]!=n)return 3;
-        if(len!=off+2+n)return 2;
+        if(len!=off+2+width*n)return 2;
         const B *a=in+2,*b=in+off+2;
-        if(method==4){
+        if(tag==0x13){
+            if(method==35){
+                I64 sum=0;
+                for(U i=0;i<n;i++)sum+=(I64)get_i16(a+2*i)*get_i16(b+2*i);
+                if(sum<-32768||sum>32767)return 6;
+                result[0]=3;put16(result+1,(U)sum);size=3;
+            }else{
+                result[0]=0x14;result[1]=(B)n;size=2+4*n;
+                if(method==4){
+                    int a0=get_i16(a),a1=get_i16(a+2),a2=get_i16(a+4);
+                    int b0=get_i16(b),b1=get_i16(b+2),b2=get_i16(b+4);
+                    put32(result+2,(U)((I64)a1*b2-(I64)a2*b1));
+                    put32(result+6,(U)((I64)a2*b0-(I64)a0*b2));
+                    put32(result+10,(U)((I64)a0*b1-(I64)a1*b0));
+                }else for(U i=0;i<n;i++){
+                    int x=get_i16(a+2*i),y=get_i16(b+2*i);
+                    put32(result+2+4*i,(U)(method==34?x+y:x-y));
+                }
+            }
+        }else if(method==4){
             result[0]=0x14;result[1]=3;size=14;
             put32(result+2,(U)((int)a[1]*b[2]-(int)a[2]*b[1]));
             put32(result+6,(U)((int)a[2]*b[0]-(int)a[0]*b[2]));

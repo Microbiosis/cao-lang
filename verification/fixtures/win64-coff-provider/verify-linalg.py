@@ -7,7 +7,7 @@ from linalg_coff import obj,frame,emitter
 here=Path(__file__).resolve().parent;repo=here.parents[2]
 sys.path.insert(0,str(repo/'verification'))
 from linalg_cases import cases
-p=argparse.ArgumentParser();p.add_argument('--receipt',type=Path,required=True);p.add_argument('--reference-sha',default='83acca85585437938619867698357af87ac7d4ec9e997fdcc78d53a882adc4da');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--receipt',type=Path,required=True);p.add_argument('--reference-sha',default='faaba3ea164314249b8d5b8cdf43ba5e407967ce35dd1eb81228d116accf28f8');a=p.parse_args()
 if not __debug__:p.error('assertions required')
 native=os.name=='nt'
 env={'PATH':''}
@@ -71,8 +71,8 @@ with tempfile.TemporaryDirectory(prefix='cao-win-linalg-') as tmp:
         (pp/'cao.package').write_bytes(text.encode())
         if deps:(pp/'cao.deps').write_bytes(('CAO-DEPS\t1\n'+''.join(f'require\t{n}\t{v}\n' for n,v in deps)).encode())
         return f'package\t{name}\t{version}\t{folder}\n'
-    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.0.0\tlinalg\n'
-    registry+=package('app','1.0.0',[('app',app),('vectors',vectors)],stdlib,[('cao-linalg','1.0.0'),('provider','^1.0.0')])
+    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.1.0\tlinalg\n'
+    registry+=package('app','1.0.0',[('app',app),('vectors',vectors)],stdlib,[('cao-linalg','1.1.0'),('provider','^1.0.0')])
     registry+=package('provider','1.0.0',[('bias',provider(42))],emit=True)
     db=reg/'cao.registry';db.write_bytes(registry.encode())
     ws=d/'workspace';ws.write_bytes(b'CAO-WORKSPACE\t1\nrequire\tapp\t1.0.0\nuse\tapp\tfragment\tmain\n')

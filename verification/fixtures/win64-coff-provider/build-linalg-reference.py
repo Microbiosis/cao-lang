@@ -16,5 +16,5 @@ with tempfile.TemporaryDirectory() as d:
     src.write_bytes(emitter(ref))
     (here/'linalg-test.obj').write_bytes(test)
     h=lambda b:hashlib.sha256(b).hexdigest()
-    (pkg/'cao.package').write_text(f'CAO-PACKAGE\t1\npackage\tcao-linalg\t1.0.0\nlicense\t{h((pkg/"LICENSE").read_bytes())}\nfile\tobject-source\tlinalg\t{h(src.read_bytes())}\n')
+    (pkg/'cao.package').write_text(f'CAO-PACKAGE\t1\npackage\tcao-linalg\t1.1.0\nlicense\t{h((pkg/"LICENSE").read_bytes())}\nfile\tobject-source\tlinalg\t{h(src.read_bytes())}\n')
     print(h(ref))

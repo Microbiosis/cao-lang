@@ -5,7 +5,7 @@ def vec(x):return bytes([0x11,len(x),*x])
 def mat(m,n,x):return bytes([0x15,m,n,*x])
 def body(x,y):return vec(x)+vec(y)
 def words(x):return struct.pack('<'+'H'*len(x),*(v&65535 for v in x))
-def cases():
+def cases(include_signed=True):
     rng=random.Random(626)
     for n in range(1,9):
         for x,y in [([0]*n,[255]*n),([255]*n,[255]*n),
@@ -42,3 +42,38 @@ def cases():
     yield 10,131,mat(1,2,[255]*2)+mat(2,1,[255]*2),6,b''
     yield 35,131,body([255,255],[255,255]),6,b''
     yield 35,2,body([1],[2]),8,b''
+
+    if not include_signed:return
+    # Signed-vector tag 13: exact i32 vector results and checked i16 scalar.
+    def sv(x):return bytes([0x13,len(x)])+words(x)
+    def sb(x,y):return sv(x)+sv(y)
+    for x,y in [
+        ([-32768],[32767]),
+        ([-32768,-32768],[32767,-32768]),
+        ([-32768,32767,0],[32767,-32768,-1]),
+        ([-1,2,-3],[4,-5,6]),
+        ([-32768]*8,[-32768]*8),
+        ([32767]*4+[-32768]*4,[1]*8),
+        ([-32768,32767],[1,1]),
+        ([32767,1],[1,0]),
+        ([-32768,1],[1,0]),
+    ]:
+        n=len(x)
+        for meth in (34,35,36):
+            if meth==35:
+                v=sum(a*b for a,b in zip(x,y))
+                out=b'\x03'+words([v]) if -32768<=v<=32767 else b''
+            else:
+                v=[a+b if meth==34 else a-b for a,b in zip(x,y)]
+                out=bytes([0x14,n])+struct.pack('<'+'i'*n,*v)
+            yield meth,131,sb(x,y),0 if out else 6,out
+        if n==3:
+            v=[x[(i+1)%3]*y[(i+2)%3]-x[(i+2)%3]*y[(i+1)%3] for i in range(3)]
+            yield 4,131,sb(x,y),0,b'\x14\x03'+struct.pack('<iii',*v)
+    yield 34,131,sv([1])+vec([2]),5,b''
+    yield 34,131,sv([1])+sv([2,3]),3,b''
+    yield 34,131,sb([1],[2])[:-1],2,b''
+    yield 34,131,sb([1],[2])+b'X',2,b''
+    yield 36,5,sb([-32768],[32767]),8,b''
+    yield 35,2,sb([-1],[1]),8,b''
+    yield 4,131,sb([1,2],[3,4]),3,b''
