@@ -1,0 +1,66 @@
+{
+  "baseline": "9ab401ef9c3b3d9ab497f0a47720a7fcc5ae6b1c",
+  "date": "2026-12-26",
+  "scope": "defined weak ELF functions and data; fixed static executables; incremental linker and rebuilder dual emission, not full SDK rebuild or physical hardware",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "qemu-user",
+      "empty_path": true,
+      "defined_weak_function_and_data": true,
+      "same_object_references": true,
+      "strong_over_weak": true,
+      "first_weak": true,
+      "no_archive_extraction_for_defined_weak": true,
+      "runtime_cases": 20,
+      "rejections": 8,
+      "managed_workspace": true,
+      "linked_image_sha256": "d5da2cd5f0e09b62bee30f04c38fa36b63db8941cbd5b57df8dd8345821dfea1",
+      "managed_upgrade": [
+        "79",
+        "80",
+        "79"
+      ],
+      "old_lock_exact": true,
+      "managed_rejections": 1,
+      "cao-prel-link-trio_dual_sha256": "04f300372dbedeba1d6e379de49b778878da4ce56b5d7d79ef8dedf4ccc18918",
+      "cao-sdk-rebuild_dual_sha256": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65"
+    },
+    {
+      "target": "riscv64",
+      "runtime": "qemu-user",
+      "empty_path": true,
+      "defined_weak_function_and_data": true,
+      "same_object_references": true,
+      "strong_over_weak": true,
+      "first_weak": true,
+      "no_archive_extraction_for_defined_weak": true,
+      "runtime_cases": 20,
+      "rejections": 8,
+      "managed_workspace": true,
+      "linked_image_sha256": "a1afbbe641e7f44edf3776bafbeeaa9303dfa201535aff8b178500be34f79ef9",
+      "managed_upgrade": [
+        "79",
+        "80",
+        "79"
+      ],
+      "old_lock_exact": true,
+      "managed_rejections": 1,
+      "cao-prel-link-trio_dual_sha256": "d9249225e29c9345df44288309b9366ffc7a00a142813c44afcc542ef5d15505",
+      "cao-sdk-rebuild_dual_sha256": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6"
+    }
+  ],
+  "regression": {
+    "runtime_checks": 531,
+    "refusals": 480,
+    "suites": [
+      "GOT address",
+      "function pointer",
+      "cross data",
+      "absolute data",
+      "provider bundle and pure data members",
+      "conditional branches",
+      "tail branches"
+    ]
+  }
+}

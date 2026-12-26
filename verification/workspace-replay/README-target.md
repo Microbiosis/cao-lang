@@ -569,7 +569,7 @@ members. The target linker verifies archive framing and each member's ELF
 profile, then repeatedly selects only members defining currently unresolved
 strong named symbols. The real member symbol table, rather than the archive
 index, determines selection. Explicit objects take precedence; archive order
-breaks ties; selected duplicate definitions are rejected. An unselected
+breaks ties; two selected strong definitions of the same name are rejected. An unselected
 member's unresolved imports do not enter the linked image.
 
 Supported containers: regular GNU and BSD ar, short names, GNU long-name tables,
@@ -577,7 +577,7 @@ BSD inline padded extended names and optional bounded index records (including
 BSD SYMDEF variants). GNU and BSD archives can be linked together. Each archive member must be a supported
 same-target EXTRA object, at most 64 candidates across archives and 16
 selected objects including the three ABI roles; the existing 64 KiB source
-and object packet limits remain. Thin archives, weak selection, arbitrary
+and object packet limits remain. Thin archives, undefined weak symbols, arbitrary
 ELF relocations and shared objects are outside this profile.
 
 Run `python3 verification/armrv-trio/verify-archive-selection.py QEMU_DIR
@@ -588,3 +588,23 @@ then the target SDK independently
 compiles the pinned Cao emitter sources in an empty PATH. See the
 [GNU acceptance receipt](../armrv-trio/archive-selection-acceptance.json)
 and [BSD acceptance receipt](../armrv-trio/bsd-archive-selection-acceptance.json).
+
+
+### Defined weak ELF symbols
+
+The ARM64/RISC-V64 native static linker accepts default-visible defined weak
+functions and objects in named code and data sections. Among selected objects,
+a strong definition prevails; otherwise the first weak definition in the
+linker's object order prevails. Conflicting function/data kinds and duplicate
+strong definitions fail. Relocations to a weak definition in its own object
+also use the prevailing definition, including initialized function/data pointers.
+The fixed ABI entry symbols remain strong. Defined weak symbols consume a
+named lookup slot (at most 16 slots per object, including ordinary imports).
+An already-defined weak symbol does not itself pull an archive member.
+Undefined weak imports are outside this profile.
+
+Run `python3 verification/armrv-trio/verify-defined-weak.py QEMU_DIR
+--target arm64 --sdk SDK --receipt result.json` (repeat for riscv64). The
+[receipt](../armrv-trio/defined-weak-acceptance.json) covers two target
+linker generations, actual QEMU execution, and managed source-package upgrade
+and old-lock replay.
