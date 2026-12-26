@@ -29,7 +29,7 @@
 
 ## 向量与矩阵
 
-[linux-arm64-linalg](linux-arm64-linalg/) 和 [linux-riscv64-linalg](linux-riscv64-linalg/) 提供 `cao-linalg 1.0.0`，与 `cao-number` 及第三方对象组合链接。使用 [既有数值标签和方法号](../SPEC.md)，通过单个原生符号 `cao_number_linalg` 执行：
+[linux-arm64-linalg](linux-arm64-linalg/) 和 [linux-riscv64-linalg](linux-riscv64-linalg/) 提供 `cao-linalg 1.0.0`（[Linux x86-64 同版本](../linux-x64/linalg/)），与 `cao-number` 及第三方对象组合链接。使用 [既有数值标签和方法号](../SPEC.md)，通过单个原生符号 `cao_number_linalg` 执行：
 
 | 方法号 | 运算 | 结果 |
 |---|---|---|

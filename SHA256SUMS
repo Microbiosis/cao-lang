@@ -11,7 +11,7 @@ ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8  ./bootstrap/li
 993258a0e66f8d9c869e2396485e071f3c0905340269907f7fdb28562e776387  ./docs/HISTORY.md
 1782588262c6c45222ed7aa162732cd861723ac15741fede36228af30b46cc50  ./docs/LANGUAGE.md
 c1af13a85a40b27221140af046b6b778a7040e2c219c657088c1d5f8b02c6a9d  ./docs/NO-COMPAT.md
-2041afd99e9242941e7a0a24a5a2750f39a0943a8d62a713a91d018a401a8a89  ./docs/STATUS.md
+30830634cafd05d92f3179f2798e76ae795d7bf33824e306b19a062b95681e9d  ./docs/STATUS.md
 ae66801c2e9e5465b8ab8ecaab7df09e00b3c347c343ce6a76f4f4ab7b5d9fe9  ./examples/cao-assemble.cao
 5514ba655ef1e347ad64afae3a4906544c991f90d195a4e0163792b52e2528b7  ./examples/cao-vm.cao
 61c312727934ef7ad5b49607845d6dbda432fb20bb69fb78ed80c426ac437f3c  ./examples/multiline/README.md
@@ -498,7 +498,7 @@ b2bf681bb22f033385e965d3806e3c199f0533a9c84ed08b34e21d8b19f00729  ./stdlib/nativ
 51cb4b4537fe58d7026ed58566cc2cce22497481eede7505b461629ed31008ef  ./stdlib/native/SPEC.md
 aa5872cdf61917f95ac825cc295856032c840705d97d9be5da9fd93f2fc493ee  ./stdlib/native/abi.lock
 d9b66f341b01de2e6f6dd8796684cc24cc3f52ad2c8c3fa5bc4e3ef8cad384a0  ./stdlib/native/abi.tsv
-5a594bca239a506ec7f03375f3a65f95c56494e76e2897375e5dbdf248ac4ff3  ./stdlib/native/armrv/README.md
+c9c157dc5dd0d683ad2d86fb3439481cb6e2f2c2a46190d377fe4affc5ad870c  ./stdlib/native/armrv/README.md
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./stdlib/native/armrv/linux-arm64-linalg/LICENSE
 b5c26a9e7ffad0182886d241cee1fac2e837be0bede520f88d4a66f9537de3c7  ./stdlib/native/armrv/linux-arm64-linalg/cao.package
 addc6667f86c89e998c4faa56479f2a87297e94c37958d7777b9b89da538605b  ./stdlib/native/armrv/linux-arm64-linalg/fragments/obj-linalg.cao
@@ -530,6 +530,10 @@ e491d3da79e2409f372ad69d6c3b6f9018330f6cbff5ef52861a1a9691725ac6  ./stdlib/nativ
 1e35295ad22f5549e617b07fd6f402e10f75fa1a3c7a6808877fc07ac24a6773  ./stdlib/native/include/cao-native.h
 325da09b6edf4970f4cbb7908a8253fb518a807342c2ec2e15aace15517e30e7  ./stdlib/native/include/cao-static-provider.h
 5ff33f5e5bba56cd0e999131caa1e62ae2ee66fd23158dce9ef17ccd4ef34cd5  ./stdlib/native/include/cao-tape.h
+7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./stdlib/native/linux-x64/linalg/LICENSE
+115ee9906f3960aa54204a0f904315bbe7bd7f2a3368f6dd3f87efdcd25e5cfd  ./stdlib/native/linux-x64/linalg/README.md
+b67f4d4b6ae7f744842dcf77cf5d385babea34fcad9ad8090d76f1924a5bb067  ./stdlib/native/linux-x64/linalg/cao.package
+0cd10e8e57512309f242be90fd36dc48fe441f7039d912cfb8b2abfb1fca443f  ./stdlib/native/linux-x64/linalg/fragments/obj-linalg.cao
 794fa0a3433fb05df6e7818b9192bad5fda6c6f30880b4ab595a8bc4ce688287  ./stdlib/native/src/cao-native.c
 1c10db7bdfd7db536d8f087ada93ff1e227e00e5d63b660a24f1dd5174100a7d  ./stdlib/native/src/cao-tape.c
 cf09d4d3d7818dcdf9b4cf205a57674d9671d8225789c53eca43f81cb48543d8  ./stdlib/native/tests/runtime/conformance.c
@@ -540,7 +544,7 @@ b17661abbc18542ce37486b4e18d7688938700679d219e3dbf0401d37a6b9212  ./stdlib/nativ
 09f60dc60951b7a8feea286fbae5be6edc32be9f3c78fd2567e0e65c90554a1e  ./stdlib/native/tests/runtime/toolchain-lowering.c
 ed866139f2f24a990ae8f88386a8275626961e4c5286c50a524515ece438bcfe  ./stdlib/native/tests/runtime/toolchain-sha.c
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./stdlib/native/win64/linalg/LICENSE
-0ae157defe7432c641915f5e513f0b3597d745b3f463053c4ae270bba576e514  ./stdlib/native/win64/linalg/README.md
+eeacd234dfde2e2453d8e79c5a6c268198ffde6bd00100bd9b3be84819b364a2  ./stdlib/native/win64/linalg/README.md
 3d3b1d79f9db8f2e1a9808324cd652ba97427aeaee130e900be6cacf5cd98c77  ./stdlib/native/win64/linalg/cao.package
 267b1b8a63490e2cab716fa8a9ef20f5e3457508ba491cd6720a6bcdceee767e  ./stdlib/native/win64/linalg/objects/linalg.cao
 7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c  ./stdlib/native/win64/number/LICENSE
@@ -1102,6 +1106,10 @@ befefcd79826f9eb247e2a675095e5a7e38b05c00bf95dc14d08998750bb0c85  ./verification
 13bbd8a5cdee11fb28f1fc2f4c74b75619f339aa276d5a9e634224e475454401  ./verification/linux-x64-fixed-abs/README.md
 321dc435622c8ead4c79c7b21acb7a2bcb890a1b41b998ac17d3eaa63f74ff7c  ./verification/linux-x64-fixed-abs/verify.sh
 df3d25f7305b25c0466e6ec85c9f0a70ad39e79ab12fe8e567e5e76481d774cb  ./verification/linux-x64-four-object.txt
+5117cdd55f8b457d8002f45a7442fecd270d442f08a907ff1058bcd615dfeca3  ./verification/linux-x64-linalg/acceptance.json
+d9a72b507bd7fdde33e7a64ad020f537fd5990cd3111fdf42504c271238003bc  ./verification/linux-x64-linalg/bias.S
+d878df9d6920838a0dbef3b10f27b51f6d3b94dea22b7eb0113c9aaff09d3e0f  ./verification/linux-x64-linalg/provider.S
+372a8358161e9127ad000130fc9b81ef5519b7a43c30db6a68b9f8585db1ce04  ./verification/linux-x64-linalg/verify.py
 5745673dca16841aa0a752edd0c6afa42a0841ecd8834e9533010ed5fe739428  ./verification/linux-x64-no-plt.txt
 ced907ac5e1aee12ea76cc16d88949da419cc72b2808f6f2f9ac57fa59eb7d94  ./verification/linux-x64-pc64.txt
 9117abff50094e7f496d28422b14ed5418b2ae21f655aad1dc73eb3a3e318a12  ./verification/linux-x64-pcnarrow.txt

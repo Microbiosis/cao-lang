@@ -1,0 +1,26 @@
+{
+  "runtime": "linux-x86-64",
+  "path_empty": true,
+  "compiler_generations_identical": true,
+  "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+  "workspace_tools_unchanged": true,
+  "object_generations_identical": true,
+  "object_sha256": "615fa9973f69a31884af79804b572ffa3ad3982b8a4ec2387113d563d8f1dcce",
+  "methods": [
+    "cross3",
+    "matmul",
+    "vadd",
+    "vdot",
+    "vsub"
+  ],
+  "case_count": 106,
+  "application_runs": 4,
+  "method_comparisons_lower_bound": 424,
+  "error_output_unchanged": true,
+  "managed_workspace_verified": true,
+  "wrong_oracle_rejected": true,
+  "negative_build_cases": 2,
+  "provider_upgrade_and_old_lock": true,
+  "old_stdout_hex": "1d06ffff",
+  "new_stdout_hex": "1a06ffff"
+}

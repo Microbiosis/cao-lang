@@ -1,6 +1,6 @@
 # Windows x64 原生线性代数标准库
 
-`cao-linalg 1.0.0` 与 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同五项数值方法（叉积、矩阵乘法、向量加减及点积）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
+`cao-linalg 1.0.0` 与 [Linux x86-64](../../linux-x64/linalg/) 和 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同五项数值方法（叉积、矩阵乘法、向量加减及点积）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
 
 Win64 ABI 参数依次为方法号、输入地址、输入长度、输出地址、输出容量。前四项通过 ECX、RDX、R8D、R9 传递，第五项为栈参数；RAX 低 32 位为状态，高 32 位为输出长度。输入/输出的标签见 [标准契约](../../SPEC.md)。出错保留输出缓冲区，返回长度 0。
 
