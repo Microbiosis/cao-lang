@@ -21,7 +21,7 @@
 | `cao_number_ugcd` | u16 最大公约数（0,0 → 0） |
 | `cao_number_uisqrt` | u16 整数平方根（向下取整） |
 
-[Windows x64 同版本](../win64/number/) 以 Win64 原生返回布局提供相同方法及数值契约。
+[Linux x86-64](../linux-x64/number/) 和 [Windows x64](../win64/number/) 同版本分别通过 System V AMD64 与 Win64 原生返回布局提供相同方法及数值契约。
 
 此包通过固定 trio ABI 的标准库角色进入原生链接器；其余十三个名称由跨对象符号解析器绑定。此阶段是原生静态符号接口，普通 Cao `曹操` 的任意方法分派仍以各目标已有实现为准。
 

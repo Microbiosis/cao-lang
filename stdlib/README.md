@@ -6,10 +6,14 @@
 - 结构与控制：变量、运行时类型、函数、字节、静态检查、协程、异步、并行。
 - [张量与几何](native/SPATIAL.md)：沿用统一的数值格式和 ABI。
 
-ARM64/RISC-V64 的 [原生数值包](native/armrv/README.md) 提供统一的十四项 16 位整数运算，以及五项带类型向量/矩阵方法，通过独立锁定对象和目标静态 ABI 调用。
+四个目标支持同一组独立原生数值包：`cao-number 1.1.0`（十四项 16 位整数运算）与 `cao-linalg 1.0.0`（五项带类型向量/矩阵方法）。数值契约统一，通过独立锁定对象与目标原生静态 ABI 调用。
+
+| 平台 | 整数 | 线性代数 |
+|---|---|---|
+| Linux x86-64 | [cao-number](native/linux-x64/number/) | [cao-linalg](native/linux-x64/linalg/) |
+| Linux ARM64 / RISC-V64 | [cao-number](native/armrv/README.md) | [cao-linalg](native/armrv/README.md#向量与矩阵) |
+| Windows x64 | [cao-number](native/win64/number/) | [cao-linalg](native/win64/linalg/) |
 
 各平台支持的 ABI、方法及验收环境见 [当前状态](../docs/STATUS.md)，不将同一方法目录等同于所有平台均已实跑。
 
 [库调用](link/README.md) · [库管理和一键构建](manager/README.md) · [包格式](FORMAT.md) · [当前平台与限制](../docs/STATUS.md)。
-
-Windows x64 的 [原生整数包](native/win64/number/README.md) 与 [原生线性代数包](native/win64/linalg/README.md) 分别复用十四项整数、五项向量/矩阵方法及同一数值契约。

@@ -1,0 +1,26 @@
+# Linux x86-64 原生整数标准库
+
+`cao-number 1.1.0` 提供与 [ARM64/RISC-V64](../../armrv/README.md) 和 [Windows x64](../../win64/number/) 相同的十四个原生 `cao_number_*` 导出及 u16/i16 数值契约。
+
+System V AMD64 ABI：输入为 EDI、ESI 的低 16 位；RAX 返回三个 16 位字段，位 0–15 为结果、16–31 为状态、32–47 为余数，高 16 位为零。成功状态 0，溢出、下溢或除零状态 6，失败保留左操作数、余数置零。带符号值用二补码，除法向零截断，余数与被除数同号或为零；比较返回 −1、0、+1 的 i16 编码。非除余方法余数为零。
+
+| 导出后缀 | 功能 |
+|---|---|
+| uadd, usub, umul | u16 加减乘 |
+| sadd, ssub, smul | i16 加减乘 |
+| sneg, sabs | i16 取负、绝对值 |
+| ucmp, scmp | u16/i16 比较 |
+| udivmod, sdivmod | u16/i16 除余 |
+| ugcd, uisqrt | 最大公约数、整数平方根 |
+
+包声明固定草语言对象发射源码 `obj-number`；把匹配目标的包加入原生注册表后，锁定工作区自动生成并链接该对象。符号接口复用现有 number 数值语义，不新增编译器指令或重复服务号；普通 Cao 字对调用仍使用既有 ABI。
+
+可读开发参考：[number-integer.reference.S](number-integer.reference.S)。生成独立 ELF 参考及复现验收：
+
+```sh
+as --64 -o number.o stdlib/native/linux-x64/number/number-integer.reference.S
+python3 verification/armrv-pair/emit.py number.o stdlib/native/linux-x64/number/fragments/obj-number.cao
+python3 -B verification/linux-x64-integer/verify.py SDK_G1 SDK_G2 --receipt receipt.json
+```
+
+[验收回执](../../../../verification/linux-x64-integer/acceptance.json) 记录跨平台共享 159 组输入、14 项运算、原生管理工作区、依赖升级及旧锁复建。
