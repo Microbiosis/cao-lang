@@ -347,15 +347,15 @@ static int parse(const B *p,U n,U role,Piece *o){
     ex->name=p+no+key;ex->len=klen;ex->at=offset;ex->data=0;ex->size=(U)sz;ex->pool=4;ex->weak=(kind>>4)==2;
     continue;
    }
-   if(!idx&&(kind==0x10||kind==0x12||kind==0x11)){
+   if(!idx&&(kind==0x10||kind==0x12||kind==0x11||kind==0x21||kind==0x22)){
     U klen=object_name(p+no,nl,key);
     if(!klen||s[5]||at||sz||o->nimport==MAX_CALLS)return 0;
     Named *im=&o->imports[o->nimport++];
-    im->name=p+no+key;im->len=klen;im->at=i;im->data=kind==0x11;im->weak=0;im->size=0;im->pool=0;
+    im->name=p+no+key;im->len=klen;im->at=i;im->data=(kind&15)==1;im->weak=(kind>>4)==2?2:0;im->size=0;im->pool=0;
     for(U j=0;j+1<o->nimport;j++)if(same_name(im,&o->imports[j]))return 0;
     continue;
    }
-   if((kind>>4)!=0)return 0; /* undefined weak and other unsupported symbol kinds */
+   if((kind>>4)!=0)return 0; /* untyped weak and other unsupported symbol kinds */
    continue;
   }
   if(s[5])return 0;
@@ -379,7 +379,8 @@ static int parse(const B *p,U n,U role,Piece *o){
   if(same_name(&o->imports[k],&o->exports[j]))return 0;
  /* A reference to a defined weak symbol must use the prevailing global
     definition, including references originating in its own object. Give
-    each weak definition an internal lookup slot; no undefined weak support. */
+    each weak definition an internal lookup slot; undefined weak imports
+    are restricted to zero-addend initialized absolute pointer cells. */
  for(U k=0;k<ndata+nfunc;k++){
   const Named *ex=0;U id;
   if(k<ndata)id=data_id[k];else id=func_id[k-ndata];
@@ -443,7 +444,7 @@ static int parse(const B *p,U n,U role,Piece *o){
      U fixed=id==undef[0]?0:1;
      f->cross=0;f->target=0;f->target_slot=5+fixed;
      rid|=role>=PROVIDER?2u:1u<<fixed;
-    }else if(im<o->nimport&&(o->imports[im].data||(absolute_data(type)&&!addend))){
+    }else if(im<o->nimport&&(o->imports[im].weak!=2||(absolute_data(type)&&!addend))&&(o->imports[im].data||(absolute_data(type)&&!addend))){
      f->cross=1;f->target=im;used_imports|=1u<<im;
      if(target<ndata){if(role>=PROVIDER)rid|=1u<<(2*data_slot[target]);else data_seen|=1u<<(2*data_slot[target]);}
     }else return 0;
@@ -469,6 +470,7 @@ static int parse(const B *p,U n,U role,Piece *o){
     for(U k=0;k<o->nlocal;k++)if(fix_overlap((U)where,type,o->local[k].site,o->local[k].type))return 0;
     for(U k=0;k<o->ncross;k++)if(fix_overlap((U)where,type,o->cross[k].site,o->cross[k].type))return 0;
     U im=find_import(o,id);
+    if(im<o->nimport&&o->imports[im].weak==2)return 0;
     U fn=0;
     while(fn<nfunc&&func_id[fn]!=id)fn++;
     int inside=where>=o->entry&&within(where-o->entry,w,o->span);
@@ -531,6 +533,7 @@ static int parse(const B *p,U n,U role,Piece *o){
    }
    for(U prev=0;prev<o->ndatafix;prev++)if(fix_overlap((U)where,type,o->data_sites[prev],o->data_type[prev]))return 0;
    U im=find_import(o,id),fn=0,target=0;
+   if(im<o->nimport&&o->imports[im].weak==2)return 0;
    while(target<ndata&&data_id[target]!=id)target++;
    while(fn<nfunc&&func_id[fn]!=id)fn++;
    int inside=where>=o->entry&&within(where-o->entry,w,o->span);
@@ -644,6 +647,7 @@ static int archive_select(Piece *pieces,U *count,ArchiveState *a){
    int needed=0;
    for(U k=0;k<*count&&!needed;k++)for(U i=0;i<pieces[k].nimport&&!needed;i++){
     const Named *im=&pieces[k].imports[i];int defined=0;
+    if(im->weak==2)continue; /* undefined weak does not select archive members */
     for(U h=0;h<*count;h++)for(U z=0;z<pieces[h].nexport;z++)
      if(same_name(im,&pieces[h].exports[z]))defined=1;
     if(defined)continue;
@@ -877,7 +881,13 @@ static int link_trio(const Piece *all,U count){
   }else{
    const Named *im=&pieces[k]->imports[f->target];U h=0;
    const Named *ex=resolve(pieces,count,im,&h);
-   if(!ex)return 1;
+   if(!ex){
+    if(im->weak!=2||!absolute_data(f->type)||f->addend)return 1;
+    /* Distinguish genuinely absent from conflicting symbol kind. */
+    for(U j=0;j<count;j++)for(U z=0;z<pieces[j]->nexport;z++)
+     if(same_name(im,&pieces[j]->exports[z]))return 1;
+    put(p+at,0,data_width(f->type));continue;
+   }
    if(ex->data){
     if(absolute_data(f->type)?f->addend>=ex->size:(ex->size<4||f->addend>ex->size-4))return 1;
     target=base[ex->pool]+data_offsets[h][ex->pool]+ex->at+f->addend;

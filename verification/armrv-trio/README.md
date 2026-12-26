@@ -585,3 +585,13 @@ The static linker now supports 1- and 2-byte named data sections/symbols, canoni
 ### Static GOT address relaxation
 
 In the fixed-address native ELF profile, an adjacent canonical same-register ADRP/LDR (AArch64 ADR_GOT_PAGE/LD64_GOT_LO12_NC) or AUIPC/LD (RISC-V GOT_HI20/PCREL_LO12_I) pair targeting a uniquely resolved strong symbol is rewritten to ADD/ADDI address formation. This handles data and function pointers in the same or different locked objects, including fixed ABI imports, without a runtime GOT or dynamic loader. Zero addend, one consumer and exact instruction shape are required; missing symbols, type conflicts, weak imports and mispaired records fail closed. The following actual memory access is application code, not a linker-enforced memory sandbox. This is not general GOT, RELAX, PIE or DSO support. Run `verify-got-address.py --target arm64` or `--target riscv64` with QEMU_BIN_DIR; the fixtures are rebuilt with CAO_PAGE_ADDRESS and CAO_GOT_ADDRESS. See [acceptance](got-address-acceptance.json).
+
+
+### Optional weak absolute pointers
+
+Typed undefined weak symbols can initialize ABS32/64 pointer cells with zero
+addends. Selected definitions supply the address; missing definitions supply
+zero. The guarded indirect calls and data accesses in the weak-pointer fixture
+exercise both cases. Weak imports do not cause archive extraction on their own.
+See [workspace verification](../workspace-replay/README-target.md#optional-weak-pointers)
+and [acceptance](optional-weak-acceptance.json).

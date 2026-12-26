@@ -577,8 +577,8 @@ BSD inline padded extended names and optional bounded index records (including
 BSD SYMDEF variants). GNU and BSD archives can be linked together. Each archive member must be a supported
 same-target EXTRA object, at most 64 candidates across archives and 16
 selected objects including the three ABI roles; the existing 64 KiB source
-and object packet limits remain. Thin archives, undefined weak symbols, arbitrary
-ELF relocations and shared objects are outside this profile.
+and object packet limits remain. Thin archives, arbitrary ELF relocations and
+shared objects are outside this profile.
 
 Run `python3 verification/armrv-trio/verify-archive-selection.py QEMU_DIR
 --target arm64 --sdk SDK --receipt result.json` (repeat for riscv64); SDK is
@@ -601,10 +601,27 @@ also use the prevailing definition, including initialized function/data pointers
 The fixed ABI entry symbols remain strong. Defined weak symbols consume a
 named lookup slot (at most 16 slots per object, including ordinary imports).
 An already-defined weak symbol does not itself pull an archive member.
-Undefined weak imports are outside this profile.
+Typed undefined weak imports are supported in the following bounded profile.
 
 Run `python3 verification/armrv-trio/verify-defined-weak.py QEMU_DIR
 --target arm64 --sdk SDK --receipt result.json` (repeat for riscv64). The
 [receipt](../armrv-trio/defined-weak-acceptance.json) covers two target
 linker generations, actual QEMU execution, and managed source-package upgrade
 and old-lock replay.
+
+
+### Optional weak pointers
+
+Default-visible undefined weak ELF FUNCTION and OBJECT symbols may be used in
+initialized ABS32 and ABS64 pointer cells with zero addends. The native linker
+resolves selected definitions normally (strong before weak); when genuinely
+absent it writes zero. An undefined weak reference alone does not select an
+archive member. A conflicting kind, untyped weak symbol, nonzero addend, direct
+instruction relocation, nonabsolute relocation or weak fixed ABI symbol is
+rejected. Application code must test an optional pointer before use.
+
+Run `python3 verification/armrv-trio/verify-optional-weak.py QEMU_DIR
+--target arm64 --sdk SDK --receipt result.json` (repeat for riscv64).
+The [receipt](../armrv-trio/optional-weak-acceptance.json) records guarded
+indirect function and data access, archive nonextraction, direct and managed
+native builds, and exact replay of the older absent-provider lock.

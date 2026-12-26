@@ -35,6 +35,14 @@ rebuild() {
                 "verification/armrv-trio/fixtures/$role-data-origin.S" \
                 -o "verification/armrv-trio/fixtures/$tag-$role-function-pointer.o"
         done
+        for bits in 32 64; do
+            local ptr_flags=()
+            [[ $bits != 32 ]] || ptr_flags=(-DCAO_ABSOLUTE32)
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_FUNCTION_PTR -DCAO_ABSOLUTE_PTR -DCAO_WEAK_PTR "${ptr_flags[@]}" -c \
+                verification/armrv-trio/fixtures/app-data-origin.S -o "verification/armrv-trio/fixtures/$tag-app-weak-ptr$bits.o"
+        done
+        "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_OPTIONAL_DATA -c verification/armrv-trio/fixtures/optional-weak.S -o "verification/armrv-trio/fixtures/$tag-optional-data.o"
+        "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -c verification/armrv-trio/fixtures/optional-weak.S -o "verification/armrv-trio/fixtures/$tag-optional-func.o"
         for count in 16 17; do
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_CALL_COUNT="$count" -c \
                 verification/armrv-trio/fixtures/provider-limit.S \

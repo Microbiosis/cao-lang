@@ -1,0 +1,64 @@
+{
+  "baseline": "552b6d501dcda22901d83ad321b72edbbc484d5a",
+  "date": "2026-12-27",
+  "scope": "Fixed-address static ELF; typed undefined weak ABS32/64 pointer cells; incremental linker/rebuilder dual emission and managed workspace, QEMU-user not physical hardware",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "qemu-user",
+      "empty_path": true,
+      "weak_abs32_64": true,
+      "null_guarded_function_and_data": true,
+      "archive_not_selected_by_weak": true,
+      "runtime_cases": 24,
+      "rejections": 22,
+      "managed_workspace": true,
+      "absent_sha256": "5b03900b3104667b105141a26b0a4ae41ef4e3e7974310b8ac75fc807c4770f0",
+      "present_sha256": "6432646f949b19c2abdd96f390b026c53fde9f3b67cc2ed6dd07b270734380e7",
+      "provider_upgrade_and_old_lock": true,
+      "managed_results": [
+        65,
+        90,
+        65
+      ],
+      "managed_rejections": 1,
+      "old_lock_exact": true,
+      "cao-prel-link-trio_dual_sha256": "03e31294c3bb5072e4cf5add7ad2db7847a234991b31da23656fcdcef198672c",
+      "cao-sdk-rebuild_dual_sha256": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65"
+    },
+    {
+      "target": "riscv64",
+      "runtime": "qemu-user",
+      "empty_path": true,
+      "weak_abs32_64": true,
+      "null_guarded_function_and_data": true,
+      "archive_not_selected_by_weak": true,
+      "runtime_cases": 24,
+      "rejections": 22,
+      "managed_workspace": true,
+      "absent_sha256": "99b4ac58079403ac0b201d75bd080a4d8807b4f4096a3e943f972ae4e35d8a94",
+      "present_sha256": "11b4e00f5a2741617b5c2c8fd548f2f4e698fbed48f3c15ab1e23daaf86bece2",
+      "provider_upgrade_and_old_lock": true,
+      "managed_results": [
+        65,
+        90,
+        65
+      ],
+      "managed_rejections": 1,
+      "old_lock_exact": true,
+      "cao-prel-link-trio_dual_sha256": "3b33a79de12591abf2d1dd5a3ce974616334ec5c9a32dd3cb4cebd4ccf527ed0",
+      "cao-sdk-rebuild_dual_sha256": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6"
+    }
+  ],
+  "regression": {
+    "runtime_checks": 410,
+    "refusals": 254,
+    "suites": [
+      "ABS64 function pointers",
+      "ABS32",
+      "cross-role data",
+      "provider bundle",
+      "defined weak"
+    ]
+  }
+}

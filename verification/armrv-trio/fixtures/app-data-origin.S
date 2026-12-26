@@ -27,7 +27,14 @@
 .endm
 
 .type std_counter,%object
+#ifdef CAO_WEAK_PTR
+.weak optional_data
+.type optional_data,%object
+.weak optional_func
+.type optional_func,%function
+#else
 .type cao_provider_bias,%object
+#endif
 .section .text.calc,"ax",@progbits
 .p2align 5
 .globl app_helper
@@ -168,6 +175,9 @@ app_data:
 #else
     ldr x10,[x9]
 #endif
+#ifdef CAO_WEAK_PTR
+    cbz x10,2f
+#endif
     ldr w9,[x10]
 #else
     ldrsw x10,[x9]
@@ -178,7 +188,11 @@ app_data:
 1:  .reloc 1b,R_AARCH64_PREL32,app_ptr
 #else
     auipc t0,0
+#ifdef CAO_WEAK_PTR
+    addi t0,t0,44
+#else
     addi t0,t0,40
+#endif
     lw t1,0(t0)
     add t0,t0,t1
 #ifdef CAO_ABSOLUTE_PTR
@@ -191,6 +205,9 @@ app_data:
 #else
     lw t1,0(t0)
     add t0,t0,t1
+#endif
+#ifdef CAO_WEAK_PTR
+    beqz t0,12
 #endif
     lwu t1,0(t0)
     add a0,a0,t1
@@ -219,7 +236,13 @@ app_const: .word 2
 .type app_ptr,%object
 app_ptr:
 #ifdef CAO_ABSOLUTE_PTR
+#ifdef CAO_WEAK_PTR
 #ifdef CAO_ABSOLUTE32
+.word optional_data
+#else
+.quad optional_data
+#endif
+#elif defined(CAO_ABSOLUTE32)
 .word cao_provider_bias+4
 #else
 .quad cao_provider_bias+4
@@ -252,11 +275,21 @@ ic_\name:
 #else
     ldr x9,[x9]
 #endif
+#ifdef CAO_WEAK_PTR
+    cbz x9,2f
+#endif
     br x9
+#ifdef CAO_WEAK_PTR
+2:  ret
+#endif
 1:  .reloc 1b,R_AARCH64_PREL32,ptr_\name
 #else
     auipc t0,0
+#ifdef CAO_WEAK_PTR
+    addi t0,t0,32
+#else
     addi t0,t0,24
+#endif
     lw t1,0(t0)
     add t0,t0,t1
 #ifdef CAO_ABSOLUTE32
@@ -264,7 +297,13 @@ ic_\name:
 #else
     ld t0,0(t0)
 #endif
+#ifdef CAO_WEAK_PTR
+    beqz t0,8
+#endif
     jalr zero,0(t0)
+#ifdef CAO_WEAK_PTR
+    ret
+#endif
 1:  .reloc 1b,R_RISCV_32_PCREL,ptr_\name
 #endif
     .word 0
@@ -281,9 +320,15 @@ ptr_\name:
 #endif
 .size ptr_\name,.-ptr_\name
 .endm
+#ifndef CAO_WEAK_PTR
 .type provider_extra,%function
+#endif
 ptr_call cao_number_uadd,cao_number_uadd,a
 ptr_call provider,provider,aw
+#ifdef CAO_WEAK_PTR
+ptr_call provider_extra,optional_func,a
+#else
 ptr_call provider_extra,provider_extra,a
+#endif
 ptr_call app_data,app_data,aw
 #endif
