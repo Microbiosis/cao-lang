@@ -192,7 +192,7 @@ static int cohort_prepare(long argc,char **a,int count) {
         int object=i>=14&&!((i-14)&1);
         if(!cohort_snapshot(&a[i],&total,object?a[9]:0))return 0;
     }
-    const char *head=managed_arc_count?"CAO-COHORT\t3\tx86-64\t":managed_dso_count?"CAO-COHORT\t2\tx86-64\t":"CAO-COHORT\t1\tx86-64\t";
+    const char *head=managed_arc_count&&managed_dso_count?"CAO-COHORT\t4\tx86-64\t":managed_arc_count?"CAO-COHORT\t3\tx86-64\t":managed_dso_count?"CAO-COHORT\t2\tx86-64\t":"CAO-COHORT\t1\tx86-64\t";
     char arity[2]={'0'+count,'\n'};
     const char *entry=a[argc-1];
     int len=0;
@@ -203,7 +203,10 @@ static int cohort_prepare(long argc,char **a,int count) {
         len++;
     }
     if(!len||!cohort_append(head,20))return 0;
-    if(managed_dso_count||managed_arc_count){
+    if(managed_dso_count&&managed_arc_count){
+        char shape[6]={'0'+count,'\t','0'+managed_arc_count,'\t','0'+managed_dso_count,'\n'};
+        if(!cohort_append(shape,6))return 0;
+    }else if(managed_dso_count||managed_arc_count){
         char shape[4]={'0'+count,'\t','0'+(managed_arc_count?managed_arc_count:managed_dso_count),'\n'};
         if(!cohort_append(shape,4))return 0;
     }else if(!cohort_append(arity,2))return 0;

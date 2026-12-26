@@ -222,7 +222,6 @@ __attribute__((used,noinline)) static long range_main(long argc,char **a){
             string_copy(raw_use[use_len++].digest,discovered[i].hash);
         }
 #ifndef CAO_TARGET_REPLAY
-        if(arc_count&&dso_count)goto out;
         for(unsigned i=0;i<arc_count;i++){
             raw_use[use_len].name=discovered_arc[i].package;
             raw_use[use_len].entry=discovered_arc[i].entry;

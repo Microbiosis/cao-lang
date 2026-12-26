@@ -23,6 +23,7 @@ static char ar_path[4096];
 struct member { U off,len; };
 static struct member members[ARCHIVE_MEMBER_MAX];
 static U member_count, ar_used, ar_records, archive_count, explicit_count;
+static int defer_dynamic;
 static U archive_dev[ARCHIVE_FILES_MAX], archive_ino[ARCHIVE_FILES_MAX];
 static char symbol_name[256], output_name[4096];
 static int ar_prefix(const char *s,const char *prefix){
@@ -178,7 +179,11 @@ static int ar_closure(const char *wanted,const char *dir,int expected){
    if(++refs>ARCHIVE_REF_MAX)return 1;
    for(U n=0;n<end-key;n++)symbol_name[n]=(char)p[v.str+key+n];
    symbol_name[end-key]=0;
-   int found=member_for(symbol_name);if(found<0)return 1;
+   int found=member_for(symbol_name);
+   /* Only absence is deferred; malformed or ambiguous archive exports fail.
+      Final native DSO discovery and relocation must resolve the demand. */
+   if(found==-1&&defer_dynamic)continue;
+   if(found<0)return 1;
    int exists=0;for(int j=0;j<count;j++)if(chosen[j]==found)exists=1;
    if(!exists){if(count==expected)return 1;chosen[count++]=found;}
   }
@@ -305,7 +310,9 @@ __attribute__((used)) void start(U *sp){
     rc=ar_select(v[2],v[4],v[3][0]-'0');
  if(*sp==4&&ar_prefix(v[1],"--closure-auto")&&!v[1][14]&&ar_prefix(v[2],"ar-symbol:")&&v[3][0]=='/')
     rc=ar_select(v[2],v[3],9);
- if(*sp>=5&&*sp<=12&&ar_prefix(v[1],"--closure-mixed")&&!v[1][15]&&ar_prefix(v[2],"ar-symbol:")&&v[3][0]=='/'){
+ if(*sp>=4&&*sp<=12&&ar_prefix(v[2],"ar-symbol:")&&v[3][0]=='/'&&
+    ((ar_prefix(v[1],"--closure-mixed")&&!v[1][15]&&*sp>=5)||
+     (defer_dynamic=(ar_prefix(v[1],"--closure-dynamic")&&!v[1][17])))){
     int ok=1;for(U i=4;i<*sp;i++)if(load_explicit(v[i])){ok=0;break;}
     if(ok)rc=ar_select(v[2],v[3],9);
  }

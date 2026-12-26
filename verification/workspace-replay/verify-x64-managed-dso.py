@@ -17,6 +17,8 @@ with tempfile.TemporaryDirectory(prefix='cao-managed-dso-') as temp:
     w=P(temp);reg=w/'registry';reg.mkdir()
     def assemble(name,text):
         p=w/(name+'.o');subprocess.run(['as','--64','-o',p],input=text,check=True);return p.read_bytes()
+    archive_only=os.environ.get('CAO_TEST_ARCHIVE_DSO_ONLY')=='1'
+    mixed=archive_only or os.environ.get('CAO_TEST_MIXED_ARCHIVE')=='1'
     spark=assemble('spark',(R/'verification/two-object-ro/spark.S').read_bytes())
     bridge=assemble('bridge',(R/'verification/dynamic-auto/bridge.S').read_bytes())
     helper_src=b'''
@@ -82,6 +84,16 @@ cao_external_bias:
         subprocess.run(args,check=True)
         subprocess.run([sys.executable,R/'verification/dynamic-versioned/strip-sections.py',p],check=True)
         return p.read_bytes()
+    def archive(name,*objs):
+        dest=w/(name+'.a');paths=[]
+        for i,obj in enumerate(objs):
+            path=w/(name+str(i)+'.o');path.write_bytes(obj);paths.append(path)
+        subprocess.run(['ar','rcs',dest,*paths],check=True)
+        return dest.read_bytes()
+    unused=assemble('unused',b'.text\n.globl unused_archive_symbol\nunused_archive_symbol: mov $1,%eax; ret\n')
+    arc=archive('mixed',unused,helper,bridge,*([spark] if archive_only else [])) if mixed else None
+    def arc_items(data):
+        return ([] if archive_only else [('obj-spark',spark,True)])+[('arc-helpers',data,True)]
     liba=dso('a',4,'libcao_managed_a.so')
     libb=dso('b',5,'libcao_managed_b.so',True)
     lic=(R/'LICENSE').read_bytes()
@@ -93,7 +105,7 @@ cao_external_bias:
             src=p/'fragments'/(entry+'.cao')
             if emit:
                 raw=w/'encode';raw.write_bytes(data)
-                subprocess.run([sys.executable,R/'verification/armrv-pair/emit.py',raw,src],check=True)
+                subprocess.run([sys.executable,R/'verification/armrv-pair/emit.py',*(['--archive'] if entry.startswith('arc-') else []),raw,src],check=True)
             else:src.write_bytes(data)
             manifest+=f'file\tfragment\t{entry}\t{h(src.read_bytes())}\n'
         (p/'fragments'/'dso-untracked.cao').write_bytes(b'ignored')
@@ -102,7 +114,7 @@ cao_external_bias:
         return f'package\t{name}\t{version}\t{folder}\n'
     app=(R/'examples/native/static-provider.cao').read_bytes()
     rows=[pack('app','1.0.0',[('app',app,False)],['obj-pack','shared-a']),
-          pack('obj-pack','1.0.0',[('obj-spark',spark,True),('obj-helper',helper,True),('obj-bridge',bridge,True)]),
+          pack('obj-pack','1.0.0',arc_items(arc) if mixed else [('obj-spark',spark,True),('obj-helper',helper,True),('obj-bridge',bridge,True)]),
           pack('shared-a','1.0.0',[('dso-a',liba,True)],['shared-b']),
           pack('shared-b','1.0.0',[('dso-b',libb,True)]),
           pack('unused','1.0.0',[('dso-unused',liba,True)])]
@@ -149,16 +161,17 @@ cao_external_bias:
     assert (w/'first/lib/libcao_managed_a.so').read_bytes()==liba
     assert (w/'first/lib/libcao_managed_b.so').read_bytes()==libb
     cohort_text=(w/'first/cao.cohort').read_text()
-    assert cohort_text.startswith('CAO-COHORT\t2\tx86-64\t3\t2\n')
-    assert cohort_text.endswith('libcao_managed_a.so\n'+h(liba)+'\nlibcao_managed_b.so\n'+h(libb)+'\n')
+    assert cohort_text.startswith('CAO-COHORT\t4\tx86-64\t3\t1\t2\n' if mixed else 'CAO-COHORT\t2\tx86-64\t3\t2\n')
+    assert cohort_text.endswith('libcao_managed_a.so\n'+h(liba)+'\nlibcao_managed_b.so\n'+h(libb)+'\n'+(h(arc)+'\n' if mixed else ''))
     lock_text=(w/'first/cao.resolved').read_text()
     assert 'unused' not in lock_text
-    assert [x.split('\t')[4] for x in lock_text.splitlines() if x.startswith('use\t')]==['app','obj-bridge','obj-helper','obj-spark','dso-a','dso-b']
+    assert [x.split('\t')[4] for x in lock_text.splitlines() if x.startswith('use\t')]==((['app']+([] if archive_only else ['obj-spark'])+['arc-helpers','dso-a','dso-b']) if mixed else ['app','obj-bridge','obj-helper','obj-spark','dso-a','dso-b'])
     assert b'DSO1\n' in (w/'first/plan/build.csp').read_bytes()
-    print('G1 author/G2 replay: three source objects, two source DSOs, 8f06ffff, exact bundle',flush=True)
+    if mixed:assert b'ARC1\n' in (w/'first/plan/build.csp').read_bytes()
+    print('G1 author/G2 replay: '+('archive members' if archive_only else 'explicit + archive members' if mixed else 'three source objects')+', two DSOs, exact bundle',flush=True)
     # Raw native equivalent; generated DSO pins must be identical.
     pair=[]
-    for name,raw in [('bridge-raw',bridge),('helper-raw',helper),('spark-raw',spark)]:
+    for name,raw in ([('spark-raw',spark),('bridge-raw',bridge),('helper-raw',helper)] if mixed else [('bridge-raw',bridge),('helper-raw',helper),('spark-raw',spark)]):
         path=w/(name+'.o');path.write_bytes(raw);lock=w/(name+'.lock')
         lock.write_bytes(run(native/'cao-sha256',target,path,'--emit-object-lock',aid,digest));pair.extend([path,lock])
     run(native/'cao-bound-schedule','--native-bound-many',L1,w/'oracle',R/'examples/native/static-provider.cao',bind,abi,al,*pair,'cao_spark_provider',
@@ -187,3 +200,21 @@ cao_external_bias:
     badrow=pack('shared-a','1.1.0',[(f'dso-{i}',liba,True) for i in range(8)],['shared-b'])
     registry_rows([*base,badrow]);author(G2,L2,'nine-dsos',False)
     print('Upgrade 8f06ffff -> 8e06ffff, old replay exact, raw parity; seven refusals',flush=True)
+    if mixed:
+        # Archive definitions remain authoritative; absent strong references are
+        # resolved only by the pinned DSO linker. Mutate only an unused member.
+        unused2=assemble('unused2',b'.text\n.globl unused_archive_symbol\nunused_archive_symbol: mov $2,%eax; ret\n')
+        arc2=archive('unused-changed',unused2,helper,bridge,*([spark] if archive_only else []))
+        row=pack('obj-pack','1.1.0',arc_items(arc2))
+        registry_rows([*rows,row])
+        author(G2,L2,'archive-new')
+        assert (w/'archive-new/app').read_bytes()==(w/'first/app').read_bytes()
+        assert (w/'archive-new/cao.cohort').read_text().endswith(h(arc2)+'\n')
+        replay(G2,L2,'arc-stale','first',False,lock=w/'archive-new/cao.resolved')
+        replay(G1,L1,'arc-old','first');assert tree(w/'arc-old')==tree(w/'first')
+        missing=assemble('missing-dso',helper_src.replace(b'call first_cao',b'call non_existent_cao'))
+        row=pack('obj-pack','1.2.0',arc_items(archive('missing',missing,bridge,*([spark] if archive_only else []))))
+        registry_rows([*rows,row]);author(G2,L2,'missing-dynamic',False)
+        row=pack('obj-pack','1.3.0',arc_items(archive('ambiguous',helper,bridge,bridge,*([spark] if archive_only else []))))
+        registry_rows([*rows,row]);author(G2,L2,'ambiguous-static',False)
+        print('Mixed: unused-member hash pin, unchanged image, old replay, unresolved DSO and duplicate archive rejection',flush=True)

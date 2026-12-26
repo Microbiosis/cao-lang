@@ -3,7 +3,7 @@
 // discovered and verified obj-* source emitters, all in pinned lexical order.
 static char managed_paths[8][4096],managed_locks[8][4096],managed_inputs[4][4096];
 static char managed_tools[7][4096],managed_target[4096],managed_emitter[4096],managed_id[4096],managed_digest[4096];
-static char managed_plan[5+17*65+5+1];
+static char managed_plan[5+25*65+10+1];
 static char managed_arc_selector[4353],managed_arc_result[4096];
 static char managed_libdir[4096],managed_dso_temp[4096],managed_dso_identity[4096];
 static int managed_run_output(char **cmd,const char *path){
@@ -83,15 +83,22 @@ static long managed_build(long argc,char **a,int replay_mode){
     }
     count=(at-5)/65-1;
     if(count<0||count>8)goto done;
+    int dso_first=count+1;
     if(at<n&&managed_plan[at]=='A'){
-        if(n-at<5+65||!selector_prefix(managed_plan+at,"ARC1\n")||(n-at-5)%65)goto done;
-        managed_arc_count=(n-at-5)/65;
-        if(managed_arc_count>8)goto done;
-        for(int p=at+5;p<n;p+=65)if(managed_plan[p+64]!='\n')goto done;
-    }else if(at<n){
-        if(n-at<5+65||managed_plan[at]!='D'||managed_plan[at+1]!='S'||managed_plan[at+2]!='O'||managed_plan[at+3]!='1'||managed_plan[at+4]!='\n'||(n-at-5)%65)goto done;
+        if(n-at<5+65||!selector_prefix(managed_plan+at,"ARC1\n"))goto done;
+        at+=5;
+        while(at+65<=n&&managed_plan[at]!='D'){
+            if(managed_plan[at+64]!='\n'||++managed_arc_count>8)goto done;
+            at+=65;
+        }
+        if(!managed_arc_count)goto done;
+        dso_first+=managed_arc_count;
+    }
+    if(at<n){
+        if(n-at<5+65||!selector_prefix(managed_plan+at,"DSO1\n")||(n-at-5)%65)goto done;
         managed_dso_count=(n-at-5)/65;
         if(managed_dso_count>8)goto done;
+        for(int p=at+5;p<n;p+=65)if(managed_plan[p+64]!='\n')goto done;
     }
     if(!managed_arc_count&&count<2)goto done;
     // The verified plan holds one application followed by sorted object
@@ -106,7 +113,7 @@ static long managed_build(long argc,char **a,int replay_mode){
     if(!ready)goto done;
     if(managed_arc_count){
         char helper[4096];int pos=0;
-        char explicit_paths[8][4096];char *cmd[13]={helper,count?"--closure-mixed":"--closure-auto",managed_arc_selector,stage};
+        char explicit_paths[8][4096];char *cmd[13]={helper,managed_dso_count?"--closure-dynamic":count?"--closure-mixed":"--closure-auto",managed_arc_selector,stage};
         for(int i=0;i<count;i++){
             char leaf[]="/explicit-0.o",source[]="/000.cao";leaf[10]='0'+i;number_name(source+1,i+1);
             if(!join(explicit_paths[i],stage,leaf)||!join(snap,fresh_plan,source))goto done;
@@ -162,7 +169,7 @@ static long managed_build(long argc,char **a,int replay_mode){
         if(!join(managed_libdir,bundle,"/lib")||S(mkdir,managed_libdir,0700,0)||
            !join(managed_dso_identity,stage,"/soname"))goto done;
         for(unsigned i=0;i<managed_dso_count;i++){
-            char leaf[]="/dso-0.so",source[]="/000.cao";leaf[5]='0'+i;number_name(source+1,count+1+i);
+            char leaf[]="/dso-0.so",source[]="/000.cao";leaf[5]='0'+i;number_name(source+1,dso_first+i);
             if(!join(managed_dso_temp,stage,leaf)||!join(snap,fresh_plan,source))goto done;
             char *compile[]={managed_tools[2],"linux-x64",snap,managed_emitter,0};
             char *emit[]={managed_emitter,0};
@@ -210,7 +217,7 @@ static long managed_build(long argc,char **a,int replay_mode){
     ok=1;
 done:
     if(!ok&&owned){
-        for(int i=0;i<17;i++){
+        for(int i=0;i<25;i++){
             char name[]="/000.cao";number_name(name+1,i);
             if(join(snap,fresh_plan,name))S(unlink,snap,0,0);
         }

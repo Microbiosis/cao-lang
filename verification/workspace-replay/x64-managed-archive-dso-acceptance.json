@@ -1,0 +1,38 @@
+{
+  "runtime": "linux-x86-64",
+  "path_empty": true,
+  "previous_generation_rebuild": true,
+  "changed_tools_double_generation_identical": true,
+  "tool_sha256": {
+    "cao": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+    "cao-workspace-build": "d5be92c5f5b19595279d125345beff9217bda8b0a4c0095c84a13bb2b9bb184b",
+    "cao-workspace-replay": "4322678ea08efe2a3e2275364d86b9ef43f432d9ed39284552cf456a2ca41d3a",
+    "cao-workspace-range": "a34abc3e5a0eddb72a932446991e34b510fe783e531fd44f81d859e7faa2a3b4",
+    "native-toolchain/experimental/linux-x64/cao-archive": "217025bed004bb49a2efd49dd611f3abf1c9d34e4b52363b167e1cfdb4e4783c"
+  },
+  "profiles": [
+    "ordinary object + static archive + two DSOs",
+    "static archive only + two DSOs"
+  ],
+  "selected_static_objects": 3,
+  "dso_count": 2,
+  "unused_archive_member_excluded": true,
+  "versioned_dynamic_function_and_unversioned_data": true,
+  "raw_native_image_identical": true,
+  "cohort_version": 4,
+  "full_archive_hash_pinned": true,
+  "full_dso_hash_pinned": true,
+  "initial_stdout_hex": "8f06ffff",
+  "updated_dso_stdout_hex": "8e06ffff",
+  "old_lock_replay_exact": true,
+  "unused_archive_member_change_image_identical": true,
+  "stale_lock_rejected": true,
+  "missing_dynamic_symbol_rejected": true,
+  "ambiguous_static_symbol_rejected": true,
+  "negative_cases_per_mixed_profile": 10,
+  "regressions": {
+    "object_only": 8,
+    "static_archive": 9,
+    "dso_only": 7
+  }
+}

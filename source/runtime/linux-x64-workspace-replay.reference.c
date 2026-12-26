@@ -660,14 +660,14 @@ static long locked(long argc,char **a V1_ARG) {
 #ifndef CAO_TARGET_REPLAY
                 if(offset>=discovered_count){
                     offset-=discovered_count;
-                    if(offset<dso_count){
-                        o=discovered_dso+offset;
-                        if(!offset&&!write_full(manifest,"DSO1\n",5))goto done;
-                    }else{
-                        offset-=dso_count;
-                        if(offset>=arc_count)goto done;
+                    if(offset<arc_count){
                         o=discovered_arc+offset;
                         if(!offset&&!write_full(manifest,"ARC1\n",5))goto done;
+                    }else{
+                        offset-=arc_count;
+                        if(offset>=dso_count)goto done;
+                        o=discovered_dso+offset;
+                        if(!offset&&!write_full(manifest,"DSO1\n",5))goto done;
                     }
                 }else
 #endif
@@ -706,7 +706,7 @@ static long locked(long argc,char **a V1_ARG) {
 #ifdef CAO_TARGET_REPLAY
     if(discover_mode&&discover_explicit==1&&discovered_count<2)goto done;
 #else
-    if(discover_mode&&(arc_count?dso_count:discovered_count<2))goto done;
+    if(discover_mode&&!arc_count&&discovered_count<2)goto done;
     if(discover_mode)count+=(int)(dso_count+arc_count);
 #endif
     if(uses && uses==count && closed==0 && sc(__NR_renameat2,AT_FDCWD,(long)stage,AT_FDCWD,(long)a[6],1)==0)ok=1;

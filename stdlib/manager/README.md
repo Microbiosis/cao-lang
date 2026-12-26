@@ -340,7 +340,7 @@ still run before publication.
 读取完整 GNU/BSD ELF 归档，按真实 ELF 符号定义唯一选取对象，不把归档索引当作可信定义，
 在私有目录生成所选对象并使用原成员对象锁独立验证。整个路径无需 Zig、ar、nm 或系统链接器。
 每个归档最多 8 MiB、4096 条记录，每个被选对象最多 64 KiB；成员名称限普通 .o 文件名。
-不支持 thin archive、Mach-O/COFF 或动态共享库构建中的归档选择。
+此显式静态入口支持普通 ELF 归档；混合 DSO 使用下文声明式工作区。
 这不是整个归档的锁。原生工作区 `cao-workspace-build --sdk-locked-bound-two/three/four`
 与 `--sdk-cohort-author-two/three/four`、`--sdk-cohort-replay-two/three/four`
 也接受相同的对象选择参数；组合锁入口在私有目录中仅提取一次，然后对实际对象
@@ -408,7 +408,7 @@ Linux x86-64 原生 SDK 的 `--sdk-locked-bound-many`、`--sdk-cohort-author-man
 
 Linux x86-64 原生管理器还接受 [声明式对象工作区](../../native-toolchain/driver/README.md#linux-x86-64-声明式对象工作区)：一个应用源码，锁定依赖图内的 `obj-*` 发射器片段各自编译、自动加锁及链接（2–8 对象）。使用 `--sdk-managed-author` / `--sdk-managed-replay`，无需 Zig caolib 或手工传对象路径。
 
-原生显式锁定工作区的 `--sdk-locked-bound-many` 支持 2–8 对象，并可在 ENTRY 后追加 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...` 生成动态应用。新增 `--shared-pin LIB.so SHA256 ...` 允许此原生工作区固定每个构建期 DSO 的 SHA-256，通过私有快照完成核验和导出发现；运行时宿主加载器不受该摘要限制。旧 Zig caolib 的直传参数仍为 2–4，声明式自动对象包及组合锁模式仍仅静态。
+原生显式锁定工作区的 `--sdk-locked-bound-many` 支持 2–8 对象，并可在 ENTRY 后追加 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...` 生成动态应用。新增 `--shared-pin LIB.so SHA256 ...` 允许此原生工作区固定每个构建期 DSO 的 SHA-256，通过私有快照完成核验和导出发现；运行时宿主加载器不受该摘要限制。旧 Zig caolib 的直传参数仍为 2–4，声明式自动对象包与组合锁支持锁定 DSO。
 
 原生显式锁定动态工作区也支持未版本化可选弱 GOT 数据/函数指针；`--shared-pin` 构建期校验后保留弱运行期查找，未找到时指针为零。版本化及直接弱调用不支持。另支持强动态初始化 RW 地址槽 R_X86_64_64（对齐、含版本化函数或数据；函数零加数，数据支持锁定 DSO 符号内非负偏移），自动发现及构建期 DSO pin 路径均可与 GOT 引用共用导入。[验收](../../verification/linux-x64-sdk-replay/dynamic-interior-pointer-acceptance.json)。
 
@@ -449,4 +449,4 @@ Windows CMX1 原生锁定构建支持 NEWEST (7) 按已锁定对象时间戳选�
 
 Linux x86-64 原生声明式对象/DSO 工作区与显式锁定入口支持强 initial-exec TLS 导入（GOTTPOFF/TPOFF64），含初始化、零填充及版本化 TLS 数据，锁定源码包可升级并复建旧锁。[验收](../../verification/linux-x64-sdk-replay/dynamic-tls-acceptance.json)。仍由宿主 ELF 加载器执行 TLS 分配及运行期解析。
 
-Linux x86-64 的 [声明式静态归档工作区](../../native-toolchain/driver/README.md#声明式静态归档工作区linux-x86-64) 使用锁定依赖中的 `arc-*` 发射器，从指定入口及普通对象的强未定义引用自动解析成员，并锁定完整归档。
+Linux x86-64 的 [声明式静态归档工作区](../../native-toolchain/driver/README.md#声明式静态归档工作区linux-x86-64) 使用锁定依赖中的 `arc-*` 发射器，从指定入口及普通对象的强未定义引用自动解析成员，并锁定完整归档。[混合工作区](../../native-toolchain/driver/README.md#普通对象归档及-dso-混合工作区) 同时锁定普通对象、完整归档和 DSO，并将剩余动态符号交给原生动态链接。
