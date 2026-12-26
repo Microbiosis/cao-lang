@@ -7,6 +7,7 @@
 #endif
 #include "win64-coff-lock.reference.c"
 #include "linux-workspace-version.reference.h"
+#include "win64-coff-limits.reference.h"
 typedef unsigned short W;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
@@ -323,12 +324,12 @@ static int compose_objects(State *s){
   Pin *b=s->ps+best;done[best]=1;
   int n=pkg_file(s,b->c->path,0,"cao.package",0,(B*)s->manifest,ROW);
   char digest[65];if(!rows(s->manifest,n,digest)||!eq(digest,b->manifest))return 0;
-  char *p=s->manifest,*r[4],*entry[8],*hash[8];B source[8];U k=0;
+  char *p=s->manifest,*r[4],*entry[CAO_WIN64_MAX_OBJECTS],*hash[CAO_WIN64_MAX_OBJECTS];B source[CAO_WIN64_MAX_OBJECTS];U k=0;
   if(!row(&p)||!row(&p)||!row(&p))return 0;
   while(*p){
    if(!columns(row(&p),r,4)||!eq(r[0],"file"))return 0;
    int generated=eq(r[1],"object-source");if(!generated&&!eq(r[1],"object"))continue;
-   if(k==8||count+k==8||!ident(r[2])||!hash64(r[3]))return 0;
+   if(k>=CAO_WIN64_MAX_OBJECTS||count+k>=CAO_WIN64_MAX_OBJECTS||!ident(r[2])||!hash64(r[3]))return 0;
    entry[k]=r[2];source[k]=generated;hash[k++]=r[3];
   }
   for(U t=0;t<k;t++){

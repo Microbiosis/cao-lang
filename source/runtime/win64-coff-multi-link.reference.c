@@ -5,7 +5,8 @@ typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(a,r,...) (*(r (MS **)(__VA_ARGS__))(a))
 #define LIM 1048576u
-#define MAXOBJ 8
+#include "win64-coff-limits.reference.h"
+#define MAXOBJ CAO_WIN64_MAX_OBJECTS
 #define MAXSYM 256
 #define MAXSEC 16
 #define MAXIMG 65536u

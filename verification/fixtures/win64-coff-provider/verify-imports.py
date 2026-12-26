@@ -549,3 +549,26 @@ with tempfile.TemporaryDirectory() as td:
     old=d/'wide-old.exe';cmd('--replay',lk,old);assert old.read_bytes()==out.read_bytes()
     stale=d/'wide-stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists();rejects+=1
     print(f'Wide import directory: 4/5/6 named imports, six mixed function/data + DIR64 at three Linux bases, source-archive managed 42->43 old42; {rejects-before} refusals.')
+
+    # A live combined 16-entry graph: app + eleven wrappers + actual
+    # library helper + three short-import records. Archive selection must
+    # count the selected import records as well as physical COFF members.
+    def wrap_chain(n):
+        names=[b'helper_sum']+[f'widehop{i:02}'.encode() for i in range(1,n)]+[b'chain_last']
+        return [obj([(b'.text',b'\xe9'+bytes(4),3,[(1,1,4)])],
+                    [(names[i],0,1,0x20,2),(names[i+1],0,0,0x20,2)]) for i in range(n)]
+    renamed=helper().replace(b'helper_sum\0',b'chain_last\0')
+    assert renamed!=helper() and len(renamed)==len(helper())
+    wrappers=wrap_chain(11)
+    wide16=frame(app,*wrappers,renamed,pid,strlen,ab)
+    wide16_archive=frame(app,archive(renamed,*reversed(wrappers)),archive(pid,strlen,ab))
+    base16=ok('cao-coff-build.exe',wide16)
+    assert ok('cao-coff-build.exe',wide16_archive)==base16
+    execheck(base16,42,'combined-sixteen')
+    increased=wrap_chain(12)
+    oldrejects=rejects
+    for pkt in (frame(app,*increased,renamed,pid,strlen,ab),
+                frame(app,archive(renamed,*reversed(increased)),archive(pid,strlen,ab))):
+        for name in ('cao-coff-multi-link.exe','cao-coff-provider.exe','cao-coff-build.exe'):bad(name,pkt)
+    assert rejects-oldrejects==6
+    print('16 live COFF/import entries: explicit and recursively selected archives, 42, 6 expanded-cohort overflow refusals',flush=True)

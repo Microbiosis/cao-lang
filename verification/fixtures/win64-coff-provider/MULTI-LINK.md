@@ -1,7 +1,7 @@
 # Native multi-object AMD64 COFF linking
 
 `cao-coff-multi-link.exe` reads a binary CMX1 packet on stdin:
-four bytes CMX1, little-endian u32 object count (2–8), then a
+four bytes CMX1, little-endian u32 object count (2–16), then a
 little-endian u32 byte length and exact COFF bytes for each object.
 The entire input is at most 1 MiB. There is no trailing data.
 The native tool validates each object and resolves named definitions and
@@ -85,7 +85,7 @@ No external linker, packer, or compiler is called in these build paths.
 This is a Windows native resolver profile for existing COFF binaries and
 canonical Cao byte-emitter sources; it does not compile arbitrary provider source, install binary packages via
 the Zig manager, or imply that Linux package readers accept this extension.
-The existing 2–8 object / 1 MiB input and fixed scalar-pair ABI limits
+The present 2–16 object / 1 MiB input and fixed scalar-pair ABI limits
 still apply. Four/eight independent objects, transitive package selection,
 version upgrade 28→29, old-lock reproduction, and malformed/damaged input
 refusals are tested with the Linux Win64 ABI fixture. The older Windows OS
@@ -258,3 +258,26 @@ the previous executable from its original lock. The fixtures exercise
 independently demanded members, two archives and 18 rejection checks across
 three entry points. See the [double-generation SDK receipt](../../windows-x64-coff-archive-comdat-abi-acceptance.json).
 The Linux Win64 ABI harness is not an actual Windows OS test.
+
+
+### Sixteen live inputs in one closure
+
+The packet entry cap and expanded link cohort cap are both sixteen,
+shared by the linker and native workspace resolver. Expanded ordinary
+COFF objects and selected short-import records count together; the
+separate six-import limit, 16 sections per object, and 1 MiB input cap
+remain. Archive selection still follows unresolved strong externals
+recursively and recomputes COMDAT winners after each extraction.
+
+The acceptance fixture builds a live application + fifteen-function
+chain (every object participates), including reverse-order static
+archive selection and two archives. It resolves a mixed source/prebuilt
+transitive package graph, a single 15-entry package, and a source
+archive through the public workspace entry. Dependency and archive
+upgrade both change execution 40 → 41; original locks reproduce 40.
+Another graph combines thirteen actual COFF objects and three resolved
+DLL import records. Explicit/archived inputs yield the same program
+and execute the imported functions. A seventeenth entry or expanded
+member is refused before publishing output; invalid/tampered locks also
+fail. See [dual-generation SDK acceptance](../../windows-x64-coff-sixteen-sdk-acceptance.json).
+The run is Linux Win64 ABI, not a Windows OS test.

@@ -114,7 +114,7 @@ with tempfile.TemporaryDirectory() as td:
     payload=frame(app,helper,constant(13))
     for n in range(len(payload)):
         r=run(link,data=payload[:n]);assert r.returncode==1 and not r.stdout,n
-    cases=[frame(app,helper),frame(app,helper,constant(13),constant(14)),frame(app,app,helper,constant(13)),payload+b'X',frame(app),frame(*([app]*9))]
+    cases=[frame(app,helper),frame(app,helper,constant(13),constant(14)),frame(app,app,helper,constant(13)),payload+b'X',frame(app),frame(*([app]*17))]
     # Undefined symbol incompatible with function reference; mutate relocation and flags.
     bad=bytearray(helper);struct.pack_into('<H',bad,60+len(bytes.fromhex('8d0411030500000000c3'))+8,10);cases.append(frame(app,bad,constant(13)))
     bad=bytearray(helper);struct.pack_into('<I',bad,56,0x60800020);cases.append(frame(app,bad,constant(13)))
@@ -235,7 +235,7 @@ with tempfile.TemporaryDirectory() as td:
     for objects,effect in [
         ([('a-counter',b'\x7fELF'+counter(8)[4:]),('z-zero',bss)],'pure'),
         ([('a-counter',counter(8)),('dup',counter(9)),('z-zero',bss)],'pure'),
-        ([('a-counter',counter(8)),('z-zero',bss)]+[(f'extra-{i}',x) for i,x in enumerate(padding)],'pure'),
+        ([('a-counter',counter(8)),('z-zero',bss)]+[(f'extra-{i}',obj([(b'.text',b'\xc3',1,[])],[(f'overflow_{i}'.encode(),0,1,0x20,2)])) for i in range(13)],'pure'),
         ([('a-counter',counter(8)),('z-zero',bss)],'write'),
     ]:
         package('storage','1.1.0',objects,effect=effect)
@@ -1042,3 +1042,84 @@ with tempfile.TemporaryDirectory() as td:
         rr=run(b,data=frame(app,helper,constant(13)));assert rr.returncode==0 and rr.stdout==run(link,data=frame(app,helper,constant(13))).stdout
     print('G1/G2 native rebuilder and linker outputs match distribution; each generation links the same image in empty PATH')
     print('Windows OS' if native else 'Linux Win64 ABI harness, not Windows OS')
+
+    # A live 16-object cohort: every member lies on a real call/tail chain.
+    # The final member provides the numerical result. Reversed archive order
+    # forces multiple demand passes rather than one linear append.
+    def make_chain(n, bias):
+        names=[b'combine_arguments']+[f'cohort_{i:02}'.encode() for i in range(1,n)]
+        out=[]
+        for i,name in enumerate(names):
+            if i==n-1:
+                out.append(obj([(b'.text',bytes.fromhex('8d041183c0')+bytes([bias])+b'\xc3',3,[])],[(name,0,1,0x20,2)]))
+            else:
+                out.append(obj([(b'.text',bytes.fromhex('83c101e900000000'),3,[(4,1,4)])],[(name,0,1,0x20,2),(names[i+1],0,0,0x20,2)]))
+        return out
+    live=make_chain(15,7)
+    exact=archive_exec((app,*live),63,'sixteen-direct-live')
+    assert archive_exec((app,ar(*reversed(live))),63,'sixteen-archive-live')==exact
+    # A second independently packed archive can provide the rest of the chain.
+    assert archive_exec((app,ar(*reversed(live[:7])),ar(*reversed(live[7:]))),63,'sixteen-two-archives')==exact
+    extra=make_chain(16,7)
+    for packet in (frame(app,*extra),frame(app,ar(*reversed(extra))),frame(app,*live[:-1],live[-2])):
+        for wide_tool in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
+            r=run(wide_tool,data=packet);assert r.returncode==1 and not r.stdout
+    # Exercise the formal native registry-to-build path at the same ceiling,
+    # mixing object-source and prebuilt entries and transitive package edges.
+    # Sources and entries sort lexically in deterministic canonical order.
+    graph=[
+        package('wide-root','1.0.0',source=stdlib,deps=[('wide-entry','1.0.0')],effect='pure'),
+        package('wide-entry','1.0.0',source_objects=[('entry',emitter(app))],deps=[('wide-middle','1.0.0')],effect='pure'),
+        package('wide-middle','1.0.0',source_objects=[(f'part-{i:02}',emitter(x)) for i,x in enumerate(live[:7])],deps=[('wide-leaf','^1.0.0')],effect='pure'),
+        package('wide-leaf','1.0.0',[(f'part-{i:02}',x) for i,x in enumerate(live[7:])],effect='pure'),
+    ]
+    wide_ws=d/'wide-workspace';wide_ws.write_bytes(b'CAO-WORKSPACE\t2\nallow\tpure\nrequire\twide-root\t1.0.0\nuse\twide-root\tfragment\tmain\n')
+    registry(graph)
+    wd,wl,we=d/'wide.dep',d/'wide.lock',d/'wide.exe'
+    command('--fresh-managed',mgr,wide_ws,aa,wd,wl,we)
+    assert run(we).returncode==40
+    assert wl.read_bytes().endswith(frame(app,*live[7:],*live[:7]))
+    upgraded_live=make_chain(15,8)
+    higher=package('wide-leaf','1.1.0',source_objects=[(f'part-{i:02}',emitter(x)) for i,x in enumerate(upgraded_live[7:])],effect='pure')
+    registry(graph+[higher])
+    nd,nl,ne=d/'wide-next.dep',d/'wide-next.lock',d/'wide-next.exe'
+    command('--fresh-managed',mgr,wide_ws,aa,nd,nl,ne)
+    assert run(ne).returncode==41 and b'wide-leaf\t1.1.0' in nd.read_bytes()
+    old=d/'wide-old.exe';command('--replay',wl,old);assert old.read_bytes()==we.read_bytes() and run(old).returncode==40
+    previous=d/'wide-review.exe';command('--reviewed-managed',mgr,wide_ws,aa,wd,wl,previous)
+    assert previous.read_bytes()==we.read_bytes()
+    # One package may itself contribute fifteen independent entries.
+    one_graph=[graph[0],
+        package('wide-entry','1.0.0',source_objects=[('entry',emitter(app))],deps=[('wide-single','1.0.0')],effect='pure'),
+        package('wide-single','1.0.0',source_objects=[(f'part-{i:02}',emitter(x)) for i,x in enumerate(live)],effect='pure')]
+    registry(one_graph)
+    od,ol,oe=d/'wide-single.dep',d/'wide-single.lock',d/'wide-single.exe'
+    command('--fresh-managed',mgr,wide_ws,aa,od,ol,oe)
+    assert run(oe).returncode==40 and ol.read_bytes().endswith(frame(app,*live))
+    # The same chain packaged as one reverse-ordered static archive, pinned
+    # in full in the workspace object lock, recursively extracts 15 members.
+    ar_graph=[graph[0],
+        package('wide-entry','1.0.0',source_objects=[('entry',emitter(app))],deps=[('wide-archive','^1.0.0')],effect='pure'),
+        package('wide-archive','1.0.0',source_objects=[('graph',emitter(ar(*reversed(live))))],effect='pure')]
+    registry(ar_graph)
+    ad,al,ae=d/'wide-ar.dep',d/'wide-ar.lock',d/'wide-ar.exe'
+    command('--fresh-managed',mgr,wide_ws,aa,ad,al,ae)
+    assert run(ae).returncode==40
+    ar_graph.append(package('wide-archive','1.1.0',source_objects=[('graph',emitter(ar(*reversed(upgraded_live))))],effect='pure'))
+    registry(ar_graph)
+    bd,bl,be=d/'wide-ar-next.dep',d/'wide-ar-next.lock',d/'wide-ar-next.exe'
+    command('--fresh-managed',mgr,wide_ws,aa,bd,bl,be)
+    assert run(be).returncode==41
+    ar_old=d/'wide-ar-old.exe';command('--replay',al,ar_old);assert ar_old.read_bytes()==ae.read_bytes() and run(ar_old).returncode==40
+    # Restore the original entry dependency before exercising the 17th member.
+    package('wide-entry','1.0.0',source_objects=[('entry',emitter(app))],deps=[('wide-middle','1.0.0')],effect='pure')
+    # Entire expanded cohort remains bounded; adding a seventeenth member
+    # with a unique valid definition must fail without partial outputs.
+    more=package('wide-leaf','1.2.0',source_objects=[(f'part-{i:02}',emitter(x)) for i,x in enumerate(upgraded_live[7:]+[padding[0]])],effect='pure')
+    registry(graph+[higher,more])
+    denied=[d/'wide-denied.dep',d/'wide-denied.lock',d/'wide-denied.exe']
+    command('--fresh-managed',mgr,wide_ws,aa,*denied,want=1)
+    assert not any(p.exists() for p in denied)
+    bad=d/'wide-tampered.lock';raw=bytearray(wl.read_bytes());raw[-1]^=1;bad.write_bytes(raw)
+    failed=d/'wide-tampered.exe';command('--replay',bad,failed,want=1);assert not failed.exists()
+    print('16 live COFF objects: 3 direct/archive routes, managed mixed, single-package and archive chain 40->41, old locks retained; 9 invalid entry checks and 2 managed refusals',flush=True)
