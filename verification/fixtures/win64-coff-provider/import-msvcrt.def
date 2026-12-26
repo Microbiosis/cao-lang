@@ -1,0 +1,5 @@
+LIBRARY msvcrt.dll
+EXPORTS
+ abs
+ _fmode DATA
+ unused_msvcrt

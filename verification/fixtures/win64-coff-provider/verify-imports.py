@@ -330,3 +330,69 @@ with tempfile.TemporaryDirectory() as td:
     old=d/'ordinal-old.exe';cmd('--replay',lk,old);assert old.read_bytes()==out.read_bytes();execheck(old.read_bytes(),42,'managed-ordinal-old')
     stale=d/'ordinal-stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists();rejects+=1
     print(f'Ordinal IMPORT_CODE/DATA: named+ordinal, direct alias thunk, DIR64 three Linux bases or native OS, managed upgrade/replay, {rejects-before} refusals.')
+
+    # Real LLVM/MS archive format: two linker-member indexes and standard
+    # descriptor/null-thunk COFF metadata, plus unused short imports.
+    karchive=(here/'import-kernel32.lib').read_bytes()
+    marchive=(here/'import-msvcrt.lib').read_bytes()
+    apk=frame(app,helper(),karchive,marchive)
+    archive_pe=ok('cao-coff-build.exe',apk)
+    assert archive_pe==ok('cao-coff-build.exe',packet)
+    assert ok('cao-coff-pe-link.exe',ok('cao-coff-multi-link.exe',apk))==archive_pe
+    execheck(archive_pe,42,'import-archive')
+    # Keep ordinary explicit imports authoritative over identical archive members.
+    assert ok('cao-coff-build.exe',frame(app,helper(),pid,strlen,ab,karchive,marchive))==archive_pe
+    # Canonical short-member archives can carry target-specific ordinals
+    # selected at runtime on the actual OS, or synthetic Linux fixture values.
+    def archive(*members):
+        out=bytearray(b'!<arch>\n')
+        for i,member in enumerate(members):
+            name=f'm{i}.obj/'.encode()
+            out+=name.ljust(16)+b'0'.ljust(12)+b'0'.ljust(6)+b'0'.ljust(6)+b'644'.ljust(8)+str(len(member)).encode().ljust(10)+b'`\n'+member
+            if len(member)&1:out+=b'\n'
+        return bytes(out)
+    # Order matches explicit short imports; an unused symbol never consumes IAT.
+    oa=archive(ord_data,ord_abs,imp(b'never_used',b'msvcrt.dll'))
+    ap2=b'CMX2'+frame(aslr_app,data_helper(),oa)[4:]
+    assert ok('cao-coff-build.exe',ap2)==image
+    f=d/'archive-aslr.exe';f.write_bytes(image)
+    for base in (None,) if native else (None,'preferred','alternate'):
+        assert run(f,base=base).returncode==42
+    locked=ok('cao-coff-lock-author.exe',b'CWA1'+struct.pack('<II',len(stdlib),len(abi))+stdlib+abi+apk)
+    execheck(ok('cao-coff-build-stdlib.exe',locked),42,'archive-locked')
+    # GNU long-name table and reference; no index authority.
+    def record(name,raw):
+        return name.ljust(16)+b'0'.ljust(12)+b'0'.ljust(6)+b'0'.ljust(6)+b'644'.ljust(8)+str(len(raw)).encode().ljust(10)+b'`\n'+raw+(b'\n' if len(raw)&1 else b'')
+    long_archive=b'!<arch>\n'+record(b'//',b'long_import_member.obj/\n')+record(b'/0',ord_abs)
+    execheck(ok('cao-coff-build.exe',frame(small,tail,long_archive)),42,'archive-long-name')
+    before=rejects
+    for malformed in (frame(app,helper(),karchive,marchive[:-1]),
+                      frame(app,helper(),karchive,archive(ab,ab)),
+                      frame(app,helper(),karchive,archive(datum)),
+                      frame(app,helper(),karchive,archive(ab,helper())),
+                      frame(app,helper(),karchive,archive(imp(b'abs',b'msvcrt.dll',0))),
+                      frame(app,helper(),karchive,marchive+b'junk'),
+                      frame(small,tail,b'!<arch>\n'+record(b'/99',ord_abs))):
+        for toolname in ('cao-coff-multi-link.exe','cao-coff-provider.exe','cao-coff-build.exe'):bad(toolname,malformed)
+    registry=d/'archive-registry'
+    rows=[pack('app','1.0.0',[('app',app)],stdlib,[('provider','^1.0.0')]),
+          pack('provider','1.0.0',[('helper',helper())],deps=[('imports','^1.0.0')],emit=True),
+          pack('imports','1.0.0',[('a-kernel',karchive),('b-msvcrt',marchive)],emit=True)]
+    reg(rows)
+    dep=d/'archive-dep';lk=d/'archive-lk';out=d/'archive-out.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep,lk,out);execheck(out.read_bytes(),42,'managed-archive')
+    assert out.read_bytes()==ok('cao-coff-build-stdlib.exe',locked)
+    # Unused member mutation changes the complete archive/lock, not the image.
+    changed=marchive.replace(b'unused_msvcrt',b'unused_msvcrx')
+    assert changed!=marchive
+    rows.append(pack('imports','1.1.0',[('a-kernel',karchive),('b-msvcrt',changed)],emit=True));reg(rows)
+    dep2=d/'archive-dep2';lk2=d/'archive-lk2';out2=d/'archive-out2.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep2,lk2,out2)
+    assert out.read_bytes()==out2.read_bytes() and lk.read_bytes()!=lk2.read_bytes()
+    stale=d/'archive-stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists();rejects+=1
+    old=d/'archive-old.exe';cmd('--replay',lk,old);assert old.read_bytes()==out.read_bytes()
+    rows.append(pack('provider','1.1.0',[('helper',helper(b'hello!\0'))],deps=[('imports','^1.0.0')],emit=True));reg(rows)
+    dep3=d/'archive-dep3';lk3=d/'archive-lk3';out3=d/'archive-out3.exe'
+    cmd('--fresh-managed',registry,ws,aa,dep3,lk3,out3);execheck(out3.read_bytes(),43,'managed-archive-upgrade')
+    review=d/'archive-review.exe';cmd('--reviewed-managed',registry,ws,aa,dep3,lk3,review);assert review.read_bytes()==out3.read_bytes()
+    print(f'Native import archives: real LLVM dual-index and descriptor members, unused import selection, ordinal DIR64, full archive lock/replay, upgrade 42->43; {rejects-before} refusals.')

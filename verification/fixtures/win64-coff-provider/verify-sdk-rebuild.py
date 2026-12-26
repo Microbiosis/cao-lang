@@ -210,6 +210,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_coff_opt_in_dir64_aslr_verified": True,
             "native_coff_named_imports_verified": True,
             "native_coff_ordinal_imports_verified": True,
+            "native_coff_import_archives_verified": True,
             "native_coff_named_data_imports_verified": True,
             "native_coff_named_import_aslr_verified": True,
             "native_coff_weak_search_alias_verified": True,

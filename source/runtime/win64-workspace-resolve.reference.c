@@ -340,8 +340,10 @@ static int compose_objects(State *s){
    else{if((U)n>cap)return 0;for(int u=0;u<n;u++)out[u]=s->data[u];}
    if(n<20)return 0;
    if(out[0]!=0x64||out[1]!=0x86){
+    if(n>=8&&eqn((const char*)out,"!<arch>\n",8)){}else{
     if(out[0]||out[1]||out[2]!=255||out[3]!=255||out[6]!=0x64||out[7]!=0x86)return 0;
-    /* Full short-import validation is delegated to the locked native linker. */
+    }
+    /* Full short-import and archive validation is delegated to the locked native linker. */
    }
    object_u32(s->objects+at,(U)n);at+=4+(U)n;
    entry[j]=0;count++;

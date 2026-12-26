@@ -11,6 +11,7 @@ typedef long long I;
 #define MAXIMG 65536u
 #define ABSSEC 0xffffu
 #define MAXIMP 3
+#define MAXARCHMEM 4096
 #define IAT_RVA 0x1120u
 #define IMPORT_KIND 5u
 #define IMPORT_DIRECT_KIND 6u
@@ -18,7 +19,7 @@ typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,sel
 typedef struct {B name[64]; U section,value,cls,type,aux,alias;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
-typedef struct {Obj objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+4096]; U count,size,entry,nimp; Import imports[MAXIMP];} State;
+typedef struct {Obj objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+4096]; U count,size,entry,nimp,narch,arrecords; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
 static U u16(const B*p){return p[0]|((U)p[1]<<8);}
 static U u32(const B*p){return u16(p)|(u16(p+2)<<16);}
 static Q u64(const B*p){return u32(p)|((Q)u32(p+4)<<32);}
@@ -215,12 +216,12 @@ static int select_comdats(State*m){
 /* Standard AMD64 short import objects: IMPORT_CODE/IMPORT_DATA, IMPORT_NAME or nonzero IMPORT_ORDINAL.
  * No export-as semantics. Data uses only a loaded IAT address. The import symbol is __imp_NAME.
  * Canonical names and case-insensitive DLL uniqueness avoid ambiguity. */
-static int import_parse(State*m,const B*p,U n){
- if(m->nimp==MAXIMP||n<24||u16(p)||u16(p+2)!=0xffff||u16(p+4)||u16(p+6)!=0x8664||
+static int import_read(Import*q,const B*p,U n){
+ if(n<24||u16(p)||u16(p+2)!=0xffff||u16(p+4)||u16(p+6)!=0x8664||
     u32(p+12)!=n-20)return 0;
  U flags=u16(p+18);
  if(flags!=4&&flags!=5&&flags!=0&&flags!=1)return 0;
- Import*q=&m->imports[m->nimp];q->data=flags&1;
+ q->data=flags&1;
  if(flags<2){q->ordinal=u16(p+16);if(!q->ordinal)return 0;}
  U a=0,b=0;
  for(;20+a<n&&p[20+a];a++){if(a>=31||!ident(p[20+a],a))return 0;q->symbol[a]=p[20+a];}
@@ -232,10 +233,15 @@ static int import_parse(State*m,const B*p,U n){
  }
  if(b<5||21+a+b+1!=n||!eq(q->dll+b-4,(const B*)".dll",4))return 0;
  for(U j=0;j<b-4;j++)if(q->dll[j]=='.')return 0;
+ return 1;
+}
+static int import_add(State*m,const Import*q){
+ if(m->nimp==MAXIMP)return 0;
  for(U j=0;j<m->nimp;j++)if(eq(q->symbol,m->imports[j].symbol,32)||
    (q->ordinal&&q->ordinal==m->imports[j].ordinal&&eq(q->dll,m->imports[j].dll,32)))return 0;
- m->nimp++;return 1;
+ m->imports[m->nimp++]=*q;return 1;
 }
+static int import_parse(State*m,const B*p,U n){Import q={0};return import_read(&q,p,n)&&import_add(m,&q);}
 static int import_index(State*m,const Sym*s){
  if(!eq(s->name,(const B*)"__imp_",6))return -1;
  for(U i=0;i<m->nimp;i++)if(eq(s->name+6,m->imports[i].symbol,32)&&!s->name[38])return (int)i;
@@ -292,6 +298,99 @@ static int resolve(State*m,Obj*o,const Sym*s,U *out,U *kind,U *begin,U *end){
  *out=q->off+t->value;*kind=q->kind;*begin=q->off;*end=q->off+q->len;
  return 1;
 }
+/* Import libraries contain short import records plus inert .idata descriptor
+ * scaffolding. The PE writer creates its own descriptors; never link or
+ * execute archive metadata. Validate the conventional LLVM/MS COFF shapes. */
+static int archive_meta(const B*p,U n){
+ if(n<64||u16(p)!=0x8664||u32(p+16))return 0;
+ U sc=u16(p+2),ns=u32(p+12),so=u32(p+8),head=20+40*sc;
+ if(!sc||sc>3||!ns||ns>32||!range(head,0,n)||so<head||!range(so,ns*18+4,n))return 0;
+ const B*str=p+so+ns*18;U sl=u32(str);if(sl<4||sl!=n-(so+ns*18)||str[sl-1])return 0;
+ U sections=0;
+ for(U i=0;i<sc;i++){
+  const B*h=p+20+40*i;U k=h[7]-'0',z=u32(h+16),r=u32(h+20),rel=u32(h+24),nr=u16(h+32);
+  if(!eq(h,(const B*)".idata$",7)||k<2||k>6||(sections&(1u<<k))||
+     u32(h+8)||u32(h+12)||u32(h+28)||u16(h+34)||
+     (u32(h+36)&0xff0fffff)!=0xc0000040u||!z||r<head||!range(r,z,so))return 0;
+  sections|=1u<<k;
+  if(nr){if(rel<head||!range(rel,nr*10,so))return 0;
+   for(U t=0;t<nr;t++){const B*q=p+rel+10*t;if(!range(u32(q),4,z)||u32(q+4)>=ns||u16(q+8)!=3)return 0;}
+  }else if(rel)return 0;
+ }
+ U def=0;
+ for(U i=0;i<ns;i++){
+  const B*r=p+so+i*18;U sec=u16(r+12),aux=r[17];
+  if(aux||sec>sc||u32(r+8)||u16(r+14)||(r[16]!=2&&r[16]!=3&&r[16]!=104))return 0;
+  if(r[16]!=2||!sec)continue;
+  if(++def!=1||u32(r))return 0;
+  U off=u32(r+4),len=0;if(off<4||off>=sl)return 0;
+  while(off+len<sl&&str[off+len])len++;
+  if(off+len>=sl)return 0;
+  const B*nm=str+off;
+  if(sections==((1u<<2)|(1u<<6))){
+   if(len<=20||!eq(nm,(const B*)"__IMPORT_DESCRIPTOR_",20))return 0;
+  }else if(sections==(1u<<3)){
+   if(len!=24||!eq(nm,(const B*)"__NULL_IMPORT_DESCRIPTOR",24))return 0;
+  }else if(sections==((1u<<4)|(1u<<5))){
+   if(len<=17||nm[0]!=127||!eq(nm+len-16,(const B*)"_NULL_THUNK_DATA",16))return 0;
+  }else return 0;
+ }
+ return def==1;
+}
+static int ar_dec(const B*p,U n,U*out){
+ U x=0;if(!n)return 0;
+ for(U i=0;i<n;i++){if(p[i]<'0'||p[i]>'9'||x>(LIM-(p[i]-'0'))/10)return 0;x=x*10+p[i]-'0';}
+ *out=x;return 1;
+}
+static int archive_read(State*m,const B*p,U n){
+ if(n<8||!eq(p,(const B*)"!<arch>\n",8))return 0;
+ U at=8,table=0,ts=0,indexes=0,first=m->narch;
+ while(at<n){
+  if(++m->arrecords>MAXARCHMEM||!range(at,60,n))return 0;
+  const B*h=p+at;U nn=16,sz=10,z=0;
+  while(nn&&h[nn-1]==' ')nn--;while(sz&&h[48+sz-1]==' ')sz--;
+  if(!nn||h[58]!=96||h[59]!=10||!ar_dec(h+48,sz,&z))return 0;
+  at+=60;if(!range(at,z,n))return 0;
+  const B*q=p+at;at+=z;if(z&1){if(at==n||p[at++]!=10)return 0;}
+  // Index payload is not authority; bounded records are scanned instead.
+  if((nn==1&&h[0]=='/')||(nn==7&&eq(h,(const B*)"/SYM64/",7))){if(++indexes>2)return 0;continue;}
+  if(nn==2&&eq(h,(const B*)"//",2)){if(table||!z)return 0;table=(U)(q-p);ts=z;continue;}
+  if(h[0]=='/'){
+   U off;if(!table||!ar_dec(h+1,nn-1,&off)||off>=ts||
+      (off&&p[table+off-1]!=0&&p[table+off-1]!=10))return 0;
+   U j=off;while(j<ts&&p[table+j]&&p[table+j]!=10)j++;
+   if(j==off||j==ts)return 0;
+  }else {
+   // Standard short ar member names; members are never extracted by path.
+   if(h[nn-1]=='/')nn--;if(!nn)return 0;
+   for(U j=0;j<nn;j++)if(h[j]<33||h[j]>126||h[j]=='/'||h[j]=='\\')return 0;
+  }
+  if(z>=20&&!u16(q)&&u16(q+2)==0xffff){
+   if(m->narch==MAXARCHMEM||!import_read(&m->archive[m->narch],q,z))return 0;
+   m->narch++;
+  }else if(!archive_meta(q,z))return 0;
+ }
+ return at==n&&first<m->narch;
+}
+static int archive_match(const Import*q,const Sym*s){
+ return (eq(s->name,q->symbol,32)&&!s->name[32])||
+   (eq(s->name,(const B*)"__imp_",6)&&eq(s->name+6,q->symbol,32)&&!s->name[38]);
+}
+static int archive_select(State*m){
+ U explicit=m->nimp;
+ for(U i=0;i<m->narch;i++){
+  Import*q=&m->archive[i];int demand=0;
+  for(U j=0;j<m->count;j++)for(U k=0;k<m->objs[j].nsym;k++){
+   Sym*s=&m->objs[j].sym[k];U a,b,c,d;
+   if(s->aux||s->section||s->cls!=2||!archive_match(q,s))continue;
+   int defined=lookup(m,s,&a,&b,&c,&d);if(defined<0)return 0;if(defined)continue;
+   int pinned=0;for(U t=0;t<explicit;t++)if(archive_match(&m->imports[t],s)){pinned=1;break;}
+   if(!pinned)demand=1;
+  }
+  if(demand&&!import_add(m,q))return 0;
+ }
+ return m->count+m->nimp<=MAXOBJ;
+}
 static int link(State*m,U n){
  B*p=m->input;if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x32584d43))return 0;
  U aslr=u32(p)==0x32584d43,sites[256],nsite=0;
@@ -300,11 +399,12 @@ static int link(State*m,U n){
  for(U i=0;i<total;i++){
   if(!range(at,4,n))return 0;U z=u32(p+at);at+=4;
   if(!range(at,z,n)||z<20)return 0;
-  if(!u16(p+at)&&u16(p+at+2)==0xffff){if(!import_parse(m,p+at,z))return 0;}
+  if(z>=8&&eq(p+at,(const B*)"!<arch>\n",8)){if(!archive_read(m,p+at,z))return 0;}
+  else if(!u16(p+at)&&u16(p+at+2)==0xffff){if(!import_parse(m,p+at,z))return 0;}
   else {if(!parse(&m->objs[m->count],p+at,z))return 0;m->count++;}
   at+=z;
  }
- if(at!=n||m->count<2||!select_comdats(m))return 0;
+ if(at!=n||m->count<2||!select_comdats(m)||!archive_select(m))return 0;
  // Stable global grouping by base kind then lexical full section name.
  // Equal names preserve object/section input order.
  U writable=0,nsort=0;Sec*ordered[MAXOBJ*MAXSEC];

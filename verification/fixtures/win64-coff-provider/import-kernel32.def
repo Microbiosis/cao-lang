@@ -1,0 +1,5 @@
+LIBRARY kernel32.dll
+EXPORTS
+ GetCurrentProcessId
+ lstrlenA
+ unused_kernel32
