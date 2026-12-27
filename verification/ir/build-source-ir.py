@@ -94,6 +94,12 @@ def eq(j,n,cb):
  once(j+1,lambda:zero(mflag));once(mflag,cb)
 def move_run(j,opp,n):
  scalar();flushed(opp)
+ if plan and n==16:
+  # The pending count is in 0..15. Adding exactly sixteen
+  # emits one canonical displacement and leaves its residue unchanged.
+  if j==plus:record(1,16)
+  else:write(1);write(240);repeated(255,3)
+  return
  def step():
   add(j,1);eq(j,16,lambda:flushed(j))
  if n==1:step()
@@ -143,9 +149,17 @@ def traverse(node):
  def dispatch(i,prev=0):
   if i==len(cases):zero(run);return
   n,child=cases[i];add(x,prev-n);mv(x);emit("草曹")
-  setv(flag,1);once(x+1,lambda:zero(flag));setv(pending,1)
-  def yes():zero(pending);traverse(child)
-  once(flag,yes);once(pending,lambda:dispatch(i+1,n))
+  if plan:
+   # A nonzero comparison scratch takes the miss branch directly.
+   # Both recursive branches consume flag and x+1 before returning;
+   # the old secondary pending bit is redundant.
+   setv(flag,1)
+   def miss():zero(flag);dispatch(i+1,n)
+   once(x+1,miss);once(flag,lambda:traverse(child))
+  else:
+   setv(flag,1);once(x+1,lambda:zero(flag));setv(pending,1)
+   def yes():zero(pending);traverse(child)
+   once(flag,yes);once(pending,lambda:dispatch(i+1,n))
  dispatch(0)
 # Driver-proven small inputs skip accounting; checked inputs maintain
 # one modulo-256 bucket per primitive expansion weight. Bucket wrap

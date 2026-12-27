@@ -1,0 +1,21 @@
+{
+  "tensor": {
+    "elf_sha256": "9a5382f50275e1f6677af5fee49e21484672d4880a691c26860348a7b645a01f",
+    "output_sha256": "63d74940b62daa2d10ac401de144b8ed3416c1cb4bec5da66f38628ecfe9c92b",
+    "bytes": 1069024
+  },
+  "external": {
+    "elf_sha256": "3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175",
+    "output_sha256": "d43c7e07b3c5e14d34f00485bb68843251fc1c87038b66655c34c394bb56c856",
+    "bytes": 1069024
+  },
+  "stress": {
+    "elf_sha256": "737988e56f290cd5ede28f288111cef94a6bea06cf0af1433c84860d1a6e7971",
+    "bytes": 1069024
+  },
+  "negative": {
+    "malformed_source_with_matching_binding_refused": true,
+    "stale_object_refused": true,
+    "missing_fusion_refused_even_with_old_stages_present": true
+  }
+}

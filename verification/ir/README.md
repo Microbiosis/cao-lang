@@ -65,3 +65,16 @@ python3 -B verification/ir/verify-source-plan.py --baseline PRIOR --qemu-dir QEM
 python3 -B verification/ir/verify-lower-plan.py PRIOR --receipt /tmp/lower.json
 python3 -B verification/ir/benchmark-source-plan.py PRIOR --receipt /tmp/benchmark.json --pairs 5
 ```
+
+## 结构化 IR 决策分派精简
+
+UTF-8 决策树直接消费比较残值，合并原有的双标志分派；完整 16 格移动直接输出对应规范位移，并保留此前同向余量。生成的 `native-source-plan.cao` 从 224392 字节缩至 201292 字节（减少 10.3%），37 种合法指令、IR 格式及固定大小发行镜像不变。
+
+[交错实测](plan-dispatch-benchmark.json)以此前融合阶段为基线，六组源代码至骨架及降级对照、三组真实带库程序的 ELF 和运行输出完全一致。完整张量与第三方示例中位构建时间分别下降 6.2% 和 3.1%，清零压力例增加约 0.5%；阶段耗时有升有降，不代表全面提速。
+
+```sh
+python3 -B verification/ir/verify-plan-dispatch.py --baseline PRIOR --qemu-dir QEMU_BIN_DIR --pe-runner PE_RUNNER --receipt /tmp/dispatch.json --budget-edge
+python3 -B verification/ir/benchmark-plan-dispatch.py PRIOR --receipt /tmp/dispatch-benchmark.json --pairs 5
+```
+
+[四目标对照](plan-dispatch-acceptance.json)涵盖两种预算模式各 73760 条骨架记录、565 项非法输入及 160 个完整位移余量组合，Linux x64 的 [实际降级边界](plan-dispatch-boundary-acceptance.json)另行验证。[双代源重建](plan-dispatch-dual-rebuild.json)中 85 个链接产物及 24 个工作区产物各代一致，8 个跨目标阶段产物亦一致。[正式带库入口](plan-dispatch-official-bound-acceptance.json)与[完整 SDK 回归](plan-dispatch-sdk-regression.json)通过 57 个配置及至少 19580 次数值对照。ARM/RISC-V 使用 QEMU，Windows 使用 Linux Win64 ABI 测试。
