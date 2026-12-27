@@ -1,0 +1,312 @@
+{
+  "baseline": "af925ac54ada7d3471198dc8e52f18eb3f5300f3",
+  "runtime": "Linux x86-64",
+  "empty_path_native_rebuild": true,
+  "linker_files_per_generation": 83,
+  "workspace_files_per_generation": 24,
+  "dual_directory_equality": true,
+  "link_catalogue_sha256": "0c4ea3fe19fe243881d3aeeda3aa57692bacd6c7f1b8e4e1d3e807b7711f73e5",
+  "workspace_catalogue_sha256": "141b5c6dc1e3fd7a39701f593b9ca7366f72d96138f9a3cc4149c59c06b344f7",
+  "closure_commands": [
+    {
+      "index": 1,
+      "command": "bash verification/workspace-replay/verify-x64-locked-bound-multi.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 2,
+      "command": "CAO_TEST_WEAK_GOT=1 bash verification/workspace-replay/verify-x64-cohort.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 3,
+      "command": "bash verification/workspace-replay/verify-x64-many-cohort.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 4,
+      "command": "CAO_TEST_DSO_PIN=1 bash verification/dynamic-versioned/verify-many.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 5,
+      "command": "bash verification/dynamic-versioned/verify-weak-imports.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 6,
+      "command": "bash verification/dynamic-versioned/verify-versioned-weak.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 7,
+      "command": "bash verification/dynamic-versioned/verify-weak-calls.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 8,
+      "command": "CAO_WEAK_CALL_VERSIONED=1 bash verification/dynamic-versioned/verify-weak-calls.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 9,
+      "command": "bash verification/dynamic-versioned/verify-copy-imports.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 10,
+      "command": "bash verification/dynamic-versioned/verify-function-pointers.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 11,
+      "command": "bash verification/dynamic-versioned/verify-initialized-pointers.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 12,
+      "command": "bash verification/dynamic-versioned/verify-weak-initialized.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 13,
+      "command": "CAO_WEAK_POINTER_VERSIONED=1 bash verification/dynamic-versioned/verify-weak-initialized.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 14,
+      "command": "bash verification/dynamic-versioned/verify-tls-imports.sh \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 15,
+      "command": "CAO_TEST_ABS_NARROW=1 python3 verification/workspace-replay/verify-x64-managed-objects.py \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 16,
+      "command": "python3 verification/workspace-replay/verify-x64-managed-archive.py \"SDK_G1\" \"SDK_G2\" --receipt \"RECEIPTS/managed-archive.json\"",
+      "exit": 0
+    },
+    {
+      "index": 17,
+      "command": "python3 verification/workspace-replay/verify-x64-managed-dso.py \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 18,
+      "command": "CAO_TEST_INTERIOR_POINTERS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 19,
+      "command": "CAO_TEST_TLS_IMPORTS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 20,
+      "command": "CAO_TEST_VERSIONED_WEAK=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 21,
+      "command": "CAO_TEST_WEAK_CALLS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 22,
+      "command": "CAO_TEST_WEAK_INITIALIZED=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 23,
+      "command": "CAO_TEST_COPY_IMPORTS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"SDK_G1\" \"SDK_G2\" \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 24,
+      "command": "python3 verification/workspace-replay/verify-x64-sdk-entry.py \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 25,
+      "command": "python3 verification/workspace-replay/verify-source-lock-graph.py --target x64 --sdk \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 26,
+      "command": "python3 verification/workspace-replay/verify-x64-native-pack.py \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 27,
+      "command": "python3 verification/workspace-replay/verify-x64-native-install.py \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 28,
+      "command": "python3 verification/workspace-replay/verify-x64-native-registry.py \"SDK_G1\" \"SDK_G2\"",
+      "exit": 0
+    },
+    {
+      "index": 29,
+      "command": "python3 -B verification/linux-x64-integer/verify.py \"SDK_G1\" \"SDK_G2\" --receipt \"RECEIPTS/integer.json\"",
+      "exit": 0
+    },
+    {
+      "index": 30,
+      "command": "python3 -B verification/linux-x64-linalg/verify.py \"SDK_G1\" \"SDK_G2\" --suite legacy --receipt \"RECEIPTS/linalg-legacy.json\"",
+      "exit": 0
+    },
+    {
+      "index": 31,
+      "command": "python3 -B verification/linux-x64-linalg/verify.py \"SDK_G1\" \"SDK_G2\" --suite geometry --receipt \"RECEIPTS/linalg-geometry.json\"",
+      "exit": 0
+    },
+    {
+      "index": 32,
+      "command": "python3 -B verification/linux-x64-linalg/verify.py \"SDK_G1\" \"SDK_G2\" --suite composition --receipt \"RECEIPTS/linalg-composition.json\"",
+      "exit": 0
+    }
+  ],
+  "receipts": {
+    "integer": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "cd56885f2057b3a0cdf3de59b03d86a6c7aa04b7c657ff73e00999cfe0dbe236",
+      "methods": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor"
+      ],
+      "case_count": 159,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 10812,
+      "packed_result_status_remainder_checked": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "number_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-composition": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "eb2319f3adb842d5f6abf0d672ba5c98ad32fdcf3d3a5c02a0310f1e4074a1df",
+      "methods": [
+        "matmul u16"
+      ],
+      "suite": "composition",
+      "case_count": 39,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 156,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-geometry": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "eb2319f3adb842d5f6abf0d672ba5c98ad32fdcf3d3a5c02a0310f1e4074a1df",
+      "methods": [
+        "transpose",
+        "det"
+      ],
+      "suite": "geometry",
+      "case_count": 100,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 400,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-legacy": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "eb2319f3adb842d5f6abf0d672ba5c98ad32fdcf3d3a5c02a0310f1e4074a1df",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub"
+      ],
+      "suite": "legacy",
+      "case_count": 172,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 688,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "managed-archive": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "managed_archive_source_packages": 2,
+      "members_selected": [
+        4,
+        5
+      ],
+      "members_unused": 1,
+      "fresh_and_replay_two_generations": true,
+      "explicit_object_image_identical": true,
+      "original_stdout_hex": "0c06ffff",
+      "upgrade_stdout_hex": "e506ffff",
+      "full_archive_hash_pinned": true,
+      "unused_member_change_rejected_old_cohort": true,
+      "negative_cases": 9,
+      "old_lock_replayed": true,
+      "mixed_object_archive_profile": true,
+      "mixed_objects_selected": 6,
+      "explicit_transitive_demand": true
+    }
+  },
+  "numeric_comparisons_lower_bound": 12056
+}

@@ -5,6 +5,7 @@
 ## 1. 架构与自举
 
 - `source/compiler.cao`：前端、中端和原生机器码后端。
+- 带库编译前端采用[共享 UTF-8 字节前缀的决策树](../source/tools/NATIVE-SOURCE-DECODE.md)，保持正式 Cao16 语法和基础操作展开；四目标[词法与双代验收](../verification/ir/decode-acceptance.json)、[专项测量](../verification/ir/decode-benchmark.json)及 [Linux x86-64 SDK 回归](../verification/ir/decode-sdk-acceptance.json)。
 - Linux x86-64 带库编译中端采用[流式基础 IR 归约](../source/tools/NATIVE-PRIMITIVE-FOLD.md)，删除清零前的无效增减及重复清零，保留指针方向和控制、I/O、ABI 边界；四目标工具双代、[规范化对照](../verification/ir/fold-acceptance.json)及[专项测量](../verification/ir/benchmark-acceptance.json)。普通编译器的语法及内部 IR 未变。
 - `source/runtime/*.cao`：原生 SDK 组件与发射源码；可读 C/汇编开发参考仍保留。
 - 普通编译、工具双代重建、带库应用、完整管理器自举分别验收。Byte emitter 重建不证明高层实现已全部迁入草语言。

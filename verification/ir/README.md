@@ -26,3 +26,18 @@ python3 -B verification/ir/benchmark-fold.py /absolute/previous --receipt /tmp/b
 Linux `wait4` 单进程峰值 RSS；固定填充的最终 ELF 大小可能不随机器码缩减而变化。
 同时测量原版张量几何和第三方示例，避免根据人为构造的消除场景推断普遍性能。
 Windows ABI 测试不等同于真实 Windows OS 验收。
+
+## UTF-8 前端
+
+`build-decode.py` 从既有指令表生成共享 UTF-8 前缀决策树源码，37 种合法字符对和
+词法规则保持不变。`verify-decode.py` 独立检查 256 种字符对、字节变异、截断、空白及长流。
+
+```sh
+python3 -B verification/ir/build-decode.py /tmp/decode.cao
+cmp /tmp/decode.cao source/tools/native-source-decode.cao
+python3 -B verification/ir/verify-decode.py --qemu-dir /absolute/qemu-user/bin --pe-runner /tmp/pe-runner
+python3 -B verification/ir/benchmark-decode.py /absolute/previous --receipt /tmp/decode-benchmark.json
+```
+
+测量解码、完整降级和带库构建的中位耗时、峰值 RSS、IR 与最终 ELF。基线与候选的
+primitive、IR 及最终 ELF 一致；普通独立编译器未改动。
