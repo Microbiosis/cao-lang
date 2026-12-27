@@ -186,8 +186,9 @@ GOTPCREL/GOTPCRELX control transfers. Direct-only imports also emit a
 jump thunk, with no fabricated address-taking relocation. Missing optional
 functions yield a null slot; the caller must guard execution. Weak
 data, unknown callable types without a verified function export,
-noncanonical instructions/addends, and weak absolute address cells are
-not accepted by this profile.
+noncanonical instructions/addends are not accepted by this profile. Typed
+weak initialized RW pointers with zero addends are covered by the separate
+[optional pointer acceptance](dynamic-weak-initialized-acceptance.json).
 
 `verify-weak-calls.sh` checks ordinary and explicit GNU version modes,
 runtime presence and absence, canonical direct and indirect CALL/JMP,

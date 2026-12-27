@@ -40,10 +40,11 @@ cao_external_bias:
 '''
     copy_imports=os.environ.get('CAO_TEST_COPY_IMPORTS')=='1'
     weak_call=os.environ.get('CAO_TEST_WEAK_CALLS')=='1'
-    version_weak=weak_call or os.environ.get('CAO_TEST_VERSIONED_WEAK')=='1'
+    weak_initialized=os.environ.get('CAO_TEST_WEAK_INITIALIZED')=='1'
+    version_weak=weak_call or weak_initialized or os.environ.get('CAO_TEST_VERSIONED_WEAK')=='1'
     tls=os.environ.get('CAO_TEST_TLS_IMPORTS')=='1'
     interior=os.environ.get('CAO_TEST_INTERIOR_POINTERS')=='1'
-    initialized=interior or os.environ.get('CAO_TEST_INITIALIZED_POINTERS')=='1'
+    initialized=weak_initialized or interior or os.environ.get('CAO_TEST_INITIALIZED_POINTERS')=='1'
     if initialized:
         helper_src=helper_src.replace(b'mov external_data@GOTPCREL(%rip),%rax',b'mov data_ptr(%rip),%rax').replace(b'mov choice@GOTPCREL(%rip),%rax',b'mov choice_ptr(%rip),%rax')
         helper_src+=b'.data\n.p2align 3\ndata_ptr: .quad external_data\nchoice_ptr: .quad choice\n'
@@ -52,7 +53,7 @@ cao_external_bias:
         assert not initialized
         helper_src=helper_src.replace(b'mov external_data@GOTPCREL(%rip),%rax\n add (%rax),%ebx',b'mov external_data@gottpoff(%rip),%rax\n add %fs:(%rax),%ebx\n mov zero_tls@gottpoff(%rip),%rax\n add %fs:(%rax),%ebx').replace(b'mov choice@GOTPCREL(%rip),%rax\n call *%rax\n add %ebx,%eax',b'mov choice@gottpoff(%rip),%rax\n mov %fs:(%rax),%eax\n add %ebx,%eax')
     if version_weak:
-        assert not tls and not initialized
+        assert not tls and (not initialized or weak_initialized)
         helper_src=helper_src.replace(b' add (%rax),%ebx',b' test %rax,%rax\n jz 1f\n add (%rax),%ebx\n1:').replace(b' call *%rax\n add %ebx,%eax',b' test %rax,%rax\n jz 2f\n call *%rax\n add %eax,%ebx\n2: mov %ebx,%eax')
         helper_src+=b'.weak choice,external_data\n.type choice,@function\n.type external_data,@object\n.symver external_data,external_data@CAO_DATA_1\n'
         if weak_call:helper_src=helper_src.replace(b'call *%rax',b'call choice')
@@ -159,6 +160,7 @@ cao_external_bias:
         absolute=[line for line in rels.splitlines() if 'R_X86_64_64 ' in line]
         assert len(absolute)==2 and any('external_data' in x for x in absolute) and any('choice_cao@CAO_1' in x for x in absolute)
         if interior:assert any('external_data' in x and x.endswith('+ 4') for x in absolute)
+        if weak_initialized:assert all(x.endswith('+ 0') for x in absolute)
         print('Initialized RW DSO pointers: data and versioned function, native managed workspace',flush=True)
     assert (w/'first/lib/libcao_managed_a.so').read_bytes()==liba
     assert (w/'first/lib/libcao_managed_b.so').read_bytes()==libb

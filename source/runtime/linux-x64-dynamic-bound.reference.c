@@ -87,11 +87,11 @@ static int emit(const char*src,I*imp,W ni){
    if(j>=n){if(off)return 1;continue;}
    U begin,end;
    if((encoded&0xc0000000U)==0x40000000U){
-    // Tagged address cells are strong, initialized RW, naturally aligned,
+    // Tagged address cells are initialized RW, naturally aligned,
     // original zero placeholders (now carrying an addend), and must
     // fit an actual loadable file extent.
     W copy=copy_width(imp[i].data);
-    if(weak(imp[i].data)||(!copy&&imp[i].data!=2&&imp[i].data!=6))return 1;
+    if(!copy&&imp[i].data!=2&&imp[i].data!=6&&imp[i].data!=3&&imp[i].data!=4&&imp[i].data!=10)return 1;
     U f=at+(encoded&0x3fffffffU);int found=0;
     if(f<=at||(f&7)||f>size||size-f<8)return 1;
     U a=*(U*)(b+f);if(a>0x7fffffffUL||(copy?a>=copy:(a&&imp[i].data!=2)))return 1;

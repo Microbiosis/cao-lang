@@ -128,7 +128,7 @@ patch, validates the carried addend, clears the slot, and emits actual
 R_X86_64_64 RELA records (the original input slot must be zero).
 The expanded table supports up to 32 total pointer references per import
 (GOT loads plus initialized cells), and the fixture exercises 33 address
-cells across three symbols. Weak absolute imports, invalid data/function addends,
+cells across three symbols. Invalid data/function addends,
 RO/RX, BSS, overlapping or unaligned slots remain outside the profile.
 Runtime resolution uses the host loader, not a Cao-owned dynamic loader.
 
@@ -148,10 +148,29 @@ Run verify-tls-imports.sh LINK_G1 LINK_G2 WORK_G1 WORK_G2 and CAO_TEST_TLS_IMPOR
 
 ### Explicit versioned weak GOT imports
 
-A weak reference explicitly named `symbol@VERSION` may use the same canonical GOT load when the supplied DSO exports that exact version and matches the symbol type. Unlike an unversioned optional lookup, an absent explicit versioned export at build time is an error. The writer records a weak dynamic symbol with a non-weak GNU version requirement; the runtime loader can return zero if the export disappears but the required version node persists. No version downgrade, direct weak call or weak initialized address slot is supported. Run `verify-versioned-weak.sh LINK_G1 LINK_G2 [WORK_G1 WORK_G2]` for exact non-default version selection, live replacement, pinned workspace parity and rejection tests. The declared source-package graph is exercised by `CAO_TEST_VERSIONED_WEAK=1 python3 verification/workspace-replay/verify-x64-managed-dso.py WORK_G1 WORK_G2 LINK_G1 LINK_G2` (two DSOs, versioned weak function and data, upgrade and exact old-lock replay).
+A weak reference explicitly named `symbol@VERSION` may use the same canonical GOT load when the supplied DSO exports that exact version and matches the symbol type. Unlike an unversioned optional lookup, an absent explicit versioned export at build time is an error. The writer records a weak dynamic symbol with a non-weak GNU version requirement; the runtime loader can return zero if the export disappears but the required version node persists. Version downgrades remain rejected; direct calls and typed initialized cells are covered by the separate profiles below. Run `verify-versioned-weak.sh LINK_G1 LINK_G2 [WORK_G1 WORK_G2]` for exact non-default version selection, live replacement, pinned workspace parity and rejection tests. The declared source-package graph is exercised by `CAO_TEST_VERSIONED_WEAK=1 python3 verification/workspace-replay/verify-x64-managed-dso.py WORK_G1 WORK_G2 LINK_G1 LINK_G2` (two DSOs, versioned weak function and data, upgrade and exact old-lock replay).
 
 ### Bounded COPY relocations (fixed ET_EXEC)
 
 The automatic/pinned DSO router admits strong, default-visible, naturally aligned 4- or 8-byte STT_OBJECT exports in a writable PT_LOAD (initialized or zero-filled), selected by exact symbol/version and exclusively R_X86_64_PC32 code references. Supported instructions are canonical RIP-relative scalar MOV load/store of matching width and REX.W LEA address-taking, with -4 addends and zero placeholders. The prelinker records exact patch sites, the native dynamic writer independently validates the opcode and claims, allocates one initialized RW slot per symbol, defines its dynamic symbol with the slot address and size, and emits R_X86_64_COPY. The host loader transfers the initial bytes and redirects eligible DSO references to the executable's copy. Mixed GOT/absolute/PC32 modes, protected/weak/wrong-size exports, malformed instructions, and explicit private marker spoofing are rejected. This is not arbitrary dynamic linking, aggregate COPY, PIE, or runtime DSO byte pinning.
 
 Run verify-copy-imports.sh LINK_G1 LINK_G2 WORK_G1 WORK_G2 for native direct and pinned workspace tests, including cross-object and DSO address identity, real writes, BSS, versioned non-default data, replacement and rejection cases. CAO_TEST_COPY_IMPORTS=1 verify-x64-managed-dso.py checks the declared source package graph. See ../linux-x64-sdk-replay/dynamic-copy-acceptance.json.
+
+
+### Optional initialized writable pointer imports
+
+A typed weak function or object can initialize a zero-filled, aligned
+file-backed writable 64-bit cell via `R_X86_64_64` (zero addend).
+The prelinker and writer validate the same bounded marker as GOT address
+loads, preserving weak ELF binding and the exact selected GNU version.
+The loader supplies the address or zero when absent. Pointer-only imports,
+mixed GOT address loads, and guarded direct, indirect and tail calls share
+the same dynamic symbol. Untyped weak initialized cells, nonzero addends,
+RO/RX/BSS slots, overlaps and misalignment are rejected. The application must
+guard null before use; an explicit versioned lookup still requires a matching
+pinned export at build time.
+
+Run `verify-weak-initialized.sh LINK_G1 LINK_G2 WORK_G1 WORK_G2` with
+`CAO_WEAK_POINTER_VERSIONED=0` and `=1`. The declared source package graph
+uses `CAO_TEST_WEAK_INITIALIZED=1` with `verify-x64-managed-dso.py`. See
+[acceptance](../linux-x64-sdk-replay/dynamic-weak-initialized-acceptance.json).

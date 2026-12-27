@@ -1355,7 +1355,7 @@ patch:
     je fail
     cmp byte ptr [r15+0xad1],33
     je fail
-    // A strong dynamic absolute address is installed by the loader
+    // A dynamic absolute address is installed by the loader
     // in initialized RW, not in text/RO. Nonzero addends are data only.
     cmp byte ptr [r15+0xad1],1
     jne .dyn_pc_reference
@@ -1524,6 +1524,8 @@ patch:
     cmp dl,0x22
     jne fail
 .dyn_weak_call_kind:
+    cmp byte ptr [r15+0xad1],1
+    je .dyn_typed_weak_absolute
     cmp byte ptr [r15+0xad1],42
     je .dyn_pointer_kind
     // Guarded direct transfers and pointer tests share the weak GLOB_DAT
@@ -1576,7 +1578,17 @@ patch:
     jb fail
     cmp dl,0x22
     ja fail
+    cmp byte ptr [r15+0xad1],1
+    je .dyn_typed_weak_absolute
     jmp .dyn_pointer_kind
+.dyn_typed_weak_absolute:
+    // Untyped weak pointer cells are not accepted. Typed weak imports use
+    // the same marker as GOT loads; the final loader may write zero.
+    cmp dl,0x21
+    jb fail
+    cmp dl,0x22
+    ja fail
+    jmp .dyn_absolute_pointer
 .dyn_object_kind:
     cmp byte ptr [r15+0xad1],1
     je .dyn_absolute_pointer

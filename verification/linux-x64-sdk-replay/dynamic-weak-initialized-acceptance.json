@@ -1,0 +1,139 @@
+{
+  "baseline": "a0c2a4b98e32d7131c69a3a973a5f5be085f5b5e",
+  "date": "2026-12-27",
+  "runtime": "linux-x86-64 native; host ELF loader",
+  "empty_path": true,
+  "scope": "Typed weak function/data R_X86_64_64 in initialized writable cells, zero addend; dynamic loader resolution, not general TLS or PIE",
+  "dual_rebuild": {
+    "link_files": 83,
+    "workspace_files": 24,
+    "dynamic_writers": 2,
+    "identical": true,
+    "link_catalogue_sha256": "22e1917864696d380264d7704a2c55e6eec5df104b5901b55a8c33d746f03ce9",
+    "workspace_catalogue_sha256": "141b5c6dc1e3fd7a39701f593b9ca7366f72d96138f9a3cc4149c59c06b344f7",
+    "cao_two_object_sha256": "33780068fa1f005f3ca78ccfc7526a1b50e7bb990d623c57fc083167d44b2abe",
+    "dynamic_writer_sha256": "1d714c66f03f592012aa82a1430af37232d1982386a55a0d166ff46c62118296"
+  },
+  "unversioned_and_explicit_version": {
+    "three_R_X86_64_64": true,
+    "four_GLOB_DAT": true,
+    "typed_weak_object_and_function": true,
+    "pointer_only_function": true,
+    "mixed_got_direct_indirect_tail_call": true,
+    "runtime_present": "7b06ffff",
+    "runtime_absent": "9706ffff",
+    "exact_dual_and_pinned_workspace": true,
+    "direct_refusals": 17,
+    "stale_pin_refusals": 2
+  },
+  "managed": {
+    "source_objects": 3,
+    "source_dsos": 2,
+    "explicit_version": true,
+    "first": "8f06ffff",
+    "upgrade": "8e06ffff",
+    "old_lock_exact": true,
+    "raw_parity": true,
+    "refusals": 7
+  },
+  "regression": {
+    "passed": [
+      "strong initialized and interior pointers",
+      "COPY mixed",
+      "IE TLS",
+      "unversioned and versioned weak calls",
+      "eight imports and pinned DSOs"
+    ],
+    "numeric_comparisons_lower_bound": 9992,
+    "numeric_receipts": [
+      {
+        "runtime": "linux-x86-64",
+        "path_empty": true,
+        "compiler_generations_identical": true,
+        "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+        "workspace_tools_unchanged": true,
+        "object_generations_identical": true,
+        "object_sha256": "b7dd3d322c4a88ddc832ac26f18b7232a720ce2fd5bca86285d0fb9e02413f7c",
+        "methods": [
+          "uadd",
+          "usub",
+          "umul",
+          "sadd",
+          "ssub",
+          "smul",
+          "sneg",
+          "sabs",
+          "ucmp",
+          "scmp",
+          "udivmod",
+          "sdivmod",
+          "ugcd",
+          "uisqrt"
+        ],
+        "case_count": 159,
+        "application_runs": 4,
+        "method_comparisons_lower_bound": 8904,
+        "packed_result_status_remainder_checked": true,
+        "managed_workspace_verified": true,
+        "wrong_oracle_rejected": true,
+        "negative_build_cases": 2,
+        "provider_upgrade_and_old_lock": true,
+        "old_stdout_hex": "1d06ffff",
+        "new_stdout_hex": "1a06ffff"
+      },
+      {
+        "runtime": "linux-x86-64",
+        "path_empty": true,
+        "compiler_generations_identical": true,
+        "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+        "workspace_tools_unchanged": true,
+        "object_generations_identical": true,
+        "object_sha256": "1bc68fe592c8a8f06c543f7eff9e3ab2508643fb5666b17b9a7f0243b595fe04",
+        "methods": [
+          "cross3",
+          "matmul",
+          "vadd",
+          "vdot",
+          "vsub"
+        ],
+        "suite": "legacy",
+        "case_count": 172,
+        "application_runs": 4,
+        "method_comparisons_lower_bound": 688,
+        "error_output_unchanged": true,
+        "managed_workspace_verified": true,
+        "wrong_oracle_rejected": true,
+        "negative_build_cases": 2,
+        "provider_upgrade_and_old_lock": true,
+        "linalg_version_upgrade_and_old_lock": false,
+        "old_stdout_hex": "1d06ffff",
+        "new_stdout_hex": "1a06ffff"
+      },
+      {
+        "runtime": "linux-x86-64",
+        "path_empty": true,
+        "compiler_generations_identical": true,
+        "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+        "workspace_tools_unchanged": true,
+        "object_generations_identical": true,
+        "object_sha256": "1bc68fe592c8a8f06c543f7eff9e3ab2508643fb5666b17b9a7f0243b595fe04",
+        "methods": [
+          "transpose",
+          "det"
+        ],
+        "suite": "geometry",
+        "case_count": 100,
+        "application_runs": 4,
+        "method_comparisons_lower_bound": 400,
+        "error_output_unchanged": true,
+        "managed_workspace_verified": true,
+        "wrong_oracle_rejected": true,
+        "negative_build_cases": 2,
+        "provider_upgrade_and_old_lock": true,
+        "linalg_version_upgrade_and_old_lock": false,
+        "old_stdout_hex": "1d06ffff",
+        "new_stdout_hex": "1a06ffff"
+      }
+    ]
+  }
+}

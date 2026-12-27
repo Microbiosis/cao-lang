@@ -182,7 +182,7 @@ for mode in readonly addend negative huge function-addend unaligned weak;do
    huge) sed 's/\.quad shared_data$/\.quad shared_data+0x80000000/' "$w/good.S";;
    function-addend) sed 's/\.quad first_cao$/\.quad first_cao+1/' "$w/good.S";;
    unaligned) sed '/^data_ptr:/i .byte 0' "$w/good.S";;
-   weak) sed '/^\.type shared_data/i .weak shared_data' "$w/good.S";;
+   weak) sed -e '/^\.type shared_data/i .weak shared_data' -e 's/\.quad shared_data$/.quad shared_data+1/' "$w/good.S";;
   esac | as --64 -o "$w/$mode.o"
   lock "$w/$mode.o";bad=("${args[@]}");bad[2]=$w/$mode.o;bad[3]=$w/$mode.o.lock
   if direct "$L2" "$w/bad-$mode" "${bad[@]}" "${pair[@]}";then exit 1;fi
