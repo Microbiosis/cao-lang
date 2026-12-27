@@ -146,3 +146,36 @@ done uor
 begin uxor
     xorl %r11d,%eax
 done uxor
+
+begin unot
+    notl %eax
+done unot
+begin ushiftl
+    cmpl $15,%r11d
+    ja 1f
+    movl %r11d,%ecx
+    shll %cl,%eax
+done ushiftl
+begin ushiftr
+    cmpl $15,%r11d
+    ja 1f
+    movl %r11d,%ecx
+    shrl %cl,%eax
+done ushiftr
+begin sshiftr
+    cmpl $15,%r11d
+    ja 1f
+    movl %r11d,%ecx
+    movswl %ax,%eax
+    sarl %cl,%eax
+done sshiftr
+begin upopcount
+    xorl %ecx,%ecx
+2:  testl %eax,%eax
+    jz 3f
+    leal -1(%eax),%edx
+    andl %edx,%eax
+    incl %ecx
+    jmp 2b
+3:  movl %ecx,%eax
+done upopcount

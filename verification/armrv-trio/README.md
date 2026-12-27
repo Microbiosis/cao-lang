@@ -122,7 +122,7 @@ full SDK self-hosting or physical-device acceptance.
 
 ### Repeated calls and non-relaxed RISC-V calls
 
-The application can contain up to 16 bounded relocation sites to the two
+The application can contain up to 24 bounded relocation sites to the two
 existing exports, including repeated calls to the same provider. AArch64
 uses CALL26, and RISC-V accepts JAL or canonical non-relaxable CALL/CALL_PLT
 (AUIPC plus JALR using ra). The provider's calls to the standard library can also use the RISC-V pair. All sites must be disjoint
@@ -257,7 +257,7 @@ nor its linker is required by this path.
 
 The bounded provider now accepts multiple executable PROGBITS sections with
 power-of-two alignment between 4 and 64 and a combined padded extent of at
-most 4096 bytes. It resolves up to 16 additional named default-visibility
+most 4096 bytes. It resolves up to 24 additional named default-visibility
 defined global function symbols in those sections. A function's extent must
 fit its original section and not overlap another declared function. Direct
 CALL26 (AArch64), JAL and non-relaxable CALL/CALL_PLT (RV64) can target these
@@ -286,9 +286,9 @@ aligned code pool and named internal function resolution as the provider.
 The app's ABI calls may originate in different valid code sections, and
 its internal helper calls can resolve to other sections in that object.
 The standard-library entry can call separately placed helper functions.
-Each role has the same 4096-byte merged code and 16 additional named
+Each role has the same 4096-byte merged code and 24 additional named
 function limits; app external calls and internal calls have separate
-16-record caps. Each relocation section is tied to its original code
+24-record caps. Each relocation section is tied to its original code
 section, and the relocation source and target function extents are
 checked before translating to the merged pool. The two external ABI
 entry symbols remain required for the application; the standard library
@@ -310,8 +310,8 @@ remain unsupported.
 
 ### Additional named cross-object function calls
 
-The three-role static ELF linker now records up to 16 additional named
-undefined global function/NOTYPE symbols per object and up to 16 associated
+The three-role static ELF linker now records up to 24 additional named
+undefined global function/NOTYPE symbols per object and up to 24 associated
 branch relocations, independently of the fixed ABI and internal-call caps.
 All additional imports must be referenced by a checked CALL26 (AArch64),
 JAL or non-relaxable CALL/CALL_PLT (RV64), within the caller's original

@@ -153,7 +153,7 @@ for arch,tag,isa,machine,page in [('arm64','arm','aarch64',183,65536),('riscv64'
         sy=next(e[1] for e in ss if e[1][1]==2)
         sym=sy[4]+24*struct.unpack_from('<I',p,at+12)[0]
         defects.extend([put(p,sites[1],'Q',patch), put(p,sym+8,'Q',length),
-                        put(p,sym+8,'Q',bias_offset+1)])
+                        put(p,sym+8,'Q',length-1)]) # object extent exceeds its data section
         if args.named:
             second=sy[4]+24*struct.unpack_from('<I',p,sites[1]+12)[0]
             assert second!=sym

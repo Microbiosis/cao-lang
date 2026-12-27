@@ -1,0 +1,318 @@
+{
+  "baseline": "e3d3c7dfcbf5b6d6d501627752ea564715880c13",
+  "runtime": "Linux x86-64",
+  "empty_path_native_rebuild": true,
+  "linker_files_per_generation": 83,
+  "workspace_files_per_generation": 24,
+  "dual_directory_equality": true,
+  "link_catalogue_sha256": "0c4ea3fe19fe243881d3aeeda3aa57692bacd6c7f1b8e4e1d3e807b7711f73e5",
+  "workspace_catalogue_sha256": "141b5c6dc1e3fd7a39701f593b9ca7366f72d96138f9a3cc4149c59c06b344f7",
+  "closure_commands": [
+    {
+      "index": 1,
+      "command": "bash verification/workspace-replay/verify-x64-locked-bound-multi.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 2,
+      "command": "CAO_TEST_WEAK_GOT=1 bash verification/workspace-replay/verify-x64-cohort.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 3,
+      "command": "bash verification/workspace-replay/verify-x64-many-cohort.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 4,
+      "command": "CAO_TEST_DSO_PIN=1 bash verification/dynamic-versioned/verify-many.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 5,
+      "command": "bash verification/dynamic-versioned/verify-weak-imports.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 6,
+      "command": "bash verification/dynamic-versioned/verify-versioned-weak.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 7,
+      "command": "bash verification/dynamic-versioned/verify-weak-calls.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 8,
+      "command": "CAO_WEAK_CALL_VERSIONED=1 bash verification/dynamic-versioned/verify-weak-calls.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 9,
+      "command": "bash verification/dynamic-versioned/verify-copy-imports.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 10,
+      "command": "bash verification/dynamic-versioned/verify-function-pointers.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 11,
+      "command": "bash verification/dynamic-versioned/verify-initialized-pointers.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 12,
+      "command": "bash verification/dynamic-versioned/verify-weak-initialized.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 13,
+      "command": "CAO_WEAK_POINTER_VERSIONED=1 bash verification/dynamic-versioned/verify-weak-initialized.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 14,
+      "command": "bash verification/dynamic-versioned/verify-tls-imports.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 15,
+      "command": "CAO_TEST_ABS_NARROW=1 python3 verification/workspace-replay/verify-x64-managed-objects.py \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 16,
+      "command": "python3 verification/workspace-replay/verify-x64-managed-archive.py \"$a\" \"$b\" --receipt \"$result/managed-archive.json\"",
+      "exit": 0
+    },
+    {
+      "index": 17,
+      "command": "python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 18,
+      "command": "CAO_TEST_INTERIOR_POINTERS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 19,
+      "command": "CAO_TEST_TLS_IMPORTS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 20,
+      "command": "CAO_TEST_VERSIONED_WEAK=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 21,
+      "command": "CAO_TEST_WEAK_CALLS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 22,
+      "command": "CAO_TEST_WEAK_INITIALIZED=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 23,
+      "command": "CAO_TEST_COPY_IMPORTS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 24,
+      "command": "python3 verification/workspace-replay/verify-x64-sdk-entry.py \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 25,
+      "command": "python3 verification/workspace-replay/verify-source-lock-graph.py --target x64 --sdk \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 26,
+      "command": "python3 verification/workspace-replay/verify-x64-native-pack.py \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 27,
+      "command": "python3 verification/workspace-replay/verify-x64-native-install.py \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 28,
+      "command": "python3 verification/workspace-replay/verify-x64-native-registry.py \"$a\" \"$b\"",
+      "exit": 0
+    },
+    {
+      "index": 29,
+      "command": "python3 -B verification/linux-x64-integer/verify.py \"$a\" \"$b\" --receipt \"$result/integer.json\" --previous-package \"$D/prior/stdlib/native/linux-x64/number\" --previous-provider \"$D/prior/verification/linux-x64-integer/provider.S\"",
+      "exit": 0,
+      "retest": "compact packed oracle for 175 cases; use exact 159 original cases in old 17-method provider check; all builds, wrong oracle, version upgrade, old lock replay passed"
+    },
+    {
+      "index": 30,
+      "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite legacy --receipt \"$result/linalg-legacy.json\"",
+      "exit": 0
+    },
+    {
+      "index": 31,
+      "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite geometry --receipt \"$result/linalg-geometry.json\"",
+      "exit": 0
+    },
+    {
+      "index": 32,
+      "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite composition --receipt \"$result/linalg-composition.json\"",
+      "exit": 0
+    }
+  ],
+  "receipts": {
+    "integer": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "06649bc3291afba2d4507e75aa9910e24161102688ed16d77ec8735916fd6dd4",
+      "methods": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount"
+      ],
+      "case_count": 175,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 15400,
+      "packed_result_status_remainder_checked": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "number_upgrade_and_old_lock": true,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-composition": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "eb2319f3adb842d5f6abf0d672ba5c98ad32fdcf3d3a5c02a0310f1e4074a1df",
+      "methods": [
+        "matmul u16"
+      ],
+      "suite": "composition",
+      "case_count": 39,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 156,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-geometry": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "eb2319f3adb842d5f6abf0d672ba5c98ad32fdcf3d3a5c02a0310f1e4074a1df",
+      "methods": [
+        "transpose",
+        "det"
+      ],
+      "suite": "geometry",
+      "case_count": 100,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 400,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-legacy": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "eb2319f3adb842d5f6abf0d672ba5c98ad32fdcf3d3a5c02a0310f1e4074a1df",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub"
+      ],
+      "suite": "legacy",
+      "case_count": 172,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 688,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "managed-archive": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "managed_archive_source_packages": 2,
+      "members_selected": [
+        4,
+        5
+      ],
+      "members_unused": 1,
+      "fresh_and_replay_two_generations": true,
+      "explicit_object_image_identical": true,
+      "original_stdout_hex": "0c06ffff",
+      "upgrade_stdout_hex": "e506ffff",
+      "full_archive_hash_pinned": true,
+      "unused_member_change_rejected_old_cohort": true,
+      "negative_cases": 9,
+      "old_lock_replayed": true,
+      "mixed_object_archive_profile": true,
+      "mixed_objects_selected": 6,
+      "explicit_transitive_demand": true
+    }
+  },
+  "numeric_comparisons_lower_bound": 16644
+}

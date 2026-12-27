@@ -135,6 +135,36 @@ done uor
 begin uxor
     eor w2,w0,w1
 done uxor
+
+begin unot
+    mvn w2,w0
+done unot
+begin ushiftl
+    cmp w1,#15
+    b.hi 1f
+    lsl w2,w0,w1
+done ushiftl
+begin ushiftr
+    cmp w1,#15
+    b.hi 1f
+    lsr w2,w0,w1
+done ushiftr
+begin sshiftr
+    cmp w1,#15
+    b.hi 1f
+    sxth w2,w0
+    asr w2,w2,w1
+done sshiftr
+begin upopcount
+    mov w2,#0
+    mov w3,w0
+2:  cbz w3,3f
+    sub w4,w3,#1
+    and w3,w3,w4
+    add w2,w2,#1
+    b 2b
+3:
+done upopcount
 #else
 .macro begin name
 .p2align 2
@@ -269,4 +299,34 @@ done uor
 begin uxor
     xor t0,a0,a1
 done uxor
+
+begin unot
+    not t0,a0
+done unot
+begin ushiftl
+    li t1,16
+    bgeu a1,t1,24
+    sll t0,a0,a1
+done ushiftl
+begin ushiftr
+    li t1,16
+    bgeu a1,t1,24
+    srl t0,a0,a1
+done ushiftr
+begin sshiftr
+    li t1,16
+    bgeu a1,t1,32
+    slli t0,a0,48
+    srai t0,t0,48
+    sra t0,t0,a1
+done sshiftr
+begin upopcount
+    mv t1,a0
+    li t0,0
+    beqz t1,20
+    addi t2,t1,-1
+    and t1,t1,t2
+    addi t0,t0,1
+    j -16
+done upopcount
 #endif

@@ -43,7 +43,7 @@ rebuild() {
         done
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_OPTIONAL_DATA -c verification/armrv-trio/fixtures/optional-weak.S -o "verification/armrv-trio/fixtures/$tag-optional-data.o"
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -c verification/armrv-trio/fixtures/optional-weak.S -o "verification/armrv-trio/fixtures/$tag-optional-func.o"
-        for count in 16 17; do
+        for count in 16 17 24 25; do
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_CALL_COUNT="$count" -c \
                 verification/armrv-trio/fixtures/provider-limit.S \
                 -o "verification/armrv-trio/fixtures/$tag-provider-limit-$count.o"
@@ -111,7 +111,7 @@ rebuild() {
     else
         cmp "$dst" "$stem.rebuilt"
     fi
-    local roles=(app app-direct app-multi stdlib provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data app-data-origin stdlib-data-origin provider-data-origin stdlib-local-data-origin app-absolute-data stdlib-absolute-data app-function-pointer provider-function-pointer provider-limit-16 provider-limit-17)
+    local roles=(app app-direct app-multi stdlib provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data app-data-origin stdlib-data-origin provider-data-origin stdlib-local-data-origin app-absolute-data stdlib-absolute-data app-function-pointer provider-function-pointer provider-limit-16 provider-limit-17 provider-limit-24 provider-limit-25)
     roles+=(app-tail stdlib-tail provider-tail)
     roles+=(app-page-address stdlib-page-address provider-page-address app-got-address stdlib-got-address provider-got-address)
     roles+=(app-memory-address stdlib-memory-address provider-memory-address)

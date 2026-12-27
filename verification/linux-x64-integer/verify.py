@@ -9,7 +9,7 @@ from integer_cases import cases, results, METHODS
 p=argparse.ArgumentParser()
 p.add_argument('g1',type=P);p.add_argument('g2',type=P)
 p.add_argument('--receipt',type=P,required=True)
-p.add_argument('--reference-sha',default='cd56885f2057b3a0cdf3de59b03d86a6c7aa04b7c657ff73e00999cfe0dbe236')
+p.add_argument('--reference-sha',default='06649bc3291afba2d4507e75aa9910e24161102688ed16d77ec8735916fd6dd4')
 p.add_argument("--previous-package",type=P)
 p.add_argument("--previous-provider",type=P)
 a=p.parse_args(); assert bool(a.previous_package)==bool(a.previous_provider)
@@ -42,15 +42,16 @@ def tree(p):return {str(x.relative_to(p)):x.read_bytes() for x in p.rglob('*') i
 pkg=repo/'stdlib/native/linux-x64/number'
 source=pkg/'fragments/obj-number.cao'
 rows=list(cases())
-assert len(rows)==159
+assert len(rows)==175
 tables=[]
 for i in range(5):
-    shard=rows[i*32:(i+1)*32]
+    shard=rows[i::5]
     table=bytearray([len(shard)])
     for x,y in shard:
         table+=struct.pack('<HH',x,y)
-        for val,status,rem in results(x,y):
-            table+=struct.pack('<HBH',val,status,rem)
+        for method,(val,status,rem) in zip(METHODS,results(x,y)):
+            table+=struct.pack('<HB',val,status)
+            if method in ('udivmod','sdivmod'):table+=struct.pack('<H',rem)
     tables.append(table)
 with tempfile.TemporaryDirectory(prefix='cao-x64-integer-') as tmp:
     d=P(tmp);reg=d/'registry';reg.mkdir();shutil.copytree(pkg,reg/'number')
@@ -83,8 +84,8 @@ with tempfile.TemporaryDirectory(prefix='cao-x64-integer-') as tmp:
     app=(repo/'examples/native/static-provider.cao').read_bytes()
     provider=assemble('provider',(here/'provider.S').read_bytes())
     bias=(here/'bias.S').read_bytes()
-    registry='CAO-REGISTRY\t1\npackage\tcao-number\t1.2.0\tnumber\n'
-    registry+=package('app','1.0.0',[('app',app,False),('obj-check',provider,True),*vectors(tables)],[('cao-number','1.2.0'),('provider','^1.0.0')])
+    registry='CAO-REGISTRY\t1\npackage\tcao-number\t1.3.0\tnumber\n'
+    registry+=package('app','1.0.0',[('app',app,False),('obj-check',provider,True),*vectors(tables)],[('cao-number','1.3.0'),('provider','^1.0.0')])
     registry+=package('provider','1.0.0',[('obj-bias',assemble('bias',bias),True)])
     db=reg/'cao.registry';db.write_text(registry)
     ws=d/'workspace';ws.write_text('CAO-OBJECT-WORKSPACE\t1\nrequire\tapp\t1.0.0\nuse\tapp\tfragment\tapp\n')
@@ -105,7 +106,7 @@ with tempfile.TemporaryDirectory(prefix='cao-x64-integer-') as tmp:
     second=d/'second';replay(g2,second,first)
     assert tree(first)==tree(second)
     assert invoke(second/'app',data=b'\x01')==out
-    assert b'cao-number\t1.2.0' in (first/'cao.resolved').read_bytes()
+    assert b'cao-number\t1.3.0' in (first/'cao.resolved').read_bytes()
     registry+=package('provider','1.1.0',[('obj-bias',assemble('bias2',bias.replace(b'mov eax,42',b'mov eax,43')),True)])
     db.write_text(registry)
     upgraded=d/'upgraded';author(g2,upgraded)
@@ -117,7 +118,7 @@ with tempfile.TemporaryDirectory(prefix='cao-x64-integer-') as tmp:
     assert new!=out
     # Wrong oracle must fail in actual code, rather than pass on unchanged output.
     mutant=[bytearray(t) for t in tables];mutant[0][7]=7
-    registry+=package('bad-app','1.0.0',[('app',app,False),('obj-check',provider,True),*vectors(mutant)],[('cao-number','1.2.0'),('provider','^1.0.0')])
+    registry+=package('bad-app','1.0.0',[('app',app,False),('obj-check',provider,True),*vectors(mutant)],[('cao-number','1.3.0'),('provider','^1.0.0')])
     db.write_text(registry)
     badws=d/'badws';badws.write_text(ws.read_text().replace('\tapp\t','\tbad-app\t'))
     bad=d/'bad';author(g2,bad,badws);invoke(bad/'app',data=b'\x01',rc=99)
@@ -126,22 +127,22 @@ with tempfile.TemporaryDirectory(prefix='cao-x64-integer-') as tmp:
         shutil.copytree(a.previous_package.resolve(),reg/'number-old')
         legacy_tables=[]
         for i in range(5):
-            shard=rows[i*32:(i+1)*32];tbl=bytearray([len(shard)])
+            shard=rows[:159][i::5];tbl=bytearray([len(shard)])
             for x,y in shard:
                 tbl+=struct.pack('<HH',x,y)
-                for val,status,rem in results(x,y)[:14]:tbl+=struct.pack('<HBH',val,status,rem)
+                for val,status,rem in results(x,y)[:17]:tbl+=struct.pack('<HBH',val,status,rem)
             legacy_tables.append(tbl)
         old_provider=assemble('legacy-check',a.previous_provider.read_bytes())
-        legacy_registry='CAO-REGISTRY\t1\npackage\tcao-number\t1.1.0\tnumber-old\n'
+        legacy_registry='CAO-REGISTRY\t1\npackage\tcao-number\t1.2.0\tnumber-old\n'
         legacy_registry+=package('legacy-app','1.0.0',[('app',app,False),('obj-check',old_provider,True),*vectors(legacy_tables)],[('cao-number','^1.0.0'),('provider','1.0.0')])
         legacy_registry+='package\tprovider\t1.0.0\tprovider-1.0.0\n'
         legacy_ws=d/'legacy-ws';legacy_ws.write_text(ws.read_text().replace('require\tapp','require\tlegacy-app').replace('use\tapp','use\tlegacy-app'))
         db.write_text(legacy_registry)
         before=d/'number-before';author(g1,before,workspace=legacy_ws)
-        assert b'cao-number\t1.1.0' in (before/'cao.resolved').read_bytes()
-        db.write_text(legacy_registry+'package\tcao-number\t1.2.0\tnumber\n')
+        assert b'cao-number\t1.2.0' in (before/'cao.resolved').read_bytes()
+        db.write_text(legacy_registry+'package\tcao-number\t1.3.0\tnumber\n')
         after=d/'number-after';author(g2,after,workspace=legacy_ws)
-        assert b'cao-number\t1.2.0' in (after/'cao.resolved').read_bytes()
+        assert b'cao-number\t1.3.0' in (after/'cao.resolved').read_bytes()
         pinned=d/'number-pinned';replay(g2,pinned,before,workspace=legacy_ws);assert tree(before)==tree(pinned)
         for path in (before,after,pinned):assert invoke(path/'app',data=b'\x01')==out
         db.write_text(registry)

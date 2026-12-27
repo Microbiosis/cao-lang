@@ -1,0 +1,411 @@
+{
+  "base_commit": "e3d3c7dfcbf5b6d6d501627752ea564715880c13",
+  "package": "cao-number",
+  "version": "1.3.0",
+  "target_linker_additional_function_limit": 24,
+  "target_linker_boundary_test": "16, 17 and 24 provider calls pass; 25 refused at author and link",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-arm64",
+      "compiler_generations_identical": true,
+      "object_generations_identical": true,
+      "number_object_sha256": "7e966a140f943b57f7cd8983faa65ef74cb5af56e1ab591ca0d6ac81274f6599",
+      "operations": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount"
+      ],
+      "application_comparisons": 193,
+      "scalar_comparisons": 4246,
+      "provider_upgrade_and_old_lock": true,
+      "negative_cases": 3,
+      "path_empty": true,
+      "fixed_trio_abi": true,
+      "managed_workspace_verified": true,
+      "number_upgrade_and_old_lock": true
+    },
+    {
+      "target": "riscv64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-riscv64",
+      "compiler_generations_identical": true,
+      "object_generations_identical": true,
+      "number_object_sha256": "f5ed5a245b21745a128870c40587adfd38325e4884b6e64510ac767a6fd28feb",
+      "operations": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount"
+      ],
+      "application_comparisons": 193,
+      "scalar_comparisons": 4246,
+      "provider_upgrade_and_old_lock": true,
+      "negative_cases": 3,
+      "path_empty": true,
+      "fixed_trio_abi": true,
+      "managed_workspace_verified": true,
+      "number_upgrade_and_old_lock": true
+    }
+  ],
+  "direct": [
+    {
+      "target": "arm64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_identical": true,
+      "number_object_sha256": "7e966a140f943b57f7cd8983faa65ef74cb5af56e1ab591ca0d6ac81274f6599",
+      "operations": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount"
+      ],
+      "application_comparisons": 525,
+      "scalar_comparisons": 11550,
+      "provider_upgrade_and_old_lock": true,
+      "negative_cases": 3,
+      "path_empty": true,
+      "fixed_trio_abi": true,
+      "managed_workspace_verified": false
+    },
+    {
+      "target": "riscv64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_identical": true,
+      "number_object_sha256": "f5ed5a245b21745a128870c40587adfd38325e4884b6e64510ac767a6fd28feb",
+      "operations": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount"
+      ],
+      "application_comparisons": 525,
+      "scalar_comparisons": 11550,
+      "provider_upgrade_and_old_lock": true,
+      "negative_cases": 3,
+      "path_empty": true,
+      "fixed_trio_abi": true,
+      "managed_workspace_verified": false
+    }
+  ],
+  "linalg_composition": [
+    {
+      "target": "arm64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_match_reference": true,
+      "object_sha256": "92dd1626596c21b5c940547d888623a4fc437f91633f30ae6702164047dc7c9f",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub",
+        "transpose",
+        "det"
+      ],
+      "application_comparisons": 639,
+      "case_count": 311,
+      "error_output_unchanged": true,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "actual_u16_chain": true,
+      "negative_build_or_process_cases": 3,
+      "path_empty": true,
+      "managed_workspace_verified": true
+    },
+    {
+      "target": "riscv64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_match_reference": true,
+      "object_sha256": "ee0e1c986b35f97b925215a97b6c3d75421c323e93a80d7d8bbe7fa7674a7bc3",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub",
+        "transpose",
+        "det"
+      ],
+      "application_comparisons": 639,
+      "case_count": 311,
+      "error_output_unchanged": true,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "actual_u16_chain": true,
+      "negative_build_or_process_cases": 3,
+      "path_empty": true,
+      "managed_workspace_verified": true
+    }
+  ],
+  "link_regression": [
+    {
+      "name": "repeat",
+      "exit": 0
+    },
+    {
+      "name": "all-text",
+      "exit": 0
+    },
+    {
+      "name": "cross-data",
+      "exit": 0
+    },
+    {
+      "name": "cross-symbol",
+      "exit": 0
+    },
+    {
+      "name": "data-origin",
+      "exit": 0
+    },
+    {
+      "name": "absolute-data",
+      "exit": 0
+    },
+    {
+      "name": "function-pointer",
+      "exit": 0
+    },
+    {
+      "name": "provider-bundle",
+      "exit": 0
+    },
+    {
+      "name": "sections",
+      "exit": 0
+    },
+    {
+      "name": "multi-text",
+      "exit": 0
+    },
+    {
+      "name": "absolute32",
+      "exit": 0
+    },
+    {
+      "name": "core",
+      "exit": 0,
+      "retest": "baseline also rejected outdated negative expectation; replaced with invalid opcode or true out-of-bounds extent; baseline and candidate pass"
+    },
+    {
+      "name": "ro",
+      "exit": 0
+    },
+    {
+      "name": "ro:--provider-dependency",
+      "exit": 0
+    },
+    {
+      "name": "ro:--pool",
+      "exit": 0,
+      "retest": "baseline also rejected outdated negative expectation; replaced with invalid opcode or true out-of-bounds extent; baseline and candidate pass"
+    },
+    {
+      "name": "ro:--named",
+      "exit": 0
+    },
+    {
+      "name": "ro:--writable",
+      "exit": 0
+    },
+    {
+      "name": "ro:--bss",
+      "exit": 0
+    },
+    {
+      "name": "got-address:arm64",
+      "exit": 0
+    },
+    {
+      "name": "shared-high:arm64",
+      "exit": 0
+    },
+    {
+      "name": "interleaved-address:arm64",
+      "exit": 0
+    },
+    {
+      "name": "page-address:arm64",
+      "exit": 0
+    },
+    {
+      "name": "narrow-address:arm64",
+      "exit": 0
+    },
+    {
+      "name": "page-address:arm64:--memory-address",
+      "exit": 0
+    },
+    {
+      "name": "narrow-address:arm64:--byte-pointer",
+      "exit": 0
+    },
+    {
+      "name": "conditional-branch:arm64",
+      "exit": 0
+    },
+    {
+      "name": "tail-branch:arm64",
+      "exit": 0
+    },
+    {
+      "name": "archive-selection:arm64",
+      "exit": 0
+    },
+    {
+      "name": "defined-weak:arm64",
+      "exit": 0
+    },
+    {
+      "name": "optional-weak:arm64",
+      "exit": 0
+    },
+    {
+      "name": "shn-abs:arm64",
+      "exit": 0
+    },
+    {
+      "name": "common:arm64",
+      "exit": 0
+    },
+    {
+      "name": "got-address:riscv64",
+      "exit": 0
+    },
+    {
+      "name": "shared-high:riscv64",
+      "exit": 0
+    },
+    {
+      "name": "interleaved-address:riscv64",
+      "exit": 0
+    },
+    {
+      "name": "page-address:riscv64",
+      "exit": 0
+    },
+    {
+      "name": "narrow-address:riscv64",
+      "exit": 0
+    },
+    {
+      "name": "page-address:riscv64:--memory-address",
+      "exit": 0
+    },
+    {
+      "name": "narrow-address:riscv64:--byte-pointer",
+      "exit": 0
+    },
+    {
+      "name": "conditional-branch:riscv64",
+      "exit": 0
+    },
+    {
+      "name": "tail-branch:riscv64",
+      "exit": 0
+    },
+    {
+      "name": "archive-selection:riscv64",
+      "exit": 0
+    },
+    {
+      "name": "defined-weak:riscv64",
+      "exit": 0
+    },
+    {
+      "name": "optional-weak:riscv64",
+      "exit": 0
+    },
+    {
+      "name": "shn-abs:riscv64",
+      "exit": 0
+    },
+    {
+      "name": "common:riscv64",
+      "exit": 0
+    }
+  ]
+}

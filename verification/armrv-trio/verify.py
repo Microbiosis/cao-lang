@@ -179,7 +179,7 @@ for arch,isa,tag,machine in [('arm64','aarch64','arm',183),('riscv64','riscv64',
         assert run(exe,b'').returncode==1
     site=read(direct,rela,'Q')
     defects_direct=[
-       put(direct,dt[4]+site,'I',0x14000000 if machine==183 else 0x6f), # not a call
+       put(direct,dt[4]+site,'I',0x14000000 if machine==183 else 0x13), # invalid for this relocation; RV JAL x0 is now a supported tail branch
        flip(direct,dt[4]+site+(0 if machine==183 else 3)), # nonzero embedded immediate
        put(direct,rela+16,'q',4), # addend not part of this contract
        put(direct,rela,'Q',dt[5]), # outside application code

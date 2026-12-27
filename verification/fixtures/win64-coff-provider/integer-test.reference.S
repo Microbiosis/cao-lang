@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * Rows contain u16 x/y and seventeen packed u64 oracle results.
+ * Rows contain u16 x/y and twenty-two packed u64 oracle results.
  * Run real native symbols and check every bit, then call independent provider.
  */
 .text
@@ -39,7 +39,12 @@ cao_pfn:
     check uand,14
     check uor,15
     check uxor,16
-    addq $140,%rbx
+    check unot,17
+    check ushiftl,18
+    check ushiftr,19
+    check sshiftr,20
+    check upopcount,21
+    addq $180,%rbx
     decl %esi
     jmp 1b
 8:  call test_provider

@@ -62,8 +62,9 @@ check_shard:
 row:
     mov r12d,dword ptr [rbx]
     add rbx,4
-    .macro check method
+    .macro check method,rem=0
     lea rax,[rip+cao_number_\method]
+    mov r11d,\rem
     call check_one
     .endm
     check uadd
@@ -76,19 +77,25 @@ row:
     check sabs
     check ucmp
     check scmp
-    check udivmod
-    check sdivmod
+    check udivmod,1
+    check sdivmod,1
     check ugcd
     check uisqrt
     check uand
     check uor
     check uxor
+    check unot
+    check ushiftl
+    check ushiftr
+    check sshiftr
+    check upopcount
     dec r15d
     jne row
     pop r12
     ret
 check_one:
     sub rsp,8
+    mov dword ptr [rsp],r11d
     movzx edi,r12w
     mov esi,r12d
     shr esi,16
@@ -97,12 +104,16 @@ check_one:
     movzx edx,byte ptr [rbx+2]
     shl rdx,16
     or rcx,rdx
+    cmp dword ptr [rsp],0
+    je no_rem
     movzx edx,word ptr [rbx+3]
     shl rdx,32
     or rcx,rdx
+    add rbx,2
+no_rem:
     cmp rax,rcx
     jne fail
-    add rbx,5
+    add rbx,3
     add rsp,8
     ret
 fail:
