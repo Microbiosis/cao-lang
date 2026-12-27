@@ -126,6 +126,15 @@ begin uisqrt
     b 2b
 3:
 done uisqrt
+begin uand
+    and w2,w0,w1
+done uand
+begin uor
+    orr w2,w0,w1
+done uor
+begin uxor
+    eor w2,w0,w1
+done uxor
 #else
 .macro begin name
 .p2align 2
@@ -251,4 +260,13 @@ begin uisqrt
     mv t0,t1
     j -16
 done uisqrt
+begin uand
+    and t0,a0,a1
+done uand
+begin uor
+    or t0,a0,a1
+done uor
+begin uxor
+    xor t0,a0,a1
+done uxor
 #endif

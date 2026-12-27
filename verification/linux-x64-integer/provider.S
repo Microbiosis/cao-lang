@@ -80,6 +80,9 @@ row:
     check sdivmod
     check ugcd
     check uisqrt
+    check uand
+    check uor
+    check uxor
     dec r15d
     jne row
     pop r12

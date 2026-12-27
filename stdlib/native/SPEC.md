@@ -26,9 +26,9 @@
 
 ## 方法组
 
-方法目录以 [catalog.tsv](catalog.tsv) 为准（目录编号十进制，下文标注十六进制的除外）。统一分派器的 [ABI 清单](abi.tsv) 保持 0.4.0 的 77 项，新增 37/38 由独立原生线性代数符号提供。
+方法目录以 [catalog.tsv](catalog.tsv) 为准（目录编号十进制，下文标注十六进制的除外）。统一分派器的 [ABI 清单](abi.tsv) 保持 0.4.0 的 77 项，37/38 由独立原生线性代数符号提供，39–41 是四平台独立原生整数库的 u16 按位与、或、异或。
 
-- **1 数值**：38 项。transpose、det 是独立原生线性代数库的一元矩阵方法。一元为 uisqrt、sneg、sabs、rabs、rceil、rconst、rfloor、rneg、rround、rsign、rsqrt、rtrunc；其余二元。按方法所属类型传入。rconst 接受 u8 常量号。加减乘检查 u16/i16 溢出、除法商向零截断；大数为精确十进制。向量/矩阵依方法接收带标签数组，输出类型以运算为准。
+- **1 数值**：41 项。transpose、det 是独立原生线性代数库的一元矩阵方法。一元为 uisqrt、sneg、sabs、rabs、rceil、rconst、rfloor、rneg、rround、rsign、rsqrt、rtrunc；其余二元。按方法所属类型传入。rconst 接受 u8 常量号。加减乘检查 u16/i16 溢出、除法商向零截断；大数为精确十进制。向量/矩阵依方法接收带标签数组，输出类型以运算为准。
 - **2 变量、运行时类型、函数**：16 个 u16 槽，状态只在一个原生会话中保留。十六进制 40 set(u8 槽,u16 值)、41 get(u8 槽)、42 clear(u8 槽)、43 has(u8 槽) → bool、44 copy(u8 源,u8 目标)、45 reset() → 无结果；其他槽操作返回 u16。48 validate(标量)、49 cast(标量,u8 目标类型)、4A width(u8 类型) → u8；50 call(u8 函数号,u16 A,u16 B) → 标签 09；58 checked_add(u16 A 或槽引用,u16 B) → u16。函数 1–6：回绕加、减、乘、比较、取 A、交换；加减报告进借位。
 - **3 字节**：方法 1 copy、2 drop_zero、3 invert 接受并返回原始字节；4 from_hex 接收 ASCII 十六进制，忽略空格/Tab/LF/CR，不需要终止字符。最多 65,536 字节；非法字符或半字节拒绝，无部分结果。
 - **4 静态检查**：1 check，零到多条六字节类型记录，无结果；见下节。

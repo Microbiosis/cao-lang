@@ -6,7 +6,7 @@ from pathlib import Path
 here=Path(__file__).resolve().parent
 repo=here.parents[1]
 sys.path.insert(0,str(repo/"verification"))
-from integer_cases import cases as integer_cases, results
+from integer_cases import cases as integer_cases, results, METHODS
 ap=argparse.ArgumentParser()
 ap.add_argument("qemu_bin_dir",type=Path)
 ap.add_argument("--target",choices=("arm64","riscv64"),required=True)
@@ -14,7 +14,10 @@ ap.add_argument("--receipt",type=Path)
 ap.add_argument("--direct-only",action="store_true",help="verify the native CBL3 lock/link entry without the slower managed SDK suite")
 ap.add_argument("--compiler-pair",type=Path,help="use already rebuilt native x86-64 g1 and g2")
 ap.add_argument("--cross-rebuild",action="store_true",help="rebuild two x86-64 compiler generations, cross-emit the target object, and use unchanged target SDK")
+ap.add_argument("--previous-package",type=Path)
+ap.add_argument("--previous-app-source",type=Path)
 args=ap.parse_args()
+assert bool(args.previous_package)==bool(args.previous_app_source)
 if not __debug__:ap.error("acceptance requires assertions")
 t=args.target
 tag,isa,mid=("arm","aarch64",183) if t=="arm64" else ("rv","riscv64",243)
@@ -32,12 +35,12 @@ def run(exe,*argv,data=b"",rc=0):
     r=subprocess.run([q,exe,*argv],input=data,capture_output=True,env=env,timeout=1200)
     assert r.returncode==rc,(str(exe),argv,r.returncode,r.stderr[:200],r.stdout[:100])
     return r.stdout
-def expect(x,y,bias):
+def expect(x,y,bias,legacy=False):
     values=[]
-    for i,(value,status,rem) in enumerate(results(x,y)):
+    for i,(value,status,rem) in enumerate(results(x,y)[:14] if legacy else results(x,y)):
         values.extend((value,status))
         if i in (10,11):values.append(rem)
-    return struct.pack("<31H",*values,(x+bias)&65535)
+    return struct.pack("<31H" if legacy else "<37H",*values,(x+bias)&65535)
 def package(reg,folder,name,version,src,deps=()):
     d=reg/folder;(d/"fragments").mkdir(parents=True)
     lic=(repo/"LICENSE").read_bytes();(d/"LICENSE").write_bytes(lic)
@@ -106,14 +109,14 @@ with tempfile.TemporaryDirectory() as tmp:
         run(link,data=a+b+c[:-len(prov)]+upgraded,rc=1)
         old=author("stdlib",(here/"fixtures"/f"{tag}-stdlib-object.cao").read_bytes(),(here/"fixtures"/f"{tag}-stdlib.o").read_bytes())
         run(link,data=a+old+c,rc=1)
-        result={"target":t,"runtime":"qemu-user","compiler_rebuild_host":"linux-x64" if args.cross_rebuild else "linux-"+t,"compiler_generations_identical":True,"object_generations_identical":True,"number_object_sha256":sha(objects[0]),"operations":["uadd","usub","umul","sadd","ssub","smul","sneg","sabs","ucmp","scmp","udivmod","sdivmod","ugcd","uisqrt"],"application_comparisons":checks,"scalar_comparisons":checks*14,"provider_upgrade_and_old_lock":True,"negative_cases":3,"path_empty":True,"fixed_trio_abi":True,"managed_workspace_verified":False}
+        result={"target":t,"runtime":"qemu-user","compiler_rebuild_host":"linux-x64" if args.cross_rebuild else "linux-"+t,"compiler_generations_identical":True,"object_generations_identical":True,"number_object_sha256":sha(objects[0]),"operations":METHODS,"application_comparisons":checks,"scalar_comparisons":checks*len(METHODS),"provider_upgrade_and_old_lock":True,"negative_cases":3,"path_empty":True,"fixed_trio_abi":True,"managed_workspace_verified":False}
         if args.receipt:args.receipt.write_text(json.dumps(result,indent=2)+"\n")
         print(json.dumps(result));raise SystemExit(0)
     # Real published package, not built-in fixture substitution.
     reg=d/"registry";reg.mkdir();shutil.copytree(std,reg/"number")
-    rows="CAO-REGISTRY\t1\npackage\tcao-number\t1.1.0\tnumber\n"
-    rows+=package(reg,"app","integer-app","1.0.0",appsrc.read_bytes(),[("cao-number","1.1.0"),("integer-provider","^1.0.0")])
-    rows+=package(reg,"provider","integer-provider","1.0.0",provider.read_bytes(),[("cao-number","1.1.0")])
+    rows="CAO-REGISTRY\t1\npackage\tcao-number\t1.2.0\tnumber\n"
+    rows+=package(reg,"app","integer-app","1.0.0",appsrc.read_bytes(),[("cao-number","1.2.0"),("integer-provider","^1.0.0")])
+    rows+=package(reg,"provider","integer-provider","1.0.0",provider.read_bytes(),[("cao-number","1.2.0")])
     registry=reg/"cao.registry";registry.write_text(rows)
     ws=d/"workspace";ws.write_text("CAO-OBJECT-WORKSPACE\t1\nrequire\tinteger-app\t1.0.0\nuse\tinteger-app\tfragment\tobj-main\n")
     contract=d/"abi";contract.write_bytes(abi)
@@ -134,7 +137,7 @@ with tempfile.TemporaryDirectory() as tmp:
     run(entry,*cmd,first,rc=1)
     assert initial=={str(p.relative_to(first)):p.read_bytes() for p in first.rglob("*") if p.is_file()}
     upgraded=edit_bias((here/"fixtures"/f"{tag}-provider-stdlib.o").read_bytes(),24)
-    rows+=package(reg,"provider-new","integer-provider","1.1.0",emitter(upgraded),[("cao-number","1.1.0")]);registry.write_text(rows)
+    rows+=package(reg,"provider-new","integer-provider","1.1.0",emitter(upgraded),[("cao-number","1.2.0")]);registry.write_text(rows)
     second=d/"second";run(entry,*cmd,second)
     old=d/"old";run(entry,"--runner",q,"--replay",stage,reg,ws,first,old)
     assert (old/"app").read_bytes()==(first/"app").read_bytes()
@@ -142,9 +145,30 @@ with tempfile.TemporaryDirectory() as tmp:
         assert run(second/"app",data=struct.pack("<HH",x,y))==expect(x,y,24)
         assert run(old/"app",data=struct.pack("<HH",x,y))==expect(x,y,23)
         checks+=2
+    # Actual prior number-package pin, not merely a provider upgrade.
+    number_upgrade=False
+    if args.previous_package:
+        shutil.copytree(args.previous_package.resolve(),reg/"number-old")
+        legacy_rows="CAO-REGISTRY\t1\npackage\tcao-number\t1.1.0\tnumber-old\n"
+        legacy_rows+=package(reg,"legacy-app","legacy-app","1.0.0",args.previous_app_source.read_bytes(),[("cao-number","^1.0.0"),("legacy-provider","1.0.0")])
+        legacy_rows+=package(reg,"legacy-provider","legacy-provider","1.0.0",provider.read_bytes())
+        legacy_ws=d/"legacy-ws";legacy_ws.write_text("CAO-OBJECT-WORKSPACE\t1\nrequire\tlegacy-app\t1.0.0\nuse\tlegacy-app\tfragment\tobj-main\n")
+        legacy_cmd=("--runner",q,"--fresh",stage,reg,legacy_ws,contract)
+        registry.write_text(legacy_rows)
+        before=d/"number-before";run(entry,*legacy_cmd,before)
+        assert b"cao-number\t1.1.0" in (before/"cao.resolved").read_bytes()
+        registry.write_text(legacy_rows+"package\tcao-number\t1.2.0\tnumber\n")
+        after=d/"number-after";run(entry,*legacy_cmd,after)
+        assert b"cao-number\t1.2.0" in (after/"cao.resolved").read_bytes()
+        pinned=d/"number-pinned";run(entry,"--runner",q,"--replay",stage,reg,legacy_ws,before,pinned)
+        assert (before/"app").read_bytes()==(pinned/"app").read_bytes()
+        for x,y in cases[:9]:
+            for path in (before,after,pinned):assert run(path/"app",data=struct.pack("<HH",x,y))==expect(x,y,23,legacy=True)
+        registry.write_text(rows)
+        number_upgrade=True
     # Stale published source bytes must fail checksum verification and not publish.
     bad=d/"bad";p=reg/"number/fragments/obj-number.cao";p.write_bytes(p.read_bytes()+b"\n")
     run(entry,*cmd,bad,rc=1);assert not bad.exists()
-    result={"target":t,"runtime":"qemu-user","compiler_rebuild_host":"linux-x64" if args.cross_rebuild else "linux-"+t,"compiler_generations_identical":True,"object_generations_identical":True,"number_object_sha256":sha(objects[0]),"operations":["uadd","usub","umul","sadd","ssub","smul","sneg","sabs","ucmp","scmp","udivmod","sdivmod","ugcd","uisqrt"],"application_comparisons":checks,"scalar_comparisons":checks*14,"provider_upgrade_and_old_lock":True,"negative_cases":3,"path_empty":True,"fixed_trio_abi":True,"managed_workspace_verified":True}
+    result={"target":t,"runtime":"qemu-user","compiler_rebuild_host":"linux-x64" if args.cross_rebuild else "linux-"+t,"compiler_generations_identical":True,"object_generations_identical":True,"number_object_sha256":sha(objects[0]),"operations":METHODS,"application_comparisons":checks,"scalar_comparisons":checks*len(METHODS),"provider_upgrade_and_old_lock":True,"negative_cases":3,"path_empty":True,"fixed_trio_abi":True,"managed_workspace_verified":True,"number_upgrade_and_old_lock":number_upgrade}
     if args.receipt:args.receipt.write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps(result))

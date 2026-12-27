@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Cross-platform scalar number oracle and shared deterministic edge cases."""
 import math, random
-METHODS="uadd usub umul sadd ssub smul sneg sabs ucmp scmp udivmod sdivmod ugcd uisqrt".split()
+METHODS="uadd usub umul sadd ssub smul sneg sabs ucmp scmp udivmod sdivmod ugcd uisqrt uand uor uxor".split()
 def cases():
     result=[(x,y) for x in (0,1,2,255,32767,32768,32769,65534,65535) for y in (0,1,2,255,32767,32768,65535)]
     rng=random.Random(4609);result.extend((rng.randrange(65536),rng.randrange(65536)) for _ in range(64))
@@ -21,4 +21,4 @@ def results(x,y):
         q=abs(a)//abs(b)
         if (a<0)!=(b<0):q=-q
         return q&65535,0,(a-q*b)&65535
-    return pairs+[(compare(x,y),0,0),(compare(sx,sy),0,0),divmod16(x,y),divmod16(sx,sy),(math.gcd(x,y),0,0),(math.isqrt(x),0,0)]
+    return pairs+[(compare(x,y),0,0),(compare(sx,sy),0,0),divmod16(x,y),divmod16(sx,sy),(math.gcd(x,y),0,0),(math.isqrt(x),0,0),(x&y,0,0),(x|y,0,0),(x^y,0,0)]

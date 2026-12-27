@@ -37,6 +37,9 @@ service	method	name
 1	36	number.vsub
 1	37	number.transpose
 1	38	number.det
+1	39	number.uand
+1	40	number.uor
+1	41	number.uxor
 2	64	vars.set
 2	65	vars.get
 2	66	vars.clear

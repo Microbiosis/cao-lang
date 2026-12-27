@@ -6,7 +6,7 @@ from pathlib import Path
 from linalg_coff import obj, emitter
 here=Path(__file__).resolve().parent;repo=here.parents[2]
 p=argparse.ArgumentParser();p.add_argument('--assembler',default='as');a=p.parse_args()
-methods='uadd usub umul sadd ssub smul sneg sabs ucmp scmp udivmod sdivmod ugcd uisqrt'.split()
+methods='uadd usub umul sadd ssub smul sneg sabs ucmp scmp udivmod sdivmod ugcd uisqrt uand uor uxor'.split()
 names=[('cao_number_'+m).encode() for m in methods]
 def convert(raw, exports,imports):
     assert raw[:6]==b'\x7fELF\x02\x01' and struct.unpack_from('<HH',raw,16)==(1,62)
@@ -43,5 +43,5 @@ with tempfile.TemporaryDirectory() as tmp:
     raw=convert(lib.read_bytes(),names,[]);app=convert(test.read_bytes(),[b'cao_pfn'],[b'test_vectors',*names,b'test_provider'])
     src=pkg/'objects/number.cao';src.write_bytes(emitter(raw));(here/'integer-test.obj').write_bytes(app)
     h=lambda b:hashlib.sha256(b).hexdigest()
-    (pkg/'cao.package').write_text(f'CAO-PACKAGE\t1\npackage\tcao-number\t1.1.0\nlicense\t{h((pkg/"LICENSE").read_bytes())}\nfile\tobject-source\tnumber\t{h(src.read_bytes())}\n')
+    (pkg/'cao.package').write_text(f'CAO-PACKAGE\t1\npackage\tcao-number\t1.2.0\nlicense\t{h((pkg/"LICENSE").read_bytes())}\nfile\tobject-source\tnumber\t{h(src.read_bytes())}\n')
     print(h(raw))

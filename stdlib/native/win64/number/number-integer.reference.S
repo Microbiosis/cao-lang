@@ -136,3 +136,13 @@ begin uisqrt
     shrl $1,%r8d
     jnz 2b
 done uisqrt
+
+begin uand
+    andl %r11d,%eax
+done uand
+begin uor
+    orl %r11d,%eax
+done uor
+begin uxor
+    xorl %r11d,%eax
+done uxor
