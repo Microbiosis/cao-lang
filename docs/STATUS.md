@@ -5,8 +5,8 @@
 ## 1. 架构与自举
 
 - `source/compiler.cao`：前端、中端和原生机器码后端。
-- Linux x86-64 带库编译采用[单阶段源码到规范 IR](../source/tools/NATIVE-SOURCE-IR.md)：共享 UTF-8 字节前缀解析与流式归约合一，直接输出既有规范 IR，随后进入结构校验、布局与原生编码。四目标[融合工具一致性](../verification/ir/source-ir-acceptance.json)，x64 [展开预算边界](../verification/ir/source-ir-boundary-acceptance.json)及[正式带库入口](../verification/ir/source-ir-official-bound-acceptance.json)。ARM64/RISC-V64 为 QEMU，Windows 为 Linux Win64 ABI。
-- 独立[词法工具](../source/tools/NATIVE-SOURCE-DECODE.md)与[基础 IR 归约工具](../source/tools/NATIVE-PRIMITIVE-FOLD.md)作为诊断和语义对照；普通编译器的正式语法及内部 IR 保持不变。
+- Linux x86-64 带库编译采用[单阶段源码到结构化 IR](../source/tools/NATIVE-SOURCE-PLAN.md)，共享 UTF-8 前缀解析、流式归约、循环和绑定结构校验合一，直接输出 A4/A7 骨架，随后布局及原生编码。四目标[结构化 IR 一致性](../verification/ir/source-plan-acceptance.json)与[正式带库入口](../verification/ir/source-plan-official-bound-acceptance.json)。ARM64/RISC-V64 为 QEMU，Windows 为 Linux Win64 ABI。
+- 独立[规范 IR](../source/tools/NATIVE-SOURCE-IR.md)与[结构校验](../source/tools/NATIVE-STRUCTURE-LAYOUT.md)作为诊断及语义对照；普通编译器的正式语法及内部 IR 保持不变。
 - `source/runtime/*.cao`：原生 SDK 组件与发射源码；可读 C/汇编开发参考仍保留。
 - 普通编译、工具双代重建、带库应用、完整管理器自举分别验收。Byte emitter 重建不证明高层实现已全部迁入草语言。
 
@@ -15,7 +15,7 @@
 | 能力 | Linux x86-64 | Linux ARM64 / RISC-V64 | Windows x64 |
 |---|---|---|---|
 | 普通编译 | ELF64 | ELF64 | PE32+ |
-| 自举 | 完整 84 链接 + 24 工作区产物双代重建匹配 | 每架构 11 项完整双代曾通过；后续增量验收 | 旧版 Windows OS 双代 12 项；新版 Linux Win64 ABI 双代 12 项 |
+| 自举 | 完整 85 链接 + 24 工作区产物双代重建匹配 | 每架构 11 项完整双代曾通过；后续增量验收 | 旧版 Windows OS 双代 12 项；新版 Linux Win64 ABI 双代 12 项 |
 | 静态链接 | 2–8 对象，GNU/BSD 归档限定递归选取；RO/RW/BSS、弱/COMMON/ABS/SIZE、8/16 位绝对常量（对象兼容扩展） | 3–16 已选对象，每对象最多24个附加命名函数及对应调用重定位，ABI 角色自动识别、限定 GNU/BSD ar 递归选取；强弱函数/数据符号、可选弱 ABS32/64 指针、SHN_ABS 全局绝对常量、COMMON 暂定存储、RO/RW/BSS、PREL32、ABS32/64、地址/访存配对、规范静态 GOT、尾调用及条件分支 | 2–16 COFF、每对象最多16节；LLVM 原始 COFF（含空节、交错重定位、文件辅助记录与 .llvm_addrsig、固定地址 v1 unwind 元数据）、REL32、绝对/RVA/节相对、弱别名、COMMON 暂定存储、分组节、受限 COMDAT（含已选归档成员）、归档递归选取 |
 | 动态链接 | 最多 8 导入与 8 DSO；版本、函数/数据、可选弱函数调用、GOT 及可写绝对指针、受限 IE TLS、COPY | 未支持通用动态链接 | 最多 6 命名或序号函数/数据导入，与 COFF 合计最多16项，短导入归档选取，IAT、函数 thunk，显式 DIR64 ASLR |
 | 原生数值库 | 方法目录 82 项（统一分派清单 77 项）；独立 `cao-number` 二十四项整数运算及 `cao-linalg` 七项带类型向量/矩阵方法（含 u8/u16/i16 矩阵乘法、转置和精确行列式） | 独立 `cao-number` 包二十四项 16 位整数运算；`cao-linalg` 七项带类型向量/矩阵方法（含 u8/u16/i16 矩阵乘法、转置和精确行列式，管理工作区实跑） | `cao-number` 二十四项 16 位整数运算；`cao-linalg` 七项带类型向量/矩阵方法（含 u8/u16/i16 矩阵乘法、转置和精确行列式） |

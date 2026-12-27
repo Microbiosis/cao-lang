@@ -11,9 +11,7 @@
 拒绝源码里已有的 FF，再加上一个 FF。输出基本操作 `+-<>,.[]NZC`，
 最后是 A8。C 表示一个 ABI 调用位置。无 A8 的部分输出无效。
 
-基本操作接入[草语言合并器](NATIVE-PRIMITIVE-FOLD.md)。宿主验证展开字节预算，草语言[检查循环、调用并计算布局](NATIVE-STRUCTURE-LAYOUT.md)；
-随后由草语言后端生成指令和跳转位移。C 字形解码器只保留给独立
-的历史命令；原生统一入口缺少草语言解码器时拒绝构建。
+该工具与[合并器](NATIVE-PRIMITIVE-FOLD.md)用于独立语义对照；正式带库降级采用 [native-source-plan](NATIVE-SOURCE-PLAN.md) 直接生成结构化 IR，继而布局和原生编码。
 
 实现由 [字节前缀生成器](../../verification/ir/build-decode.py) 重现，发行 SDK 从草语言源码直接重建。
 [词法对照](../../verification/ir/verify-decode.py) 穷举字符对并检查截断、拆字、变异 UTF-8、BOM、空白及长流。

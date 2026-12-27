@@ -32,7 +32,7 @@ the independent relocatable-output check. The packaged caolib is exercised
 as a caller, not self-hosted or rebuilt here. This is a Linux x86-64
 verification, not Windows, ARM64 or RISC-V64 SDK acceptance.
 
-The reference catalogue `linux-x64-g2.sha256` records the 84 expected
+The reference catalogue `linux-x64-g2.sha256` records the 85 expected
 products. For the shared-library discovery update, the changed bound
 scheduler and bound driver were independently rebuilt from the Cao
 emitters and compared byte for byte. The DSO scanner's readable C

@@ -710,6 +710,8 @@ s137: .asciz "/cao-archive"
 .ifndef CAO_WORKSPACE_REBUILD
 s138: .asciz "/source/tools/native-source-ir.cao"
 s139: .asciz "/native-source-ir"
+s140: .asciz "/source/tools/native-source-plan.cao"
+s141: .asciz "/native-source-plan"
 .endif
 .ifdef CAO_WORKSPACE_REBUILD
 w0: .asciz "/source/tools/workspace-lock-write.cao"
@@ -825,6 +827,7 @@ compile_jobs:
  .long s132-labels_base,s133-labels_base
  .long s135-labels_base,s136-labels_base
  .long s138-labels_base,s139-labels_base
+ .long s140-labels_base,s141-labels_base
 .endif
  .long 0,0
 .balign 4

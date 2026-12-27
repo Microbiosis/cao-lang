@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory(prefix='cao-fused-bound-') as td:
     source=g2/f.name;assert source.is_file() and h(source)==h(f)
     shutil.copy2(source,f)
  tools=sdk/'native-toolchain/linux-x64';n=sdk/'native-toolchain/experimental/linux-x64'
- oldtools=['native-source-decode','native-primitive-fold']
+ oldtools=['native-source-decode','native-primitive-fold','native-source-ir','native-structure']
  for f in oldtools:(tools/f).unlink()
  e=sdk/'examples/native'
  provider=[e/'provider'/v for v in ('ember.tsv','ember.lock','ember.o','ember-object.lock')]
@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(prefix='cao-fused-bound-') as td:
  build('stale',e/'static-provider.cao',e/'ember-provider.caobind',True,ok=False,objects=[*provider[:2],obj,provider[3]])
  # Even when the old split tools are available, absent fusion tool must not fall back.
  for f in oldtools:shutil.copy2(g2/f,tools/f)
- (tools/'native-source-ir').unlink()
+ (tools/'native-source-plan').unlink()
  build('no-fusion',e/'static-provider.cao',e/'ember-provider.caobind',True,ok=False)
  results['negative']={'malformed_source_with_matching_binding_refused':True,'stale_object_refused':True,'missing_fusion_refused_even_with_old_stages_present':True}
 a.receipt.write_text(json.dumps(results,indent=2)+'\n');print(json.dumps(results),flush=True)

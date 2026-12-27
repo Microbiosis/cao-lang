@@ -87,39 +87,18 @@ _start:
     cmp rbx,838860
     seta al
     inc al
-    mov byte ptr [r15+BUF-1],al
+    mov byte ptr [r15+BUF-3],al
+    mov ax,[r15+BIND]
+    mov [r15+BUF-2],ax
     call newfd
     mov [r15+FD],eax
     mov edi,eax
-    lea rsi,[r15+BUF-1]
-    lea rdx,[rbx+2]
+    lea rsi,[r15+BUF-3]
+    lea rdx,[rbx+4]
     call write_all
 
-    // Source parsing and canonical IR folding happen in one pure Cao tool.
-    lea rdi,[rip+source_ir]
-    mov esi,[r15+FD]
-    call filter
-    mov edi,eax
-    lea rsi,[r15+BUF+3]
-    mov edx,8388610
-    call read_rewind
-    test rax,rax
-    jz fail
-    cmp rax,8388609
-    ja fail
-    cmp byte ptr [r15+BUF+rax+2],0xa9
-    jne fail
-    lea rbx,[rax+3]
-    mov ax,[r15+BIND]
-    mov [r15+BUF],ax
-    mov byte ptr [r15+BUF+2],0xa3
-    call newfd
-    mov [r15+FD],eax
-    mov edi,eax
-    lea rsi,[r15+BUF]
-    mov rdx,rbx
-    call write_all
-    lea rdi,[rip+validate]
+    // Decode, fold and validate the binding-aware skeleton in one pure Cao stage.
+    lea rdi,[rip+source_plan]
     mov esi,[r15+FD]
     call filter
     mov [r15+PLANFD],eax
@@ -470,8 +449,7 @@ exit_now:
     syscall
 env_path: .asciz "PATH=/nonexistent"
 memname: .asciz "cao-lower"
-source_ir: .asciz "/native-source-ir"
-validate: .asciz "/native-structure"
+source_plan: .asciz "/native-source-plan"
 layout: .asciz "/native-loop-layout"
 machine: .asciz "/native-x64-app-code"
 fail_msg: .ascii "cao-lower-x64: incomplete or invalid lowering stage\n"

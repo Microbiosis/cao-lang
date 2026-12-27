@@ -43,7 +43,7 @@ for g in 0 1; do
       fi
     done
   done
-  # Dynamic writers are outside the 84-file linker catalogue. Build them
+  # Dynamic writers are outside the 85-file linker catalogue. Build them
   # from the corresponding native generation rather than using shipped bytes.
   mkdir -p "$out/native-toolchain/dynamic/linux-x64"
   for spec in dynamic-fixture:cao-dyn-call dynamic-bound:cao-dyn-bound; do
@@ -93,4 +93,4 @@ python3 -B verification/linux-x64-integer/verify.py "$a" "$b" --receipt "$result
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite legacy --receipt "$result/linalg-legacy.json"
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite geometry --receipt "$result/linalg-geometry.json"
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite composition --receipt "$result/linalg-composition.json"
-echo 'Both rebuilt static profiles combined: 84 linker SDK and 24 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.'
+echo 'Both rebuilt static profiles combined: 85 linker SDK and 24 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.'

@@ -1,6 +1,6 @@
 # 草语言基础指令合并
 
-`native-primitive-fold.cao` 是带库构建的流式中端优化阶段。它读取源码解码器展开的 ASCII 操作流，以 A8 结束，写出规范化操作流及 A9 回执。使用常数个纸带格维护待提交的当前格变换和指针移动。
+`native-primitive-fold.cao` 用于独立语义对照的流式中端优化工具。它读取源码解码器展开的 ASCII 操作流，以 A8 结束，写出规范化操作流及 A9 回执。使用常数个纸带格维护待提交的当前格变换和指针移动。
 
 - 相邻的增减按模 256 合并，零增量省略。同一段内的清零使之前的增减及清零失效，因此只保留最后一次清零和之后的非零增量。例如 `+ZZ++Z++` 归约为 `Z A 02`。
 - 同方向的移动按每 16 格分段合并；方向改变时必须结束前一段，保留纸带扩展和边界语义。
@@ -13,6 +13,6 @@
 | `[ ] , . N Z C` | 控制流、I/O、清零、ABI 调用 |
 | A9 | 成功回执 |
 
-相邻清零与算术的归约不改变操作流格式。循环配对、绑定计数和指令布局由[结构校验阶段](NATIVE-STRUCTURE-LAYOUT.md)处理，机器码由[应用后端](NATIVE-X64-APP-CODE.md)生成。宿主检查 4 MiB 展开预算及回执。
+正式带库入口由 [native-source-plan](NATIVE-SOURCE-PLAN.md) 完成同一归约与结构检查。相邻清零与算术的归约不改变规范操作流格式。循环配对、绑定计数和指令布局由[结构校验阶段](NATIVE-STRUCTURE-LAYOUT.md)处理，机器码由[应用后端](NATIVE-X64-APP-CODE.md)生成。宿主检查 4 MiB 展开预算及回执。
 
 可读开发生成器位于 `verification/ir/build-fold.py`；SDK 重建直接使用 `source/tools/native-primitive-fold.cao`。独立规范化对照、跨目标测试见 `verification/ir/verify-fold.py`，不改变普通单体编译器的语法或其内部 IR。

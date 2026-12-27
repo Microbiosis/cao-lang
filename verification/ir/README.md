@@ -51,3 +51,17 @@ Linux x64 [双代源重建](source-ir-dual-rebuild.json)与[完整回归](source
 25 个链接和 32 个工作区验收配置。实测 [五组交错基准](source-ir-benchmark.json)：
 混合源码到规范 IR 中位时间 0.7991 s → 0.4450 s，4 MiB 预算边界降级
 6.9511 s → 4.5942 s；完整带库构建的不同样例有升有降，不能据此宣称整体提速。
+
+## 源码直接生成结构化 IR
+
+`build-source-ir.py --plan` 生成正式 Linux x86-64 带库降级的 [native-source-plan](../../source/tools/NATIVE-SOURCE-PLAN.md)，解析、展开、归约及绑定/循环检查合一，输出与旧语义对照一致的 A4/A7 骨架。
+
+[四目标对照](source-plan-acceptance.json)和[双代重建](source-plan-dual-rebuild.json)覆盖 85 个链接 SDK 及 24 个工作区产物、四个动态工具产物。[完整 SDK 回归](source-plan-sdk-regression.json)通过 25 个链接及 32 个工作区配置，19,580 次常规数值对照。实际 [降级边界](source-plan-boundary-acceptance.json) 和 [正式带库构建](source-plan-official-bound-acceptance.json) 另行验收。
+
+正式路径中被合并的两份源文件合计 269203 字节，新阶段 224392 字节（减少 16.6%），诊断工具仍保留。五组交错[实测](source-plan-benchmark.json)：混合源码的解析至骨架阶段中位耗时 0.2078 s → 0.0279 s，完整降级 0.8938 s → 0.7444 s；张量和第三方例子的阶段分别缩短 55.6% 和 32.5%。清零压力样例该阶段增加 23.6%，完整降级基本不变。完整带库构建的三个样例分别约 −1.0%、+3.9%、+0.5%，不宣称普遍提速。
+
+```sh
+python3 -B verification/ir/verify-source-plan.py --baseline PRIOR --qemu-dir QEMU_BIN_DIR --pe-runner PE_RUNNER --receipt /tmp/plan.json --budget-edge
+python3 -B verification/ir/verify-lower-plan.py PRIOR --receipt /tmp/lower.json
+python3 -B verification/ir/benchmark-source-plan.py PRIOR --receipt /tmp/benchmark.json --pairs 5
+```

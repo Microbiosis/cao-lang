@@ -1,0 +1,22 @@
+{
+  "compiler_generations": "independently reconstructed native linux-x64 G1/G2",
+  "path_empty": true,
+  "targets": {
+    "linux-x64": {
+      "g1": "f1ffe7364d581f5d6b63b9bc583bf9b1c4612bf761ea262d21b85aea4138775b",
+      "g2": "f1ffe7364d581f5d6b63b9bc583bf9b1c4612bf761ea262d21b85aea4138775b"
+    },
+    "linux-arm64": {
+      "g1": "8f8ea326dc0333538b816def1778098a456ff106a1f8145a84eaed2757d6d83a",
+      "g2": "8f8ea326dc0333538b816def1778098a456ff106a1f8145a84eaed2757d6d83a"
+    },
+    "linux-riscv64": {
+      "g1": "bd3fdbe5a0ba77bfb25a27c460d516891f8cf14fc2e36776c5dd33d1d6a8e1de",
+      "g2": "bd3fdbe5a0ba77bfb25a27c460d516891f8cf14fc2e36776c5dd33d1d6a8e1de"
+    },
+    "win64": {
+      "g1": "2a9f05c6443f807be27e28b6e63632080dfbaa316529933c80a4a783b0d46930",
+      "g2": "2a9f05c6443f807be27e28b6e63632080dfbaa316529933c80a4a783b0d46930"
+    }
+  }
+}

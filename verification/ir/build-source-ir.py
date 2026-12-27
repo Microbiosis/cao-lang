@@ -6,10 +6,17 @@ import sys,re
 from collections import deque
 from pathlib import Path
 table=Path(sys.argv[1])
+plan="--plan" in sys.argv[3:]
+assert sys.argv[3:] in ([],["--plan"])
 out=[];p=0
 weights=sorted(set(len(row.split("\t")[-1]) for row in table.read_text().splitlines()[1:])|{1})
-buckets={n:48+3*i for i,n in enumerate(weights)}
-run,x,flag,pending,byte,clear,delta,plus,minus,mflag,count,mode,length,c0,c1,c2=range(0,48,3)
+stride=4 if plan else 3
+buckets={n:16*stride+stride*i for i,n in enumerate(weights)}
+# Copy uses both right neighbours. Plan constants occupy only the
+# fourth cell, outside that scratch space.
+base=stride*(16+len(weights))
+depth,remain_lo,remain_hi,slot_lo,slot_hi,guard=range(base,base+6*stride,stride)
+run,x,flag,pending,byte,clear,delta,plus,minus,mflag,count,mode,length,c0,c1,c2=range(0,16*stride,stride)
 steps={"草·":1,"草艹":-1,"曹·":10,"操·":-10,"曹草":16,"操草":-16}
 deltas={0:[]};q=deque([0])
 while q:
@@ -30,14 +37,56 @@ def setv(j,n):zero(j);add(j,n)
 def loop(j,cb):mv(j);emit("？草");cb();mv(j);emit("？？")
 def once(j,cb):loop(j,lambda:(zero(j),cb()))
 def write(n):setv(byte,n);emit("·艹")
+def repeated(n,count):setv(byte,n);emit(*["·艹"]*count)
+def record(op,arg=0):
+ write(op)
+ if arg:write(arg);repeated(0,3)
+ else:repeated(0,4)
+def copyout(j):mv(j);emit("草曹");mv(j+1);emit("嘈·")
+def literal(op,internal=False):
+ if not plan:write(op);return
+ if op==ord("["):
+  if not internal:eq(depth,120,lambda:zero(run));add(depth,1)
+  record(9)
+ elif op==ord("]"):
+  if not internal:eq(depth,0,lambda:zero(run));add(depth,-1)
+  record(10)
+ elif op==ord("C"):
+  # Test the 16-bit remainder before consuming a binding. A borrow
+  # from a zero high byte rejects an excess call, with no success frame.
+  def borrow():
+   eq(remain_hi,0,lambda:zero(run));add(remain_hi,-1)
+  eq(remain_lo,0,borrow);add(remain_lo,-1)
+  write(7);copyout(slot_lo);copyout(slot_hi);repeated(0,2)
+  add(slot_lo,1);eq(slot_lo,0,lambda:add(slot_hi,1))
+ elif op==ord("Z"):record(4)
+ elif op==ord(","):record(5)
+ elif op==ord("."):record(6)
+ elif op==ord("N"):record(6,1)
+ else:raise ValueError(op)
+def finish_plan():
+ # The exact number of calls and all nesting must be resolved.
+ for j in (depth,remain_lo,remain_hi):
+  mv(j);emit("草曹");once(j+1,lambda:zero(run))
+ once(run,lambda:write(0xA7))
 def flushed(j):
  def body():
-  write(ord("M") if j in (plus,minus) else ord("A"))
+  if plan:
+   mv(j-1);emit("·艹")
+  else:write(ord("M") if j in (plus,minus) else ord("A"))
   if j==minus:mv(j);emit("糙·")
   mv(j);emit("嘈·")
+  if plan:
+   # The adjacent constant/scratch cells stay invariant. Emit zero
+   # extension from the cleared accumulator, sign extension from FF.
+   if j==minus:mv(j+3)
+   emit("·艹","·艹","·艹")
  loop(j,body)
 def scalar():
- once(clear,lambda:write(ord("Z")));flushed(delta)
+ def clear_record():
+  if plan:mv(clear-1);emit("·艹");mv(clear);emit(*["·艹"]*4)
+  else:literal(ord("Z"))
+ once(clear,clear_record);flushed(delta)
 def moves():flushed(plus);flushed(minus)
 def flush():scalar();moves()
 def eq(j,n,cb):
@@ -53,9 +102,22 @@ def move_run(j,opp,n):
 def fold_known(data):
  if data==b"\xa8":
   mv(mode);emit("草曹");once(mode+1,finalize_budget)
-  once(run,lambda:(flush(),write(0xA9)));return
+  if plan:
+   # Even if source budget rejected, no complete frame is emitted.
+   mv(run);emit("草曹");once(run+1,lambda:(flush(),finish_plan()))
+  else:once(run,lambda:(flush(),write(0xA9)))
+  return
  if data:
   n=len(data);mv(mode);emit("草曹");once(mode+1,lambda:account_bucket(n))
+ internal=False
+ if plan and len(data)>1 and b"[" in data:
+  d=peak=0
+  for c in data:
+   d+=(c==ord("["))-(c==ord("]"));assert d>=0
+   peak=max(d,peak)
+  assert d==0 and peak>0
+  for d in range(121-peak,121):eq(depth,d,lambda:zero(run))
+  internal=True
  for grp in re.findall(rb"[+\-Z]+|>+|<+|.",data):
   if grp[0] in b"+-Z":
    moves()
@@ -63,7 +125,7 @@ def fold_known(data):
    add(delta,grp.count(b"+")-grp.count(b"-"))
   elif grp[0]==ord(">"):move_run(plus,minus,len(grp))
   elif grp[0]==ord("<"):move_run(minus,plus,len(grp))
-  else:flush();write(grp[0])
+  else:flush();literal(grp[0],internal)
 trie={}
 def insert(key,data):
  node=trie
@@ -119,6 +181,21 @@ mv(x);emit("·曹");eq(x,1,lambda:setv(run,1))
 def checked():
  setv(run,1);setv(mode,1)
 eq(x,2,checked)
+if plan:
+ # Read and validate declared call count (0..512). Mode is already checked.
+ def header():
+  mv(remain_lo);emit("·曹");mv(remain_hi);emit("·曹")
+  setv(guard,1)
+  eq(remain_hi,0,lambda:zero(guard));eq(remain_hi,1,lambda:zero(guard))
+  def high_two():
+   mv(remain_lo);emit("草曹");once(remain_lo+1,lambda:zero(run));zero(guard)
+  eq(remain_hi,2,high_two)
+  once(guard,lambda:zero(run))
+  # Constant neighbours of accumulators are never modified by
+  # comparisons (which use +1); the minus extension uses +3.
+  for j,n in ((clear-1,4),(delta-1,2),(plus-1,1),(minus-1,1),(minus+3,255)):setv(j,n)
+  write(0xA4)
+ mv(run);emit("草曹");once(run+1,header)
 loop(run,iteration)
 Path(sys.argv[2]).write_text("\n".join(" ".join(out[i:i+24]) for i in range(0,len(out),24))+"\n")
 print(len(out),"Cao instructions")
