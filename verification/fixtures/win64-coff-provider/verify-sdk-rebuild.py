@@ -170,6 +170,12 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         subprocess.run([sys.executable, here / verification],
             env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
             check=True, timeout=900)
+    unwind_receipt = root / "win64-unwind.json"
+    subprocess.run([sys.executable, "-B", here / "verify-unwind.py", "--receipt", unwind_receipt],
+        env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
+        check=True, timeout=900)
+    unwind_result = json.loads(unwind_receipt.read_text())
+    assert unwind_result["native_windows_os_acceptance"] == native
     addrsig_receipt = root / "win64-addrsig.json"
     subprocess.run([sys.executable, "-B", here / "verify-addrsig.py", "--receipt", addrsig_receipt],
         env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
@@ -236,6 +242,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "wide_import_linux_load_bases": 0 if native else 3,
             "native_coff_ordinal_imports_verified": True,
             "native_coff_addrsig": addrsig_result,
+            "native_coff_version1_unwind": unwind_result,
             "native_coff_import_archives_verified": True,
             "native_coff_recursive_static_archives_verified": True,
             "native_coff_archive_comdat_verified": True,

@@ -82,6 +82,8 @@ parse:
     cmp dword ptr [r12],0x34505743
     je .extended_frame
     cmp dword ptr [r12],0x35505743
+    je .extended_frame
+    cmp dword ptr [r12],0x36505743
     jne .ordinary_frame
 .extended_frame:
     cmp ebx,25

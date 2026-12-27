@@ -309,8 +309,8 @@ Apply the same flags to helper.c and state.c, with
 `ar crs dependency.lib state.obj helper.obj` builds the recursive static
 archive fixture. The native linker consumes the original bytes, including
 COFF metadata, directly and through locked mixed-source packages. This
-profile covers the supported code/data/BSS and relocation classes; it does
-not implement .pdata/.xdata exception handling. The address-significance table profile is described below.
+profile covers the supported code/data/BSS and relocation classes; it
+includes the bounded address-significance and version-1 unwind metadata profiles described below.
 [Dual-generation Linux Win64 ABI acceptance](../../windows-x64-compiler-coff-abi-acceptance.json).
 
 
@@ -362,3 +362,36 @@ package, then replays the original lock byte for byte. Run
 `python3 verify-addrsig.py`; the double-generation SDK verifier includes
 the same suite. [Acceptance](../../windows-x64-coff-addrsig-abi-acceptance.json)
 is Linux Win64 ABI testing, not Windows OS acceptance.
+
+## Version-1 unwind metadata and PE exception directory (CWP6)
+
+The fixed-address multi-object profile recognizes ordinary or associative
+COMDAT `.xdata` / `.pdata` contributions, aligned to four bytes. Each procedure
+record has three same-object ADDR32NB section-relative relocations. The
+exclusive end may equal the code contribution's length. The linker validates
+version-1 unwind codes and record boundaries, drops metadata with discarded
+COMDAT roots, sorts non-overlapping procedure ranges by final code RVA,
+and emits a CWP6 carrier. The four trailer words after RX and initialized RW
+are code end, xdata start, xdata size and pdata start (payload-relative).
+The independent PE writer validates the same bounds and emits the exception
+directory and a distinct read-only `.pdata` section. The xdata bytes remain in
+the merged RX contribution, with their original RVAs preserved.
+
+The [Microsoft x64 unwind format](https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64) defines the record layout. The bounded metadata profile accepts non-handler prolog records
+(PUSH_NONVOL, ALLOC_SMALL/LARGE, SET_FPREG, SAVE_NONVOL and SAVE_XMM128,
+including their FAR encodings). Exception/termination handlers, chained
+unwind records, machine frames, and combining CWP6 with ASLR or DLL imports
+are outside this profile and are rejected. The built-in application call
+stub has no unwind entry. This is metadata linkage, not a claim of
+Windows OS exception dispatch or validated stack-unwinding semantics.
+
+The original Clang 19 fixtures in `unwind-objects` use
+`-funwind-tables -faddrsig -ffreestanding -O2 -fno-stack-protector`;
+the framed examples add `-fno-omit-frame-pointer`, split examples add
+`-ffunction-sections -fdata-sections`, and C++ inline examples add
+`-fno-exceptions -fno-rtti`. The assembly fixture also executes register and XMM saves. The unified workspace emitter is compacted using its existing scalar delta instructions, keeping source size below the unchanged 2 MiB native rebuilder bound. The output is independently readable by
+`llvm-readobj --unwind`. Run `python3 verify-unwind.py` for exact record
+checks, sorted table, discarded COMDAT, private RW data, raw/managed
+builds, malformed data/carriers and old lock replay.
+[Acceptance](../../windows-x64-coff-unwind-abi-acceptance.json)
+uses the Linux Win64 ABI harness, not Windows OS unwind execution.

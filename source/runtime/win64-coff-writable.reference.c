@@ -9,7 +9,9 @@ typedef unsigned long long Q;
 typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { LIMIT=1048576, SEC_CAP=65534, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743 };
+enum { LIMIT=1048576, SEC_CAP=65534, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743 };
+
+#include "win64-unwind.reference.h"
 typedef struct {U size,raw,rel,nrel,align,off,kind;} Sec;
 typedef struct {const B *name;U n,val,sec,kind;} Sym;
 static U get(const B *p){return (U)p[0]|(U)p[1]<<8|(U)p[2]<<16|(U)p[3]<<24;}
@@ -164,12 +166,47 @@ static int import_table(B*h,const B*records,U count){
  put(h+0x114,20*(3+n));put(h+0x16c,160+16*n);
  return 1;
 }
+/* The procedure table has its own read-only PE section. Preserve the
+ * existing RX-relative code/xdata RVAs and the originally planned RW
+ * base; the table has no program-visible symbols and can move after RW. */
+static U unwind_pe(B*h,B*payload,U rx,U dl,U mem,U ps){
+ U pn=rx-ps,code=128+ps,cr=up(code,512),pad=cr-code,dr=up(dl,512),pr=up(pn,512);
+ U rw_rva=0x2000+up(128+rx,4096),pdata_rva=rw_rva+up(mem,4096);
+ B rows[256*12];cp(rows,payload+ps,pn);
+ U dest=ps+pad;
+ if(dest>rx){for(U i=dl;i;i--)payload[dest+i-1]=payload[rx+i-1];}
+ else for(U i=0;i<dl;i++)payload[dest+i]=payload[rx+i];
+ zero(payload+ps,pad);zero(payload+dest+dl,dr-dl);
+ cp(payload+dest+dr,rows,pn);zero(payload+dest+dr+pn,pr-pn);
+ /* Four section descriptors may not fit in the original 512-byte
+    header. Move raw .idata and its provider-call stub, not the RVAs. */
+ for(U i=0x480;i;i--)h[0x400+i-1]=h[0x200+i-1];
+ zero(h+0x200,0x200);
+ put(h+0xd4,0x400);put(h+0x19c,0x400);put(h+0x1c4,0x800);put(h+0x904,0x880);
+ put(h+0x1b8,code);put(h+0x1c0,cr);put(h+0x9c,cr);
+ h[0x86]=mem?4:3;h[0x87]=0;
+ put(h+0xa0,0x400+dr+pr);put(h+0xa4,mem-dl);put(h+0xd0,pdata_rva+up(pn,4096));
+ B*s=h+0x1d8;
+ if(mem){
+  zero(s,40);cp(s,(const B*)(dl?".data":".bss"),dl?5:4);
+  put(s+8,mem);put(s+12,rw_rva);put(s+16,dr);put(s+20,dl?0x800+cr:0);put(s+36,dl?0xc0000040:0xc0000080);s+=40;
+ }
+ zero(s,40);cp(s,(const B*)".pdata",6);put(s+8,pn);put(s+12,pdata_rva);put(s+16,pr);
+ put(s+20,0x800+cr+dr);put(s+36,0x40000040);
+ put(h+0x120,pdata_rva);put(h+0x124,pn);
+ return dest+dr+pr;
+}
 U win_writable_pe(B *h,B *payload,const B *frame){
  U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20),magic=get(frame);
- int both=magic==CWP5,aslr=magic==CWP3||both, imports=magic==CWP4||both;
- if((magic!=CWP2&&!aslr&&!imports)||!rx||rx>2*SEC_CAP+64||dl>SEC_CAP||mem<dl||mem>2*SEC_CAP+64||get(frame+4)>=rx||
-    (both?(count<19||count>354||rx+mem>65536):aslr?(!count||count>256||rx+mem>65536):imports?(!count||count>96||count%16||rx+mem>65536):(!mem||count)))return 0;
+ int unwind=magic==CWP6,both=magic==CWP5,aslr=magic==CWP3||both, imports=magic==CWP4||both;
+ if((magic!=CWP2&&!aslr&&!imports&&!unwind)||!rx||rx>2*SEC_CAP+64||dl>SEC_CAP||mem<dl||mem>2*SEC_CAP+64||get(frame+4)>=rx||
+    (unwind?(count!=4||rx+mem>65536||rx<12):both?(count<19||count>354||rx+mem>65536):aslr?(!count||count>256||rx+mem>65536):imports?(!count||count>96||count%16||rx+mem>65536):(!mem||count)))return 0;
  const B*tail=payload+rx+dl;
+ if(unwind){
+  U code=get(tail),xs=get(tail+4),xn=get(tail+8),ps=get(tail+12);
+  if(get(frame+4)>=code||!uw_table(payload,rx,code,xs,xn,ps)||get(h+0x120)||get(h+0x124))return 0;
+  return unwind_pe(h,payload,rx,dl,mem,ps);
+ }
  if(both){
   U nsite=get(tail),nimp=get(tail+4);
   if(!nsite||nsite>256||!nimp||nimp>6||count!=2+nsite+16*nimp)return 0;

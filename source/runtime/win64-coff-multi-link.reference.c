@@ -17,7 +17,9 @@ typedef long long I;
 #define IMPORT_KIND 5u
 #define IMPORT_DIRECT_KIND 6u
 #define ADDRSIG_SECTION 7u
-typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root;B name[64];} Sec;
+#define CWP6 0x36505743u
+#include "win64-unwind.reference.h"
+typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root,unwind;B name[64];} Sec;
 typedef struct {B name[64]; U section,value,cls,type,aux,alias,common_off;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
@@ -81,6 +83,7 @@ static int section_kind(const B*p,U flag){
 }
 static int section_less(const Sec*a,const Sec*b){
  if(a->kind!=b->kind)return a->kind<b->kind;
+ if(a->unwind!=b->unwind)return a->unwind<b->unwind;
  for(U i=0;i<64;i++)if(a->name[i]!=b->name[i])return a->name[i]<b->name[i];
  return 0;
 }
@@ -105,14 +108,19 @@ static int parse(Obj *o,const B*p,U n){
   if(eq(s->name,(const B*)".llvm_addrsig",14)){
    if(addrsig||flag!=0x00100800u||u16(h+32)||u32(h+24))return 0;
    addrsig=i+1;s->kind=ADDRSIG_SECTION;
+  }else if(eq(s->name,(const B*)".xdata",7)||eq(s->name,(const B*)".pdata",7)){
+   if((flag&~0x1000u)!=0x40300040u)return 0;
+   s->kind=2;s->unwind=s->name[1]=='x'?1:2;
   }else if((s->kind=section_kind(s->name,flag&~0x1000u))==0)return 0;
   s->align=a?1u<<(a-1):16;s->len=u32(h+16);s->nrel=u16(h+32);
   U raw=u32(h+20),rel=u32(h+24);
   if(s->len>65534||s->nrel>256||(!s->len&&(s->nrel||s->comdat)))return 0;
+  if(s->unwind&&(!s->len||(s->unwind==1?s->nrel:(s->len%12||s->nrel!=s->len/4))))return 0;
   if(s->kind==4){if(raw||s->nrel||rel)return 0;}
   else if(s->len){
    if(raw<at||!range(raw,s->len,so))return 0;
    s->raw=p+raw;starts[nranges]=raw;ends[nranges++]=raw+s->len;
+   if(s->unwind==1&&!uw_xdata(s->raw,s->len))return 0;
   }else if(raw&&(raw<at||raw>so))return 0;
   if(s->nrel){
    if(rel<at||!range(rel,s->nrel*10,so))return 0;
@@ -177,7 +185,7 @@ static int parse(Obj *o,const B*p,U n){
   if(!name(s,r,str,stlen))return 0;
   if(!s->section){if(s->cls!=2||(s->value&&(s->type||s->value>65534)))return 0;}
   else if(s->section==ABSSEC){if(s->type)return 0;}
-  else if(o->s[s->section-1].kind==ADDRSIG_SECTION||s->value>=o->s[s->section-1].len||(s->type==0x20&&o->s[s->section-1].kind!=1))return 0;
+  else if(o->s[s->section-1].unwind||o->s[s->section-1].kind==ADDRSIG_SECTION||s->value>=o->s[s->section-1].len||(s->type==0x20&&o->s[s->section-1].kind!=1))return 0;
   for(U j=0;j<i;j++)if(!o->sym[j].aux&&same(s,&o->sym[j]))return 0;
  }
  /* COFF addrsig is a sequence of canonical ULEB128 symbol row indices.
@@ -196,6 +204,8 @@ static int parse(Obj *o,const B*p,U n){
   }
   /* A section record is not a relocation or weak fallback target. */
  }
+ for(U i=0;i<count;i++)if(o->s[i].unwind&&
+    (!(secaux&(1u<<(i+1)))||(o->s[i].comdat&&o->s[i].selection!=5)))return 0;
  // Bounded non-associative COMDAT: one external key at offset zero.
  // Other symbols in the section may be local.
  for(U i=0;i<count;i++){Sec*q=&o->s[i];if(!q->comdat)continue;
@@ -220,7 +230,7 @@ static int parse(Obj *o,const B*p,U n){
  }
  for(U i=0;i<ns;i++){Sym*s=&o->sym[i];if(s->cls!=105)continue;
   Sym*t=&o->sym[s->alias];
-  if(t->aux||!t->section||t->section==ABSSEC||t->cls==105||!o->s[t->section-1].len||o->s[t->section-1].kind==ADDRSIG_SECTION||
+  if(t->aux||!t->section||t->section==ABSSEC||t->cls==105||!o->s[t->section-1].len||o->s[t->section-1].kind==ADDRSIG_SECTION||o->s[t->section-1].unwind||
      (s->type==0x20&&(t->type!=0x20||o->s[t->section-1].kind!=1)))return 0;
  }
  return 1;
@@ -514,6 +524,27 @@ static int archive_select(State*m){
  }
  return m->count+m->nimp<=MAXOBJ;
 }
+static int unwind_rows(Obj*o,Sec*q,B*dest){
+ for(U at=0;at<q->len;at+=12){
+  Sec*targets[3];U vals[3];
+  for(U k=0;k<3;k++){
+   const B*r=q->rel+10*(at/4+k);U id=u32(r+4),v=u32(q->raw+at+4*k);
+   if(u32(r)!=at+4*k||u16(r+8)!=3||id>=o->nsym)return 0;
+   Sym*s=&o->sym[id];
+   if(s->aux||s->cls!=3||!s->section||s->section==ABSSEC||s->value||s->type)return 0;
+   Sec*t=&o->s[s->section-1];targets[k]=t;vals[k]=v;
+   if(t->drop!=q->drop||v>t->len||(k!=1&&v==t->len)||
+      (q->comdat?(k==2?t->root!=q->root:t!=&o->s[q->root-1]):t->comdat))return 0;
+   if(k==2?(t->unwind!=1||(v&3)):t->kind!=1)return 0;
+  }
+  if(targets[0]!=targets[1]||vals[0]>=vals[1])return 0;
+  Sec*x=targets[2];U start=0;
+  while(start<vals[2]){U z=uw_record(x->raw+start,x->len-start);if(!z)return 0;start+=z;}
+  if(start!=vals[2]||x->raw[start+1]>vals[1]-vals[0])return 0;
+  if(!q->drop)for(U k=0;k<3;k++)put(dest+at+4*k,UW_RVA+targets[k]->off+vals[k]);
+ }
+ return 1;
+}
 static int link(State*m,U n){
  B*p=m->input;if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x32584d43))return 0;
  U aslr=u32(p)==0x32584d43,sites[256],nsite=0;
@@ -530,18 +561,22 @@ static int link(State*m,U n){
  if(at!=n||!m->count||!select_comdats(m)||!archive_static_select(m)||m->count<2||!archive_select(m))return 0;
  // Stable global grouping by base kind then lexical full section name.
  // Equal names preserve object/section input order.
- U writable=0,nsort=0;Sec*ordered[MAXOBJ*MAXSEC];
+ U writable=0,nsort=0,unwind=0,code_end=0,xs=0,xn=0,ps=0;Sec*ordered[MAXOBJ*MAXSEC];
  for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsec;j++){
-  Sec*q=&m->objs[i].s[j];if(q->drop)continue;if(q->kind>=3)writable=1;
+  Sec*q=&m->objs[i].s[j];if(q->drop)continue;if(q->kind>=3)writable=1;if(q->unwind)unwind=1;
   U k=nsort++;while(k&&section_less(q,ordered[k-1])){ordered[k]=ordered[k-1];k--;}ordered[k]=q;
  }
  for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsym;j++){
   Sym*s=&m->objs[i].sym[j];if(common(s)&&common_choice(m,s)==s)writable=1;
  }
- U hdr=(writable||aslr||m->nimp)?24:12,used=0,k=0;
+ if(unwind&&(aslr||m->nimp))return 0; /* fixed-address first profile */
+ U hdr=(writable||aslr||m->nimp||unwind)?24:12,used=0,k=0;
  for(;k<nsort&&ordered[k]->kind<=2;k++){
   Sec*q=ordered[k];used=(used+q->align-1)&~(q->align-1);
   if(!range(used,q->len,MAXIMG))return 0;q->off=q->imageoff=used;
+  if(q->kind==1)code_end=used+q->len;
+  if(q->unwind==1){if(!xn)xs=used;else if(used!=xs+xn)return 0;xn+=q->len;}
+  if(q->unwind==2&&!ps)ps=used;
   for(U j=0;j<q->len;j++)m->image[hdr+used+j]=q->raw[j];used+=q->len;
  }
  for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsym;j++){
@@ -589,6 +624,7 @@ static int link(State*m,U n){
  }}
  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsec;j++){
   Sec*q=&o->s[j];U last=0;
+  if(q->unwind){if(q->unwind==2&&!unwind_rows(o,q,m->image+hdr+q->imageoff))return 0;continue;}
   for(U k=0;k<q->nrel;k++){const B*r=q->rel+10*k;U pos=u32(r),si=u32(r+4),typ=u16(r+8);
    U width=typ==1?8:typ==10?2:4;
    int relative=typ>=4&&typ<=9;
@@ -609,6 +645,7 @@ static int link(State*m,U n){
     }else if((q->kind!=2&&q->kind!=3)||q->align<width||(pos&(width-1)))return 0;
    }
    Sym*s=&o->sym[si];U target,tgtkind,begin,limit;
+   if(s->section&&s->section!=ABSSEC&&o->s[s->section-1].unwind)return 0;
    const B*raw=q->raw+pos;
    I add=typ==1?(I)u64(raw):typ==10?(I)u16(raw):(int)u32(raw);
    // Bound the addend before arithmetic, then require the target to remain in its section.
@@ -682,6 +719,18 @@ static int link(State*m,U n){
    last=pos+width;
   }
  }}
+ if(unwind){
+  if(!ps||!xn||ps!=xs+xn||ps>=rx||(rx-ps)%12||(rx-ps)/12>256)return 0;
+  B*payload=m->image+hdr;
+  for(U at=ps+12;at<rx;at+=12){
+   U b=u32(payload+at),e=u32(payload+at+4),x=u32(payload+at+8),j=at;
+   while(j>ps&&u32(payload+j-12)>b){
+    for(U k=0;k<12;k++)payload[j+k]=payload[j-12+k];j-=12;
+   }
+   put(payload+j,b);put(payload+j+4,e);put(payload+j+8,x);
+  }
+  if(!uw_table(payload,rx,code_end,xs,xn,ps))return 0;
+ }
  if(aslr&&!nsite)return 0;
  if(m->nimp){
   U size=0;
@@ -695,9 +744,10 @@ static int link(State*m,U n){
   }
   if(size>(m->nimp>3?0x80:0xb0))return 0; /* wide names reuse original descriptor area */
  }
- put(m->image,m->nimp?(aslr?0x35505743:0x34505743):aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
- if(writable||aslr||m->nimp){put(m->image+12,dl);put(m->image+16,mem);put(m->image+20,m->nimp?(aslr?2+nsite+16*m->nimp:16*m->nimp):nsite);}
+ put(m->image,unwind?CWP6:m->nimp?(aslr?0x35505743:0x34505743):aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
+ if(writable||aslr||m->nimp||unwind){put(m->image+12,dl);put(m->image+16,mem);put(m->image+20,unwind?4:m->nimp?(aslr?2+nsite+16*m->nimp:16*m->nimp):nsite);}
  m->size=hdr+rx+dl;
+ if(unwind){put(m->image+m->size,code_end);put(m->image+m->size+4,xs);put(m->image+m->size+8,xn);put(m->image+m->size+12,ps);m->size+=16;}
  if(aslr&&m->nimp){put(m->image+m->size,nsite);put(m->image+m->size+4,m->nimp);m->size+=8;}
  for(U i=0;i<nsite;i++)put(m->image+m->size+4*i,sites[i]);
  m->size+=4*nsite;

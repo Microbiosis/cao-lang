@@ -171,7 +171,12 @@ int main(int argc,char **argv){
  unsigned char*m=mmap((void*)base,0x200000,7,MAP_FIXED_NOREPLACE|MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
  if(m==MAP_FAILED)return 113;
  unsigned sections=b[0x86]|(unsigned)b[0x87]<<8;
- if(aslr?(sections<3||sections>4):(sections!=2&&sections!=3))return 112;
+ unsigned unwind=u32(b+0x120),unwind_len=u32(b+0x124);
+ if(unwind||unwind_len){
+   if(aslr||sections<3||sections>4||!unwind||!unwind_len||unwind_len%12)return 112;
+   unsigned char*pd=b+0x188+40*(sections-1);
+   if(memcmp(pd,".pdata",6)||unwind!=u32(pd+12)||unwind_len!=u32(pd+8)||u32(pd+36)!=0x40000040)return 112;
+ }else if(aslr?(sections<3||sections>4):(sections!=2&&sections!=3))return 112;
  if(sections>=3&&argc!=2)return 112;
  for(unsigned i=0;i<sections;i++){
    unsigned off=0x188+40*i;
