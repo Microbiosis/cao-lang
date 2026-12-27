@@ -37,10 +37,10 @@ def run(exe,*argv,data=b"",rc=0):
     return r.stdout
 def expect(x,y,bias,legacy=False):
     values=[]
-    for i,(value,status,rem) in enumerate(results(x,y)[:17] if legacy else results(x,y)):
+    for i,(value,status,rem) in enumerate(results(x,y)[:22] if legacy else results(x,y)):
         values.extend((value,status))
         if i in (10,11):values.append(rem)
-    return struct.pack("<37H" if legacy else "<47H",*values,(x+bias)&65535)
+    return struct.pack("<47H" if legacy else "<51H",*values,(x+bias)&65535)
 def package(reg,folder,name,version,src,deps=()):
     d=reg/folder;(d/"fragments").mkdir(parents=True)
     lic=(repo/"LICENSE").read_bytes();(d/"LICENSE").write_bytes(lic)
@@ -114,9 +114,9 @@ with tempfile.TemporaryDirectory() as tmp:
         print(json.dumps(result));raise SystemExit(0)
     # Real published package, not built-in fixture substitution.
     reg=d/"registry";reg.mkdir();shutil.copytree(std,reg/"number")
-    rows="CAO-REGISTRY\t1\npackage\tcao-number\t1.3.0\tnumber\n"
-    rows+=package(reg,"app","integer-app","1.0.0",appsrc.read_bytes(),[("cao-number","1.3.0"),("integer-provider","^1.0.0")])
-    rows+=package(reg,"provider","integer-provider","1.0.0",provider.read_bytes(),[("cao-number","1.3.0")])
+    rows="CAO-REGISTRY\t1\npackage\tcao-number\t1.4.0\tnumber\n"
+    rows+=package(reg,"app","integer-app","1.0.0",appsrc.read_bytes(),[("cao-number","1.4.0"),("integer-provider","^1.0.0")])
+    rows+=package(reg,"provider","integer-provider","1.0.0",provider.read_bytes(),[("cao-number","1.4.0")])
     registry=reg/"cao.registry";registry.write_text(rows)
     ws=d/"workspace";ws.write_text("CAO-OBJECT-WORKSPACE\t1\nrequire\tinteger-app\t1.0.0\nuse\tinteger-app\tfragment\tobj-main\n")
     contract=d/"abi";contract.write_bytes(abi)
@@ -137,7 +137,7 @@ with tempfile.TemporaryDirectory() as tmp:
     run(entry,*cmd,first,rc=1)
     assert initial=={str(p.relative_to(first)):p.read_bytes() for p in first.rglob("*") if p.is_file()}
     upgraded=edit_bias((here/"fixtures"/f"{tag}-provider-stdlib.o").read_bytes(),24)
-    rows+=package(reg,"provider-new","integer-provider","1.1.0",emitter(upgraded),[("cao-number","1.3.0")]);registry.write_text(rows)
+    rows+=package(reg,"provider-new","integer-provider","1.1.0",emitter(upgraded),[("cao-number","1.4.0")]);registry.write_text(rows)
     second=d/"second";run(entry,*cmd,second)
     old=d/"old";run(entry,"--runner",q,"--replay",stage,reg,ws,first,old)
     assert (old/"app").read_bytes()==(first/"app").read_bytes()
@@ -149,17 +149,17 @@ with tempfile.TemporaryDirectory() as tmp:
     number_upgrade=False
     if args.previous_package:
         shutil.copytree(args.previous_package.resolve(),reg/"number-old")
-        legacy_rows="CAO-REGISTRY\t1\npackage\tcao-number\t1.2.0\tnumber-old\n"
+        legacy_rows="CAO-REGISTRY\t1\npackage\tcao-number\t1.3.0\tnumber-old\n"
         legacy_rows+=package(reg,"legacy-app","legacy-app","1.0.0",args.previous_app_source.read_bytes(),[("cao-number","^1.0.0"),("legacy-provider","1.0.0")])
         legacy_rows+=package(reg,"legacy-provider","legacy-provider","1.0.0",provider.read_bytes())
         legacy_ws=d/"legacy-ws";legacy_ws.write_text("CAO-OBJECT-WORKSPACE\t1\nrequire\tlegacy-app\t1.0.0\nuse\tlegacy-app\tfragment\tobj-main\n")
         legacy_cmd=("--runner",q,"--fresh",stage,reg,legacy_ws,contract)
         registry.write_text(legacy_rows)
         before=d/"number-before";run(entry,*legacy_cmd,before)
-        assert b"cao-number\t1.2.0" in (before/"cao.resolved").read_bytes()
-        registry.write_text(legacy_rows+"package\tcao-number\t1.3.0\tnumber\n")
+        assert b"cao-number\t1.3.0" in (before/"cao.resolved").read_bytes()
+        registry.write_text(legacy_rows+"package\tcao-number\t1.4.0\tnumber\n")
         after=d/"number-after";run(entry,*legacy_cmd,after)
-        assert b"cao-number\t1.3.0" in (after/"cao.resolved").read_bytes()
+        assert b"cao-number\t1.4.0" in (after/"cao.resolved").read_bytes()
         pinned=d/"number-pinned";run(entry,"--runner",q,"--replay",stage,reg,legacy_ws,before,pinned)
         assert (before/"app").read_bytes()==(pinned/"app").read_bytes()
         for x,y in cases[:9]:

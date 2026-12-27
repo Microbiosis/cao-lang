@@ -1,0 +1,47 @@
+{
+  "schema": "cao-number-bitcount-exhaustive-v1",
+  "targets": {
+    "linux-x64": {
+      "object_sha256": "c8e5e1d4db323234f485349d08a01290a0bebb40fba311ab596bf6e395df2ede",
+      "dual_generation_identical": true,
+      "u16_inputs": 65536,
+      "method_comparisons": 131072,
+      "high_input_bits_ignored": true,
+      "zero_returns_16": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-arm64": {
+      "object_sha256": "e046da5bdde03e03028aff58d1b7cfb6c88e3c3adc9a68a8ff9f7813f497d704",
+      "dual_generation_identical": true,
+      "u16_inputs": 65536,
+      "method_comparisons": 131072,
+      "high_input_bits_ignored": true,
+      "zero_returns_16": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-riscv64": {
+      "object_sha256": "7191b89da00f2e1de255616e3e00fb7d8d55a34a3770c413db7aa9a7ca68c101",
+      "dual_generation_identical": true,
+      "u16_inputs": 65536,
+      "method_comparisons": 131072,
+      "high_input_bits_ignored": true,
+      "zero_returns_16": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "win64": {
+      "object_sha256": "df916e039567b8966e8eda06b33fea85eab47d29023750797707d68ba75a97b3",
+      "dual_generation_identical": true,
+      "u16_inputs": 65536,
+      "method_comparisons": 131072,
+      "high_input_bits_ignored": true,
+      "zero_returns_16": true,
+      "path_empty": true,
+      "link_test": "native COFF builder"
+    }
+  },
+  "comparisons": 524288,
+  "runtime": "Linux x64 native; ARM64/RISC-V64 QEMU; Windows Linux Win64 ABI"
+}

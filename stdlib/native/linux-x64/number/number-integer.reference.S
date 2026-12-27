@@ -179,3 +179,20 @@ begin upopcount
     jmp 2b
 3:  movl %ecx,%eax
 done upopcount
+
+begin uclz
+    movl $16,%eax
+    testl %r10d,%r10d
+    jz 2f
+    bsrl %r10d,%ecx
+    movl $15,%eax
+    subl %ecx,%eax
+2:
+done uclz
+begin uctz
+    movl $16,%eax
+    testl %r10d,%r10d
+    jz 2f
+    bsfl %r10d,%eax
+2:
+done uctz

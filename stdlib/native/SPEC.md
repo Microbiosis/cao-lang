@@ -40,6 +40,10 @@
 
 - **10–11 张量与几何**：参见 [记录格式和运算契约](SPATIAL.md)。采用既有算术类型、原生状态和统一库边界。
 
+### 原生整数库（cao-number 1.4.0）
+
+固定 16 位整数库提供二十四个原生 `cao_number_*` 符号。新增 `uclz`、`uctz` 返回前导零、末尾零个数，范围 0–16，零输入返回 16；单目运算忽略第二操作数，成功状态 0。各目标的寄存器及结果契约见 [Linux x64](linux-x64/number/)、[ARM64/RISC-V64](armrv/) 和 [Windows x64](win64/number/)。[四目标全域验证](../../verification/bitcount-exhaustive/acceptance.json)覆盖各目标全部 65,536 个 u16 输入。
+
 ### 原生线性代数（cao-linalg 1.4.0）
 
 `cao_number_linalg(method,input,length,output,capacity)` 复用服务 1 的方法号。双输入向量方法须为同一向量标签且长度相同；叉积要求长度 3。矩阵乘法、转置与行列式均接受 15（u8）、16（u16）或 18（i16）。所有结果为精确整数，点积或矩阵乘法元素超出相应标量范围时返回状态 6。加减及叉积的 i32 向量按标签 14 小端补码输出。容量不足返回 8；错误不写输出。

@@ -78,29 +78,31 @@ _start:
     check ushiftr,84
     check sshiftr,88
     check upopcount,92
+    check uclz,96
+    check uctz,100
 #if defined(__aarch64__)
     ldrh w0,[sp]
     bl provider
-    strh w0,[sp,#96]
+    strh w0,[sp,#104]
     mov x0,#1
     add x1,sp,#4
-    mov x2,#94
+    mov x2,#102
     mov x8,#64
     svc #0
-    cmp x0,#94
+    cmp x0,#102
     cset w0,ne
     mov x8,#93
     svc #0
 #else
     lhu a0,0(sp)
     jal ra,provider
-    sh a0,96(sp)
+    sh a0,104(sp)
     li a0,1
     addi a1,sp,4
-    li a2,94
+    li a2,102
     li a7,64
     ecall
-    li t0,94
+    li t0,102
     xor a0,a0,t0
     snez a0,a0
     li a7,93

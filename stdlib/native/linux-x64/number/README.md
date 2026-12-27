@@ -1,6 +1,6 @@
 # Linux x86-64 原生整数标准库
 
-`cao-number 1.3.0` 提供与 [ARM64/RISC-V64](../../armrv/README.md) 和 [Windows x64](../../win64/number/) 相同的二十二个原生 `cao_number_*` 导出及 u16/i16 数值契约。
+`cao-number 1.4.0` 提供与 [ARM64/RISC-V64](../../armrv/README.md) 和 [Windows x64](../../win64/number/) 相同的二十四个原生 `cao_number_*` 导出及 u16/i16 数值契约。
 
 System V AMD64 ABI：输入为 EDI、ESI 的低 16 位；RAX 返回三个 16 位字段，位 0–15 为结果、16–31 为状态、32–47 为余数，高 16 位为零。成功状态 0，溢出、下溢或除零状态 6，失败保留左操作数、余数置零。带符号值用二补码，除法向零截断，余数与被除数同号或为零；比较返回 −1、0、+1 的 i16 编码。非除余方法余数为零。
 
@@ -14,9 +14,12 @@ System V AMD64 ABI：输入为 EDI、ESI 的低 16 位；RAX 返回三个 16 位
 | ugcd, uisqrt | 最大公约数、整数平方根 |
 | uand, uor, uxor | u16 按位与、或、异或（状态 0） |
 | unot, upopcount | 按位取反、置位计数 |
+| uclz, uctz | 前导零、末尾零计数 |
 | ushiftl, ushiftr, sshiftr | 逻辑左移、逻辑右移、算术右移 |
 
 新方法采用固定 16 位语义：`unot` 按位取反，`ushiftl` 逻辑左移并保留低 16 位，`ushiftr` 逻辑右移，`sshiftr` 二补码算术右移，`upopcount` 返回置位数（0–16）。移位数按无符号 16 位解释，仅 0–15 合法；超过范围返回状态 6，保留左操作数。单目方法忽略第二操作数。
+
+`uclz` 与 `uctz` 分别返回 16 位值的前导零和末尾零个数（0–16）；零输入返回 16，状态为 0，忽略第二操作数。
 
 包声明固定草语言对象发射源码 `obj-number`；把匹配目标的包加入原生注册表后，锁定工作区自动生成并链接该对象。符号接口复用现有 number 数值语义，不新增编译器指令或重复服务号；普通 Cao 字对调用仍使用既有 ABI。
 
@@ -28,4 +31,4 @@ python3 verification/armrv-pair/emit.py --dense number.o stdlib/native/linux-x64
 python3 -B verification/linux-x64-integer/verify.py SDK_G1 SDK_G2 --receipt receipt.json
 ```
 
-[验收回执](../../../../verification/linux-x64-integer/bitops-acceptance.json) 记录跨平台共享 175 组输入、22 项运算、原生管理工作区、数值包 1.2→1.3 与旧锁复建。旧版包和旧版测试提供者取自提交 `e3d3c7d`，用 `--previous-package` 和 `--previous-provider` 参数复现实际版本升级。
+[验收回执](../../../../verification/linux-x64-integer/bitcount-acceptance.json) 记录跨平台共享 191 组输入、24 项运算（按 16 KiB 链接预算分成两批）、原生管理工作区、数值包 1.3→1.4 与旧锁复建。旧版包和旧版测试提供者取自提交 `cfdb9a9`，用 `--previous-package` 和 `--previous-provider` 参数复现实际版本升级。

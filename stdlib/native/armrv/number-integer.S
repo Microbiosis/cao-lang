@@ -165,6 +165,17 @@ begin upopcount
     b 2b
 3:
 done upopcount
+begin uclz
+    clz w2,w0
+    sub w2,w2,#16
+done uclz
+begin uctz
+    rbit w2,w0
+    clz w2,w2
+    mov w3,#16
+    cmp w2,w3
+    csel w2,w2,w3,lo
+done uctz
 #else
 .macro begin name
 .p2align 2
@@ -329,4 +340,23 @@ begin upopcount
     addi t0,t0,1
     j -16
 done upopcount
+begin uclz
+    li t0,16
+    mv t1,a0
+    beqz t1,16
+    addi t0,t0,-1
+    srli t1,t1,1
+    j -12
+done uclz
+begin uctz
+    li t0,16
+    beqz a0,32
+    li t0,0
+    mv t1,a0
+    andi t2,t1,1
+    bnez t2,16
+    srli t1,t1,1
+    addi t0,t0,1
+    j -16
+done uctz
 #endif

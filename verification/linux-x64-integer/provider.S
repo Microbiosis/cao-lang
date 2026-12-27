@@ -89,6 +89,8 @@ row:
     check ushiftr
     check sshiftr
     check upopcount
+    check uclz
+    check uctz
     dec r15d
     jne row
     pop r12
