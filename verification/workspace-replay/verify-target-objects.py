@@ -82,7 +82,7 @@ if a.sdk_entry is not None and a.compiler_set is None:p.error('--sdk-entry requi
 if a.provider_bundle or a.cross_data or a.cross_symbol or a.multi_text or a.all_multi_text or a.ro_pool or a.ro_named or a.writable_provider or a.repeat_provider:a.without_manager=True
 if a.without_manager:a.fresh_only=True
 def run(*cmd,inp=b'',ok=True):
-    r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=300 if a.cross_data or a.provider_bundle or a.tail_branch else 150)
+    r=subprocess.run(cmd,input=inp,capture_output=True,env={'PATH':'/nonexistent'},timeout=900)
     if ok: assert r.returncode==0,(cmd,r.returncode,r.stderr)
     return r
 def h(data):return sha256(data).hexdigest()

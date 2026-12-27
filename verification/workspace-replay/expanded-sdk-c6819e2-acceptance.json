@@ -1,0 +1,424 @@
+{
+  "schema": "cao-armrv-expanded-sdk-replay-v1",
+  "tested_main": "c6819e2edeb42e069fd99ba663629d4c4da41d47",
+  "tested_git_tree": "76af77e25a4f3f266bcc0a8bd909f1ae3ed0438a",
+  "execution": "qemu-user",
+  "physical_hardware_verified": false,
+  "child_path": "/nonexistent",
+  "test_mode": "resumed from two complete native target-built generations; same released binaries; harness-only subprocess deadline extensions; no functional changes",
+  "qemu": {
+    "arm64": "qemu-aarch64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+    "riscv64": "qemu-riscv64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+  },
+  "targets": {
+    "arm64": {
+      "generations": {
+        "g1": {
+          "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+          "cao-prel-link-trio": "8c284651bff92aee684add85cbf04f4d33316c2d32ddc9d15a55cc2406d2c75d",
+          "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+          "cao-workspace-build": "ccc7cbd42b6fb324c44bb5220ab7caf472dc7ccbbcf7f860f7981bb4db9dc9c2",
+          "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+          "cao-workspace-range": "bd660677fa2ed1fc17ea60c94987391df7bd821528607c8080bcd1f20dff6228",
+          "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+          "cao-workspace-replay": "a7aa52278cfd38d3db5122a555ed55eb977f163f2ba2104f443ee864026ebce3",
+          "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+          "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+          "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+        },
+        "g2": {
+          "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+          "cao-prel-link-trio": "8c284651bff92aee684add85cbf04f4d33316c2d32ddc9d15a55cc2406d2c75d",
+          "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+          "cao-workspace-build": "ccc7cbd42b6fb324c44bb5220ab7caf472dc7ccbbcf7f860f7981bb4db9dc9c2",
+          "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+          "cao-workspace-range": "bd660677fa2ed1fc17ea60c94987391df7bd821528607c8080bcd1f20dff6228",
+          "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+          "cao-workspace-replay": "a7aa52278cfd38d3db5122a555ed55eb977f163f2ba2104f443ee864026ebce3",
+          "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+          "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+          "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+        }
+      },
+      "release_products_match": true,
+      "occupied_output_and_incomplete_source_refused": true
+    },
+    "riscv64": {
+      "generations": {
+        "g1": {
+          "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+          "cao-prel-link-trio": "a9c8ddc1052c38d9fa2d7125d4cf2ebbe06d99d84133f095c3673bff576be18b",
+          "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+          "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+          "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+          "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+          "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+          "cao-workspace-replay": "909f168f938736253921ec3bf6f20173ec93292927d74098d4c7cc10a915aadf",
+          "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+          "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+          "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+        },
+        "g2": {
+          "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+          "cao-prel-link-trio": "a9c8ddc1052c38d9fa2d7125d4cf2ebbe06d99d84133f095c3673bff576be18b",
+          "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+          "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+          "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+          "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+          "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+          "cao-workspace-replay": "909f168f938736253921ec3bf6f20173ec93292927d74098d4c7cc10a915aadf",
+          "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+          "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+          "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+        }
+      },
+      "release_products_match": true,
+      "occupied_output_and_incomplete_source_refused": true
+    }
+  },
+  "profiles": [
+    {
+      "profile": "ordinary",
+      "exit": 0,
+      "evidence": [
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 42 -> 43; five refusals",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 42 -> 43; five refusals"
+      ]
+    },
+    {
+      "profile": "multi-data-sections",
+      "exit": 0,
+      "evidence": [
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 99 -> 101; five refusals",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 99 -> 101; five refusals"
+      ]
+    },
+    {
+      "profile": "multi-text",
+      "exit": 0,
+      "evidence": [
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 47 -> 48; five refusals",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 47 -> 48; five refusals"
+      ]
+    },
+    {
+      "profile": "all-multi-text",
+      "exit": 0,
+      "evidence": [
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 47 -> 48; five refusals",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 47 -> 48; five refusals"
+      ]
+    },
+    {
+      "profile": "cross-symbol",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 54 -> 55; five refusals",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 54 -> 55; five refusals"
+      ],
+      "retest": "ARM64 completed in the initial run. RISC-V64 initial subprocess deadline expired; successful target-only retry under 900-second deadline. No target correctness failure."
+    },
+    {
+      "profile": "tail-branch",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 52 -> 53; five refusals",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 52 -> 53; five refusals"
+      ]
+    },
+    {
+      "profile": "cross-data",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    },
+    {
+      "profile": "data-origin",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    },
+    {
+      "profile": "absolute-data",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    },
+    {
+      "profile": "absolute32",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ],
+      "retest": "ARM64 completed in the initial run. RISC-V64 initial subprocess deadline expired; successful target-only retry under 900-second deadline. No target correctness failure."
+    },
+    {
+      "profile": "function-pointer",
+      "exit": 0,
+      "evidence": [
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    },
+    {
+      "profile": "page-address",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    },
+    {
+      "profile": "memory-address",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    },
+    {
+      "profile": "interleaved-address",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    },
+    {
+      "profile": "shared-high",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    },
+    {
+      "profile": "narrow-address",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    },
+    {
+      "profile": "byte-pointer",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+      ]
+    },
+    {
+      "profile": "provider-bundle",
+      "exit": 0,
+      "evidence": [
+        "arm64 valid newly locked package with absent cross-object symbol refused without output",
+        "arm64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 24 -> 25; five refusals",
+        "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+        "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+        "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 24 -> 25; five refusals"
+      ]
+    },
+    {
+      "profile": "managed-provider",
+      "exit": 0,
+      "evidence": [
+        "arm64 5 independent packages, 5 independent fragments, native CMR1 and CMS1 lock matched, output 24",
+        "riscv64 5 independent packages, 5 independent fragments, native CMR1 and CMS1 lock matched, output 24",
+        "arm64 upgrade only helper2 24 -> 25 byte-identical replay and old-lock rebuild 24",
+        "arm64 corrupt member, missing export, duplicate package and changed order rejected without outputs",
+        "riscv64 upgrade only helper2 24 -> 25 byte-identical replay and old-lock rebuild 24",
+        "riscv64 corrupt member, missing export, duplicate package and changed order rejected without outputs"
+      ]
+    },
+    {
+      "profile": "managed-data-only",
+      "exit": 0,
+      "evidence": [
+        "arm64 7 independent packages, 7 independent fragments, native CMR1 and CMS1 lock matched, output 89",
+        "riscv64 7 independent packages, 7 independent fragments, native CMR1 and CMS1 lock matched, output 89",
+        "arm64 upgrade only helper2 89 -> 90 byte-identical replay and old-lock rebuild 89",
+        "riscv64 upgrade only helper2 89 -> 90 byte-identical replay and old-lock rebuild 89",
+        "arm64 corrupt member, missing export, duplicate package and changed order rejected without outputs",
+        "riscv64 corrupt member, missing export, duplicate package and changed order rejected without outputs"
+      ]
+    },
+    {
+      "profile": "managed-data-multi",
+      "exit": 0,
+      "evidence": [
+        "arm64 6 independent packages, 7 independent fragments, native CMR1 and CMS1 lock matched, output 89",
+        "riscv64 6 independent packages, 7 independent fragments, native CMR1 and CMS1 lock matched, output 89",
+        "arm64 upgrade only helper2 89 -> 90 byte-identical replay and old-lock rebuild 89",
+        "arm64 corrupt member, missing export, duplicate package and changed order rejected without outputs",
+        "riscv64 upgrade only helper2 89 -> 90 byte-identical replay and old-lock rebuild 89",
+        "riscv64 corrupt member, missing export, duplicate package and changed order rejected without outputs"
+      ]
+    },
+    {
+      "profile": "managed-large-chain",
+      "exit": 0,
+      "evidence": [
+        "arm64 16 independent packages, 16 independent fragments, native CMR1 and CMS1 lock matched, output 35",
+        "riscv64 16 independent packages, 16 independent fragments, native CMR1 and CMS1 lock matched, output 35",
+        "arm64 upgrade only helper13 35 -> 36 byte-identical replay and old-lock rebuild 35",
+        "arm64 corrupt member, missing export, duplicate package and changed order rejected without outputs",
+        "riscv64 upgrade only helper13 35 -> 36 byte-identical replay and old-lock rebuild 35",
+        "riscv64 corrupt member, missing export, duplicate package and changed order rejected without outputs"
+      ]
+    },
+    {
+      "profile": "managed-auto-large",
+      "exit": 0,
+      "evidence": [
+        "arm64 16 independent packages, 16 independent fragments, native CMR1 and CMS1 lock matched, output 35",
+        "arm64 one explicit app, 15 discovered objects, automatic roles and sorted extras; 16-object executable ran",
+        "riscv64 16 independent packages, 16 independent fragments, native CMR1 and CMS1 lock matched, output 35",
+        "riscv64 one explicit app, 15 discovered objects, automatic roles and sorted extras; 16-object executable ran"
+      ]
+    },
+    {
+      "profile": "native-package",
+      "exit": 0,
+      "evidence": [
+        "riscv64 native registry packages \u2192 independently locked app + stdlib + provider \u2192 65; locked replay identical; bad ABI refused",
+        "riscv64 native pack/install/registry-build 2\u21923; byte-identical lock replay; 7 refusals; matching QEMU empty PATH",
+        "arm64 native registry packages \u2192 independently locked app + stdlib + provider \u2192 65; locked replay identical; bad ABI refused",
+        "arm64 native pack/install/registry-build 2\u21923; byte-identical lock replay; 7 refusals; matching QEMU empty PATH"
+      ]
+    },
+    {
+      "profile": "arm64-declared",
+      "exit": 0,
+      "evidence": [
+        "arm64 object discovery: six reachable packages, seven fragments sorted; 89 -> 90, old lock 89; registry reorder, exact replay, eleven negative cases; untracked/unreachable fragments excluded"
+      ]
+    },
+    {
+      "profile": "arm64-auto-roles",
+      "exit": 0,
+      "evidence": [
+        "arm64 first auto-role build passed 89",
+        "arm64 auto-role upgrade/replay/old lock passed 89 -> 90 -> 89",
+        "arm64 auto roles: duplicate provider and missing stdlib refused; canonical lock order differs from link order",
+        "arm64 object discovery: six reachable packages, seven fragments sorted; 89 -> 90, old lock 89; registry reorder, exact replay, eleven negative cases; untracked/unreachable fragments excluded"
+      ]
+    },
+    {
+      "profile": "arm64-locked-object",
+      "exit": 0,
+      "evidence": [
+        "arm64 pinned graph: 14 internally consistent or malformed graph mutations refused; valid old pin byte-identical after new eligible version"
+      ]
+    },
+    {
+      "profile": "arm64-source-lock",
+      "exit": 0,
+      "evidence": [
+        "arm64 workspace 1 19 refusals, original/range/locked app 2; exact old lock preserved after newer version",
+        "arm64 workspace 2 19 refusals, original/range/locked app 2; exact old lock preserved after newer version"
+      ]
+    },
+    {
+      "profile": "riscv64-declared",
+      "exit": 0,
+      "evidence": [
+        "riscv64 object discovery: six reachable packages, seven fragments sorted; 89 -> 90, old lock 89; registry reorder, exact replay, eleven negative cases; untracked/unreachable fragments excluded"
+      ]
+    },
+    {
+      "profile": "riscv64-auto-roles",
+      "exit": 0,
+      "evidence": [
+        "riscv64 first auto-role build passed 89",
+        "riscv64 auto-role upgrade/replay/old lock passed 89 -> 90 -> 89",
+        "riscv64 auto roles: duplicate provider and missing stdlib refused; canonical lock order differs from link order",
+        "riscv64 object discovery: six reachable packages, seven fragments sorted; 89 -> 90, old lock 89; registry reorder, exact replay, eleven negative cases; untracked/unreachable fragments excluded"
+      ]
+    },
+    {
+      "profile": "riscv64-locked-object",
+      "exit": 0,
+      "evidence": [
+        "riscv64 pinned graph: 14 internally consistent or malformed graph mutations refused; valid old pin byte-identical after new eligible version"
+      ]
+    },
+    {
+      "profile": "riscv64-source-lock",
+      "exit": 0,
+      "evidence": [
+        "riscv64 workspace 1 19 refusals, original/range/locked app 2; exact old lock preserved after newer version",
+        "riscv64 workspace 2 19 refusals, original/range/locked app 2; exact old lock preserved after newer version"
+      ]
+    }
+  ],
+  "profile_groups_passed": 32
+}

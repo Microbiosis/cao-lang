@@ -22,7 +22,7 @@ runner=() if q is None else ("--runner",q)
 sdk=a.suite.resolve()/t/"g2"
 def h(x):return hashlib.sha256(x).hexdigest()
 def run(*cmd,ok=True):
-    r=subprocess.run(cmd,capture_output=True,env={"PATH":"/nonexistent"},timeout=120)
+    r=subprocess.run(cmd,capture_output=True,env={"PATH":"/nonexistent"},timeout=900)
     assert r.returncode==(0 if ok else 1),(cmd,r.returncode,r.stderr)
     return r.stdout
 def tree(p):return {str(x.relative_to(p)):x.read_bytes() for x in p.rglob("*") if x.is_file()}

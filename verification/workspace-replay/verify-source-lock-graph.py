@@ -30,7 +30,7 @@ range_tool=sdk/"cao-workspace-range"
 build=sdk/"cao-workspace-build"
 def h(data):return hashlib.sha256(data).hexdigest()
 def run(*cmd,ok=True):
-    r=subprocess.run(cmd,env={"PATH":"/nonexistent"},capture_output=True,timeout=180)
+    r=subprocess.run(cmd,env={"PATH":"/nonexistent"},capture_output=True,timeout=900)
     assert (r.returncode==0)==ok,(cmd,r.returncode,r.stderr,r.stdout)
     return r.stdout
 def tree(path):return {str(f.relative_to(path)):f.read_bytes() for f in path.rglob("*") if f.is_file()}

@@ -29,7 +29,7 @@ def test(pair):
     tools=('cao-workspace-sdk','cao-package-pack','cao-workspace-build','cao-workspace-range','cao-workspace-replay','cao-workspace-integrity','cao-prel-link-trio')
     env={'PATH':'/nonexistent'}
     def run(*args,ok=True,inp=None):
-        r=subprocess.run([*runner,*args],env=env,capture_output=True,timeout=300,input=inp)
+        r=subprocess.run([*runner,*args],env=env,capture_output=True,timeout=900,input=inp)
         assert (r.returncode==0)==ok,(arch,args,r.returncode,r.stderr)
         return r.stdout
     def call(sdk,verb,*args,ok=True):

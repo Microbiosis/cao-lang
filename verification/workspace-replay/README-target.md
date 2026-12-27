@@ -645,3 +645,16 @@ archive members. The managed fixture builds against tentative storage, upgrades
 to explicit initialized writable storage, then reconstructs the previous
 locked application byte-for-byte. The app, standard library and provider
 share the prevailing allocation. See [COMMON acceptance](../armrv-trio/common-acceptance.json).
+
+### Expanded SDK replay for the integer-library 1.3 update
+
+The [32-profile replay receipt](expanded-sdk-c6819e2-acceptance.json) records
+the full ARM64/RISC-V64 target SDK suite on the exact product baseline
+`c6819e2`: both source-built generations have 11 identical release products
+per architecture. All listed ordinary and multi-object builds, managed
+package upgrades (including a 16-package chain), exact old-lock replay,
+object discovery, and source/lock graph validation completed under matching
+QEMU-user with an empty tool PATH. The replay was resumed in groups, with
+two RISC-V tests retried after a subprocess deadline expired. The changed
+harness deadlines only accommodate slow execution; product bytes are
+unchanged. This is not physical-board acceptance.
