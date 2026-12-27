@@ -312,3 +312,29 @@ COFF metadata, directly and through locked mixed-source packages. This
 profile covers the supported code/data/BSS and relocation classes; it does
 not implement .pdata/.xdata exception handling or .llvm_addrsig.
 [Dual-generation Linux Win64 ABI acceptance](../../windows-x64-compiler-coff-abi-acceptance.json).
+
+
+## Tentative COFF storage (COMMON)
+
+A section-zero external data symbol with nonzero Value represents a
+tentative definition of that size (1–65534 bytes). The native linker
+merges selected same-name definitions using the maximum size, reserves
+16-byte-aligned zero-filled RW virtual storage, and resolves ordinary
+REL32 and initialized address references to that shared allocation.
+An independently selected strong writable definition of sufficient
+extent takes precedence; conflicting function/absolute/read-only or
+undersized definitions and duplicate strong definitions are refused.
+COMMON-only archive members can satisfy unresolved strong symbols.
+An already-selected tentative definition satisfies archive lookup, so
+an otherwise unneeded strong archive member is not pulled in.
+Image size and relocation bounds are checked; no over-aligned common
+storage is inferred from a size-only COFF record.
+
+The `common-objects` fixtures are original LLVM 19 AMD64 COFF objects
+built with the compiler flags above plus `-fcommon`; the three GNU
+archives are built from large/small, only, and strong members using
+`llvm-ar --format=gnu crs`. Run `python3 verify-common.py` or
+`verify-sdk-rebuild.py` for dual-generation managed verification.
+[Acceptance](../../windows-x64-coff-common-abi-acceptance.json) records
+same-name merging, actual memory reads and writes, initialized pointer
+relocations, ASLR, package upgrade and exact old-lock replay.

@@ -170,6 +170,12 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         subprocess.run([sys.executable, here / verification],
             env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
             check=True, timeout=900)
+    common_receipt = root / "win64-common.json"
+    subprocess.run([sys.executable, "-B", here / "verify-common.py", "--receipt", common_receipt],
+        env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
+        check=True, timeout=900)
+    common_result = json.loads(common_receipt.read_text())
+    assert common_result["native_windows_os_acceptance"] == native
     linalg_receipt = root / "win64-linalg.json"
     subprocess.run([sys.executable, "-B", here / "verify-linalg.py", "--receipt", linalg_receipt],
         env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
@@ -208,6 +214,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_multi_object_workspace_verified": True,
             "native_coff_16_live_entries_verified": True,
             "native_unmodified_llvm_coff_verified": True,
+            "native_coff_common_storage": common_result,
             "native_coff_16_managed_upgrade": [40, 41],
             "native_coff_16_old_locks_reproduced": True,
             "native_coff_16_mixed_imports_verified": True,

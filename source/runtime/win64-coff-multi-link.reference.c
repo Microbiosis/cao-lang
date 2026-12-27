@@ -17,7 +17,7 @@ typedef long long I;
 #define IMPORT_KIND 5u
 #define IMPORT_DIRECT_KIND 6u
 typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root;B name[64];} Sec;
-typedef struct {B name[64]; U section,value,cls,type,aux,alias;} Sym;
+typedef struct {B name[64]; U section,value,cls,type,aux,alias,common_off;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
 typedef struct {const B *raw; U len,used;} ArchiveObj;
@@ -166,7 +166,7 @@ static int parse(Obj *o,const B*p,U n){
    o->sym[++i].aux=1;continue;
   }
   if(!name(s,r,str,stlen))return 0;
-  if(!s->section){if(s->cls!=2||s->value)return 0;}
+  if(!s->section){if(s->cls!=2||(s->value&&(s->type||s->value>65534)))return 0;}
   else if(s->section==ABSSEC){if(s->type)return 0;}
   else if(s->value>=o->s[s->section-1].len||(s->type==0x20&&o->s[s->section-1].kind!=1))return 0;
   for(U j=0;j<i;j++)if(!o->sym[j].aux&&same(s,&o->sym[j]))return 0;
@@ -302,16 +302,41 @@ static int import_slot(const Sec*q,U pos,U typ,I add,U last,U data){
  if(p[-2]==0xff&&(p[-1]==0x15||p[-1]==0x25))return !data;
  return pos>=3&&pos-3>=last&&(p[-3]==0x48||p[-3]==0x4c)&&p[-2]==0x8b&&(p[-1]&0xc7)==5;
 }
+/* External section-zero symbols with nonzero value are tentative storage
+ * definitions. Coalesce by name; the largest wins if no explicit writable
+ * definition is present. Equal sizes retain the first object order. */
+static int common(const Sym*s){return !s->aux&&s->cls==2&&!s->section&&s->value;}
+static Sym *common_choice(State*m,const Sym*s){
+ Sym*best=0;
+ for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsym;j++){
+  Sym*t=&o->sym[j];
+  if(t->aux||t->cls!=2||!same(t,s))continue;
+  if(t->section&&(t->section==ABSSEC||!o->s[t->section-1].drop))return 0;
+  if(common(t)&&(!best||t->value>best->value))best=t;
+ }}
+ return best;
+}
 static int lookup(State*m,const Sym*s,U *out,U *kind,U *begin,U *end){
- U found=0;
+ U found=0,strong_size=0;Sym*tentative=0;
  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsym;j++){Sym*t=&o->sym[j];
-  if(t->aux||t->cls!=2||!t->section||!same(t,s))continue;
+  if(t->aux||t->cls!=2||!same(t,s))continue;
+  if(common(t)){if(!tentative||t->value>tentative->value)tentative=t;continue;}
+  if(!t->section)continue;
   if(t->section==ABSSEC){if(found++||s->type)return -1;*out=t->value;*kind=0;*begin=0;*end=~0u;continue;}
   Sec*q=&o->s[t->section-1];if(q->drop)continue;
   if(found++)return -1;
   if(s->type==0x20&&(q->kind!=1||t->type!=0x20))return -1;
   *out=q->off+t->value;*kind=q->kind;*begin=q->off;*end=q->off+q->len;
+  strong_size=q->len-t->value;
  }}
+ if(tentative){
+  if(s->type)return -1;
+  if(found){if(*kind<3||strong_size<tentative->value)return -1;}
+  else{
+   *out=tentative->common_off;*kind=4;*begin=*out;*end=*out+tentative->value;
+   return 1;
+  }
+ }
  return found==1;
 }
 static int resolve(State*m,Obj*o,const Sym*s,U *out,U *kind,U *begin,U *end){
@@ -438,7 +463,7 @@ static int archive_static_select(State*m){
     int defined=lookup(m,s,&x,&y,&z,&w);if(defined<0)return 0;
     if(defined||import_index(m,s)>=0||import_direct(m,s)>=0)continue;
     for(U l=0;l<m->scratch.nsym;l++){
-     Sym*t=&m->scratch.sym[l];if(!t->aux&&t->cls==2&&t->section&&same(s,t)){demand=1;break;}
+     Sym*t=&m->scratch.sym[l];if(!t->aux&&t->cls==2&&(t->section||common(t))&&same(s,t)){demand=1;break;}
     }
    }
    if(!demand)continue;
@@ -485,6 +510,9 @@ static int link(State*m,U n){
   Sec*q=&m->objs[i].s[j];if(q->drop)continue;if(q->kind>=3)writable=1;
   U k=nsort++;while(k&&section_less(q,ordered[k-1])){ordered[k]=ordered[k-1];k--;}ordered[k]=q;
  }
+ for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsym;j++){
+  Sym*s=&m->objs[i].sym[j];if(common(s)&&common_choice(m,s)==s)writable=1;
+ }
  U hdr=(writable||aslr||m->nimp)?24:12,used=0,k=0;
  for(;k<nsort&&ordered[k]->kind<=2;k++){
   Sec*q=ordered[k];used=(used+q->align-1)&~(q->align-1);
@@ -511,6 +539,16 @@ static int link(State*m,U n){
    dl=mem+q->len;
   }
   mem+=q->len;
+ }
+ /* Tentative storage extends the zero-filled RW virtual extent only;
+    no file-backed bytes are emitted. Use a fixed 16-byte alignment for
+    every common allocation, with checked size and image limits. */
+ for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsym;j++){
+  Sym*s=&m->objs[i].sym[j];
+  if(!common(s)||common_choice(m,s)!=s)continue;
+  mem=(mem+15)&~15u;
+  if(!range(rx+mem,s->value,MAXIMG))return 0;
+  s->common_off=rw+mem;mem+=s->value;
  }
  if(!rx||(writable&&(!mem||dl>65534)))return 0;
  // Resolve every global row now (including unused ones), rejecting duplicates and missing names.
