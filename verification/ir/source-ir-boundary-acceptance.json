@@ -1,0 +1,14 @@
+[
+  {
+    "expanded_primitives": 4194304,
+    "accepted": true,
+    "same_output": true,
+    "output_sha256": "3396554134da4124b2cf5ceb7eb6c612e136e1c634cdb349328febffcd219267"
+  },
+  {
+    "expanded_primitives": 4194305,
+    "accepted": false,
+    "same_output": true,
+    "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+]

@@ -82,28 +82,22 @@ _start:
     je fail
 .ready_source:
     mov byte ptr [r15+BUF+rbx],0xff
+    // Every legal opcode expands to fewer than 5 primitives per UTF-8 byte.
+    // Short source cannot exceed the historical 4 MiB primitive budget.
+    cmp rbx,838860
+    seta al
+    inc al
+    mov byte ptr [r15+BUF-1],al
     call newfd
     mov [r15+FD],eax
     mov edi,eax
-    lea rsi,[r15+BUF]
-    lea rdx,[rbx+1]
+    lea rsi,[r15+BUF-1]
+    lea rdx,[rbx+2]
     call write_all
 
-    lea rdi,[rip+decoder]
+    // Source parsing and canonical IR folding happen in one pure Cao tool.
+    lea rdi,[rip+source_ir]
     mov esi,[r15+FD]
-    call filter
-    mov edi,eax
-    lea rsi,[r15+BUF]
-    mov edx,4194306
-    call read_rewind
-    test rax,rax
-    jz fail
-    cmp rax,4194305
-    ja fail
-    cmp byte ptr [r15+BUF+rax-1],0xa8
-    jne fail
-    lea rdi,[rip+fold]
-    mov esi,[r15+OUT]
     call filter
     mov edi,eax
     lea rsi,[r15+BUF+3]
@@ -476,8 +470,7 @@ exit_now:
     syscall
 env_path: .asciz "PATH=/nonexistent"
 memname: .asciz "cao-lower"
-decoder: .asciz "/native-source-decode"
-fold: .asciz "/native-primitive-fold"
+source_ir: .asciz "/native-source-ir"
 validate: .asciz "/native-structure"
 layout: .asciz "/native-loop-layout"
 machine: .asciz "/native-x64-app-code"

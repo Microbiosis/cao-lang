@@ -32,7 +32,7 @@ the independent relocatable-output check. The packaged caolib is exercised
 as a caller, not self-hosted or rebuilt here. This is a Linux x86-64
 verification, not Windows, ARM64 or RISC-V64 SDK acceptance.
 
-The reference catalogue `linux-x64-g2.sha256` records the 83 expected
+The reference catalogue `linux-x64-g2.sha256` records the 84 expected
 products. For the shared-library discovery update, the changed bound
 scheduler and bound driver were independently rebuilt from the Cao
 emitters and compared byte for byte. The DSO scanner's readable C
@@ -198,3 +198,5 @@ upgrade, exact old-lock replay, and raw equivalent. The combined SDK
 gate also reruns the existing integer and linalg packages using the
 same rebuilt G1/G2 tools. See
 [acceptance](dynamic-weak-call-acceptance.json).
+
+The current SDK includes the source-to-IR fusion tool. The official bound lowerer calls it directly; the independently callable decoder/fold tools remain for diagnostics. The fixed-point catalogue includes the pure Cao fusion executable, lowerer, and rebuilder.

@@ -41,3 +41,13 @@ python3 -B verification/ir/benchmark-decode.py /absolute/previous --receipt /tmp
 
 测量解码、完整降级和带库构建的中位耗时、峰值 RSS、IR 与最终 ELF。基线与候选的
 primitive、IR 及最终 ELF 一致；普通独立编译器未改动。
+
+## 源码到规范 IR 融合
+
+Linux x86-64 带库编译使用单一源码到规范 IR 阶段，协议见 [NATIVE-SOURCE-IR](../../source/tools/NATIVE-SOURCE-IR.md)。使用 `verify-source-ir.py --qemu-dir ... --pe-runner ... --receipt ... --budget-edge` 对照独立规范 IR oracle、两种内部模式、词法拒绝与预算边界。使用 `verify-fused-bound.py G2 --receipt ...` 从实际重建工具验证正式带库入口及旧阶段移除后的行为。独立解码和归约工具用于语义诊断。
+
+Linux x64 [双代源重建](source-ir-dual-rebuild.json)与[完整回归](source-ir-sdk-regression.json)
+覆盖 84 个链接 SDK 产物、24 个工作区产物、4 个动态工具产物（各代字节一致），
+25 个链接和 32 个工作区验收配置。实测 [五组交错基准](source-ir-benchmark.json)：
+混合源码到规范 IR 中位时间 0.7991 s → 0.4450 s，4 MiB 预算边界降级
+6.9511 s → 4.5942 s；完整带库构建的不同样例有升有降，不能据此宣称整体提速。
