@@ -122,7 +122,7 @@ full SDK self-hosting or physical-device acceptance.
 
 ### Repeated calls and non-relaxed RISC-V calls
 
-The application can contain up to 24 bounded relocation sites to the two
+The application can contain up to 48 bounded relocation sites to the two
 existing exports, including repeated calls to the same provider. AArch64
 uses CALL26, and RISC-V accepts JAL or canonical non-relaxable CALL/CALL_PLT
 (AUIPC plus JALR using ra). The provider's calls to the standard library can also use the RISC-V pair. All sites must be disjoint
@@ -257,7 +257,7 @@ nor its linker is required by this path.
 
 The bounded provider now accepts multiple executable PROGBITS sections with
 power-of-two alignment between 4 and 64 and a combined padded extent of at
-most 4096 bytes. It resolves up to 24 additional named default-visibility
+most 4096 bytes. It resolves up to 48 additional named default-visibility
 defined global function symbols in those sections. A function's extent must
 fit its original section and not overlap another declared function. Direct
 CALL26 (AArch64), JAL and non-relaxable CALL/CALL_PLT (RV64) can target these
@@ -286,9 +286,9 @@ aligned code pool and named internal function resolution as the provider.
 The app's ABI calls may originate in different valid code sections, and
 its internal helper calls can resolve to other sections in that object.
 The standard-library entry can call separately placed helper functions.
-Each role has the same 4096-byte merged code and 24 additional named
+Each role has the same 4096-byte merged code and 48 additional named
 function limits; app external calls and internal calls have separate
-24-record caps. Each relocation section is tied to its original code
+48-record caps. Each relocation section is tied to its original code
 section, and the relocation source and target function extents are
 checked before translating to the merged pool. The two external ABI
 entry symbols remain required for the application; the standard library
@@ -310,8 +310,8 @@ remain unsupported.
 
 ### Additional named cross-object function calls
 
-The three-role static ELF linker now records up to 24 additional named
-undefined global function/NOTYPE symbols per object and up to 24 associated
+The three-role static ELF linker now records up to 48 additional named
+undefined global function/NOTYPE symbols per object and up to 48 associated
 branch relocations, independently of the fixed ABI and internal-call caps.
 All additional imports must be referenced by a checked CALL26 (AArch64),
 JAL or non-relaxable CALL/CALL_PLT (RV64), within the caller's original
@@ -632,3 +632,26 @@ The tentative definition fixture is compiled with Clang 19 `-fcommon
 -fno-asynchronous-unwind-tables -Os`; the variants use the COMMON_STRONG,
 COMMON_WEAK, COMMON_READONLY, COMMON_FUNCTION and COMMON_WORDS macros.
 The program fixtures use CAO_COMMON, optionally CAO_COMMON_EXTERNAL.
+
+### 48-slot named/relocation capacity
+
+Each ARM64/RV64 object has a 48-slot bound for additional function, data,
+absolute symbol and named import tables and each normalized relocation
+category (with a 96-row aggregate export bound and up to 96 raw code
+relocation rows per original section for paired relocations). The import
+coverage bitmap is 64-bit, so references above slot 31 are independently
+tracked. Existing 4096-byte merged code and each data pool limit, 65536-byte
+object/source boundary, fixed ABI roles, and 16 selected-object bound remain.
+
+The independent fixtures execute 48 distinct cross-object named calls and
+48 initialized ABS64 data pointer relocations. A 49th slot is rejected;
+unused imports at indices above 31, missing/duplicate definitions, stale
+object bytes and malformed locks refuse output. The workspace tests build
+from declared Cao object sources, upgrade the last symbol from result 1 to
+2, and replay the prior lock byte-for-byte.
+
+`python3 verification/armrv-trio/verify-wide.py QEMU_BIN_DIR --target arm64
+--baseline PRIOR --sdk-pair NATIVE_DUAL/arm64 --receipt receipt.json`
+also runs on riscv64. The matching native SDK source reconstruction creates
+both G1 and G2. See [wide acceptance](wide-capacity-acceptance.json) and
+[SDK acceptance](../workspace-replay/armrv-wide-sdk-acceptance.json).

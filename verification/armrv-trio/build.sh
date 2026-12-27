@@ -43,10 +43,22 @@ rebuild() {
         done
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_OPTIONAL_DATA -c verification/armrv-trio/fixtures/optional-weak.S -o "verification/armrv-trio/fixtures/$tag-optional-data.o"
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -c verification/armrv-trio/fixtures/optional-weak.S -o "verification/armrv-trio/fixtures/$tag-optional-func.o"
-        for count in 16 17 24 25; do
+        for count in 16 17 24 25 48 49; do
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_CALL_COUNT="$count" -c \
                 verification/armrv-trio/fixtures/provider-limit.S \
                 -o "verification/armrv-trio/fixtures/$tag-provider-limit-$count.o"
+        done
+        for count in 48 49; do
+            for role in stdlib-wide provider-wide stdlib-wide-data provider-wide-pointer; do
+                "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_WIDE_COUNT="$count" -c \
+                    "verification/armrv-trio/fixtures/$role.S" \
+                    -o "verification/armrv-trio/fixtures/$tag-$role-$count.o"
+            done
+        done
+        for role in stdlib-wide stdlib-wide-data; do
+            "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_WIDE_UPGRADE -c \
+                "verification/armrv-trio/fixtures/$role.S" \
+                -o "verification/armrv-trio/fixtures/$tag-$role-upgrade.o"
         done
         if [[ $arch == riscv64 ]]; then
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_LONG_CALL -c \
@@ -111,7 +123,11 @@ rebuild() {
     else
         cmp "$dst" "$stem.rebuilt"
     fi
-    local roles=(app app-direct app-multi stdlib provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data app-data-origin stdlib-data-origin provider-data-origin stdlib-local-data-origin app-absolute-data stdlib-absolute-data app-function-pointer provider-function-pointer provider-limit-16 provider-limit-17 provider-limit-24 provider-limit-25)
+    local roles=(app app-direct app-multi stdlib provider provider-ro provider-ro-pool provider-ro-named provider-rw provider-bss provider-sections provider-stdlib provider-repeat provider-multi-text app-multi-text stdlib-multi-text app-cross-symbol stdlib-cross-symbol provider-cross-symbol app-cross-data stdlib-cross-data provider-cross-data app-data-origin stdlib-data-origin provider-data-origin stdlib-local-data-origin app-absolute-data stdlib-absolute-data app-function-pointer provider-function-pointer provider-limit-16 provider-limit-17 provider-limit-24 provider-limit-25 provider-limit-48 provider-limit-49)
+    for count in 48 49; do
+        roles+=(stdlib-wide-$count provider-wide-$count stdlib-wide-data-$count provider-wide-pointer-$count)
+    done
+    roles+=(stdlib-wide-upgrade stdlib-wide-data-upgrade)
     roles+=(app-tail stdlib-tail provider-tail)
     roles+=(app-page-address stdlib-page-address provider-page-address app-got-address stdlib-got-address provider-got-address)
     roles+=(app-memory-address stdlib-memory-address provider-memory-address)
@@ -123,7 +139,11 @@ rebuild() {
         local obj="verification/armrv-trio/fixtures/$tag-$role.o"
         local obj_src="verification/armrv-trio/fixtures/$tag-$role-object.cao"
         if [[ $mode == --reference ]]; then
-            python3 verification/armrv-pair/emit.py "$obj" "$obj_src"
+            case "$role" in
+                *-wide-*|provider-limit-48|provider-limit-49)
+                    python3 verification/armrv-pair/emit.py --dense "$obj" "$obj_src" ;;
+                *) python3 verification/armrv-pair/emit.py "$obj" "$obj_src" ;;
+            esac
         fi
         env -i PATH=/nonexistent ./bootstrap/linux-x64/cao "linux-$arch" "$obj_src" "$stem.$role.emit"
         env -i PATH=/nonexistent "${QEMU_BIN_DIR:-/usr/bin}/qemu-$isa" "$stem.$role.emit" >"$stem.$role.obj"

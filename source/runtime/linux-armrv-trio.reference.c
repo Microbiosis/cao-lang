@@ -4,7 +4,7 @@
 #include "linux-armrv-object-limits.reference.h"
 
 enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, LIMIT_SRC=65536, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
-       REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096, MAX_CALLS=24 };
+       REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096, MAX_CALLS=48 };
 #if defined(__aarch64__)
 enum { MACHINE=183, RELOC=261, ABS64=257, ABS32=258, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
 #else
@@ -309,7 +309,10 @@ static int parse(const B *p,U n,U role,Piece *o){
     !within(so,sl,n))return 0;
  Q no=read64(strings+24),nl=read64(strings+32);
  if(!nl||!within(no,nl,n)||p[no]||p[no+nl-1])return 0;
- U start=0, def=0, ndata=0, nfunc=0, nabs=0, ncommon=0, used_imports=0, data_seen=0, undef[2]={0,0};
+ U start=0, def=0, ndata=0, nfunc=0, nabs=0, ncommon=0, data_seen=0, undef[2]={0,0};
+ /* Keep all bounded import slots distinct when the cohort exceeds 32. */
+ Q used_imports=0;
+ _Static_assert(MAX_CALLS<64,"import bitmap bound");
  U func_id[MAX_CALLS],func_off[MAX_CALLS],func_size[MAX_CALLS],func_key[MAX_CALLS],func_name_len[MAX_CALLS];
  U data_id[MAX_CALLS],data_off[MAX_CALLS],data_key[MAX_CALLS],data_name_len[MAX_CALLS],data_slot[MAX_CALLS],data_size[MAX_CALLS];
  U abs_id[MAX_CALLS],abs_export[MAX_CALLS];
@@ -333,7 +336,7 @@ static int parse(const B *p,U n,U role,Piece *o){
    ex->name=p+no+key;ex->len=klen;ex->at=0;ex->data=1;ex->size=(U)sz;
    ex->pool=8;ex->weak=0;ex->value=at;
    Named *im=&o->imports[o->nimport];im->name=ex->name;im->len=klen;im->at=i;im->data=1;im->size=(U)sz;im->pool=8;im->weak=0;im->value=at;
-   used_imports|=1u<<o->nimport++;ncommon++;continue;
+   used_imports|=1ull<<o->nimport++;ncommon++;continue;
   }
   /* Strong global SHN_ABS/NOTYPE constants carry values, not section
      addresses. Only ABS32/64 relocations in initialized named data may
@@ -424,7 +427,7 @@ static int parse(const B *p,U n,U role,Piece *o){
    if(o->nimport==MAX_CALLS)return 0;
    Named *im=&o->imports[o->nimport];im->name=ex->name;im->len=ex->len;im->at=id;
    im->data=ex->data;im->size=ex->size;im->pool=ex->pool;im->weak=ex->weak;im->value=0;
-   used_imports|=1u<<o->nimport++;
+   used_imports|=1ull<<o->nimport++;
   }
  }
  if(needed&&!ndata)return 0;
@@ -479,7 +482,7 @@ static int parse(const B *p,U n,U role,Piece *o){
      f->cross=0;f->target=0;f->target_slot=5+fixed;
      rid|=role>=PROVIDER?2u:1u<<fixed;
     }else if(im<o->nimport&&(o->imports[im].weak!=2||(absolute_data(type)&&!addend))&&(o->imports[im].data||(absolute_data(type)&&(!addend||o->imports[im].pool==7)))){
-     f->cross=1;f->target=im;used_imports|=1u<<im;
+     f->cross=1;f->target=im;used_imports|=1ull<<im;
      if(target<ndata){if(role>=PROVIDER)rid|=1u<<(2*data_slot[target]);else data_seen|=1u<<(2*data_slot[target]);}
     }else return 0;
    }
@@ -527,11 +530,11 @@ static int parse(const B *p,U n,U role,Piece *o){
     }else if(!addend&&type!=RELOC&&im<o->nimport&&!o->imports[im].data&&o->ncross<MAX_CALLS&&inside&&(got_pair(type)||call_slot(o->text+where,type))){
      for(U k=0;k<o->ndatafix;k++)if(fix_overlap((U)where,type,o->data_sites[k],o->data_type[k]))return 0;
      for(U k=0;k<o->calls_std;k++)if(fix_overlap((U)where,type,o->stdsite[k],o->stdtype[k]))return 0;
-     Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=0;used_imports|=1u<<im;
+     Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=0;used_imports|=1ull<<im;
     }else if((type==RELOC||address_pair(type))&&im<o->nimport&&o->imports[im].data&&o->ncross<MAX_CALLS&&reference_addend(o->text+where,type,addend)&&(address_pair(type)?inside:!read32(o->text+where))){
      for(U k=0;k<o->ndatafix;k++)if(fix_overlap((U)where,type,o->data_sites[k],o->data_type[k]))return 0;
      for(U k=0;k<o->calls_std;k++)if(fix_overlap((U)where,type,o->stdsite[k],o->stdtype[k]))return 0;
-     Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=(U)addend;used_imports|=1u<<im;
+     Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=(U)addend;used_imports|=1ull<<im;
      if(target<ndata)seen|=1u<<(2*data_slot[target]);
     }else return 0;
    }
@@ -580,16 +583,16 @@ static int parse(const B *p,U n,U role,Piece *o){
    }else if(!addend&&fn<nfunc&&im==o->nimport&&type!=RELOC&&o->nlocal<MAX_CALLS&&inside&&(got_pair(type)||call_slot(o->text+where,type))){
     Fix *f=&o->local[o->nlocal++];f->site=(U)where;f->type=type;f->target=func_off[fn];
    }else if(!addend&&im<o->nimport&&!o->imports[im].data&&type!=RELOC&&o->ncross<MAX_CALLS&&inside&&(got_pair(type)||call_slot(o->text+where,type))){
-    Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=0;used_imports|=1u<<im;
+    Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=0;used_imports|=1ull<<im;
    }else if((type==RELOC||address_pair(type))&&target<ndata&&im==o->nimport&&data_reference(o->text+where,type,data_slot[target],data_size[target],addend)&&o->ndatafix<MAX_CALLS&&(address_pair(type)?inside:!read32(o->text+where))){
     o->data_sites[o->ndatafix]=(U)where;o->data_type[o->ndatafix]=type;o->data_targets[o->ndatafix]=data_off[target]+(U)addend;o->data_pool[o->ndatafix++]=data_slot[target];data_seen|=1u<<(2*data_slot[target]);
    }else if((type==RELOC||address_pair(type))&&im<o->nimport&&o->imports[im].data&&o->ncross<MAX_CALLS&&reference_addend(o->text+where,type,addend)&&(address_pair(type)?inside:!read32(o->text+where))){
-    Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=(U)addend;used_imports|=1u<<im;
+    Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=(U)addend;used_imports|=1ull<<im;
     if(target<ndata)data_seen|=1u<<(2*data_slot[target]);
    }else return 0;
   }
  }
- return used_imports==((1u<<o->nimport)-1)&&(data_only?1:role>=PROVIDER?rid==needed:(rid==(role==APP?3u:0u)&&data_seen==(needed&~2u)));
+ return used_imports==((1ull<<o->nimport)-1)&&(data_only?1:role>=PROVIDER?rid==needed:(rid==(role==APP?3u:0u)&&data_seen==(needed&~2u)));
 }
 /* One provider lock can bind an ordered composite object payload. The
    first member owns the fixed ABI export; remaining code or data objects expose

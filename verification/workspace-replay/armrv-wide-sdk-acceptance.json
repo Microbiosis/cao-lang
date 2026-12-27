@@ -1,0 +1,1478 @@
+{
+  "schema": "cao-armrv-wide-sdk-acceptance-v1",
+  "parent": "f6651c3dbc08625ce8f777f0ecd96f371a17a299",
+  "runtime": "QEMU-user 10.0.13",
+  "physical_hardware_verified": false,
+  "official_sdk_profile_groups": 32,
+  "target_profile_legs": 56,
+  "passed_target_profile_legs": 56,
+  "method": "Official verify-native-sdk-suite.py profiles run separately by target against matching two actual source-reconstructed SDK generations, with command templates and log hashes retained. The 24 shared profiles run once per target; four additional profiles per target.",
+  "source_dual_rebuild": {
+    "receipt": "armrv-wide-dual-rebuild.json",
+    "sha256": "e6859c4b73822ab5f030b9118a1877a5471fc2bf7185238bce958045475abf67",
+    "verified_products": 44,
+    "path_empty": true
+  },
+  "fixture_source_rebuild": {
+    "receipt": "../armrv-trio/wide-fixture-rebuild.json",
+    "sha256": "5df4894dfc8af80d26cb64302c6f5f465e66cd4a59a9fe31916ef0ac61a9e2f4",
+    "count": 24
+  },
+  "capacity_acceptance": {
+    "receipt": "../armrv-trio/wide-capacity-acceptance.json",
+    "sha256": "1377c53e5de79d9dbc4413df1abd159c26be45cd4f125ae81c54baf1f2b7420a",
+    "actual_direct_and_managed_runtime_comparisons": 224
+  },
+  "expanded_sdk_targets": {
+    "arm64": [
+      {
+        "target": "arm64",
+        "name": "object-plain",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64"
+        ],
+        "exit": 0,
+        "seconds": 239.745,
+        "log_sha256": "2bcdf3d7424c037c307cfd80ca7dca88ca27cee4835a67fcf60981c286f8ed6d"
+      },
+      {
+        "target": "arm64",
+        "name": "object-multi-data-sections",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--multi-data-sections"
+        ],
+        "exit": 0,
+        "seconds": 345.612,
+        "log_sha256": "111cb472c0232d85fc8d73829105dc5599e88add00b7b0c03bca533d10960a56"
+      },
+      {
+        "target": "arm64",
+        "name": "object-multi-text",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--multi-text"
+        ],
+        "exit": 0,
+        "seconds": 283.884,
+        "log_sha256": "a6b45a8b3fad594719c1b8268ea1e446e8ad17220bf0b80d07609228b974a153"
+      },
+      {
+        "target": "arm64",
+        "name": "object-all-multi-text",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--all-multi-text"
+        ],
+        "exit": 0,
+        "seconds": 336.365,
+        "log_sha256": "a6b45a8b3fad594719c1b8268ea1e446e8ad17220bf0b80d07609228b974a153"
+      },
+      {
+        "target": "arm64",
+        "name": "object-cross-symbol",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--cross-symbol"
+        ],
+        "exit": 0,
+        "seconds": 640.646,
+        "log_sha256": "953c2afc77f3a0723c23e926d122ab07a745f37361d63d643b10bdd3ae656812"
+      },
+      {
+        "target": "arm64",
+        "name": "object-tail-branch",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--tail-branch"
+        ],
+        "exit": 0,
+        "seconds": 667.135,
+        "log_sha256": "76117d4cbef0813f832680369bdfad55a6d188b4fb7f59218a6cbe698f33c58e"
+      },
+      {
+        "target": "arm64",
+        "name": "object-cross-data",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--cross-data"
+        ],
+        "exit": 0,
+        "seconds": 1018.37,
+        "log_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032"
+      },
+      {
+        "target": "arm64",
+        "name": "object-data-origin",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--data-origin"
+        ],
+        "exit": 0,
+        "seconds": 1017.472,
+        "log_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032"
+      },
+      {
+        "target": "arm64",
+        "name": "object-absolute-data",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--absolute-data"
+        ],
+        "exit": 0,
+        "seconds": 998.184,
+        "log_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032"
+      },
+      {
+        "target": "arm64",
+        "name": "object-absolute32",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--absolute32"
+        ],
+        "exit": 0,
+        "seconds": 1142.713,
+        "log_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032"
+      },
+      {
+        "target": "arm64",
+        "name": "object-function-pointer",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--function-pointer"
+        ],
+        "exit": 0,
+        "seconds": 1011.734,
+        "log_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032"
+      },
+      {
+        "target": "arm64",
+        "name": "object-page-address",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--page-address"
+        ],
+        "exit": 0,
+        "seconds": 751.094,
+        "log_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032"
+      },
+      {
+        "target": "arm64",
+        "name": "object-memory-address",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--memory-address"
+        ],
+        "exit": 0,
+        "seconds": 614.12,
+        "log_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032"
+      },
+      {
+        "target": "arm64",
+        "name": "object-interleaved-address",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--interleaved-address"
+        ],
+        "exit": 0,
+        "seconds": 642.186,
+        "log_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032"
+      },
+      {
+        "target": "arm64",
+        "name": "object-shared-high",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--shared-high"
+        ],
+        "exit": 0,
+        "seconds": 667.237,
+        "log_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032"
+      },
+      {
+        "target": "arm64",
+        "name": "object-narrow-address",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--narrow-address"
+        ],
+        "exit": 0,
+        "seconds": 660.062,
+        "log_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032"
+      },
+      {
+        "target": "arm64",
+        "name": "object-byte-pointer",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--byte-pointer"
+        ],
+        "exit": 0,
+        "seconds": 715.87,
+        "log_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032"
+      },
+      {
+        "target": "arm64",
+        "name": "object-provider-bundle",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "arm64",
+          "--provider-bundle"
+        ],
+        "exit": 0,
+        "seconds": 330.408,
+        "log_sha256": "126a87c538a42f3866e758abbf58b9bc702fe3e2bb9eb77910652147a1501e66"
+      },
+      {
+        "target": "arm64",
+        "name": "managed-plain",
+        "command": [
+          "verification/workspace-replay/verify-managed-provider.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "arm64"
+        ],
+        "exit": 0,
+        "seconds": 296.458,
+        "log_sha256": "2ab59c4f847cb6f955d66cfd836d3a58af6e3e1ab4dbf6c255c2fec1d4909413"
+      },
+      {
+        "target": "arm64",
+        "name": "managed-data-only",
+        "command": [
+          "verification/workspace-replay/verify-managed-provider.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "arm64",
+          "--data-only"
+        ],
+        "exit": 0,
+        "seconds": 804.203,
+        "log_sha256": "dfbb7f7d263be5d328faefa1c3af4342b74cd2453324293941240e9be95d0089"
+      },
+      {
+        "target": "arm64",
+        "name": "managed-data-only-multi-fragment",
+        "command": [
+          "verification/workspace-replay/verify-managed-provider.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "arm64",
+          "--data-only",
+          "--multi-fragment"
+        ],
+        "exit": 0,
+        "seconds": 776.016,
+        "log_sha256": "2c89fba6f2c97acb05d2e7d57c4f6579ab53706ec5ff2ea27cb0cc15e584489a"
+      },
+      {
+        "target": "arm64",
+        "name": "managed-large-chain",
+        "command": [
+          "verification/workspace-replay/verify-managed-provider.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "arm64",
+          "--large-chain"
+        ],
+        "exit": 0,
+        "seconds": 894.415,
+        "log_sha256": "cc324fd1585e9c9d67b1cad0db7d7c905a74c8ed624fa4965358d428a148c210"
+      },
+      {
+        "target": "arm64",
+        "name": "managed-large-chain-auto-large-smoke",
+        "command": [
+          "verification/workspace-replay/verify-managed-provider.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "arm64",
+          "--large-chain",
+          "--auto-large-smoke"
+        ],
+        "exit": 0,
+        "seconds": 145.783,
+        "log_sha256": "7d3d15e8fc53d6cb48f74d5dbef1edc035bab41e23806811319244180d6e515f"
+      },
+      {
+        "target": "arm64",
+        "name": "native-package-bound",
+        "command": [
+          "verification/workspace-replay/verify-target-native-package.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "arm64",
+          "--bound"
+        ],
+        "exit": 0,
+        "seconds": 101.707,
+        "log_sha256": "aa523b7dc159b4f3ce0b107c9ac3bac2975fefae11a3aaf18fadd6040b524696"
+      },
+      {
+        "target": "arm64",
+        "name": "declared",
+        "command": [
+          "verification/workspace-replay/verify-declared-objects.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "arm64"
+        ],
+        "exit": 0,
+        "seconds": 628.341,
+        "log_sha256": "1e7408c3afcaab45dbba1eeed117657cc39e8ef88aa6b2c616bc227558b4bb9f"
+      },
+      {
+        "target": "arm64",
+        "name": "auto-roles",
+        "command": [
+          "verification/workspace-replay/verify-declared-objects.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "arm64",
+          "--auto-roles"
+        ],
+        "exit": 0,
+        "seconds": 709.408,
+        "log_sha256": "322d8406d26abaa72df684aeb18e76f44cc6780b7b8092df04bd25ea9f477bbe"
+      },
+      {
+        "target": "arm64",
+        "name": "locked-object",
+        "command": [
+          "verification/workspace-replay/verify-locked-object-graph.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "arm64"
+        ],
+        "exit": 0,
+        "seconds": 1.887,
+        "log_sha256": "f05be0fb59186673a560082554e85a96e8f9372099117c8812ddcefef4da8ff8"
+      },
+      {
+        "target": "arm64",
+        "name": "source-lock",
+        "command": [
+          "verification/workspace-replay/verify-source-lock-graph.py",
+          "--qemu-bin-dir",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "arm64"
+        ],
+        "exit": 0,
+        "seconds": 23.984,
+        "log_sha256": "fa01934c6680568aae81b35b5a65f7d65fe48a4c863e9a3700a81dfd5dfd2abf"
+      }
+    ],
+    "riscv64": [
+      {
+        "target": "riscv64",
+        "name": "object-plain",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64"
+        ],
+        "exit": 0,
+        "seconds": 793.723,
+        "log_sha256": "9508ecb9c9f37a5f92cd39b2bad679304fbc19e6ab2f43a265824a6df700c2cc"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-multi-data-sections",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--multi-data-sections"
+        ],
+        "exit": 0,
+        "seconds": 964.445,
+        "log_sha256": "58f5a9dbd8767a56958b06109536a92d0d1eb7839b059cc9a10177eaf318cf5c"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-multi-text",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--multi-text"
+        ],
+        "exit": 0,
+        "seconds": 740.681,
+        "log_sha256": "0d8ef5dc80ca02dddcde277ea9c0b5cde7de5756e033c6f3d4dbefd02c643981"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-all-multi-text",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--all-multi-text"
+        ],
+        "exit": 0,
+        "seconds": 815.043,
+        "log_sha256": "0d8ef5dc80ca02dddcde277ea9c0b5cde7de5756e033c6f3d4dbefd02c643981"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-cross-symbol",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--cross-symbol"
+        ],
+        "exit": 0,
+        "seconds": 955.888,
+        "log_sha256": "194233f159b4a7798d9d96ab8850f6b80bb2602b6c7d930560a644afa3ab4a90"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-tail-branch",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--tail-branch"
+        ],
+        "exit": 0,
+        "seconds": 823.345,
+        "log_sha256": "0df83bf470a6be0af3b2c6a86f933723c30ccfdd8fe632370445b653556569f4"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-cross-data",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--cross-data"
+        ],
+        "exit": 0,
+        "seconds": 1258.98,
+        "log_sha256": "e4e716c9d779de38ac747a295b70c970dc3b283eb4137d8db31371e71e6762a2"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-data-origin",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--data-origin"
+        ],
+        "exit": 0,
+        "seconds": 1331.826,
+        "log_sha256": "e4e716c9d779de38ac747a295b70c970dc3b283eb4137d8db31371e71e6762a2"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-absolute-data",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--absolute-data"
+        ],
+        "exit": 0,
+        "seconds": 1127.831,
+        "log_sha256": "e4e716c9d779de38ac747a295b70c970dc3b283eb4137d8db31371e71e6762a2"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-absolute32",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--absolute32"
+        ],
+        "exit": 0,
+        "seconds": 1466.015,
+        "log_sha256": "e4e716c9d779de38ac747a295b70c970dc3b283eb4137d8db31371e71e6762a2"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-function-pointer",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--function-pointer"
+        ],
+        "exit": 0,
+        "seconds": 1418.996,
+        "log_sha256": "e4e716c9d779de38ac747a295b70c970dc3b283eb4137d8db31371e71e6762a2"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-page-address",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--page-address"
+        ],
+        "exit": 0,
+        "seconds": 1023.481,
+        "log_sha256": "e4e716c9d779de38ac747a295b70c970dc3b283eb4137d8db31371e71e6762a2"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-memory-address",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--memory-address"
+        ],
+        "exit": 0,
+        "seconds": 972.46,
+        "log_sha256": "e4e716c9d779de38ac747a295b70c970dc3b283eb4137d8db31371e71e6762a2"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-interleaved-address",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--interleaved-address"
+        ],
+        "exit": 0,
+        "seconds": 976.43,
+        "log_sha256": "e4e716c9d779de38ac747a295b70c970dc3b283eb4137d8db31371e71e6762a2"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-shared-high",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--shared-high"
+        ],
+        "exit": 0,
+        "seconds": 914.273,
+        "log_sha256": "e4e716c9d779de38ac747a295b70c970dc3b283eb4137d8db31371e71e6762a2"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-narrow-address",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--narrow-address"
+        ],
+        "exit": 0,
+        "seconds": 859.159,
+        "log_sha256": "e4e716c9d779de38ac747a295b70c970dc3b283eb4137d8db31371e71e6762a2"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-byte-pointer",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--byte-pointer"
+        ],
+        "exit": 0,
+        "seconds": 967.607,
+        "log_sha256": "e4e716c9d779de38ac747a295b70c970dc3b283eb4137d8db31371e71e6762a2"
+      },
+      {
+        "target": "riscv64",
+        "name": "object-provider-bundle",
+        "command": [
+          "verification/workspace-replay/verify-target-objects.py",
+          "$Q",
+          "--rebuilt",
+          "$SDK",
+          "--compiler-set",
+          "$SDK",
+          "--sdk-entry",
+          "$SDK",
+          "--without-manager",
+          "--target",
+          "riscv64",
+          "--provider-bundle"
+        ],
+        "exit": 0,
+        "seconds": 462.712,
+        "log_sha256": "6db93f53115971e46138dbd728558cf0474e5e38799adc6902c6e201eb1efcf7"
+      },
+      {
+        "target": "riscv64",
+        "name": "managed-plain",
+        "command": [
+          "verification/workspace-replay/verify-managed-provider.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "riscv64"
+        ],
+        "exit": 0,
+        "seconds": 426.943,
+        "log_sha256": "f3aebfa89359111cbf9aae8f03a13a8a33a8205ceb637e23b1622fb8f9d2f2de"
+      },
+      {
+        "target": "riscv64",
+        "name": "managed-data-only",
+        "command": [
+          "verification/workspace-replay/verify-managed-provider.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "riscv64",
+          "--data-only"
+        ],
+        "exit": 0,
+        "seconds": 1016.026,
+        "log_sha256": "cef8ebd6ade15666a6b20c4f7dc19059a01f7438ae742bd4aeeb4c77e348e786"
+      },
+      {
+        "target": "riscv64",
+        "name": "managed-data-only-multi-fragment",
+        "command": [
+          "verification/workspace-replay/verify-managed-provider.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "riscv64",
+          "--data-only",
+          "--multi-fragment"
+        ],
+        "exit": 0,
+        "seconds": 1074.277,
+        "log_sha256": "9e624a4aad4e13d4d205a6365e00e10f8acc0ec7ce061a89f71c3629275b6578"
+      },
+      {
+        "target": "riscv64",
+        "name": "managed-large-chain",
+        "command": [
+          "verification/workspace-replay/verify-managed-provider.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "riscv64",
+          "--large-chain"
+        ],
+        "exit": 0,
+        "seconds": 1335.031,
+        "log_sha256": "3959369e7094ecf1738c5c64d429a3d07312441221182ec5e12a2b125d65f6ca"
+      },
+      {
+        "target": "riscv64",
+        "name": "managed-large-chain-auto-large-smoke",
+        "command": [
+          "verification/workspace-replay/verify-managed-provider.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "riscv64",
+          "--large-chain",
+          "--auto-large-smoke"
+        ],
+        "exit": 0,
+        "seconds": 218.092,
+        "log_sha256": "509c935e9822de991b6b67a3fdb0dcb0d253e96f7b54c95d7adc945b3fb177a7"
+      },
+      {
+        "target": "riscv64",
+        "name": "native-package-bound",
+        "command": [
+          "verification/workspace-replay/verify-target-native-package.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "riscv64",
+          "--bound"
+        ],
+        "exit": 0,
+        "seconds": 138.972,
+        "log_sha256": "99287a5da76f3e99b2b438e70e9c34351fc1da82f24fe07ad389fa993f70d06e"
+      },
+      {
+        "target": "riscv64",
+        "name": "declared",
+        "command": [
+          "verification/workspace-replay/verify-declared-objects.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "riscv64"
+        ],
+        "exit": 0,
+        "seconds": 863.606,
+        "log_sha256": "9c9fa9788ba679605f01b0d8dd79635c77bc8fb33e14ca957194a2754cefe1a4"
+      },
+      {
+        "target": "riscv64",
+        "name": "auto-roles",
+        "command": [
+          "verification/workspace-replay/verify-declared-objects.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "riscv64",
+          "--auto-roles"
+        ],
+        "exit": 0,
+        "seconds": 925.425,
+        "log_sha256": "18cad973da9f8a39d5abdb64a9df730efdf2306e2a71961493730521ece59033"
+      },
+      {
+        "target": "riscv64",
+        "name": "locked-object",
+        "command": [
+          "verification/workspace-replay/verify-locked-object-graph.py",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "riscv64"
+        ],
+        "exit": 0,
+        "seconds": 1.161,
+        "log_sha256": "dec2018e2010ac07deb4c37fed7d5afaaa0da2f5532a606edecc92a62073d227"
+      },
+      {
+        "target": "riscv64",
+        "name": "source-lock",
+        "command": [
+          "verification/workspace-replay/verify-source-lock-graph.py",
+          "--qemu-bin-dir",
+          "$Q",
+          "--suite",
+          "$SDK",
+          "--target",
+          "riscv64"
+        ],
+        "exit": 0,
+        "seconds": 23.678,
+        "log_sha256": "36c9d6afe2d528f35b0af854fd01ac668292a777fd1aa7b71d06217a798cf457"
+      }
+    ]
+  },
+  "direct_regression_profiles": [
+    {
+      "name": "verify",
+      "exit": 0,
+      "log_sha256": "1e4cd88f222ac1eca31b06bfeb433cd73379c883cf177830f5c5b30897e29a1a"
+    },
+    {
+      "name": "verify-absolute-data",
+      "exit": 0,
+      "log_sha256": "70238e331226dd5d52e5624b2ecc454e16acdd1ff3f0af1a63cfdde14a8ae81b"
+    },
+    {
+      "name": "verify-absolute32",
+      "exit": 0,
+      "log_sha256": "44cc0c2696f9d61294ed6fdd1cc63a55f28ddde7fb901a4622e3de1a1e6e1beb"
+    },
+    {
+      "name": "verify-all-text",
+      "exit": 0,
+      "log_sha256": "7d53c99e2bcd227a41c2fb4ad11e8cbef11b4a7080277b4a3fab126b6beeeaa6"
+    },
+    {
+      "name": "verify-cross-data",
+      "exit": 0,
+      "log_sha256": "32f46a5b433195c9847153266fc5a7c4a55c14fd03eee62ad97d7285b03e8e25"
+    },
+    {
+      "name": "verify-cross-symbol",
+      "exit": 0,
+      "log_sha256": "8b33513b31787996dcf2743c6132123fb054172711cf20a61e1c74b2765a7424"
+    },
+    {
+      "name": "verify-data-origin",
+      "exit": 0,
+      "log_sha256": "8525946088e5d03c9a990c6100fcafe028c1bf42432e790d884d088e0f0b237e"
+    },
+    {
+      "name": "verify-function-pointer",
+      "exit": 0,
+      "log_sha256": "9711b3b3ac975df1b54ae9b79175c24b07c56916efb7690cba49ba3f3b963a90"
+    },
+    {
+      "name": "verify-multi-text",
+      "exit": 0,
+      "log_sha256": "ac1832d5d19cae1c91bafede25e728e630c908f9fd524bba470eede5dbb132f5"
+    },
+    {
+      "name": "verify-provider-bundle",
+      "exit": 0,
+      "log_sha256": "3dab8fabdf0d14f8cba52b1f664d511e960cb9b170439fed76fe958869e87a46"
+    },
+    {
+      "name": "verify-repeat",
+      "exit": 0,
+      "log_sha256": "c05a8c9700daf0e1fc3dba3a662c39f51dc518e2cafe2ea471d49d7bc4bb71af"
+    },
+    {
+      "name": "verify-sections",
+      "exit": 0,
+      "log_sha256": "3ad2bb13e257e94d63138b07f4433c61d4deb56c28ffb4349d68e12aa42a2703"
+    },
+    {
+      "name": "verify-ro-plain",
+      "exit": 0,
+      "log_sha256": "16952a89736297fa306e641fffbe141996f8ca21f4aef1ae8ba96cfbac60dd98"
+    },
+    {
+      "name": "verify-ro-provider-dependency",
+      "exit": 0,
+      "log_sha256": "050d961e008bc90ad120b5c0fc5c6ecf2a2dd93a9b74fe7f88f26967c19a5222"
+    },
+    {
+      "name": "verify-ro-pool",
+      "exit": 0,
+      "log_sha256": "9ba11c7f9be91054376b1f28312c82b7d9e299ec40be47dbbe6f1dfb02d50a3d"
+    },
+    {
+      "name": "verify-ro-named",
+      "exit": 0,
+      "log_sha256": "e08450a8cb6aa26eb9b17259916925ad0eae56d23fab9abcb8664ad10f263f0d"
+    },
+    {
+      "name": "verify-ro-writable",
+      "exit": 0,
+      "log_sha256": "eb9c243acf184e79776eedda7be533ec133af9f352376889971799856f287bb1"
+    },
+    {
+      "name": "verify-ro-bss",
+      "exit": 0,
+      "log_sha256": "6aaf5d62648c807e9250b67fa1ebed3687b63103c9460820a251294c8bf25e42"
+    },
+    {
+      "name": "verify-got-address-arm64",
+      "exit": 0,
+      "log_sha256": "807be3459b810e5bc26a7fc53b69164ac35e31ff7dcdf179a75535af0865613f"
+    },
+    {
+      "name": "verify-interleaved-address-arm64",
+      "exit": 0,
+      "log_sha256": "73971989ff298ecd434726358223a4ac3e6a446d42b97c850cb0fc57d413a32d"
+    },
+    {
+      "name": "verify-narrow-address-arm64",
+      "exit": 0,
+      "log_sha256": "48e81d6f0f40218f7b7d9d3a9e5d7af48b383fb8dfbe9e0bf450c07fa8bd52a1"
+    },
+    {
+      "name": "verify-page-address-arm64",
+      "exit": 0,
+      "log_sha256": "1bb1c084f746aca1eab1b66861406e91cd930d09a26c444af9e9e940ff0ffcd9"
+    },
+    {
+      "name": "verify-shared-high-arm64",
+      "exit": 0,
+      "log_sha256": "c82832d0dacd8e06d1dc5ab32fd73065f8b5f3313ead232bf3da15f0e34d4392"
+    },
+    {
+      "name": "verify-memory-address-arm64",
+      "exit": 0,
+      "log_sha256": "4b9e5a9eff6fe715647014a3067aa2ee89d84942e04592c6fe1ddb6706e6e1ab"
+    },
+    {
+      "name": "verify-byte-pointer-arm64",
+      "exit": 0,
+      "log_sha256": "76a2b55318530017ecbb98dd17e629021f88c45dc56c9e64ec086caf2dd48a43"
+    },
+    {
+      "name": "verify-conditional-branch-arm64",
+      "exit": 0,
+      "log_sha256": "23c4169a8cea23edc3fe1d7ca28ca2b6969a42abf9ae6d12fbf5b1a4fc97dd6c"
+    },
+    {
+      "name": "verify-tail-branch-arm64",
+      "exit": 0,
+      "log_sha256": "6c93d3bcc166d278e446886ec1fe6fb128ac28fce918badc99b512bb22c6d588"
+    },
+    {
+      "name": "verify-defined-weak-arm64",
+      "exit": 0,
+      "log_sha256": "73b86dc7eb213c32e2dd2cb8e866c66f32c6bdb1d201be3690b5deb5ba58474c"
+    },
+    {
+      "name": "verify-optional-weak-arm64",
+      "exit": 0,
+      "log_sha256": "ae4d4e0c0720e2d797e64fd3aeeb7e257d7519f980f8115aa2444db64b2e5f1a"
+    },
+    {
+      "name": "verify-shn-abs-arm64",
+      "exit": 0,
+      "log_sha256": "3598e3a53f34385bb011c9dc5df5b033d84fb79e81c06c2ac0e20e2d1a0f095b"
+    },
+    {
+      "name": "verify-common-arm64",
+      "exit": 0,
+      "log_sha256": "2de4327b7c01328165208c7f0171ee39398e431e2d69fd75b5c17e643fafc105"
+    },
+    {
+      "name": "verify-archive-selection-arm64",
+      "exit": 0,
+      "log_sha256": "2ed51db3f067d7615bd8df44e69dcc1b432f5139f219c8921b8e25f64b7f0b72"
+    },
+    {
+      "name": "verify-got-address-riscv64",
+      "exit": 0,
+      "log_sha256": "7a0ce9206a74952de448ae8e7ff43ec150fe9d0cc54c893e27fa6301c8398e23"
+    },
+    {
+      "name": "verify-interleaved-address-riscv64",
+      "exit": 0,
+      "log_sha256": "a83261f1509deaa103688174d7eb7c1ebeac5ae381ed25672289572487e9309b"
+    },
+    {
+      "name": "verify-narrow-address-riscv64",
+      "exit": 0,
+      "log_sha256": "5f23f76c04c5c1e764ed3cf7a71eb0613ac2b42a22fc216f4c8f5e0094bcded2"
+    },
+    {
+      "name": "verify-page-address-riscv64",
+      "exit": 0,
+      "log_sha256": "dc8232a95de9d16356adcd17a67dff1dcd3b78aeafb6380170fd693af780404d"
+    },
+    {
+      "name": "verify-shared-high-riscv64",
+      "exit": 0,
+      "log_sha256": "db18e795f6fb6309ab541d064bf0d4792dbf4c6b7d2b11a893f5a07b48a65591"
+    },
+    {
+      "name": "verify-memory-address-riscv64",
+      "exit": 0,
+      "log_sha256": "b1d750e7328bcdd176cc8f6785e3a76b4472275ee05953e370d45a358a410ed1"
+    },
+    {
+      "name": "verify-byte-pointer-riscv64",
+      "exit": 0,
+      "log_sha256": "a108eb29a259bccad14f1d2c957929bc16c04812b3c5cb6faf755c140eab7305"
+    },
+    {
+      "name": "verify-conditional-branch-riscv64",
+      "exit": 0,
+      "log_sha256": "a7b3f040c5eedad9a51b47f08ad1c3f7cf8540021021303dbfd2c75a77e9cf12"
+    },
+    {
+      "name": "verify-tail-branch-riscv64",
+      "exit": 0,
+      "log_sha256": "d31794e736a9ecb4a61eab2d953151a912ac825d65a21f43bcc94592d49f4b61"
+    },
+    {
+      "name": "verify-defined-weak-riscv64",
+      "exit": 0,
+      "log_sha256": "50738f0fffaa8aaf6d0b0265ae8f9ff13b4bf0d210d749872d19223af58263d0"
+    },
+    {
+      "name": "verify-optional-weak-riscv64",
+      "exit": 0,
+      "log_sha256": "32ba1f117499f1824506044e6cf51e5c3ddfe727f9572c38f4fcb6aef30d38ec"
+    },
+    {
+      "name": "verify-shn-abs-riscv64",
+      "exit": 0,
+      "log_sha256": "1db63250874a3e2fed4b6b93200076410ad4aee64a9ec48f8ffdb46a70859f6c"
+    },
+    {
+      "name": "verify-common-riscv64",
+      "exit": 0,
+      "log_sha256": "d1862201e20aff29f0dba0857bc5f838f72261ca6f5f82cbe75f83a90732833c"
+    },
+    {
+      "name": "verify-archive-selection-riscv64",
+      "exit": 0,
+      "log_sha256": "1a82cd01bd1aee714bee81ac77c9187567fbfb749c2c25e57c9a428df457c045"
+    }
+  ],
+  "integer_current_library_regression": {
+    "arm64": {
+      "target": "arm64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_identical": true,
+      "number_object_sha256": "e046da5bdde03e03028aff58d1b7cfb6c88e3c3adc9a68a8ff9f7813f497d704",
+      "operations": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount",
+        "uclz",
+        "uctz"
+      ],
+      "application_comparisons": 209,
+      "scalar_comparisons": 5016,
+      "provider_upgrade_and_old_lock": true,
+      "negative_cases": 3,
+      "path_empty": true,
+      "fixed_trio_abi": true,
+      "managed_workspace_verified": true,
+      "number_upgrade_and_old_lock": false
+    },
+    "riscv64": {
+      "target": "riscv64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_identical": true,
+      "number_object_sha256": "7191b89da00f2e1de255616e3e00fb7d8d55a34a3770c413db7aa9a7ca68c101",
+      "operations": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount",
+        "uclz",
+        "uctz"
+      ],
+      "application_comparisons": 209,
+      "scalar_comparisons": 5016,
+      "provider_upgrade_and_old_lock": true,
+      "negative_cases": 3,
+      "path_empty": true,
+      "fixed_trio_abi": true,
+      "managed_workspace_verified": true,
+      "number_upgrade_and_old_lock": false
+    }
+  },
+  "linalg_current_library_regression": {
+    "arm64": {
+      "target": "arm64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_match_reference": true,
+      "object_sha256": "92dd1626596c21b5c940547d888623a4fc437f91633f30ae6702164047dc7c9f",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub",
+        "transpose",
+        "det"
+      ],
+      "application_comparisons": 639,
+      "case_count": 311,
+      "error_output_unchanged": true,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "actual_u16_chain": true,
+      "negative_build_or_process_cases": 3,
+      "path_empty": true,
+      "managed_workspace_verified": true
+    },
+    "riscv64": {
+      "target": "riscv64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_match_reference": true,
+      "object_sha256": "ee0e1c986b35f97b925215a97b6c3d75421c323e93a80d7d8bbe7fa7674a7bc3",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub",
+        "transpose",
+        "det"
+      ],
+      "application_comparisons": 639,
+      "case_count": 311,
+      "error_output_unchanged": true,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "actual_u16_chain": true,
+      "negative_build_or_process_cases": 3,
+      "path_empty": true,
+      "managed_workspace_verified": true
+    }
+  },
+  "integer_scalar_comparisons": 10032,
+  "linalg_application_comparisons": 1278
+}

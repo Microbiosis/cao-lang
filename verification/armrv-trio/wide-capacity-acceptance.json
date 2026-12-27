@@ -1,0 +1,114 @@
+{
+  "schema": "cao-armrv-wide-capacity-v1",
+  "parent": "f6651c3dbc08625ce8f777f0ecd96f371a17a299",
+  "runtime": "QEMU-user 10.0.13",
+  "physical_hardware_verified": false,
+  "previous_capacity": 24,
+  "capacity": 48,
+  "import_bitmap_bits": 64,
+  "direct_runtime_comparisons": 84,
+  "managed_runtime_comparisons": 140,
+  "direct_negative_cases": 48,
+  "managed_negative_cases": 8,
+  "fixture_source_rebuild_receipt": "wide-fixture-rebuild.json",
+  "native_linker_rebuild": {
+    "arm64": {
+      "previous_generation_native_emitter_sha256": "8c996d45cd7c0af5fce9db621f8ab557ab8e8b9b91c844163f52133942db05d6",
+      "independent_developer_reference_matches": true
+    },
+    "riscv64": {
+      "previous_generation_native_emitter_sha256": "255363c3cf873828728f322f55c1cdec666460cdc0636a5b33790ff0589d9366",
+      "independent_developer_reference_matches": true
+    }
+  },
+  "targets": {
+    "arm64": {
+      "target": "arm64",
+      "runtime": "QEMU-user",
+      "path_empty": true,
+      "capacity": 48,
+      "profiles": {
+        "named-functions": {
+          "direct_checks": 21,
+          "direct_refusals": 12,
+          "previous_24_cap_refused": true,
+          "max_48_accepted": true,
+          "over_49_refused": true,
+          "high_unreferenced_32_47_refused": true,
+          "missing_high_definition_refused": true,
+          "duplicate_high_export_refused": true,
+          "old_lock_exact": true,
+          "direct_image_sha256": "1ff91c9d20e18a33f59038de8e86696b897d2f69061e3e9f4cd75d72301cc3c8",
+          "upgraded_image_sha256": "ebf46abdf25e8f88b530469b534e6b41fa568d825567b1fdbfdf4388538aa598",
+          "managed_workspace_verified": true,
+          "managed_checks": 35,
+          "managed_upgrade_old_lock": true,
+          "stale_source_refused": true,
+          "managed_49_refused": true
+        },
+        "absolute-data-pointers": {
+          "direct_checks": 21,
+          "direct_refusals": 12,
+          "previous_24_cap_refused": true,
+          "max_48_accepted": true,
+          "over_49_refused": true,
+          "high_unreferenced_32_47_refused": true,
+          "missing_high_definition_refused": true,
+          "duplicate_high_export_refused": true,
+          "old_lock_exact": true,
+          "direct_image_sha256": "1b440004e690fe9c305b8bf9e3c72f44a4ab005d9261bd19a9446bd8e534d338",
+          "upgraded_image_sha256": "46180eb3e40e27aac1d3469daaa6b81f51d6e4f8b69eef16414cde8d6aee16cc",
+          "managed_workspace_verified": true,
+          "managed_checks": 35,
+          "managed_upgrade_old_lock": true,
+          "stale_source_refused": true,
+          "managed_49_refused": true
+        }
+      }
+    },
+    "riscv64": {
+      "target": "riscv64",
+      "runtime": "QEMU-user",
+      "path_empty": true,
+      "capacity": 48,
+      "profiles": {
+        "named-functions": {
+          "direct_checks": 21,
+          "direct_refusals": 12,
+          "previous_24_cap_refused": true,
+          "max_48_accepted": true,
+          "over_49_refused": true,
+          "high_unreferenced_32_47_refused": true,
+          "missing_high_definition_refused": true,
+          "duplicate_high_export_refused": true,
+          "old_lock_exact": true,
+          "direct_image_sha256": "3e81c0149d2f874718001c3511e88941baacaa5093e89276e4fe56d88160647a",
+          "upgraded_image_sha256": "a300c424bc8c5886136826122f1c3b7877887a7b52b13b1de2f67ec760a3ba82",
+          "managed_workspace_verified": true,
+          "managed_checks": 35,
+          "managed_upgrade_old_lock": true,
+          "stale_source_refused": true,
+          "managed_49_refused": true
+        },
+        "absolute-data-pointers": {
+          "direct_checks": 21,
+          "direct_refusals": 12,
+          "previous_24_cap_refused": true,
+          "max_48_accepted": true,
+          "over_49_refused": true,
+          "high_unreferenced_32_47_refused": true,
+          "missing_high_definition_refused": true,
+          "duplicate_high_export_refused": true,
+          "old_lock_exact": true,
+          "direct_image_sha256": "9ecce026dd6fe485fef45eb4f8e4dc352a68d654c78e9fe8e47e325252a3cd10",
+          "upgraded_image_sha256": "af44b507282f299e8dd256740f9dfff797151dd409e580e192204de1e015df17",
+          "managed_workspace_verified": true,
+          "managed_checks": 35,
+          "managed_upgrade_old_lock": true,
+          "stale_source_refused": true,
+          "managed_49_refused": true
+        }
+      }
+    }
+  }
+}
