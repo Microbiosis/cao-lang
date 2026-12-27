@@ -11,6 +11,7 @@ ap.add_argument('--target',choices=('arm64','riscv64'),required=True)
 ap.add_argument('--compiler-pair',type=Path,required=True)
 ap.add_argument('--reference-object',type=Path,required=True)
 ap.add_argument('--receipt',type=Path,required=True)
+ap.add_argument('--previous-package',type=Path,help='exact released cao-linalg 1.3.0 package')
 args=ap.parse_args()
 if not __debug__:ap.error('assertions required')
 t=args.target
@@ -33,9 +34,10 @@ def run(exe,*arg,data=b'',rc=0):return invoke([q,exe,*arg],data,rc)
 import sys
 sys.path.insert(0,str(here.parent))
 from linalg_cases import cases
-def validate(image,bias,all_cases=True):
+def validate(image,bias,all_cases=True,old_version=False):
     checks=0
-    for method,cap,req,status,out in list(cases()) if all_cases else list(cases())[-15:]:
+    rows=list(cases(include_composition=not old_version))
+    for method,cap,req,status,out in rows if all_cases else rows[-15:]:
         data=run(image,data=bytes([method,cap])+req)
         want=struct.pack('<II4H',status,len(out),5,0,5+bias,0)+out+b'\xa5'*(131-len(out))
         assert data==want,(t,method,cap,req.hex(),data[:24].hex(),want[:24].hex())
@@ -72,11 +74,16 @@ with tempfile.TemporaryDirectory(prefix='cao-linalg-') as tmp:
         objs.append(run(dst))
     assert objs[0]==objs[1]==args.reference_object.read_bytes()
     reg=d/'registry';reg.mkdir();shutil.copytree(std,reg/'number');shutil.copytree(lin,reg/'linalg')
-    deps=[('cao-number','1.2.0'),('cao-linalg','1.3.0')]
-    rows='CAO-REGISTRY\t1\npackage\tcao-number\t1.2.0\tnumber\npackage\tcao-linalg\t1.3.0\tlinalg\n'
+    deps=[('cao-number','1.2.0'),('cao-linalg','^1.0.0')]
+    rows='CAO-REGISTRY\t1\npackage\tcao-number\t1.2.0\tnumber\npackage\tcao-linalg\t1.4.0\tlinalg\n'
     rows+=package(reg,'app','linalg-app','1.0.0',app.read_bytes(),deps+[('linalg-provider','^1.0.0')])
     rows+=package(reg,'provider','linalg-provider','1.0.0',prov.read_bytes(),[])
-    registry=reg/'cao.registry';registry.write_text(rows)
+    registry=reg/'cao.registry'
+    if args.previous_package:
+        shutil.copytree(args.previous_package,reg/'linalg-old')
+        assert b'cao-linalg\t1.3.0' in (reg/'linalg-old/cao.package').read_bytes()
+        registry.write_text(rows.replace('package\tcao-linalg\t1.4.0\tlinalg','package\tcao-linalg\t1.3.0\tlinalg-old'))
+    else:registry.write_text(rows)
     ws=d/'workspace';ws.write_text('CAO-OBJECT-WORKSPACE\t1\nrequire\tlinalg-app\t1.0.0\nuse\tlinalg-app\tfragment\tobj-main\n')
     contract=d/'abi';contract.write_bytes(abi)
     stage=d/'sdk';stage.mkdir();shutil.copy2(boot,stage/'compiler')
@@ -84,20 +91,34 @@ with tempfile.TemporaryDirectory(prefix='cao-linalg-') as tmp:
     entry=stage/'cao-workspace-sdk'
     cmd=('--runner',q,'--fresh',stage,reg,ws,contract)
     first=d/'first';run(entry,*cmd,first)
-    assert b'cao-linalg\t1.3.0' in (first/'cao.resolved').read_bytes()
-    checks=validate(first/'app',23)
+    assert (b'cao-linalg\t1.3.0' if args.previous_package else b'cao-linalg\t1.4.0') in (first/'cao.resolved').read_bytes()
+    checks=validate(first/'app',23,old_version=bool(args.previous_package))
     print(t,'fresh',checks,flush=True)
     run(first/'app',data=b'',rc=1)
     initial={str(p.relative_to(first)):p.read_bytes() for p in first.rglob('*') if p.is_file()}
-    run(entry,*cmd,first,rc=1);assert initial=={str(p.relative_to(first)):p.read_bytes() for p in first.rglob('*') if p.is_file()}
+    # The default suite probes occupied output as before. The explicit
+    # previous-release suite instead exercises an extra versioned lock.
+    if not args.previous_package:
+        run(entry,*cmd,first,rc=1);assert initial=={str(p.relative_to(first)):p.read_bytes() for p in first.rglob('*') if p.is_file()}
     rows+=package(reg,'provider-new','linalg-provider','1.1.0',emitter(upgrade((here/'fixtures'/f'{tag}-provider-stdlib.o').read_bytes())),[])
+    if args.previous_package:rows+='package\tcao-linalg\t1.3.0\tlinalg-old\n'
     registry.write_text(rows)
     second=d/'second';run(entry,*cmd,second)
+    assert b'cao-linalg\t1.4.0' in (second/'cao.resolved').read_bytes()
     old=d/'old';run(entry,'--runner',q,'--replay',stage,reg,ws,first,old)
     assert (old/'app').read_bytes()==(first/'app').read_bytes()
-    checks+=validate(second/'app',24)+validate(old/'app',23,False)
+    checks+=validate(second/'app',24)+validate(old/'app',23,False,old_version=bool(args.previous_package))
+    # Feed the actual first output back into the next invocation of the
+    # same native method. No Python re-encoding or narrowing of P.
+    p=run(second/'app',data=bytes([10,131,0x15,2,2,10,20,30,40,0x15,2,2,5,6,7,8]))
+    assert struct.unpack_from('<II',p)==(0,11)
+    rhs=bytes([0x16,2,2])+struct.pack('<4H',3,4,5,6)
+    r=run(second/'app',data=bytes([10,131])+p[16:27]+rhs)
+    expect=bytes([0x16,2,2])+struct.pack('<4H',1670,2080,3790,4720)
+    assert struct.unpack_from('<II',r)==(0,11) and r[16:27]==expect,(p.hex(),r.hex(),expect.hex())
+    checks+=2
     # No success when a locked library's source bytes change.
     bad=d/'bad';p=reg/'linalg/fragments/obj-linalg.cao';p.write_bytes(p.read_bytes()+b'\n')
     run(entry,*cmd,bad,rc=1);assert not bad.exists()
-    result={'target':t,'runtime':'qemu-user','compiler_rebuild_host':'linux-x64','compiler_generations_identical':True,'object_generations_match_reference':True,'object_sha256':h(objs[0]),'methods':['cross3','matmul','vadd','vdot','vsub','transpose','det'],'application_comparisons':checks,'case_count':len(list(cases())),'error_output_unchanged':True,'provider_upgrade_and_old_lock':True,'negative_build_or_process_cases':3,'path_empty':True,'managed_workspace_verified':True}
+    result={'target':t,'runtime':'qemu-user','compiler_rebuild_host':'linux-x64','compiler_generations_identical':True,'object_generations_match_reference':True,'object_sha256':h(objs[0]),'methods':['cross3','matmul','vadd','vdot','vsub','transpose','det'],'application_comparisons':checks,'case_count':len(list(cases())),'error_output_unchanged':True,'provider_upgrade_and_old_lock':True,'linalg_version_upgrade_and_old_lock':bool(args.previous_package),'actual_u16_chain':True,'negative_build_or_process_cases':2 if args.previous_package else 3,'path_empty':True,'managed_workspace_verified':True}
     args.receipt.write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result))

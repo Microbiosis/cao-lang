@@ -5,7 +5,7 @@ def vec(x):return bytes([0x11,len(x),*x])
 def mat(m,n,x):return bytes([0x15,m,n,*x])
 def body(x,y):return vec(x)+vec(y)
 def words(x):return struct.pack('<'+'H'*len(x),*(v&65535 for v in x))
-def cases(include_signed=True,include_matrix=True,include_geometry=True):
+def cases(include_signed=True,include_matrix=True,include_geometry=True,include_composition=True):
     rng=random.Random(626)
     for n in range(1,9):
         for x,y in [([0]*n,[255]*n),([255]*n,[255]*n),
@@ -150,3 +150,48 @@ def cases(include_signed=True,include_matrix=True,include_geometry=True):
     yield 38,8,sm(3,3,[1,0,0,0,1,0,0,0,1]),8,b''
     yield 38,131,sm(2,3,[0]*6),3,b''
     yield 38,131,sm(4,4,[0]*16),3,b''
+
+    if not include_composition:return
+    yield from composition_cases()
+
+def composition_cases():
+    # Matrix multiplication is closed over u16 output: a u8 product can
+    # feed another product without narrowing, and exact u16 overflow
+    # rejects the whole result. Python integers are the independent oracle.
+    rng=random.Random(140)
+    def um(m,n,x):return bytes([0x16,m,n])+words(x)
+    def emit(m,k,n,a,b,cap=131):
+        values=[sum(a[i*k+l]*b[l*n+j] for l in range(k)) for i in range(m) for j in range(n)]
+        out=um(m,n,values) if max(values)<=65535 else b''
+        return (10,cap,um(m,k,a)+um(k,n,b),6 if not out else 8 if len(out)>cap else 0,out if len(out)<=cap else b'')
+    for m,k,n in ((1,1,1),(1,8,8),(8,1,8),(8,8,1),(8,8,8),(3,4,5),(5,3,2),(2,2,2)):
+        for hi in (32,65536):
+            a=[rng.randrange(hi) for _ in range(m*k)]
+            b=[rng.randrange(hi) for _ in range(k*n)]
+            yield emit(m,k,n,a,b)
+    # Identity preserves every 16-bit value, including values impossible
+    # to represent as u8, for the largest allowed matrix.
+    ident=[int(i==j) for i in range(8) for j in range(8)]
+    a=[rng.randrange(65536) for _ in range(64)];a[0]=65535
+    yield emit(8,8,8,a,ident)
+    yield emit(8,8,8,ident,a)
+    yield emit(8,8,8,a,ident,130)
+    for a,b in ((65535,1),(65535,2),(256,256),(255,257),(32768,1),(0,65535)):
+        yield emit(1,1,1,[a],[b])
+    yield emit(1,8,1,[65535]*8,[65535]*8)
+    yield emit(1,2,2,[65535,1],[1,0,0,1])
+    yield emit(2,2,2,[1,0,0,65535],[1,0,0,2])
+    # Two-stage chain: u8 A*B returns 16-bit P; P*Q then yields 16-bit R.
+    a=[10,20,30,40];b=[5,6,7,8]
+    product=[sum(a[2*i+l]*b[2*l+j] for l in range(2)) for i in range(2) for j in range(2)]
+    yield 10,131,mat(2,2,a)+mat(2,2,b),0,um(2,2,product)
+    yield emit(2,2,2,product,[3,4,5,6])
+    yield 10,131,um(1,1,[5])+mat(1,1,[2]),5,b''
+    yield 10,131,mat(1,1,[5])+um(1,1,[2]),5,b''
+    yield 10,131,um(1,1,[5])+b'\x18\x01\x01\x01\x00',5,b''
+    yield 10,131,um(1,2,[1,2])+um(1,1,[3]),3,b''
+    yield 10,131,um(1,1,[1])+um(1,1,[2])[:-1],2,b''
+    yield 10,131,um(1,1,[1])+um(1,1,[2])+b'X',2,b''
+    yield 10,4,um(1,1,[1])+um(1,1,[2]),8,b''
+    yield 10,131,um(0,1,[])+um(1,1,[2]),3,b''
+    yield 10,131,um(1,9,[1]*9)+um(9,1,[1]*9),3,b''

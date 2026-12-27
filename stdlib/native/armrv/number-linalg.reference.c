@@ -15,8 +15,8 @@ static inline void put16(B *p,U v){p[0]=(B)v;p[1]=(B)(v>>8);}
 static inline void put32(B *p,U v){put16(p,v);put16(p+2,v>>16);}
 static inline I64 matrix_element(const B *p,U tag,U i){
     if(tag==0x15)return p[i];
-    if(tag==0x18)return get_i16(p+2*i);
-    return (U)p[2*i]|((U)p[2*i+1]<<8);
+    U v=(U)p[2*i]|((U)p[2*i+1]<<8);
+    return tag==0x18?(int)(v&32767)-(int)(v&32768):(int)v;
 }
 Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
     B result[131];
@@ -47,8 +47,8 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
     }else if(method==10){
         if(len<3)return 2;
         U tag=in[0];
-        if(tag!=0x15&&tag!=0x18)return 5;
-        U w=tag==0x18?2:1;
+        if(tag!=0x15&&tag!=0x16&&tag!=0x18)return 5;
+        U w=tag==0x15?1:2;
         U m=in[1],k=in[2],off=3+w*m*k;
         if(!m||!k||m>8||k>8)return 3;
         if(len<off+3)return 2;
@@ -62,10 +62,9 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
             I64 sum=0;
             for(U l=0;l<k;l++){
                 U x=i*k+l,y=l*n+j;
-                if(w==2)sum+=(I64)get_i16(a+2*x)*get_i16(b+2*y);
-                else sum+=(U)a[x]*b[y];
+                sum+=matrix_element(a,tag,x)*matrix_element(b,tag,y);
             }
-            if(w==2?(sum<-32768||sum>32767):sum>65535)return 6;
+            if(tag==0x18?(sum<-32768||sum>32767):sum>65535)return 6;
             put16(result+3+2*(i*n+j),sum);
         }
     }else{

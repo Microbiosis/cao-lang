@@ -1,10 +1,10 @@
 # Windows x64 原生线性代数标准库
 
-`cao-linalg 1.3.0` 与 [Linux x86-64](../../linux-x64/linalg/) 和 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同七项数值方法（叉积、矩阵乘法、向量加减、点积、矩阵转置与行列式）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
+`cao-linalg 1.4.0` 与 [Linux x86-64](../../linux-x64/linalg/) 和 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同七项数值方法（叉积、矩阵乘法、向量加减、点积、矩阵转置与行列式）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
 
 Win64 ABI 参数依次为方法号、输入地址、输入长度、输出地址、输出容量。前四项通过 ECX、RDX、R8D、R9 传递，第五项为栈参数；RAX 低 32 位为状态，高 32 位为输出长度。输入/输出的标签见 [标准契约](../../SPEC.md)。出错保留输出缓冲区，返回长度 0。
 
-有符号 i16 向量使用标签 13，沿用方法 4、34、35、36；加减及叉积返回 i32 向量，点积返回检查溢出的 i16 标量。方法 10 支持标签 18 的 i16 矩阵乘法，返回同标签矩阵，精确累加后检查每个元素的 i16 范围；原 u8 矩阵和向量契约不变，混合输入标签拒绝。
+有符号 i16 向量使用标签 13，沿用方法 4、34、35、36；加减及叉积返回 i32 向量，点积返回检查溢出的 i16 标量。方法 10 支持标签 18 的 i16 矩阵乘法，返回同标签矩阵，精确累加后检查每个元素的 i16 范围；u16 矩阵可继续进行乘法（结果仍为 u16，精确累加后检查溢出），原 u8 矩阵和向量契约不变，混合输入标签拒绝。
 
 将此包加入 Windows 原生管理工作区可通过 `file object-source` 发现、编译草语言 COFF 发射源码并生成锁定链接产物。与独立应用和第三方对象组合时使用普通原生符号，保持方法号和数值契约跨平台一致。
 
@@ -15,6 +15,6 @@ python3 -B verification/fixtures/win64-coff-provider/build-linalg-reference.py c
 python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --receipt receipt.json
 ```
 
-验收回执：[Win64 ABI](../../../../verification/windows-x64-linalg-transpose-det-abi-acceptance.json)。Linux x86-64 Win64 ABI harness 运行同一 272 项跨平台算例，直接及管理构建、第三方更新和原锁复建；[既有完整 SDK 双代回执](../../../../verification/windows-x64-linalg-signed-sdk-acceptance.json) 记录上一版本的工具链验收；实际 Windows OS 仍需实机验收。
+验收回执：[Win64 ABI](../../../../verification/windows-x64-linalg-u16-matmul-abi-acceptance.json)。Linux x86-64 Win64 ABI harness 运行同一 311 项跨平台算例，直接及管理构建、第三方更新和原锁复建；[既有完整 SDK 双代回执](../../../../verification/windows-x64-linalg-signed-sdk-acceptance.json) 记录上一版本的工具链验收；实际 Windows OS 仍需实机验收。
 
 方法 37 接受 u8/u16/i16 矩阵并返回同类型转置；方法 38 接受 1–3 阶同类方阵并返回精确 i64 行列式（标签 0A）。

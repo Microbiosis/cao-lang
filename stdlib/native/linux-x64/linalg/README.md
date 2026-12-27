@@ -1,10 +1,10 @@
 # Linux x86-64 原生线性代数标准库
 
-`cao-linalg 1.3.0` 与 [ARM64/RISC-V64](../../armrv/README.md#向量与矩阵)、[Windows x64](../../win64/linalg/) 共用七项方法：叉积、矩阵乘法、向量加法、点积、减法、矩阵转置与行列式。沿用 [数值标签与状态码](../../SPEC.md)。
+`cao-linalg 1.4.0` 与 [ARM64/RISC-V64](../../armrv/README.md#向量与矩阵)、[Windows x64](../../win64/linalg/) 共用七项方法：叉积、矩阵乘法、向量加法、点积、减法、矩阵转置与行列式。沿用 [数值标签与状态码](../../SPEC.md)。
 
 System V AMD64 ABI：`cao_number_linalg(method, input, length, output, capacity)` 参数依次使用 EDI、RSI、EDX、RCX、R8D；RAX 低 32 位为状态，高 32 位为结果长度。失败时长度为零且输出缓冲区不变。输入输出采用小端带标签记录；向量和矩阵各维度为 1–8。
 
-有符号 i16 向量使用标签 13，沿用方法 4、34、35、36；加减及叉积返回 i32 向量，点积返回检查溢出的 i16 标量。方法 10 支持标签 18 的 i16 矩阵乘法，返回同标签矩阵，精确累加后检查每个元素的 i16 范围；原 u8 矩阵和向量契约不变，混合输入标签拒绝。
+有符号 i16 向量使用标签 13，沿用方法 4、34、35、36；加减及叉积返回 i32 向量，点积返回检查溢出的 i16 标量。方法 10 支持标签 18 的 i16 矩阵乘法，返回同标签矩阵，精确累加后检查每个元素的 i16 范围；u16 矩阵可继续进行乘法（结果仍为 u16，精确累加后检查溢出），原 u8 矩阵和向量契约不变，混合输入标签拒绝。
 
 将此包加入原生 SDK 注册表，通过锁定工作区发现并编译 `obj-linalg` 草语言对象发射源码，和独立应用、第三方原生符号一起链接。无需增加编译器指令。
 
@@ -14,13 +14,14 @@ System V AMD64 ABI：`cao_number_linalg(method, input, length, output, capacity)
 gcc -Os -ffreestanding -fno-builtin -fno-stack-protector \
   -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-jump-tables \
   -fno-pic -mno-red-zone -c stdlib/native/armrv/number-linalg.reference.c -o linalg.o
-python3 verification/armrv-pair/emit.py --compact linalg.o stdlib/native/linux-x64/linalg/fragments/obj-linalg.cao
+python3 verification/armrv-pair/emit.py --dense linalg.o stdlib/native/linux-x64/linalg/fragments/obj-linalg.cao
 python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite legacy --receipt legacy.json
 python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite geometry --receipt geometry.json
+python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite composition --receipt composition.json
 ```
 
-[验收回执](../../../../verification/linux-x64-linalg/transpose-det-acceptance.json) 对两代发射、同一跨平台 272 项运算、依赖升级、旧锁复建及错误输入进行原生实跑验证。
+[验收回执](../../../../verification/linux-x64-linalg/u16-matmul-acceptance.json) 对两代发射、同一跨平台 311 项运算、依赖升级、旧锁复建及错误输入进行原生实跑验证。
 
-如需复验从已发布 1.0.0、1.1.0 或 1.2.0 到 1.3.0 的升级与旧锁重放，将原版包目录一并传给验收脚本：`--suite legacy --previous-package PATH_TO_PREVIOUS_PACKAGE`。旧版保留其原始内容和版本，不用新源码覆盖旧锁。
+如需复验从已发布 1.0.0、1.1.0、1.2.0 或 1.3.0 到 1.4.0 的升级与旧锁重放，将原版包目录一并传给验收脚本：`--suite legacy --previous-package PATH_TO_PREVIOUS_PACKAGE`。旧版保留其原始内容和版本，不用新源码覆盖旧锁。
 
 方法 37 接受 u8/u16/i16 矩阵并返回同类型转置；方法 38 接受 1–3 阶同类方阵并返回精确 i64 行列式（标签 0A）。
