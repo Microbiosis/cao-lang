@@ -1,0 +1,67 @@
+{
+  "cases_per_target": 3112,
+  "primitive_bytes": 109808,
+  "optimized_ir_bytes": 49315,
+  "optimized_ir_records": 38281,
+  "targets": {
+    "linux-x64": {
+      "sha256": "3d6ef1a367ca92804c8c6cbaf7bc896567b8ec6f7a879d286f562664c6f08e50",
+      "isolated_positive": 8,
+      "invalid": 8,
+      "canonical_batch": true
+    },
+    "linux-arm64": {
+      "sha256": "cbfc7f6b627ce85ae1635cab1297753d481b7e8552ed19555eeebfa0dbd3dbf1",
+      "isolated_positive": 8,
+      "invalid": 8,
+      "canonical_batch": true
+    },
+    "linux-riscv64": {
+      "sha256": "15f05cb7739c7a2521f3badcf9f5eebaa97dee6d1bd5a2539a1341951b9fb2e1",
+      "isolated_positive": 8,
+      "invalid": 8,
+      "canonical_batch": true
+    },
+    "win64-abi": {
+      "sha256": "3243634a126d83b92dd479c6bfd415822e2e6357493f716503ed7b8646e29d4c",
+      "isolated_positive": 8,
+      "invalid": 8,
+      "canonical_batch": true
+    }
+  },
+  "prior_ir_records": 44702,
+  "prior_ir_bytes": 57973,
+  "baseline_commit": "305ee8c72278a8435ccf26290516d2ce203b2539",
+  "source_sha256": "0beba7d0e6450d721cc739d87300fd1eb79bff5ed688ac7de2c25a2a62973463",
+  "source_bytes": {
+    "prior": 54004,
+    "optimized": 12236
+  },
+  "empty_path_dual_rebuild": {
+    "linux-x64": {
+      "compiler": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "generation1": "3d6ef1a367ca92804c8c6cbaf7bc896567b8ec6f7a879d286f562664c6f08e50",
+      "generation2": "3d6ef1a367ca92804c8c6cbaf7bc896567b8ec6f7a879d286f562664c6f08e50",
+      "distribution": "3d6ef1a367ca92804c8c6cbaf7bc896567b8ec6f7a879d286f562664c6f08e50"
+    },
+    "linux-arm64": {
+      "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8",
+      "generation1": "cbfc7f6b627ce85ae1635cab1297753d481b7e8552ed19555eeebfa0dbd3dbf1",
+      "generation2": "cbfc7f6b627ce85ae1635cab1297753d481b7e8552ed19555eeebfa0dbd3dbf1",
+      "distribution": "cbfc7f6b627ce85ae1635cab1297753d481b7e8552ed19555eeebfa0dbd3dbf1"
+    },
+    "linux-riscv64": {
+      "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9",
+      "generation1": "15f05cb7739c7a2521f3badcf9f5eebaa97dee6d1bd5a2539a1341951b9fb2e1",
+      "generation2": "15f05cb7739c7a2521f3badcf9f5eebaa97dee6d1bd5a2539a1341951b9fb2e1",
+      "distribution": "15f05cb7739c7a2521f3badcf9f5eebaa97dee6d1bd5a2539a1341951b9fb2e1"
+    },
+    "win64": {
+      "compiler": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07",
+      "generation1": "3243634a126d83b92dd479c6bfd415822e2e6357493f716503ed7b8646e29d4c",
+      "generation2": "3243634a126d83b92dd479c6bfd415822e2e6357493f716503ed7b8646e29d4c",
+      "distribution": "3243634a126d83b92dd479c6bfd415822e2e6357493f716503ed7b8646e29d4c"
+    }
+  },
+  "syntax_baseline": "256 glyph pairs 37 accepted 219 rejected; 11 malformed lexical, 3 whitespace, 34 straight-line core operations, loops/EOF/empty and 16383/16384 empty-loop nesting boundary and standalone ABI rejection"
+}

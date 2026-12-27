@@ -1,0 +1,78 @@
+{
+  "prior": {
+    "source_bytes": 7590,
+    "primitive_bytes": 5277,
+    "ir_bytes": 1848,
+    "ir_records": 1318,
+    "fold_workload": {
+      "seconds": 0.920918969000013,
+      "maxrss_kib": 14592,
+      "stdout_bytes": 52001
+    },
+    "lower": {
+      "seconds": 0.30057359800002814,
+      "maxrss_kib": 14592,
+      "stdout_bytes": 32892
+    },
+    "bound_build": {
+      "seconds": 4.216832901999624,
+      "maxrss_kib": 14592,
+      "stdout_bytes": 0,
+      "artifact_bytes": 1069024
+    },
+    "tensor-geometry": {
+      "ir_records": 123,
+      "lower": {
+        "seconds": 0.028271045000110462,
+        "maxrss_kib": 14592,
+        "stdout_bytes": 3089
+      }
+    },
+    "static-provider": {
+      "ir_records": 38,
+      "lower": {
+        "seconds": 0.01752567999983512,
+        "maxrss_kib": 14592,
+        "stdout_bytes": 892
+      }
+    }
+  },
+  "optimized": {
+    "source_bytes": 7590,
+    "primitive_bytes": 5277,
+    "ir_bytes": 57,
+    "ir_records": 39,
+    "fold_workload": {
+      "seconds": 0.19694820299991989,
+      "maxrss_kib": 14592,
+      "stdout_bytes": 38002
+    },
+    "lower": {
+      "seconds": 0.1523592439998538,
+      "maxrss_kib": 14592,
+      "stdout_bytes": 917
+    },
+    "bound_build": {
+      "seconds": 4.5636765620001825,
+      "maxrss_kib": 14592,
+      "stdout_bytes": 0,
+      "artifact_bytes": 1069024
+    },
+    "tensor-geometry": {
+      "ir_records": 123,
+      "lower": {
+        "seconds": 0.026074496999626717,
+        "maxrss_kib": 14592,
+        "stdout_bytes": 3089
+      }
+    },
+    "static-provider": {
+      "ir_records": 38,
+      "lower": {
+        "seconds": 0.01847675499993784,
+        "maxrss_kib": 14592,
+        "stdout_bytes": 892
+      }
+    }
+  }
+}

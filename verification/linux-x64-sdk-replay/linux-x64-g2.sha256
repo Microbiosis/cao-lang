@@ -62,7 +62,7 @@ d4a4c5a29720e245edf316b931c4722a1394d226c26d908c1a9bd275195a1e1c  ./native-bindi
 a8946fd5ef0f1fce8cf687f334fef494508ada2b1d636c96db4ba25224439bb4  ./native-binding-types
 0b3f08f1b373ce6c0f88fc40f3092e1abffe627d55e070aa376db89ab49c13d8  ./native-lock-compare
 9356a48df558d2c8cfd9e04ea7bd58278bf91d82e4cb040fb3194f99be1d8eb1  ./native-loop-layout
-2a2cf76a533b28acb0248dfdb46fabfa764a800d6a0756f4c89fd3c7862ec19f  ./native-primitive-fold
+3d6ef1a367ca92804c8c6cbaf7bc896567b8ec6f7a879d286f562664c6f08e50  ./native-primitive-fold
 f29afaf5df72cc63106426f4734dcc4ebfc5c9dffc48f2f5f293449e81c6b5ad  ./native-provider-elf-header
 547470dcc0af7cde9169b0887ae27c3318b79ce207144723da3c85963f370783  ./native-provider-elf-rela
 a9c685d2aa071b90b2f21831fd6f0773a24a94fc3c6f18bae5a6423b60c072ca  ./native-provider-elf-sections
