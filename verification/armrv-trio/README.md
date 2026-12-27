@@ -609,3 +609,26 @@ Typed pointer imports, calls and address-formation instructions cannot resolve
 to these constants; missing, duplicate, malformed and out-of-range definitions
 fail closed. See [acceptance](shn-abs-acceptance.json) and the
 [managed test](../workspace-replay/README-target.md#global-absolute-constants).
+
+### ELF COMMON storage
+
+The fixed-address ARM64/RISC-V64 native linker coalesces default-visible
+global OBJECT SHN_COMMON declarations (1–4096 bytes, power-of-two
+alignment 1–64). Selected declarations share one zero-initialized writable
+extent with maximum size and maximum alignment. Explicit strong writable
+storage prevails when it meets both requirements; COMMON prevails over weak.
+The selected archive policy does not extract a member solely to replace an
+already-defined COMMON. Missing symbols, conflicting kinds, duplicate
+strong definitions, insufficient storage or alignment and malformed
+declarations are refused. Typed references use the same allocation across
+code PREL32, canonical address pairs and initialized ABS64 cells. The
+profile retains the existing object, symbol and relocation bounds.
+
+Run `verify-common.py QEMU_DIR --target arm64 --receipt out.json` (or
+`riscv64`); add `--sdk SDK_DIR` to exercise source-package upgrade and
+exact old-lock replay. See [acceptance](common-acceptance.json).
+The tentative definition fixture is compiled with Clang 19 `-fcommon
+-ffreestanding -fno-stack-protector -fno-unwind-tables
+-fno-asynchronous-unwind-tables -Os`; the variants use the COMMON_STRONG,
+COMMON_WEAK, COMMON_READONLY, COMMON_FUNCTION and COMMON_WORDS macros.
+The program fixtures use CAO_COMMON, optionally CAO_COMMON_EXTERNAL.

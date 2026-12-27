@@ -309,7 +309,7 @@ static int parse(const B *p,U n,U role,Piece *o){
     !within(so,sl,n))return 0;
  Q no=read64(strings+24),nl=read64(strings+32);
  if(!nl||!within(no,nl,n)||p[no]||p[no+nl-1])return 0;
- U start=0, def=0, ndata=0, nfunc=0, nabs=0, used_imports=0, data_seen=0, undef[2]={0,0};
+ U start=0, def=0, ndata=0, nfunc=0, nabs=0, ncommon=0, used_imports=0, data_seen=0, undef[2]={0,0};
  U func_id[MAX_CALLS],func_off[MAX_CALLS],func_size[MAX_CALLS],func_key[MAX_CALLS],func_name_len[MAX_CALLS];
  U data_id[MAX_CALLS],data_off[MAX_CALLS],data_key[MAX_CALLS],data_name_len[MAX_CALLS],data_slot[MAX_CALLS],data_size[MAX_CALLS];
  U abs_id[MAX_CALLS],abs_export[MAX_CALLS];
@@ -322,6 +322,19 @@ static int parse(const B *p,U n,U role,Piece *o){
   int is_start=named(p+no,nl,key,(const B*)"_start",7);
   int is_provider=named(p+no,nl,key,(const B*)"provider",9);
   int is_std=named(p+no,nl,key,(const B*)"cao_number_uadd",16);
+  /* ELF COMMON: st_value is alignment, not an address. Allocate only
+     after selecting all objects; every reference uses the prevailing name. */
+  if(idx==0xfff2){
+   U klen=object_name(p+no,nl,key);
+   if(is_start||is_provider||is_std||kind!=0x11||s[5]||!klen||
+      !sz||sz>LIMIT_TEXT||!at||at>64||(at&(at-1))||
+      o->nexport==2*MAX_CALLS||o->nimport==MAX_CALLS)return 0;
+   Named *ex=&o->exports[o->nexport++];
+   ex->name=p+no+key;ex->len=klen;ex->at=0;ex->data=1;ex->size=(U)sz;
+   ex->pool=8;ex->weak=0;ex->value=at;
+   Named *im=&o->imports[o->nimport];im->name=ex->name;im->len=klen;im->at=i;im->data=1;im->size=(U)sz;im->pool=8;im->weak=0;im->value=at;
+   used_imports|=1u<<o->nimport++;ncommon++;continue;
+  }
   /* Strong global SHN_ABS/NOTYPE constants carry values, not section
      addresses. Only ABS32/64 relocations in initialized named data may
      consume them; no branch or memory dereference is inferred. */
@@ -382,7 +395,7 @@ static int parse(const B *p,U n,U role,Piece *o){
   o->entry=section_base[idx]+(U)at;o->span=(U)sz;
  }
  if(role==EXTRA){
-  if(def||start||undef[1]||(data_only?((!ndata&&!nabs)||undef[0]):!nfunc))return 0;
+  if(def||start||undef[1]||(data_only?((!ndata&&!nabs&&!ncommon)||undef[0]):!nfunc))return 0;
  }else if((role==APP&&(!start||!undef[0]||!undef[1]||def))||(role!=APP&&(!def||start||(role!=PROVIDER&&undef[0])||undef[1])))return 0;
  for(U k=0;k<nfunc;k++){
   if(o->span&&intersects(func_off[k],func_size[k],o->entry,o->span))return 0;
@@ -390,8 +403,10 @@ static int parse(const B *p,U n,U role,Piece *o){
  }
  for(U k=0;k<o->nexport;k++)for(U j=k+1;j<o->nexport;j++)
   if(same_name(&o->exports[k],&o->exports[j]))return 0;
+ for(U k=0;k<o->nimport;k++)for(U j=k+1;j<o->nimport;j++)
+  if(same_name(&o->imports[k],&o->imports[j]))return 0;
  for(U k=0;k<o->nimport;k++)for(U j=0;j<o->nexport;j++)
-  if(same_name(&o->imports[k],&o->exports[j]))return 0;
+  if(o->imports[k].pool!=8&&same_name(&o->imports[k],&o->exports[j]))return 0;
  /* A reference to a defined weak symbol must use the prevailing global
     definition, including references originating in its own object. Give
     each weak definition an internal lookup slot; undefined weak imports
@@ -787,13 +802,14 @@ static int apply_address(B *site,U type,U at,U target){
  if(type==RELOC&&(target&3))return 0;
  return apply(site,type,(long)target-at);
 }
+static U symbol_rank(const Named *x){return x->weak?1:x->pool==8?2:3;}
 static const Named *resolve(const Piece **pieces,U count,const Named *im,U *owner){
  const Named *best=0;
  for(U h=0;h<count;h++)for(U j=0;j<pieces[h]->nexport;j++){
   const Named *ex=&pieces[h]->exports[j];
   if(!same_name(im,ex))continue;
   if(ex->data!=im->data&&!(ex->data==2&&im->pool==7))return 0;
-  if(!best||(best->weak&&!ex->weak)){best=ex;*owner=h;}
+  if(!best||symbol_rank(ex)>symbol_rank(best)){best=ex;*owner=h;}
  }
  return best;
 }
@@ -803,7 +819,10 @@ static int write_constant(B *site,const Named *ex,const DataRel *f){
  if(f->type==ABS32&&value>0xffffffffull)return 0;
  put(site,value,data_width(f->type));return 1;
 }
-static int link_trio(const Piece *all,U count){
+static U named_address(const Named *ex,U owner,const U *base,const U data_offsets[][3]){
+ return ex->pool==8?base[2]+ex->at:base[ex->pool]+data_offsets[owner][ex->pool]+ex->at;
+}
+static int link_trio(Piece *all,U count){
  const Piece *pieces[MAX_PIECES];
  U offsets[MAX_PIECES],code_len=0;
  for(U i=0;i<count;i++){
@@ -815,12 +834,12 @@ static int link_trio(const Piece *all,U count){
  const Piece *a=pieces[0],*b=pieces[1],*c=pieces[2];
  U std=offsets[1],off=offsets[2];
  /* Two strong definitions or conflicting kinds are always errors.
-    A strong definition prevails over weak definitions, otherwise the first weak wins. */
+    Strong definitions prevail over COMMON, then weak; first weak wins. */
  for(U k=0;k<count;k++)for(U j=0;j<pieces[k]->nexport;j++)
   for(U h=k+1;h<count;h++)for(U i=0;i<pieces[h]->nexport;i++)
    if(same_name(&pieces[k]->exports[j],&pieces[h]->exports[i])&&
      (pieces[k]->exports[j].data!=pieces[h]->exports[i].data||
-      (!pieces[k]->exports[j].weak&&!pieces[h]->exports[i].weak)))return 1;
+      (symbol_rank(&pieces[k]->exports[j])==3&&symbol_rank(&pieces[h]->exports[i])==3)))return 1;
  U codeend=LOAD_CODE+code_len;
  U first=(codeend+PAGE_ALIGN-1)&~(PAGE_ALIGN-1);
  U base[3]={first,0,0},size=codeend,phnum=2,rw_mem=0;
@@ -832,6 +851,37 @@ static int link_trio(const Piece *all,U count){
    if(align>max_align[slot])max_align[slot]=align;
   }
   data_offsets[k][slot]=total[slot];total[slot]+=pieces[k]->pool_len[slot];
+ }
+ /* Coalesce selected COMMON declarations: max size AND alignment.
+    Explicit strong writable storage prevails only if it satisfies both.
+    The common representative is the first matching declaration. */
+ for(U k=0;k<count;k++)for(U j=0;j<all[k].nexport;j++){
+  Named *ex=&all[k].exports[j];
+  if(ex->pool!=8)continue;
+  U earlier=0;
+  for(U h=0;h<=k;h++)for(U i=0;i<(h==k?j:all[h].nexport);i++)
+   if(all[h].exports[i].pool==8&&same_name(ex,&all[h].exports[i]))earlier=1;
+  if(earlier)continue;
+  U extent=ex->size,align=(U)ex->value,owner=0;
+  for(U h=k;h<count;h++)for(U i=0;i<all[h].nexport;i++){
+   const Named *other=&all[h].exports[i];
+   if(other->pool!=8||!same_name(ex,other))continue;
+   if(other->size>extent)extent=other->size;
+   if(other->value>align)align=(U)other->value;
+  }
+  const Named *best=resolve(pieces,count,ex,&owner);
+  if(!best)return 1;
+  if(best->pool!=8){
+   if(best->data!=1||(best->pool!=1&&best->pool!=2)||best->size<extent||
+      ((data_offsets[owner][best->pool]+best->at)&(align-1)))return 1;
+   if(best->pool==2&&align>max_align[2])max_align[2]=align;
+   continue;
+  }
+  if(best!=ex)return 1;
+  if(align>max_align[2])max_align[2]=align;
+  total[2]=(total[2]+align-1)&~(align-1);
+  if(total[2]+extent>MAX_PIECES*LIMIT_TEXT)return 1;
+  ex->at=total[2];ex->size=extent;total[2]+=extent;
  }
  if(total[0]){size=first+total[0];phnum++;}
  if(total[1]||total[2]){
@@ -871,7 +921,7 @@ static int link_trio(const Piece *all,U count){
   if(!ex||ex->data==2)return 1;
   if(ex->data){
    if((f->type!=RELOC&&!address_pair(f->type))||!data_reference(code+offsets[k]+f->site,f->type,ex->pool,ex->size,f->addend))return 1;
-   target=base[ex->pool]+data_offsets[h][ex->pool]+ex->at+f->addend-LOAD_CODE;
+   target=named_address(ex,h,base,data_offsets)+f->addend-LOAD_CODE;
   }else target=offsets[h]+ex->at;
   U at=offsets[k]+f->site;
   if(!apply_address(code+at,f->type,at,target))return 1;
@@ -923,7 +973,7 @@ static int link_trio(const Piece *all,U count){
    }
    if(ex->data){
     if(absolute_data(f->type)?f->addend>=ex->size:(ex->size<4||f->addend>ex->size-4))return 1;
-    target=base[ex->pool]+data_offsets[h][ex->pool]+ex->at+f->addend;
+    target=named_address(ex,h,base,data_offsets)+f->addend;
    }else{
     if(!absolute_data(f->type)||f->addend)return 1;
     target=LOAD_CODE+offsets[h]+ex->at;

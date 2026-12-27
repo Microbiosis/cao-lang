@@ -136,6 +136,19 @@ provider_extra:
     addi a0,a0,7
 #endif
     add_data provider_zero
+#ifdef CAO_COMMON
+#if defined(__aarch64__)
+    adrp x9,provider_zero
+    add x9,x9,:lo12:provider_zero
+    mov w10,#31
+    str w10,[x9,#4]
+#else
+1:  auipc t0,%pcrel_hi(provider_zero)
+    addi t0,t0,%pcrel_lo(1b)
+    li t1,31
+    sw t1,4(t0)
+#endif
+#endif
     add_data app_const
 #if defined(__aarch64__)
     uxth w0,w0
@@ -145,12 +158,19 @@ provider_extra:
 #endif
     ret
 .size provider_extra,.-provider_extra
+#ifdef CAO_COMMON
+.type provider_zero,%object
+#ifndef CAO_COMMON_EXTERNAL
+.comm provider_zero,8,4
+#endif
+#else
 .section .bss.provider,"aw",@nobits
 .p2align 6
 .globl provider_zero
 .type provider_zero,%object
 provider_zero: .zero 4
 .size provider_zero,.-provider_zero
+#endif
 
 #ifdef CAO_FUNCTION_PTR
 .section .text.indirect_std,"ax",@progbits

@@ -101,6 +101,10 @@ std_extra:
 #else
     ldr x10,[x9]
 #endif
+#ifdef CAO_COMMON
+    ldr w11,[x10]
+    add w0,w0,w11
+#endif
     mov w11,#1
     str w11,[x10]
 #else
@@ -147,7 +151,11 @@ std_extra:
 #endif
     .word 0
     auipc t0,0
+#ifdef CAO_COMMON
+    addi t0,t0,44
+#else
     addi t0,t0,36
+#endif
     lw t1,0(t0)
     add t0,t0,t1
 #ifdef CAO_ABSOLUTE_PTR
@@ -160,6 +168,10 @@ std_extra:
 #else
     lw t1,0(t0)
     add t0,t0,t1
+#endif
+#ifdef CAO_COMMON
+    lwu t1,0(t0)
+    add a0,a0,t1
 #endif
     li t1,1
     sw t1,0(t0)

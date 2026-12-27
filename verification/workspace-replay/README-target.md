@@ -638,3 +638,10 @@ The [receipt](../armrv-trio/shn-abs-acceptance.json) records empty-PATH
 target execution, ABS32/64 data values, archive selection, package upgrade,
 exact old-lock rebuild and malformed/overflow refusal cases. This is a bounded
 static-linking profile.
+
+### ELF COMMON storage
+Both target SDKs resolve common-only independent source packages and selected
+archive members. The managed fixture builds against tentative storage, upgrades
+to explicit initialized writable storage, then reconstructs the previous
+locked application byte-for-byte. The app, standard library and provider
+share the prevailing allocation. See [COMMON acceptance](../armrv-trio/common-acceptance.json).

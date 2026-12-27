@@ -27,12 +27,18 @@
 .endm
 
 .type std_counter,%object
+#ifdef CAO_COMMON
+.type provider_zero,%object
+#ifndef CAO_COMMON_EXTERNAL
+.comm provider_zero,8,32
+#endif
+#endif
 #ifdef CAO_WEAK_PTR
 .weak optional_data
 .type optional_data,%object
 .weak optional_func
 .type optional_func,%function
-#elif !defined(CAO_ABS_CONSTANT)
+#elif !defined(CAO_ABS_CONSTANT) && !defined(CAO_COMMON)
 .type cao_provider_bias,%object
 #endif
 .section .text.calc,"ax",@progbits
@@ -259,6 +265,12 @@ app_ptr:
 .word cao_constant+3
 #else
 .quad cao_constant+3
+#endif
+#elif defined(CAO_COMMON)
+#ifdef CAO_ABSOLUTE32
+.word provider_zero+4
+#else
+.quad provider_zero+4
 #endif
 #elif defined(CAO_ABSOLUTE32)
 .word cao_provider_bias+4
