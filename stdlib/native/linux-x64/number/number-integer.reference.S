@@ -196,3 +196,12 @@ begin uctz
     bsfl %r10d,%eax
 2:
 done uctz
+
+begin urotl
+    movl %r11d,%ecx
+    rolw %cl,%ax
+done urotl
+begin urotr
+    movl %r11d,%ecx
+    rorw %cl,%ax
+done urotr

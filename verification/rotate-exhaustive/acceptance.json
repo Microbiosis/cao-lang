@@ -1,0 +1,51 @@
+{
+  "schema": "cao-number-rotate-exhaustive-v1",
+  "targets": {
+    "linux-x64": {
+      "object_sha256": "1666bc0d2d1072e22c7a3a0bc5d0dead7ede5b947b27d41f997a55fe1b0c9179",
+      "dual_generation_identical": true,
+      "u16_inputs": 65536,
+      "count_residues": 16,
+      "method_comparisons": 2097152,
+      "high_input_bits_ignored": true,
+      "count_reduced_modulo_16": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-arm64": {
+      "object_sha256": "8bb920a741d0e30ab2955fee00ceacee22ceb7ff731f3cf9003588bd41f42e71",
+      "dual_generation_identical": true,
+      "u16_inputs": 65536,
+      "count_residues": 16,
+      "method_comparisons": 2097152,
+      "high_input_bits_ignored": true,
+      "count_reduced_modulo_16": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-riscv64": {
+      "object_sha256": "10b524850d6a7c8863c256f31821b0a2b004c3f11d4b16aa8533624daf9851f3",
+      "dual_generation_identical": true,
+      "u16_inputs": 65536,
+      "count_residues": 16,
+      "method_comparisons": 2097152,
+      "high_input_bits_ignored": true,
+      "count_reduced_modulo_16": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "win64": {
+      "object_sha256": "1a9df101a3714249a4a8a3d0dfe03198145af7b53ae1f0fbec274d3dd8a8f25a",
+      "dual_generation_identical": true,
+      "u16_inputs": 65536,
+      "count_residues": 16,
+      "method_comparisons": 2097152,
+      "high_input_bits_ignored": true,
+      "count_reduced_modulo_16": true,
+      "path_empty": true,
+      "link_test": "native COFF builder"
+    }
+  },
+  "comparisons": 8388608,
+  "runtime": "Linux x64 native; ARM64/RISC-V64 QEMU; Windows Linux Win64 ABI"
+}

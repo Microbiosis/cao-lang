@@ -1,6 +1,6 @@
 # ARM64 / RISC-V64 原生数值包
 
-两个目标提供同一标准包 `cao-number 1.4.0`，分别位于 [linux-arm64](linux-arm64/) 与 [linux-riscv64](linux-riscv64/)。包清单固定 `obj-number` 草语言对象发射源码；将匹配目标的包加入原生 SDK 的注册表即可由锁定工作区自动发现、编译和链接。可读指令参考为 [number-integer.S](number-integer.S)。
+两个目标提供同一标准包 `cao-number 1.5.0`，分别位于 [linux-arm64](linux-arm64/) 与 [linux-riscv64](linux-riscv64/)。包清单固定 `obj-number` 草语言对象发射源码；将匹配目标的包加入原生 SDK 的注册表即可由锁定工作区自动发现、编译和链接。可读指令参考为 [number-integer.S](number-integer.S)。
 
 ## 导出
 
@@ -23,17 +23,20 @@
 | `cao_number_uand`, `cao_number_uor`, `cao_number_uxor` | u16 按位与、或、异或（状态 0） |
 | `cao_number_unot`, `cao_number_upopcount` | 按位取反、置位计数 |
 | `cao_number_uclz`, `cao_number_uctz` | 前导零、末尾零计数 |
+| `cao_number_urotl`, `cao_number_urotr` | 16 位循环左移、循环右移 |
 | `cao_number_ushiftl`, `cao_number_ushiftr`, `cao_number_sshiftr` | 逻辑左移、逻辑右移、算术右移 |
 
-新方法采用固定 16 位语义：`unot` 按位取反，`ushiftl` 逻辑左移并保留低 16 位，`ushiftr` 逻辑右移，`sshiftr` 二补码算术右移，`upopcount` 返回置位数（0–16）。移位数按无符号 16 位解释，仅 0–15 合法；超过范围返回状态 6，保留左操作数。单目方法忽略第二操作数。
+位运算采用固定 16 位语义：`unot` 按位取反，`ushiftl` 逻辑左移并保留低 16 位，`ushiftr` 逻辑右移，`sshiftr` 二补码算术右移，`upopcount` 返回置位数（0–16）。移位数按无符号 16 位解释，仅 0–15 合法；超过范围返回状态 6，保留左操作数。单目方法忽略第二操作数。
 
 `uclz` 与 `uctz` 分别返回 16 位值的前导零和末尾零个数（0–16）；零输入返回 16，状态为 0，忽略第二操作数。
 
+`urotl`、`urotr` 分别循环左移、循环右移；按低 16 位输入操作，移位数取模 16（含 0），最高与最低位循环回绕，状态为 0。
+
 [Linux x86-64](../linux-x64/number/) 和 [Windows x64](../win64/number/) 同版本分别通过 System V AMD64 与 Win64 原生返回布局提供相同方法及数值契约。
 
-此包通过固定 trio ABI 的标准库角色进入原生链接器；其余二十三个名称由跨对象符号解析器绑定。此阶段是原生静态符号接口，普通 Cao `曹操` 的任意方法分派仍以各目标已有实现为准。
+此包通过固定 trio ABI 的标准库角色进入原生链接器；其余二十五个名称由跨对象符号解析器绑定。此阶段是原生静态符号接口，普通 Cao `曹操` 的任意方法分派仍以各目标已有实现为准。
 
-[验收回执](../../../verification/armrv-trio/integer-bitcount-acceptance.json)：两个目标的直接 CBL3 路径及原生管理工作区，验证全部二十四项方法、整数包 1.3→1.4、第三方包升级、旧锁复建与错误拒绝。复现：[verify-integer-library.py](../../../verification/armrv-trio/verify-integer-library.py) `QEMU_BIN_DIR --cross-rebuild --direct-only --target arm64`（或 `riscv64`）；管理工作区去掉 `--direct-only`。以提交 `cfdb9a9` 的目标旧数值包和旧 `*-app-integer-object.cao` 作为 `--previous-package`、`--previous-app-source`，可复现数值包 1.3→1.4 和旧锁复建。
+[验收回执](../../../verification/armrv-trio/integer-rotate-acceptance.json)：两个目标的直接 CBL3 路径及原生管理工作区，验证全部二十六项方法、整数包 1.4→1.5、第三方包升级、旧锁复建与错误拒绝。复现：[verify-integer-library.py](../../../verification/armrv-trio/verify-integer-library.py) `QEMU_BIN_DIR --cross-rebuild --direct-only --target arm64`（或 `riscv64`）；管理工作区去掉 `--direct-only`。以提交 `2a2654d` 的目标旧数值包和旧 `*-app-integer-object.cao` 作为 `--previous-package`、`--previous-app-source`，可复现数值包 1.4→1.5 和旧锁复建。
 
 ## 向量与矩阵
 

@@ -91,6 +91,8 @@ row:
     check upopcount
     check uclz
     check uctz
+    check urotl
+    check urotr
     dec r15d
     jne row
     pop r12

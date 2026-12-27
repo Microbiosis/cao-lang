@@ -176,6 +176,15 @@ begin uctz
     cmp w2,w3
     csel w2,w2,w3,lo
 done uctz
+begin urotl
+    orr w2,w0,w0,lsl #16
+    neg w1,w1
+    ror w2,w2,w1
+done urotl
+begin urotr
+    orr w2,w0,w0,lsl #16
+    ror w2,w2,w1
+done urotr
 #else
 .macro begin name
 .p2align 2
@@ -359,4 +368,20 @@ begin uctz
     addi t0,t0,1
     j -16
 done uctz
+begin urotl
+    andi t1,a1,15
+    neg t2,t1
+    andi t2,t2,15
+    sll t0,a0,t1
+    srl t3,a0,t2
+    or t0,t0,t3
+done urotl
+begin urotr
+    andi t1,a1,15
+    neg t2,t1
+    andi t2,t2,15
+    srl t0,a0,t1
+    sll t3,a0,t2
+    or t0,t0,t3
+done urotr
 #endif
