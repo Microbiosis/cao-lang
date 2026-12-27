@@ -310,7 +310,7 @@ Apply the same flags to helper.c and state.c, with
 archive fixture. The native linker consumes the original bytes, including
 COFF metadata, directly and through locked mixed-source packages. This
 profile covers the supported code/data/BSS and relocation classes; it does
-not implement .pdata/.xdata exception handling or .llvm_addrsig.
+not implement .pdata/.xdata exception handling. The address-significance table profile is described below.
 [Dual-generation Linux Win64 ABI acceptance](../../windows-x64-compiler-coff-abi-acceptance.json).
 
 
@@ -338,3 +338,27 @@ archives are built from large/small, only, and strong members using
 [Acceptance](../../windows-x64-coff-common-abi-acceptance.json) records
 same-name merging, actual memory reads and writes, initialized pointer
 relocations, ASLR, package upgrade and exact old-lock replay.
+
+## LLVM address-significance metadata
+
+The native multi-object COFF linker recognizes the exact
+`.llvm_addrsig` link-remove section (one-byte alignment, no relocations,
+one section auxiliary record). It accepts empty tables and canonical
+one- or two-byte ULEB128 indices within the existing 256-row symbol
+limit. Indices must identify primary, non-absolute, non-metadata
+symbols. Metadata participates in raw-file range validation but is
+excluded from PE image layout, symbol definitions, relocation targets,
+weak aliases and COMDAT selection. Identical-code/data folding is not
+performed, so retaining distinct contributions preserves address significance.
+
+The original LLVM 19 `addrsig-objects` fixtures use the compiler flags in
+the preceding section with `-faddrsig` instead of `-fno-addrsig`.
+The wide fixture has 130 named globals and references symbol row 139,
+requiring a real two-byte entry. The reference `*-plain.obj` pair is
+built with `-fno-addrsig`; both builds produce identical PE bytes.
+The genuine helper/state archive uses `ar crs`. The managed test
+upgrades from ordinary metadata-bearing objects to a wide source
+package, then replays the original lock byte for byte. Run
+`python3 verify-addrsig.py`; the double-generation SDK verifier includes
+the same suite. [Acceptance](../../windows-x64-coff-addrsig-abi-acceptance.json)
+is Linux Win64 ABI testing, not Windows OS acceptance.

@@ -16,6 +16,7 @@ typedef long long I;
 #define IAT_RVA 0x1120u
 #define IMPORT_KIND 5u
 #define IMPORT_DIRECT_KIND 6u
+#define ADDRSIG_SECTION 7u
 typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root;B name[64];} Sec;
 typedef struct {B name[64]; U section,value,cls,type,aux,alias,common_off;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
@@ -92,12 +93,19 @@ static int parse(Obj *o,const B*p,U n){
  /* COFF permits data and relocation tables in either file order.
     Track every occupied span, then require disjoint, bounded ranges.
     Padding between occupied spans must be zero. */
- U starts[2*MAXSEC],ends[2*MAXSEC],nranges=0;
+ U starts[2*MAXSEC],ends[2*MAXSEC],nranges=0,addrsig=0;
  for(U i=0;i<count;i++){
   const B*h=p+20+40*i;Sec*s=&o->s[i];U flag=u32(h+36),a=(flag>>20)&15;
   if(a>7||u32(h+8)||u32(h+12)||u32(h+28)||u16(h+34))return 0;
   s->comdat=(flag&0x1000)!=0;
-  if(!section_name(s->name,h,str,stlen,0)||(s->kind=section_kind(s->name,flag&~0x1000u))==0)return 0;
+  if(!section_name(s->name,h,str,stlen,0))return 0;
+  /* LLVM address-significance metadata is link-remove, alignment one.
+     This linker does not perform identical-code/data folding. Keep the
+     raw span in validation, never assign it a loadable image address. */
+  if(eq(s->name,(const B*)".llvm_addrsig",14)){
+   if(addrsig||flag!=0x00100800u||u16(h+32)||u32(h+24))return 0;
+   addrsig=i+1;s->kind=ADDRSIG_SECTION;
+  }else if((s->kind=section_kind(s->name,flag&~0x1000u))==0)return 0;
   s->align=a?1u<<(a-1):16;s->len=u32(h+16);s->nrel=u16(h+32);
   U raw=u32(h+20),rel=u32(h+24);
   if(s->len>65534||s->nrel>256||(!s->len&&(s->nrel||s->comdat)))return 0;
@@ -163,13 +171,30 @@ static int parse(Obj *o,const B*p,U n){
    if(q->selection==5){if(!num||num>count||num==s->section)return 0;q->parent=num;}
    else if(num&&num!=s->section)return 0;
    secaux|=1u<<s->section;s->name[0]='.';s->name[1]=(B)('0'+s->section);
+   if(q->kind==ADDRSIG_SECTION)s->aux=1;
    o->sym[++i].aux=1;continue;
   }
   if(!name(s,r,str,stlen))return 0;
   if(!s->section){if(s->cls!=2||(s->value&&(s->type||s->value>65534)))return 0;}
   else if(s->section==ABSSEC){if(s->type)return 0;}
-  else if(s->value>=o->s[s->section-1].len||(s->type==0x20&&o->s[s->section-1].kind!=1))return 0;
+  else if(o->s[s->section-1].kind==ADDRSIG_SECTION||s->value>=o->s[s->section-1].len||(s->type==0x20&&o->s[s->section-1].kind!=1))return 0;
   for(U j=0;j<i;j++)if(!o->sym[j].aux&&same(s,&o->sym[j]))return 0;
+ }
+ /* COFF addrsig is a sequence of canonical ULEB128 symbol row indices.
+    With MAXSYM=256 each occupies one or two bytes. Reject auxiliary
+    rows, file records, metadata itself and out-of-range indices. */
+ if(addrsig){
+  if(!(secaux&(1u<<addrsig)))return 0;
+  const Sec*q=&o->s[addrsig-1];
+  for(U i=0;i<q->len;){
+   U v=q->raw[i++];
+   if(v&128){
+    if(i==q->len||q->raw[i]!=1)return 0;
+    v=(v&127)|((U)q->raw[i++]<<7);
+   }
+   if(v>=ns||o->sym[v].aux||o->sym[v].section==ABSSEC)return 0;
+  }
+  /* A section record is not a relocation or weak fallback target. */
  }
  // Bounded non-associative COMDAT: one external key at offset zero.
  // Other symbols in the section may be local.
@@ -195,7 +220,7 @@ static int parse(Obj *o,const B*p,U n){
  }
  for(U i=0;i<ns;i++){Sym*s=&o->sym[i];if(s->cls!=105)continue;
   Sym*t=&o->sym[s->alias];
-  if(t->aux||!t->section||t->section==ABSSEC||t->cls==105||!o->s[t->section-1].len||
+  if(t->aux||!t->section||t->section==ABSSEC||t->cls==105||!o->s[t->section-1].len||o->s[t->section-1].kind==ADDRSIG_SECTION||
      (s->type==0x20&&(t->type!=0x20||o->s[t->section-1].kind!=1)))return 0;
  }
  return 1;
@@ -228,7 +253,7 @@ static int exact_match(const Obj*o,const Sec*q,const Obj*p,const Sec*t){
 static int select_comdats(State*m){
  // Archive extraction can add a larger or newer candidate. Recompute
  // all selections from the retained object order, including associations.
- for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsec;j++)m->objs[i].s[j].drop=!m->objs[i].s[j].len;
+ for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsec;j++)m->objs[i].s[j].drop=!m->objs[i].s[j].len||m->objs[i].s[j].kind==ADDRSIG_SECTION;
  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsec;j++){
   Sec*q=&o->s[j];if(!q->comdat||q->selection==5)continue;Sym*key=&o->sym[q->key];
   if(q->selection==4)for(U k=0;k<q->nrel;k++)
