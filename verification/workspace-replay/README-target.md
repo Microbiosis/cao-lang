@@ -625,3 +625,16 @@ Run `python3 verification/armrv-trio/verify-optional-weak.py QEMU_DIR
 The [receipt](../armrv-trio/optional-weak-acceptance.json) records guarded
 indirect function and data access, archive nonextraction, direct and managed
 native builds, and exact replay of the older absent-provider lock.
+
+
+### Global absolute constants
+
+The automatic ELF role classifier accepts constant-only input objects with
+strong global SHN_ABS/NOTYPE exports. A source package containing such an
+object participates in normal dependency resolution and lock validation.
+Run `python3 verification/armrv-trio/verify-shn-abs.py QEMU_DIR --target
+arm64 --sdk SDK_DIR --receipt RECEIPT` (or `--target riscv64`).
+The [receipt](../armrv-trio/shn-abs-acceptance.json) records empty-PATH
+target execution, ABS32/64 data values, archive selection, package upgrade,
+exact old-lock rebuild and malformed/overflow refusal cases. This is a bounded
+static-linking profile.

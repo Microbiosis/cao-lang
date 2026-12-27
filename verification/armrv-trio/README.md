@@ -595,3 +595,17 @@ zero. The guarded indirect calls and data accesses in the weak-pointer fixture
 exercise both cases. Weak imports do not cause archive extraction on their own.
 See [workspace verification](../workspace-replay/README-target.md#optional-weak-pointers)
 and [acceptance](optional-weak-acceptance.json).
+
+
+### Global SHN_ABS constants
+
+The native linker resolves strong default-visible, zero-size global NOTYPE
+absolute ELF symbols as literal values, including constant-only objects and
+archive members selected by an unresolved strong reference. Same-object and
+cross-object ABS32/64 relocations in named initialized data cells apply a
+nonnegative addend below 4096, with width and overflow checks. ABS32 in writable
+data and ABS64 in read-only data are exercised by executable applications.
+Typed pointer imports, calls and address-formation instructions cannot resolve
+to these constants; missing, duplicate, malformed and out-of-range definitions
+fail closed. See [acceptance](shn-abs-acceptance.json) and the
+[managed test](../workspace-replay/README-target.md#global-absolute-constants).

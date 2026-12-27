@@ -32,7 +32,7 @@
 .type optional_data,%object
 .weak optional_func
 .type optional_func,%function
-#else
+#elif !defined(CAO_ABS_CONSTANT)
 .type cao_provider_bias,%object
 #endif
 .section .text.calc,"ax",@progbits
@@ -178,7 +178,11 @@ app_data:
 #ifdef CAO_WEAK_PTR
     cbz x10,2f
 #endif
+#ifdef CAO_ABS_CONSTANT
+    mov w9,w10
+#else
     ldr w9,[x10]
+#endif
 #else
     ldrsw x10,[x9]
     ldr w9,[x9,x10]
@@ -209,7 +213,11 @@ app_data:
 #ifdef CAO_WEAK_PTR
     beqz t0,12
 #endif
+#ifdef CAO_ABS_CONSTANT
+    mv t1,t0
+#else
     lwu t1,0(t0)
+#endif
     add a0,a0,t1
     jal zero,12
     nop
@@ -226,7 +234,11 @@ app_data:
 app_const: .word 2
 .size app_const,.-app_const
 
+#ifdef CAO_ABS_CONSTANT_RW
+.section .data.ptr,"aw",@progbits
+#else
 .section .rodata.ptr,"a",@progbits
+#endif
 #ifdef CAO_ABSOLUTE_PTR
 .p2align 3
 #else
@@ -241,6 +253,12 @@ app_ptr:
 .word optional_data
 #else
 .quad optional_data
+#endif
+#elif defined(CAO_ABS_CONSTANT)
+#ifdef CAO_ABSOLUTE32
+.word cao_constant+3
+#else
+.quad cao_constant+3
 #endif
 #elif defined(CAO_ABSOLUTE32)
 .word cao_provider_bias+4
