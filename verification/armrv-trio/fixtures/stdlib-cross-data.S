@@ -80,7 +80,17 @@ cao_number_uadd:
 std_extra:
 #if defined(__aarch64__)
     add w0,w0,#5
-#ifdef CAO_SIMD_ADDRESS
+#ifdef CAO_LITERAL_ADDRESS
+    ldr w10,std_counter
+    add w10,w10,#1
+    adrp x9,std_counter
+    str w10,[x9,:lo12:std_counter]
+    add w0,w0,w10
+    mov w11,#1
+    adrp x9,provider_zero
+    str w11,[x9,:lo12:provider_zero]
+    ret
+#elif defined(CAO_SIMD_ADDRESS)
     adrp x9,std_counter
     ldr s9,[x9,:lo12:std_counter]
     fmov w10,s9

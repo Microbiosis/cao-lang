@@ -23,6 +23,9 @@
     ld t0,%pcrel_lo(1b)(t0)
     lwu t1,\offset(t0)
     add a0,a0,t1
+#elif defined(__aarch64__) && defined(CAO_LITERAL_ADDRESS)
+    ldr w9,\sym+\offset
+    add w0,w0,w9
 #elif defined(__aarch64__) && defined(CAO_SIMD_ADDRESS)
     adrp x9,\sym+\offset
     ldr s9,[x9,:lo12:\sym+\offset]
@@ -63,7 +66,7 @@
     jal zero,8
 1:  .reloc 1b,R_RISCV_32_PCREL,\sym+\offset
 #endif
-#if !defined(CAO_PAGE_ADDRESS) && !defined(CAO_MEMORY_ADDRESS) && !defined(CAO_ADR_ADDRESS) && !defined(CAO_SIMD_ADDRESS)
+#if !defined(CAO_PAGE_ADDRESS) && !defined(CAO_MEMORY_ADDRESS) && !defined(CAO_ADR_ADDRESS) && !defined(CAO_SIMD_ADDRESS) && !defined(CAO_LITERAL_ADDRESS)
     .word 0
 2:
 #endif
@@ -213,7 +216,27 @@ _start:
 .globl app_data
 .type app_data,%function
 app_data:
-#if defined(CAO_SIMD_ADDRESS) && defined(__aarch64__)
+#if defined(CAO_LITERAL_ADDRESS) && defined(__aarch64__)
+    ldr w9,app_const
+    ldr x10,app_const
+    ldr s11,app_const
+    ldr d12,app_const
+    ldr q31,app_const+16
+    ldrsw x14,app_const+4
+    fmov w11,s11
+    fmov x12,d12
+    umov w13,v31.s[0]
+    add w0,w0,w9
+    add w0,w0,w10
+    add w0,w0,w11
+    add w0,w0,w12
+    add w0,w0,w13
+    sub w0,w0,#11
+    asr x14,x14,#32
+    add x14,x14,#1
+    add w0,w0,w14
+    add_data std_counter
+#elif defined(CAO_SIMD_ADDRESS) && defined(__aarch64__)
     /* A single ADRP serves SIMD register 9 and integer register 9
        without aliasing. Distinct load widths exercise the scale. */
     adrp x9,app_const
@@ -448,7 +471,7 @@ app_data:
 app_const:
 #ifdef CAO_NARROW_ADDRESS
     .byte 254
-#elif defined(CAO_SIMD_ADDRESS)
+#elif defined(CAO_SIMD_ADDRESS) || defined(CAO_LITERAL_ADDRESS)
     .word 2,-2,0,0,5,0,0,0
 #elif defined(CAO_MEMORY_ADDRESS)
     .word 3,1

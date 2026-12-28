@@ -1,0 +1,325 @@
+{
+  "schema": "cao-arm64-literal-load-cumulative-v1",
+  "baseline": "6d6edfb9a5d0d5434fe96b25076fda450fc257ed",
+  "runtime": "QEMU-user",
+  "physical_hardware_verified": false,
+  "windows_os_retested": false,
+  "reference_compiler": "Clang/LLD 19.1.7 (development reference only)",
+  "linker_bytes": {
+    "baseline": 24792,
+    "candidate": 25176
+  },
+  "native_generation_rebuild": {
+    "unchanged_core_and_nine_helpers_match_verified_prior": true,
+    "prior_full_native_pair_archive_sha256": "11533f7cf1f847134152f4c275119004baeecde0103289065bc2d43397520525",
+    "core_sha256": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8",
+    "g1": "838bc7d23b0335ab6941a33c6f38607c6dd8761155ab22d4a5280bc8fd099e57",
+    "g2": "838bc7d23b0335ab6941a33c6f38607c6dd8761155ab22d4a5280bc8fd099e57",
+    "fixture_outputs": {
+      "g1": {
+        "app": "248ef36bfd63237b1f5f4af8440a5f453b2e07e2a501f70813b845805bde0a40",
+        "stdlib": "bce5640e49161efb1d9c42c3d4c2f99046b0d1395a72605228fb9e86f2297244",
+        "provider": "b0a2af3b1e801603bc01fa7430314c5af26769e469bb3010530ba94100c84eed"
+      },
+      "g2": {
+        "app": "248ef36bfd63237b1f5f4af8440a5f453b2e07e2a501f70813b845805bde0a40",
+        "stdlib": "bce5640e49161efb1d9c42c3d4c2f99046b0d1395a72605228fb9e86f2297244",
+        "provider": "b0a2af3b1e801603bc01fa7430314c5af26769e469bb3010530ba94100c84eed"
+      }
+    }
+  },
+  "release": {
+    "schema": "cao-arm64-literal-load-acceptance-v1",
+    "runner": "QEMU-user",
+    "empty_path": true,
+    "linker_sha256": "838bc7d23b0335ab6941a33c6f38607c6dd8761155ab22d4a5280bc8fd099e57",
+    "runtime_cases": 28,
+    "decoded_literal_relocations": 44,
+    "literal_opcodes": [
+      "0x18000000",
+      "0x1c000000",
+      "0x58000000",
+      "0x5c000000",
+      "0x98000000",
+      "0x9c000000"
+    ],
+    "refusals": 34,
+    "old_linker_refusals": 4,
+    "upgrade_and_old_lock": [
+      78,
+      79,
+      78
+    ]
+  },
+  "g1": {
+    "schema": "cao-arm64-literal-load-acceptance-v1",
+    "runner": "QEMU-user",
+    "empty_path": true,
+    "linker_sha256": "838bc7d23b0335ab6941a33c6f38607c6dd8761155ab22d4a5280bc8fd099e57",
+    "runtime_cases": 28,
+    "decoded_literal_relocations": 44,
+    "literal_opcodes": [
+      "0x18000000",
+      "0x1c000000",
+      "0x58000000",
+      "0x5c000000",
+      "0x98000000",
+      "0x9c000000"
+    ],
+    "refusals": 34,
+    "old_linker_refusals": 4,
+    "upgrade_and_old_lock": [
+      78,
+      79,
+      78
+    ]
+  },
+  "g2": {
+    "schema": "cao-arm64-literal-load-acceptance-v1",
+    "runner": "QEMU-user",
+    "empty_path": true,
+    "linker_sha256": "838bc7d23b0335ab6941a33c6f38607c6dd8761155ab22d4a5280bc8fd099e57",
+    "runtime_cases": 28,
+    "decoded_literal_relocations": 44,
+    "literal_opcodes": [
+      "0x18000000",
+      "0x1c000000",
+      "0x58000000",
+      "0x5c000000",
+      "0x98000000",
+      "0x9c000000"
+    ],
+    "refusals": 34,
+    "old_linker_refusals": 4,
+    "upgrade_and_old_lock": [
+      78,
+      79,
+      78
+    ]
+  },
+  "public_sdk_g2": {
+    "schema": "cao-arm64-literal-load-public-sdk-v1",
+    "runtime": "QEMU-user",
+    "empty_path": true,
+    "sdk_products": {
+      "cao-prel-link-trio": "838bc7d23b0335ab6941a33c6f38607c6dd8761155ab22d4a5280bc8fd099e57",
+      "cao-workspace-range": "bd660677fa2ed1fc17ea60c94987391df7bd821528607c8080bcd1f20dff6228",
+      "cao-workspace-replay": "a7aa52278cfd38d3db5122a555ed55eb977f163f2ba2104f443ee864026ebce3",
+      "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+      "cao-workspace-build": "ccc7cbd42b6fb324c44bb5220ab7caf472dc7ccbbcf7f860f7981bb4db9dc9c2",
+      "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+      "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+    },
+    "records": {
+      "1.0.0": {
+        "app": "2aab9b3880f9fd113c34f2ed45f01603fc78dc41c2b19ccb043d6907758291b8",
+        "locks": {
+          "app": "8dc785a81424791ef5ae5845d0dae20a85548a95e602db3133e095c89bfc233b",
+          "stdlib": "6317555ca1c766ee9781252dcf8d50955b22205563c259233696e02713a2eedc",
+          "provider": "fbb9573f4f9d972d79d99539340c49e702fc98d359a9d31f356cfff090c710d4"
+        },
+        "source_sizes": {
+          "app": 18976,
+          "stdlib": 13003,
+          "provider": 16051
+        }
+      },
+      "1.1.0": {
+        "app": "0f83761d223f52dd64b32fc0eb1dcca7afc2765b7657a277b94e31cf9bb21cae",
+        "locks": {
+          "app": "8dc785a81424791ef5ae5845d0dae20a85548a95e602db3133e095c89bfc233b",
+          "stdlib": "6317555ca1c766ee9781252dcf8d50955b22205563c259233696e02713a2eedc",
+          "provider": "927265208fa1d1655e90fadd8ab298905948ec403612798e3f6edda7f0f56652"
+        },
+        "source_sizes": {
+          "app": 18976,
+          "stdlib": 13003,
+          "provider": 16052
+        }
+      }
+    },
+    "first_upgrade_old": [
+      78,
+      79,
+      78
+    ],
+    "old_dependency_lock_exact": true,
+    "new_object_lock_replay_exact": true,
+    "stale_approval_refused": true,
+    "physical_hardware_verified": false
+  },
+  "additional_release_workspace": {
+    "log": [
+      "arm64 valid newly locked package with absent cross-object symbol refused without output",
+      "arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+    ],
+    "fresh_upgrade": [
+      78,
+      79
+    ],
+    "invalid_workspace_refusals": 5,
+    "missing_symbol_refused_without_artifact": true
+  },
+  "arm64_regressions": {
+    "simd": {
+      "schema": "cao-arm64-simd-address-v1",
+      "runtime": "QEMU-user",
+      "physical_hardware_verified": false,
+      "path_empty": true,
+      "native_runtime_checks": 28,
+      "decoded_relocations": 92,
+      "nonzero_low_offsets": 20,
+      "accepted_widths_and_operations": [
+        [
+          278,
+          "vector-load"
+        ],
+        [
+          278,
+          "vector-store"
+        ],
+        [
+          284,
+          "vector-load"
+        ],
+        [
+          284,
+          "vector-store"
+        ],
+        [
+          285,
+          "signed-word"
+        ],
+        [
+          285,
+          "vector-load"
+        ],
+        [
+          285,
+          "vector-store"
+        ],
+        [
+          286,
+          "vector-load"
+        ],
+        [
+          286,
+          "vector-store"
+        ],
+        [
+          299,
+          "vector-load"
+        ],
+        [
+          299,
+          "vector-store"
+        ]
+      ],
+      "reorder_byte_identical": true,
+      "provider_upgrade_and_old_replay": true,
+      "malformed_or_stale_refusals": 22,
+      "prior_refusals": 0,
+      "tool_sha256": "838bc7d23b0335ab6941a33c6f38607c6dd8761155ab22d4a5280bc8fd099e57"
+    },
+    "adr": {
+      "schema": "cao-arm64-adr-acceptance-v1",
+      "runner": "QEMU-user",
+      "empty_path": true,
+      "linker_sha256": "838bc7d23b0335ab6941a33c6f38607c6dd8761155ab22d4a5280bc8fd099e57",
+      "runtime_cases": 21,
+      "refusals": 27,
+      "old_linker_refusals": 0,
+      "upgrade_and_old_lock": [
+        78,
+        79,
+        78
+      ],
+      "function_addresses": "ABI and local/cross-object; indirect calls",
+      "data_addresses": "RO/RW/BSS, local/cross-object, byte addends 4 and 5"
+    },
+    "got": {
+      "runtime": 28,
+      "refusals": 23
+    },
+    "narrow": {
+      "runtime": 28,
+      "refusals": 21
+    },
+    "shared_high": {
+      "runtime": 28,
+      "refusals": 26
+    },
+    "interleaved": {
+      "runtime": 28,
+      "refusals": 40
+    },
+    "conditional": {
+      "runtime": 28,
+      "refusals": 71
+    },
+    "tail": {
+      "runtime": 21,
+      "refusals": 30
+    },
+    "integer": {
+      "target": "arm64",
+      "runtime": "qemu-user",
+      "compiler_rebuild_host": "linux-x64",
+      "compiler_generations_identical": true,
+      "object_generations_identical": true,
+      "number_object_sha256": "afe0b1bdf02e403d59539172dacbe488699b6ad1a8dbb30e9bd7158c2ff91604",
+      "operations": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount",
+        "uclz",
+        "uctz",
+        "urotl",
+        "urotr",
+        "umin",
+        "umax",
+        "smin",
+        "smax"
+      ],
+      "application_comparisons": 573,
+      "scalar_comparisons": 17190,
+      "provider_upgrade_and_old_lock": true,
+      "negative_cases": 3,
+      "path_empty": true,
+      "fixed_trio_abi": true,
+      "managed_workspace_verified": false
+    },
+    "linalg_direct": {
+      "runtime": "QEMU-user",
+      "empty_path": true,
+      "direct_comparisons": 687,
+      "same_old_new_image": true,
+      "object_sha256": "d0309e112a47d9268d387960dd46072e55b38ecdcc35f6406d9b9e46997586fc",
+      "image_sha256": "c74ff45a5a79c2a3ece6936207be0b82ca632e7f454b85e449ffcc6b8fc2f30b"
+    }
+  },
+  "riscv64_reference_identical": {
+    "linker_sha256": "4ad17ba60a9c0b40e37a7f32d0b461911e222828fb103035e06b5e4ffb932f81",
+    "old_fixture_objects_compare_exact": true
+  },
+  "other_targets": "No compiler, x86-64 or Windows binaries, standard library packages, or SDK helper source changed; prior exact validated outputs remain byte-identical. No new hardware claim."
+}

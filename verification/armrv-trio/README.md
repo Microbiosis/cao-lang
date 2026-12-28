@@ -752,3 +752,25 @@ python3 verification/armrv-trio/verify-relax-hints-sdk.py QEMU_DIR --sdk SDK_PAI
 
 This is not actual instruction relaxation, ALIGN padding removal, hard-float
 ABI conversion, arbitrary ELF, PIE, TLS, or dynamic linking.
+
+### ARM64 single-instruction PC-relative literal loads
+
+The fixed-address static ELF linker accepts canonical `R_AARCH64_LD_PREL_LO19`
+(273) for LDR W/X/S/D/Q and LDRSW X. The immediate field must be initially
+zero; the relocation must be within a named function and resolve to named
+data (local or imported RO/RW/BSS). It checks the symbol extent, nonnegative
+aligned addend, final natural alignment and signed 19-bit word displacement
+before writing only bits 23:5. Function targets, PRFM, reserved encodings,
+integer zero registers, duplicate sites, nonzero immediates and stale lock
+records remain refused. This profile deliberately does not generalize to
+arbitrary section-symbol pools, dynamic linking or instruction relaxation.
+
+`verify-literal-address.py QEMU_DIR --receipt RECEIPT` executes all six
+instruction classes, independently decodes the PC-relative target from
+each output instruction, checks shuffled relocation order and validates
+the original, upgraded and old lock images.
+`verify-literal-address-sdk.py QEMU_DIR --sdk REBUILT_SDK --receipt RECEIPT`
+tests the public native SDK fresh/upgrade/locked/replay path. The broader
+`verify-target-objects.py --target arm64 --literal-address --without-manager QEMU_DIR`
+profile checks the same fixtures and invalid workspace inputs. See
+[literal-load acceptance](literal-address-acceptance.json).

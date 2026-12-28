@@ -49,9 +49,21 @@ static int address_single(U type){return type==274; /* R_AARCH64_ADR_PREL_LO21 *
 static int adr_slot(const B *site){
  U word=read32(site);return (word&~31u)==0x10000000u&&(word&31)!=31;
 }
-#define data_address(type) ((type)==RELOC||address_pair(type)||address_single(type))
-#define instruction_address(type) (address_pair(type)||address_single(type))
-#define invalid_data_address(type) ((type)!=RELOC&&!address_pair(type)&&!address_single(type))
+/* LD_PREL_LO19 is a literal data load, not a branch or function address.
+   Only canonical zero-immediate LDR (W/X/S/D/Q) and LDRSW are supported. */
+static U literal_size(U word){
+ if(word&0x00ffffe0u)return 0;
+ U op=word&~31u;
+ if(!(word&0x04000000u)&&(word&31)==31)return 0;
+ if(op==0x18000000u||op==0x98000000u||op==0x1c000000u)return 4;
+ if(op==0x58000000u||op==0x5c000000u)return 8;
+ if(op==0x9c000000u)return 16;
+ return 0;
+}
+#define literal_load(type) ((type)==273)
+#define data_address(type) ((type)==RELOC||address_pair(type)||address_single(type)||literal_load(type))
+#define instruction_address(type) (address_pair(type)||address_single(type)||literal_load(type))
+#define invalid_data_address(type) (!data_address(type))
 #else
 #define data_address(type) ((type)==RELOC||address_pair(type))
 #define instruction_address(type) address_pair(type)
@@ -80,7 +92,7 @@ static U width(U type){
  if(type==44||type==45)return 2; /* R_RISCV_RVC_BRANCH / RVC_JUMP */
 #endif
 #if defined(__aarch64__)
- if(type==282||type==280||type==279||address_single(type))return 4; /* JUMP26, CONDBR19, TSTBR14 */
+ if(type==282||type==280||type==279||address_single(type)||literal_load(type))return 4; /* JUMP26, CONDBR19, TSTBR14 */
 #endif
  return type==DIRECT||type==RELOC?4:0;
 }
@@ -146,6 +158,7 @@ static int address_store(U word){
 static int reference_addend(const B *site,U type,Q addend){
  #if defined(__aarch64__)
  if(address_single(type))return adr_slot(site)&&addend<LIMIT_TEXT;
+ if(literal_load(type)){U access=literal_size(read32(site));return access&&addend<=LIMIT_TEXT-access&&!(addend&(access-1));}
 #endif
  if(address_pair(type)){
   U access=address_mem_size(read32(site+low_offset(type)));
@@ -160,6 +173,7 @@ static int reference_addend(const B *site,U type,Q addend){
 static int data_reference(const B *site,U type,U pool,U size,Q addend){
  #if defined(__aarch64__)
  if(address_single(type))return adr_slot(site)&&addend<size;
+ if(literal_load(type)){U access=literal_size(read32(site));return access&&size>=access&&addend<=size-access&&!(addend&(access-1));}
 #endif
  if(address_pair(type)){
   U word=read32(site+low_offset(type)),access=address_mem_size(word);
@@ -817,6 +831,10 @@ static int howto(U type,long delta,U *word){
   U imm=(U)delta&0x1fffff;
   *word|=((imm&3)<<29)|((imm>>2)<<5);return 1;
  }
+ if(literal_load(type)){
+  if((delta&3)||delta<-(1l<<20)||delta>=(1l<<20)||!literal_size(*word))return 0;
+  *word|=(((U)delta>>2)&0x7ffffu)<<5;return 1;
+ }
  if(type==280||type==279){
   long limit=type==280?(1l<<20):(1l<<15);
   if((delta&3)||delta<-limit||delta>=limit)return 0;
@@ -867,6 +885,7 @@ static int apply(B *site,U type,long delta){
 }
 static int apply_address(B *site,U type,U at,U target){
 #if defined(__aarch64__)
+ if(literal_load(type)){U access=literal_size(read32(site));if(!access||(target&(access-1)))return 0;}
  if(address_pair(type)){
   long pages=((long)target>>12)-((long)at>>12);
   if(pages<-(1l<<20)||pages>=(1l<<20))return 0;

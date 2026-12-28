@@ -23,6 +23,9 @@
     ld t0,%pcrel_lo(1b)(t0)
     lwu t1,\offset(t0)
     add a0,a0,t1
+#elif defined(__aarch64__) && defined(CAO_LITERAL_ADDRESS)
+    ldr w9,\sym+\offset
+    add w0,w0,w9
 #elif defined(__aarch64__) && defined(CAO_SIMD_ADDRESS)
     adrp x9,\sym+\offset
     ldr s9,[x9,:lo12:\sym+\offset]
@@ -69,7 +72,7 @@
     jal zero,8
 1:  .reloc 1b,R_RISCV_32_PCREL,\sym+\offset
 #endif
-#if !defined(CAO_PAGE_ADDRESS) && !defined(CAO_MEMORY_ADDRESS) && !defined(CAO_ADR_ADDRESS) && !defined(CAO_SIMD_ADDRESS)
+#if !defined(CAO_PAGE_ADDRESS) && !defined(CAO_MEMORY_ADDRESS) && !defined(CAO_ADR_ADDRESS) && !defined(CAO_SIMD_ADDRESS) && !defined(CAO_LITERAL_ADDRESS)
     .word 0
 2:
 #endif

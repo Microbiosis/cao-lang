@@ -28,6 +28,7 @@ fixtures=p.add_mutually_exclusive_group()
 fixtures.add_argument('--relax-hints',action='store_true',help='canonical RV64 RELAX companions, with original instruction layout preserved')
 fixtures.add_argument('--rvc',action='store_true',help='RISC-V64 compressed branches and jumps in mixed-linkable objects')
 fixtures.add_argument('--provider-bundle',action='store_true',help='exercise a locked provider with three independently linked ELF objects')
+fixtures.add_argument('--literal-address',action='store_true',help='AArch64 single PC-relative literal data loads')
 fixtures.add_argument('--simd-address',action='store_true',help='AArch64 SIMD/FP scaled memory and signed word load relocations')
 fixtures.add_argument('--adr-address',action='store_true',help='AArch64 single ADR data and function address relocations')
 fixtures.add_argument('--got-address',action='store_true',help='canonical static GOT relaxation for named data and function pointers')
@@ -68,8 +69,9 @@ if a.interleaved_address:
     a.cross_data=True
 if a.memory_address:
     a.cross_data=True
-if a.page_address or a.adr_address or a.simd_address or a.relax_hints:a.cross_data=True
+if a.page_address or a.adr_address or a.simd_address or a.literal_address or a.relax_hints:a.cross_data=True
 if a.relax_hints and a.target!="riscv64":p.error("--relax-hints requires --target riscv64")
+if a.literal_address and a.target!="arm64":p.error("--literal-address requires --target arm64")
 if a.simd_address and a.target!="arm64":p.error("--simd-address requires --target arm64")
 if a.adr_address and a.target!="arm64":p.error("--adr-address requires --target arm64")
 if a.absolute32:a.function_pointer=True
@@ -139,6 +141,7 @@ def verify(t,isa,tag,other):
         if a.tail_branch:kinds=tuple(k+'-tail' for k in roles)
         if a.conditional_branch:kinds=tuple(k+'-conditional' for k in roles)
         if a.adr_address:kinds=tuple(k+'-adr-address' for k in roles)
+        if a.literal_address:kinds=tuple(k+'-literal-address' for k in roles)
         if a.simd_address:kinds=tuple(k+'-simd-address' for k in roles)
         if a.page_address:kinds=tuple(k+'-page-address' for k in roles)
         if a.memory_address:kinds=tuple(k+'-memory-address' for k in roles)
