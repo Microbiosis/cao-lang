@@ -61,6 +61,10 @@ rebuild() {
                 -o "verification/armrv-trio/fixtures/$tag-$role-upgrade.o"
         done
         if [[ $arch == riscv64 ]]; then
+            for role in app stdlib provider; do
+                "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_MEMORY_ADDRESS -DCAO_LONG_CALL -DCAO_RELAX_HINTS -c \
+                    "verification/armrv-trio/fixtures/$role-cross-data.S" -o "verification/armrv-trio/fixtures/$tag-$role-relax-hints.o"
+            done
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_LONG_CALL -c \
                 verification/armrv-trio/fixtures/provider-stdlib.S \
                 -o verification/armrv-trio/fixtures/rv-provider-long.o
@@ -138,7 +142,7 @@ rebuild() {
     roles+=(app-interleaved-address stdlib-interleaved-address provider-interleaved-address)
     roles+=(app-shared-high stdlib-shared-high provider-shared-high)
     roles+=(app-narrow-address stdlib-narrow-address provider-narrow-address app-byte-pointer)
-    if [[ $arch == riscv64 ]]; then roles+=(provider-long); else roles+=(app-adr-address stdlib-adr-address provider-adr-address app-simd-address stdlib-simd-address provider-simd-address); fi
+    if [[ $arch == riscv64 ]]; then roles+=(provider-long app-relax-hints stdlib-relax-hints provider-relax-hints); else roles+=(app-adr-address stdlib-adr-address provider-adr-address app-simd-address stdlib-simd-address provider-simd-address); fi
     for role in "${roles[@]}"; do
         local obj="verification/armrv-trio/fixtures/$tag-$role.o"
         local obj_src="verification/armrv-trio/fixtures/$tag-$role-object.cao"

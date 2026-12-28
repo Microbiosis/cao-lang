@@ -5,6 +5,10 @@
 #endif
 
 .macro add_data sym, offset=0
+#if defined(CAO_RELAX_HINTS) && defined(__riscv)
+    .option push
+    .option relax
+#endif
 #if defined(__aarch64__) && defined(CAO_GOT_ADDRESS)
     adrp x9,:got:\sym
     ldr x9,[x9,:got_lo12:\sym]
@@ -69,6 +73,9 @@
     .word 0
 2:
 #endif
+#if defined(CAO_RELAX_HINTS) && defined(__riscv)
+    .option pop
+#endif
 .endm
 
 .type app_const,%object
@@ -106,7 +113,14 @@ provider_helper:
     lwu a1,0(t0)
     sw a1,0(sp)
 #ifdef CAO_LONG_CALL
+#ifdef CAO_RELAX_HINTS
+    .option push
+    .option relax
+#endif
     call cao_number_uadd
+#ifdef CAO_RELAX_HINTS
+    .option pop
+#endif
 #else
     jal ra,cao_number_uadd
 #endif

@@ -681,3 +681,15 @@ the incremental test does not claim a fresh full compiler self-rebuild.
 Run `verify-rvc-sdk-incremental.py QEMU_DIR OUTPUT` to rebuild the helpers
 and test the public managed entry, or pass `--helpers-only` to verify the
 helper generation independently.
+
+### RV64 RELAX metadata
+
+The public `--relax-hints` profile uses Clang-produced RISC-V64 ELF objects with
+canonical RELAX companions on PC-relative address/load/store and CALL_PLT
+primary relocations. The native SDK resolves the original fixed-width
+instructions without shrinking them, creates matching locks, upgrades the
+provider and replays the old lock. The standalone linker also refuses malformed
+or repeated hints, including fresh forged lock records, and preserves exactly
+the same ELF bytes as the no-hint form. See [linker acceptance](../armrv-trio/relax-hints-acceptance.json).
+The matching target runs under QEMU; no claim of physical hardware or
+general RISC-V instruction relaxation.

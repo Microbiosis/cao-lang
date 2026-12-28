@@ -1,0 +1,426 @@
+{
+  "base_commit": "b25968fa29e018666f1f97972f106c252f2e9026",
+  "developer_reference": {
+    "arm64_reference_matches_existing_release": true,
+    "arm64_sha256": "fb34b8f004d6f14761489851347f2237b653ec7d2a6c92ab595d257c91453d4d",
+    "native_cao_rebuilt_sha256": "4ad17ba60a9c0b40e37a7f32d0b461911e222828fb103035e06b5e4ffb932f81",
+    "prior_riscv64_linker_sha256": "6d0c618bd9acb1c02962060175abd206af245a94804da55d128a71c972fe989c",
+    "riscv64_reference_sha256": "4ad17ba60a9c0b40e37a7f32d0b461911e222828fb103035e06b5e4ffb932f81",
+    "toolchain": "Clang 19.1.7"
+  },
+  "direct": {
+    "g1": {
+      "actual_assembler_companions": {
+        "19": 1,
+        "23": 5,
+        "24": 3,
+        "25": 2
+      },
+      "align_relocation_supported": false,
+      "baseline_refusals": 4,
+      "call_variant_equal": true,
+      "elf_sha256": "1a3a8c0d0210462b4da08abe828d438e7056ace0d55dcb2e999640c428af82a1",
+      "empty_path": true,
+      "got_exact_elf_equal": true,
+      "instruction_shrinking": false,
+      "linker_sha256": "4ad17ba60a9c0b40e37a7f32d0b461911e222828fb103035e06b5e4ffb932f81",
+      "malformed_and_stale_refusals": 225,
+      "physical_hardware_verified": false,
+      "runtime": "QEMU-user",
+      "runtime_cases": 28,
+      "schema": "cao-riscv64-relax-hints-v1",
+      "stripped_exact_elf_equal": true,
+      "synthetic_got_pair_companions": 26,
+      "upgrade_and_old_lock": [
+        78,
+        79,
+        78
+      ]
+    },
+    "g2": {
+      "actual_assembler_companions": {
+        "19": 1,
+        "23": 5,
+        "24": 3,
+        "25": 2
+      },
+      "align_relocation_supported": false,
+      "baseline_refusals": 4,
+      "call_variant_equal": true,
+      "elf_sha256": "1a3a8c0d0210462b4da08abe828d438e7056ace0d55dcb2e999640c428af82a1",
+      "empty_path": true,
+      "got_exact_elf_equal": true,
+      "instruction_shrinking": false,
+      "linker_sha256": "4ad17ba60a9c0b40e37a7f32d0b461911e222828fb103035e06b5e4ffb932f81",
+      "malformed_and_stale_refusals": 225,
+      "physical_hardware_verified": false,
+      "runtime": "QEMU-user",
+      "runtime_cases": 28,
+      "schema": "cao-riscv64-relax-hints-v1",
+      "stripped_exact_elf_equal": true,
+      "synthetic_got_pair_companions": 26,
+      "upgrade_and_old_lock": [
+        78,
+        79,
+        78
+      ]
+    },
+    "release": {
+      "actual_assembler_companions": {
+        "19": 1,
+        "23": 5,
+        "24": 3,
+        "25": 2
+      },
+      "align_relocation_supported": false,
+      "baseline_refusals": 4,
+      "call_variant_equal": true,
+      "elf_sha256": "1a3a8c0d0210462b4da08abe828d438e7056ace0d55dcb2e999640c428af82a1",
+      "empty_path": true,
+      "got_exact_elf_equal": true,
+      "instruction_shrinking": false,
+      "linker_sha256": "4ad17ba60a9c0b40e37a7f32d0b461911e222828fb103035e06b5e4ffb932f81",
+      "malformed_and_stale_refusals": 225,
+      "physical_hardware_verified": false,
+      "runtime": "QEMU-user",
+      "runtime_cases": 28,
+      "schema": "cao-riscv64-relax-hints-v1",
+      "stripped_exact_elf_equal": true,
+      "synthetic_got_pair_companions": 26,
+      "upgrade_and_old_lock": [
+        78,
+        79,
+        78
+      ]
+    }
+  },
+  "fixture_native_source_emission": {
+    "app": {
+      "native_target_emitters": {
+        "g1": "f33b7c150b1247159444650b89b21d2c6789a7a7710b59347d5679b75b833276",
+        "g2": "f33b7c150b1247159444650b89b21d2c6789a7a7710b59347d5679b75b833276"
+      },
+      "object_sha256": "f33b7c150b1247159444650b89b21d2c6789a7a7710b59347d5679b75b833276",
+      "source_sha256": "7c6da3b1fd06527a6720f9cdbf8b3f5a631a7fd20948c75f6ccb87dfb3e1de23"
+    },
+    "provider": {
+      "native_target_emitters": {
+        "g1": "df97490e8c02c344a727977ab442f79e0958b5af8a99f37932ac1e92ab3c36ff",
+        "g2": "df97490e8c02c344a727977ab442f79e0958b5af8a99f37932ac1e92ab3c36ff"
+      },
+      "object_sha256": "df97490e8c02c344a727977ab442f79e0958b5af8a99f37932ac1e92ab3c36ff",
+      "source_sha256": "31120aac23b7e9f91f364d67f3046472612b64c546cd146c2f84f468ad82bb1f"
+    },
+    "stdlib": {
+      "native_target_emitters": {
+        "g1": "0cb89116f7f889c9ab5d6b0cb61612fcfcb0c8445477527f5d4369645b0dddc6",
+        "g2": "0cb89116f7f889c9ab5d6b0cb61612fcfcb0c8445477527f5d4369645b0dddc6"
+      },
+      "object_sha256": "0cb89116f7f889c9ab5d6b0cb61612fcfcb0c8445477527f5d4369645b0dddc6",
+      "source_sha256": "4554b6057c27f3eee769e8cceadb213a9832c81089fe3eeacf7a71fcb1aa1b9a"
+    }
+  },
+  "fresh_x64_compiler_generations_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+  "limits": {
+    "alignment_relaxation": false,
+    "canonical_adjacent_relax_companions_only": true,
+    "fresh_riscv64_core_self_rebuild": false,
+    "full_old_managed_matrix_rerun": false,
+    "instruction_shrinking": false,
+    "native_riscv64_core_compiler_reused_from_prior_dual_proof": true,
+    "prior_managed_extra_profiles_stopped_after_emulation_timeouts": "Selected relevant public fresh checks re-run successfully; no claim for unfinished broad managed tests."
+  },
+  "native_sdk_incremental_dual": {
+    "baseline_receipt_sha256": "e6859c4b73822ab5f030b9118a1877a5471fc2bf7185238bce958045475abf67",
+    "compiler_reused_from_prior_full_native_dual_rebuild": true,
+    "compiler_source_sha256": "fb57570147ef19320dcdeab583a6355d1f886495d77d3f587a8df61e48825031",
+    "generations": {
+      "g1": {
+        "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+        "cao-prel-link-trio": "4ad17ba60a9c0b40e37a7f32d0b461911e222828fb103035e06b5e4ffb932f81",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "909f168f938736253921ec3bf6f20173ec93292927d74098d4c7cc10a915aadf",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      },
+      "g2": {
+        "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+        "cao-prel-link-trio": "4ad17ba60a9c0b40e37a7f32d0b461911e222828fb103035e06b5e4ffb932f81",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "909f168f938736253921ec3bf6f20173ec93292927d74098d4c7cc10a915aadf",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      }
+    },
+    "helper_generations_rebuilt": 20,
+    "path_empty": true,
+    "physical_hardware_verified": false,
+    "release_products_match": true,
+    "runtime": "QEMU-user",
+    "schema": "cao-riscv64-relax-hints-incremental-v1"
+  },
+  "numeric_regression": {
+    "arm64": {
+      "integer_direct": {
+        "application_comparisons": 573,
+        "compiler_generations_identical": true,
+        "compiler_rebuild_host": "linux-x64",
+        "fixed_trio_abi": true,
+        "managed_workspace_verified": false,
+        "negative_cases": 3,
+        "number_object_sha256": "afe0b1bdf02e403d59539172dacbe488699b6ad1a8dbb30e9bd7158c2ff91604",
+        "object_generations_identical": true,
+        "operations": [
+          "uadd",
+          "usub",
+          "umul",
+          "sadd",
+          "ssub",
+          "smul",
+          "sneg",
+          "sabs",
+          "ucmp",
+          "scmp",
+          "udivmod",
+          "sdivmod",
+          "ugcd",
+          "uisqrt",
+          "uand",
+          "uor",
+          "uxor",
+          "unot",
+          "ushiftl",
+          "ushiftr",
+          "sshiftr",
+          "upopcount",
+          "uclz",
+          "uctz",
+          "urotl",
+          "urotr",
+          "umin",
+          "umax",
+          "smin",
+          "smax"
+        ],
+        "path_empty": true,
+        "provider_upgrade_and_old_lock": true,
+        "runtime": "qemu-user",
+        "scalar_comparisons": 17190,
+        "target": "arm64"
+      },
+      "linalg_direct": {
+        "application_comparisons": 1713,
+        "cases": 571,
+        "compiler_pair_matches": true,
+        "direct_locked_four_object_link": true,
+        "linalg_object_sha256": "cd2d85b6644e0812179d58bb5a480235e36089aff194cd2cb5534271d9e5055b",
+        "managed_workspace_verified": false,
+        "number_object_sha256": "afe0b1bdf02e403d59539172dacbe488699b6ad1a8dbb30e9bd7158c2ff91604",
+        "old_new_old_replay": true,
+        "runtime": "QEMU-user",
+        "target": "arm64"
+      }
+    },
+    "riscv64": {
+      "integer_direct": {
+        "application_comparisons": 573,
+        "compiler_generations_identical": true,
+        "compiler_rebuild_host": "linux-x64",
+        "fixed_trio_abi": true,
+        "managed_workspace_verified": false,
+        "negative_cases": 3,
+        "number_object_sha256": "fb733645a2626a0695f44935ab7b924ecbc5430fb3bdb36bb38e4893f5cb9db0",
+        "object_generations_identical": true,
+        "operations": [
+          "uadd",
+          "usub",
+          "umul",
+          "sadd",
+          "ssub",
+          "smul",
+          "sneg",
+          "sabs",
+          "ucmp",
+          "scmp",
+          "udivmod",
+          "sdivmod",
+          "ugcd",
+          "uisqrt",
+          "uand",
+          "uor",
+          "uxor",
+          "unot",
+          "ushiftl",
+          "ushiftr",
+          "sshiftr",
+          "upopcount",
+          "uclz",
+          "uctz",
+          "urotl",
+          "urotr",
+          "umin",
+          "umax",
+          "smin",
+          "smax"
+        ],
+        "path_empty": true,
+        "provider_upgrade_and_old_lock": true,
+        "runtime": "qemu-user",
+        "scalar_comparisons": 17190,
+        "target": "riscv64"
+      },
+      "integer_public_fresh": {
+        "actual_public_fresh": true,
+        "app_sha256": "62873889b24793966e78b9e44745be40e0ab7360eceaeaa78ef32be5fd29df2a",
+        "application_comparisons": 191,
+        "dependency_lock_sha256": "391820743d14df3b5465a7273ac1a55c59056602c18aa130668ce8e1cfcf5b9e",
+        "number_object_sha256": "fb733645a2626a0695f44935ab7b924ecbc5430fb3bdb36bb38e4893f5cb9db0",
+        "path_empty": true,
+        "runtime": "qemu-user",
+        "scalar_comparisons": 5730,
+        "target": "riscv64"
+      },
+      "linalg_direct": {
+        "application_comparisons": 1713,
+        "cases": 571,
+        "compiler_pair_matches": true,
+        "direct_locked_four_object_link": true,
+        "linalg_object_sha256": "1004b743e785829aa48cb7b730f548bed2bbebae9472815a5562d731399a979c",
+        "managed_workspace_verified": false,
+        "number_object_sha256": "fb733645a2626a0695f44935ab7b924ecbc5430fb3bdb36bb38e4893f5cb9db0",
+        "old_new_old_replay": true,
+        "runtime": "QEMU-user",
+        "target": "riscv64"
+      },
+      "linalg_public_fresh": {
+        "actual_public_fresh": true,
+        "app_sha256": "f2d0c2c5201ccd47d9b13557631631b8c0864ee8a31c0e93b08b8b17a20441ce",
+        "application_comparisons": 571,
+        "dependency_lock_sha256": "13550bd481392985019a3a6472a7bfff02c36c723873b88ec1627ffb7fb37c6e",
+        "linalg_object_sha256": "1004b743e785829aa48cb7b730f548bed2bbebae9472815a5562d731399a979c",
+        "path_empty": true,
+        "runtime": "qemu-user",
+        "target": "riscv64"
+      }
+    }
+  },
+  "physical_hardware_verified": false,
+  "prior_direct_profiles": {
+    "verify-absolute-data.py": 0,
+    "verify-absolute32.py": 0,
+    "verify-adr-address.py": 0,
+    "verify-all-text.py": 0,
+    "verify-archive-selection.pyarm64": 0,
+    "verify-archive-selection.pyriscv64": 0,
+    "verify-common.pyarm64": 0,
+    "verify-common.pyriscv64": 0,
+    "verify-conditional-branch.pyarm64": 0,
+    "verify-conditional-branch.pyriscv64": 0,
+    "verify-cross-data.py": 0,
+    "verify-cross-symbol.py": 0,
+    "verify-data-origin.py": 0,
+    "verify-defined-weak.pyarm64": 0,
+    "verify-defined-weak.pyriscv64": 0,
+    "verify-function-pointer.py": 0,
+    "verify-got-address.pyarm64": 0,
+    "verify-got-address.pyriscv64": 0,
+    "verify-interleaved-address.pyarm64": 0,
+    "verify-interleaved-address.pyriscv64": 0,
+    "verify-multi-text.py": 0,
+    "verify-narrow-address.pyarm64": 0,
+    "verify-narrow-address.pyarm64--byte-pointer": 0,
+    "verify-narrow-address.pyriscv64": 0,
+    "verify-narrow-address.pyriscv64--byte-pointer": 0,
+    "verify-optional-weak.pyarm64": 0,
+    "verify-optional-weak.pyriscv64": 0,
+    "verify-page-address.pyarm64": 0,
+    "verify-page-address.pyarm64--memory-address": 0,
+    "verify-page-address.pyriscv64": 0,
+    "verify-page-address.pyriscv64--memory-address": 0,
+    "verify-provider-bundle.py": 0,
+    "verify-repeat.py": 0,
+    "verify-ro.py": 0,
+    "verify-ro.py--bss": 0,
+    "verify-ro.py--named": 0,
+    "verify-ro.py--pool": 0,
+    "verify-ro.py--provider-dependency": 0,
+    "verify-ro.py--writable": 0,
+    "verify-rvc.py": 0,
+    "verify-sections.py": 0,
+    "verify-shared-high.pyarm64": 0,
+    "verify-shared-high.pyriscv64": 0,
+    "verify-shn-abs.pyarm64": 0,
+    "verify-shn-abs.pyriscv64": 0,
+    "verify-simd-address.py": 0,
+    "verify-tail-branch.pyarm64": 0,
+    "verify-tail-branch.pyriscv64": 0,
+    "verify.py": 0
+  },
+  "rebuilt_g2_public_sdk": {
+    "empty_path": true,
+    "first_upgrade_old": [
+      78,
+      79,
+      78
+    ],
+    "new_object_lock_replay_exact": true,
+    "old_dependency_lock_exact": true,
+    "physical_hardware_verified": false,
+    "records": {
+      "1.0.0": {
+        "app": "1a3a8c0d0210462b4da08abe828d438e7056ace0d55dcb2e999640c428af82a1",
+        "locks": {
+          "app": "d77c2efc81bf3679b846416207b694f1d3b0c73721a36de3dc8a25318ef30a29",
+          "provider": "edfcbb4fdf36f7730b32f6c0efd82872c17fd0d1eda9dd06a5bf98c60065f24b",
+          "stdlib": "3890eb15f1aa5dde1de0de21de000d3825aa7b1165f3892942a1dc7d22071b5b"
+        },
+        "source_sizes": {
+          "app": 21430,
+          "provider": 20753,
+          "stdlib": 17703
+        }
+      },
+      "1.1.0": {
+        "app": "3ac3b4e6c62c03adaade51c0917b7460e9cee2f5b6a52b12fc36bf5da3fd0403",
+        "locks": {
+          "app": "d77c2efc81bf3679b846416207b694f1d3b0c73721a36de3dc8a25318ef30a29",
+          "provider": "2873de9c9bf066fa3d35f8dfe927ccb42b3774bf4d275aa114d92f588ae2d97a",
+          "stdlib": "3890eb15f1aa5dde1de0de21de000d3825aa7b1165f3892942a1dc7d22071b5b"
+        },
+        "source_sizes": {
+          "app": 21430,
+          "provider": 20754,
+          "stdlib": 17703
+        }
+      }
+    },
+    "runtime": "QEMU-user",
+    "schema": "cao-riscv64-relax-hints-public-sdk-v1",
+    "sdk_products": {
+      "cao-prel-link-trio": "4ad17ba60a9c0b40e37a7f32d0b461911e222828fb103035e06b5e4ffb932f81",
+      "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+      "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+      "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+      "cao-workspace-replay": "909f168f938736253921ec3bf6f20173ec93292927d74098d4c7cc10a915aadf",
+      "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+      "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+    },
+    "stale_approval_refused": true
+  },
+  "release_managed_profile": [
+    "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+    "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+  ],
+  "runtime": "QEMU-user 10.0.13",
+  "schema": "cao-riscv64-relax-hints-acceptance-v1"
+}

@@ -75,7 +75,7 @@ static U low_offset(U type){
 static U width(U type){
  if(address_pair(type))return low_offset(type)+4;
 #if defined(__riscv)
- if(type==18||type==19)return 8; /* non-relaxable CALL / CALL_PLT */
+ if(type==18||type==19)return 8; /* fixed-width CALL / CALL_PLT */
  if(type==16)return 4; /* R_RISCV_BRANCH */
  if(type==44||type==45)return 2; /* R_RISCV_RVC_BRANCH / RVC_JUMP */
 #endif
@@ -246,11 +246,22 @@ static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q 
  for(U i=0;i<count;i++){
   const B *r=rows+24*i;
   U t=read32(r+8);Q at=read64(r);
+  /* RELAX is an optional permission for a supported primary relocation,
+     not a patch. Retain the original layout. Require the exact canonical
+     companion immediately after its primary; never let a hint hide an
+     unknown, overlapping, or malformed primary relocation. */
+  if(t==51){
+   if(!i||read32(r+12)||read64(r+16))return 0;
+   const B *primary=r-24;U pt=read32(primary+8);
+   if(read64(primary)!=at||
+      (pt!=18&&pt!=19&&pt!=20&&pt!=23&&pt!=24&&pt!=25))return 0;
+   types[i]=0;bases[i]=i;continue;
+  }
   if(t>65535||(at&(t==RELOC?3:mask))||((t==44||t==45)&&mask!=1)||
      !within(at,t==24||t==25||t==23||t==20?4:width(t),len))return 0;
   if(t!=24&&t!=25&&!width(t))return 0;
   types[i]=t;bases[i]=i;
-  for(U j=0;j<i;j++)if(read64(rows+24*j)==at)return 0;
+  for(U j=0;j<i;j++)if(read32(rows+24*j+8)!=51&&read64(rows+24*j)==at)return 0;
  }
  for(U i=0;i<count;i++)if(types[i]==24||types[i]==25){
   const B *r=rows+24*i;

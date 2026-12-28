@@ -25,6 +25,7 @@ p.add_argument('--compiler-set',type=Path,help='only use the reconstructed stati
 p.add_argument('--fresh-only',action='store_true')
 p.add_argument('--target',choices=['arm64','riscv64'],help='run only one target')
 fixtures=p.add_mutually_exclusive_group()
+fixtures.add_argument('--relax-hints',action='store_true',help='canonical RV64 RELAX companions, with original instruction layout preserved')
 fixtures.add_argument('--rvc',action='store_true',help='RISC-V64 compressed branches and jumps in mixed-linkable objects')
 fixtures.add_argument('--provider-bundle',action='store_true',help='exercise a locked provider with three independently linked ELF objects')
 fixtures.add_argument('--simd-address',action='store_true',help='AArch64 SIMD/FP scaled memory and signed word load relocations')
@@ -67,7 +68,8 @@ if a.interleaved_address:
     a.cross_data=True
 if a.memory_address:
     a.cross_data=True
-if a.page_address or a.adr_address or a.simd_address:a.cross_data=True
+if a.page_address or a.adr_address or a.simd_address or a.relax_hints:a.cross_data=True
+if a.relax_hints and a.target!="riscv64":p.error("--relax-hints requires --target riscv64")
 if a.simd_address and a.target!="arm64":p.error("--simd-address requires --target arm64")
 if a.adr_address and a.target!="arm64":p.error("--adr-address requires --target arm64")
 if a.absolute32:a.function_pointer=True
@@ -145,6 +147,7 @@ def verify(t,isa,tag,other):
         if a.narrow_address:kinds=tuple(k+'-narrow-address' for k in roles)
         if a.got_address:kinds=tuple(k+'-got-address' for k in roles)
         if a.rvc:kinds=tuple(k+'-rvc' for k in roles)
+        if a.relax_hints:kinds=tuple(k+'-relax-hints' for k in roles)
         if a.byte_pointer:kinds=('app-byte-pointer','stdlib-narrow-address','provider-narrow-address')
         ws=d/'trio.workspace'
         dep=d/'trio.resolved'

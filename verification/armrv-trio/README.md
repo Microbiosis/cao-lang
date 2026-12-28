@@ -120,15 +120,15 @@ Python stages test data; QEMU runs guest tools. The compiler and package
 manager themselves are not rebuilt by this check, so this does not establish
 full SDK self-hosting or physical-device acceptance.
 
-### Repeated calls and non-relaxed RISC-V calls
+### Repeated calls and fixed-width RISC-V calls
 
 The application can contain up to 48 bounded relocation sites to the two
 existing exports, including repeated calls to the same provider. AArch64
-uses CALL26, and RISC-V accepts JAL or canonical non-relaxable CALL/CALL_PLT
+uses CALL26, and RISC-V accepts JAL or canonical fixed-width CALL/CALL_PLT
 (AUIPC plus JALR using ra). The provider's calls to the standard library can also use the RISC-V pair. All sites must be disjoint
 and fully contained in executable text; the source instruction and zero
-addend are validated before applying any patch. RISC-V relaxation is not
-supported.
+addend are validated before applying any patch. RISC-V instruction shrinking is not supported; canonical RELAX
+companion metadata is accepted as described below.
 
 `verify.py` covers real assembler app and provider objects, the successful
 repeated call, the overflow exit and rejected relocation inputs.
@@ -201,7 +201,7 @@ Run `verify-ro.py --bss` and
 
 The bounded provider now supports up to 16 nonoverlapping standard-library
 call sites in addition to up to 16 internal data references. On RV64, a
-single provider may mix non-relaxed CALL_PLT and JAL to the same export.
+single provider may mix fixed-width CALL_PLT and JAL to the same export.
 The native linker checks the full instruction span and rejects duplicate,
 overlapping, out-of-function, unknown-symbol and nonzero-addend records.
 A separate read-only data relocation can coexist with both calls.
@@ -260,7 +260,7 @@ power-of-two alignment between 4 and 64 and a combined padded extent of at
 most 4096 bytes. It resolves up to 48 additional named default-visibility
 defined global function symbols in those sections. A function's extent must
 fit its original section and not overlap another declared function. Direct
-CALL26 (AArch64), JAL and non-relaxable CALL/CALL_PLT (RV64) can target these
+CALL26 (AArch64), JAL and fixed-width CALL/CALL_PLT (RV64) can target these
 internal helpers; the helpers may themselves call the standard library.
 Relocation offsets and widths are checked against the originating section,
 before translation to the merged executable pool. Data and call relocations
@@ -314,7 +314,7 @@ The three-role static ELF linker now records up to 48 additional named
 undefined global function/NOTYPE symbols per object and up to 48 associated
 branch relocations, independently of the fixed ABI and internal-call caps.
 All additional imports must be referenced by a checked CALL26 (AArch64),
-JAL or non-relaxable CALL/CALL_PLT (RV64), within the caller's original
+JAL or fixed-width CALL/CALL_PLT (RV64), within the caller's original
 code section and a declared function, with zero addend and canonical
 instruction placeholder. They resolve by name to exactly one defined
 default-visible global function in a *different* locked object; the
@@ -580,11 +580,11 @@ Run `verify-shared-high.py --target arm64/riscv64` with `QEMU_BIN_DIR`; public S
 
 ### Narrow integer data address pairs
 
-The static linker now supports 1- and 2-byte named data sections/symbols, canonical AArch64 LDST8/16 with signed/unsigned loads and byte/halfword stores, and RISC-V LB/LBU/LH/LHU/SB/SH PCREL pairs. Shared, interleaved high instructions retain independent per-consumer access extent, natural alignment and permission checks. A byte access may use an odd in-symbol addend; halfword accesses require even final addresses. Prior 4-byte address and data-entry rules remain bounded; narrowing the symbol may not cause unsigned extent underflow. This is not arbitrary dataflow, GOT, TLS, RELAX or PIE. Run `verify-narrow-address.py --target arm64/riscv64` with QEMU_BIN_DIR and `verify-target-objects.py QEMU_DIR --target TARGET --narrow-address --without-manager`. See [incremental acceptance](narrow-address-acceptance.json).
+The static linker now supports 1- and 2-byte named data sections/symbols, canonical AArch64 LDST8/16 with signed/unsigned loads and byte/halfword stores, and RISC-V LB/LBU/LH/LHU/SB/SH PCREL pairs. Shared, interleaved high instructions retain independent per-consumer access extent, natural alignment and permission checks. A byte access may use an odd in-symbol addend; halfword accesses require even final addresses. Prior 4-byte address and data-entry rules remain bounded; narrowing the symbol may not cause unsigned extent underflow. This is not arbitrary dataflow, dynamic GOT, TLS, instruction relaxation or PIE. Run `verify-narrow-address.py --target arm64/riscv64` with QEMU_BIN_DIR and `verify-target-objects.py QEMU_DIR --target TARGET --narrow-address --without-manager`. See [incremental acceptance](narrow-address-acceptance.json).
 
 ### Static GOT address relaxation
 
-In the fixed-address native ELF profile, an adjacent canonical same-register ADRP/LDR (AArch64 ADR_GOT_PAGE/LD64_GOT_LO12_NC) or AUIPC/LD (RISC-V GOT_HI20/PCREL_LO12_I) pair targeting a uniquely resolved strong symbol is rewritten to ADD/ADDI address formation. This handles data and function pointers in the same or different locked objects, including fixed ABI imports, without a runtime GOT or dynamic loader. Zero addend, one consumer and exact instruction shape are required; missing symbols, type conflicts, weak imports and mispaired records fail closed. The following actual memory access is application code, not a linker-enforced memory sandbox. This is not general GOT, RELAX, PIE or DSO support. Run `verify-got-address.py --target arm64` or `--target riscv64` with QEMU_BIN_DIR; the fixtures are rebuilt with CAO_PAGE_ADDRESS and CAO_GOT_ADDRESS. See [acceptance](got-address-acceptance.json).
+In the fixed-address native ELF profile, an adjacent canonical same-register ADRP/LDR (AArch64 ADR_GOT_PAGE/LD64_GOT_LO12_NC) or AUIPC/LD (RISC-V GOT_HI20/PCREL_LO12_I) pair targeting a uniquely resolved strong symbol is rewritten to ADD/ADDI address formation. This handles data and function pointers in the same or different locked objects, including fixed ABI imports, without a runtime GOT or dynamic loader. Zero addend, one consumer and exact instruction shape are required; missing symbols, type conflicts, weak imports and mispaired records fail closed. The following actual memory access is application code, not a linker-enforced memory sandbox. This is not general GOT, instruction relaxation, PIE or DSO support. Run `verify-got-address.py --target arm64` or `--target riscv64` with QEMU_BIN_DIR; the fixtures are rebuilt with CAO_PAGE_ADDRESS and CAO_GOT_ADDRESS. See [acceptance](got-address-acceptance.json).
 
 
 ### Optional weak absolute pointers
@@ -721,3 +721,34 @@ slots per release/G1/G2, 22 malformed/stale and four previous-linker refusals
 per generation. All 48 existing direct profiles, 30 G2 managed profiles and
 four supplemental managed profiles passed; integer and linalg regression
 covers 7,187 numerical comparisons. Matching QEMU is not physical ARM hardware.
+
+### RISC-V64 RELAX companions (fixed image)
+
+The native RV64 linker accepts canonical `R_RISCV_RELAX` (51) metadata
+immediately following its matching CALL/CALL_PLT, GOT_HI20, or
+PCREL_HI20/LO12_I/LO12_S relocation, at the same offset with zero symbol
+and zero addend. It applies the independently validated primary relocation
+with its original width and does not delete instructions or adjust code
+layout. Repeated/orphaned hints, wrong fields or unsupported primaries,
+duplicate real slots, and `R_RISCV_ALIGN` are rejected; the bounded
+96 raw RELA rows per executable section and 48 actual fixup slots still
+apply. Data relocations do not accept RELAX. AArch64 behavior is unchanged.
+
+The real Clang 19 fixture uses `CAO_MEMORY_ADDRESS`, `CAO_LONG_CALL`, and
+`CAO_RELAX_HINTS` in the three existing assembly sources. It covers both
+low relocation forms and the full AUIPC/JALR call. The direct acceptance
+compares the exact output ELF with the same objects after stripping hints,
+validates static GOT companions separately, and rejects malformed hints
+even with independently recomputed object locks. The public SDK constructs
+fresh locks, upgrades the provider, and replays the old dependency lock.
+See [acceptance](relax-hints-acceptance.json).
+
+```sh
+python3 verification/armrv-trio/verify-relax-hints.py QEMU_DIR
+python3 verification/workspace-replay/verify-target-objects.py QEMU_DIR --target riscv64 --relax-hints --without-manager
+python3 verification/workspace-replay/verify-rvc-sdk-incremental.py QEMU_DIR SDK_PAIR --profile relax-hints --helpers-only
+python3 verification/armrv-trio/verify-relax-hints-sdk.py QEMU_DIR --sdk SDK_PAIR/g2 --receipt receipt.json
+```
+
+This is not actual instruction relaxation, ALIGN padding removal, hard-float
+ABI conversion, arbitrary ELF, PIE, TLS, or dynamic linking.

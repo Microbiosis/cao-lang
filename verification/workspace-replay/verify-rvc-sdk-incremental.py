@@ -12,6 +12,8 @@ from pathlib import Path
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("qemu_dir", type=Path)
 p.add_argument("output", type=Path)
+p.add_argument("--profile", choices=("rvc", "relax-hints"), default="rvc",
+               help="select the applicable fixed-layout RV64 relocation profile")
 p.add_argument("--helpers-only", action="store_true",
                help="only build and attest the two SDK helper generations")
 a = p.parse_args()
@@ -47,7 +49,7 @@ for gen in (1, 2):
     gens[f"g{gen}"] = {f.name: h(f) for f in stage.iterdir()}
 assert gens["g1"] == gens["g2"]
 assert {k for k,v in gens["g2"].items() if v != baseline["g2"][k]} == {"cao-prel-link-trio"}
-receipt = {"schema": "cao-riscv64-rvc-incremental-v1", "runtime": "QEMU-user",
+receipt = {"schema": f"cao-riscv64-{a.profile}-incremental-v1", "runtime": "QEMU-user",
            "path_empty": True, "physical_hardware_verified": False,
            "compiler_reused_from_prior_full_native_dual_rebuild": True,
            "baseline_receipt_sha256": h(baseline_path),
@@ -60,9 +62,9 @@ if not a.helpers_only:
     for f in (out / "g2").glob("cao-*"):
         (out / (f.name + "-riscv64")).symlink_to(f)
     subprocess.run([sys.executable, here / "verify-target-objects.py",
-                    "--target", "riscv64", "--rvc", "--without-manager",
+                    "--target", "riscv64", "--"+a.profile, "--without-manager",
                     "--rebuilt", out, "--compiler-set", out, "--sdk-entry", out,
                     q.parent], check=True)
-    receipt["managed_rvc_upgrade_and_old_replay"] = True
+    receipt[f"managed_{a.profile.replace('-', '_')}_upgrade_and_old_replay"] = True
 (out / "receipt.json").write_text(json.dumps(receipt, indent=2, sort_keys=True)+"\n")
 print(json.dumps(receipt))

@@ -199,6 +199,10 @@ std_extra:
     sb t1,%pcrel_lo(2b)(t0)
     ret
 #elif defined(CAO_MEMORY_ADDRESS)
+#ifdef CAO_RELAX_HINTS
+    .option push
+    .option relax
+#endif
 1:  auipc t0,%pcrel_hi(std_counter)
 #ifdef CAO_INTERLEAVED_ADDRESS
     nop
@@ -228,6 +232,9 @@ std_extra:
     nop
 #endif
     sw t1,%pcrel_lo(3b)(t0)
+#ifdef CAO_RELAX_HINTS
+    .option pop
+#endif
     ret
 #elif defined(CAO_GOT_ADDRESS)
 1:  auipc t0,%got_pcrel_hi(std_counter)

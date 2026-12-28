@@ -5,6 +5,10 @@
 #endif
 
 .macro add_data sym, offset=0
+#if defined(CAO_RELAX_HINTS) && defined(__riscv)
+    .option push
+    .option relax
+#endif
 #if defined(__aarch64__) && defined(CAO_GOT_ADDRESS)
     adrp x9,:got:\sym
     ldr x9,[x9,:got_lo12:\sym]
@@ -62,6 +66,9 @@
 #if !defined(CAO_PAGE_ADDRESS) && !defined(CAO_MEMORY_ADDRESS) && !defined(CAO_ADR_ADDRESS) && !defined(CAO_SIMD_ADDRESS)
     .word 0
 2:
+#endif
+#if defined(CAO_RELAX_HINTS) && defined(__riscv)
+    .option pop
 #endif
 .endm
 
