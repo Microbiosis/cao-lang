@@ -1105,7 +1105,7 @@ b3cdac216bcf5daa527e78e994753fe5218c93c56321c01bebc1a1cf056dd8bb  ./verification
 51eb6640db8a99224d67f318acedb8efa63f4abf3350622afa4f1fecc435731b  ./verification/armrv-trio/riscv-page-address-acceptance.json
 3723134fa591ce9485b3342ef7b78178b01bb5144aa42b202a07e2b5f879bf03  ./verification/armrv-trio/rvc-acceptance.json
 8b1a38138fc5d93b69610b77f1da951a7447784e7ce85925c3e9d98183021dab  ./verification/armrv-trio/rvc-integer-regression.json
-515e2a1be4e41e9ac5e33aabb1c6db701df96523b4f4a38d0eb5a44004f6fa03  ./verification/armrv-trio/rvc-linalg-regression.json
+72c734ff0f55884142f8864bc3ef72a9878115fca2e97c95affd47b20f3d006a  ./verification/armrv-trio/rvc-linalg-regression.json
 738afdd3d35dc09ff1e4e9c36ad272c184a8dc1e3102adf9d65c469c5b97dba0  ./verification/armrv-trio/shared-high-acceptance.json
 cba536720c72b10a75f04474d3061237df617a7cea0aad76050807f8ed306f19  ./verification/armrv-trio/shn-abs-acceptance.json
 52feac0434cfe7ac0a4bfb671557665305b2318cb7dc42eb8d255822aee6e13d  ./verification/armrv-trio/signed-linalg-library-acceptance.json
