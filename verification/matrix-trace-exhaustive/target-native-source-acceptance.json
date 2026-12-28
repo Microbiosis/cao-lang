@@ -1,0 +1,38 @@
+{
+  "arm64": {
+    "prior_verified_dual_release_receipt": "verification/armrv-trio/simd-address-acceptance.json",
+    "unchanged_toolchain_products": 11,
+    "native_target_qemu": true,
+    "fresh_target_local_object_emissions": {
+      "g1": {
+        "compiler_sha256": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8",
+        "object_sha256": "cd2d85b6644e0812179d58bb5a480235e36089aff194cd2cb5534271d9e5055b",
+        "emitter_sha256": "825e2b1b618a4c93b222ab107fb2b2850733f1d2135d52b343d89d2976da6730"
+      },
+      "g2": {
+        "compiler_sha256": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8",
+        "object_sha256": "cd2d85b6644e0812179d58bb5a480235e36089aff194cd2cb5534271d9e5055b",
+        "emitter_sha256": "825e2b1b618a4c93b222ab107fb2b2850733f1d2135d52b343d89d2976da6730"
+      }
+    },
+    "compiler_self_rebuild_this_round": false
+  },
+  "riscv64": {
+    "prior_verified_dual_release_receipt": "verification/workspace-replay/rvc-incremental-sdk-acceptance.json",
+    "unchanged_toolchain_products": 11,
+    "native_target_qemu": true,
+    "fresh_target_local_object_emissions": {
+      "g1": {
+        "compiler_sha256": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9",
+        "object_sha256": "1004b743e785829aa48cb7b730f548bed2bbebae9472815a5562d731399a979c",
+        "emitter_sha256": "5ea470c55e5abc3ad598b6b12e86a58a1d749ea80c75e26dcd2c9a5d063366cc"
+      },
+      "g2": {
+        "compiler_sha256": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9",
+        "object_sha256": "1004b743e785829aa48cb7b730f548bed2bbebae9472815a5562d731399a979c",
+        "emitter_sha256": "5ea470c55e5abc3ad598b6b12e86a58a1d749ea80c75e26dcd2c9a5d063366cc"
+      }
+    },
+    "compiler_self_rebuild_this_round": false
+  }
+}

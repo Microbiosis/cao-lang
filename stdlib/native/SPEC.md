@@ -26,7 +26,7 @@
 
 ## 方法组
 
-方法目录以 [catalog.tsv](catalog.tsv) 为准（目录编号十进制，下文标注十六进制的除外）。统一分派器的 [ABI 清单](abi.tsv) 保持 0.4.0 的 77 项，37/38 由独立原生线性代数符号提供，39–41 是四平台独立原生整数库的 u16 按位与、或、异或；42–44 为独立原生线性代数库的矩阵逐元素加、减、乘。
+方法目录以 [catalog.tsv](catalog.tsv) 为准（目录编号十进制，下文标注十六进制的除外）。统一分派器的 [ABI 清单](abi.tsv) 保持 0.4.0 的 77 项，37/38 由独立原生线性代数符号提供，39–41 是四平台独立原生整数库的 u16 按位与、或、异或；42–44 为独立原生线性代数库的矩阵逐元素加、减、乘；45 为精确矩阵迹。
 
 - **1 数值**：43 项。transpose、det 是独立原生线性代数库的一元矩阵方法。一元为 uisqrt、sneg、sabs、rabs、rceil、rconst、rfloor、rneg、rround、rsign、rsqrt、rtrunc；其余二元。按方法所属类型传入。rconst 接受 u8 常量号。加减乘检查 u16/i16 溢出、除法商向零截断；大数为精确十进制。向量/矩阵依方法接收带标签数组，输出类型以运算为准。
 - **2 变量、运行时类型、函数**：16 个 u16 槽，状态只在一个原生会话中保留。十六进制 40 set(u8 槽,u16 值)、41 get(u8 槽)、42 clear(u8 槽)、43 has(u8 槽) → bool、44 copy(u8 源,u8 目标)、45 reset() → 无结果；其他槽操作返回 u16。48 validate(标量)、49 cast(标量,u8 目标类型)、4A width(u8 类型) → u8；50 call(u8 函数号,u16 A,u16 B) → 标签 09；58 checked_add(u16 A 或槽引用,u16 B) → u16。函数 1–6：回绕加、减、乘、比较、取 A、交换；加减报告进借位。
@@ -60,6 +60,8 @@
 方法 42（matadd）和 43（matsub）接收两个同类型、同形状的 1–8 行列矩阵，逐元素执行精确加减。u8 输入相加返回 u16（16），相减返回 i16（18）；u16 或 i16 输入返回原类型。任一元素超出输出类型范围返回 6，包括 u16 减法下溢。混合标签返回 5，形状错误返回 3，长度错误返回 2，容量不足返回 8，均不修改输出。u8 矩阵加减的输出可直接用于同类型矩阵的乘法、转置或后续加减。该组方法由独立原生库符号提供；统一运行时分派清单仍为 77 项。[独立全域与边界对照](../../verification/matrix-elementwise-exhaustive/acceptance.json)补充验证每种 u8 输入组合及 u16/i16 左操作数的边界组合。
 
 方法 44（hadamard）使用与方法 42/43 相同的二元同标签、同形状矩阵输入，计算 C[i,j]=A[i,j]×B[i,j]，不同于方法 10 的行列求和。u8 输入提升为 u16；u16/i16 保持原标签，使用足够宽的整数计算后检查范围，任一元素溢出均返回 6，结果长度为零且输出不变。形状、标签、长度、容量与错误契约同上。[逐元素乘法独立数值对照](../../verification/matrix-hadamard-exhaustive/acceptance.json) 与 [加减回归](../../verification/matrix-hadamard-exhaustive/addsub-regression.json) 使用相同的新包对象。
+
+方法 45（trace）接收单个 15/16/18 标签的 1–8 阶方阵，返回标签 0A 的精确 i64 主对角线和。最小值 -262144，最大值 524280，不可能超出 i64；非方阵或阶数错误返回 3，非法标签返回 5，长度错误返回 2，容量不足返回 8，失败不修改输出。它可直接接收同类矩阵运算的结果，没有新的编译器指令。[独立全标量域数值对照](../../verification/matrix-trace-exhaustive/acceptance.json)与[逐元素乘法](../../verification/matrix-trace-exhaustive/hadamard-regression.json)、[逐元素加减](../../verification/matrix-trace-exhaustive/addsub-regression.json)回归均使用本版原生对象。
 
 ### 类型检查记录
 

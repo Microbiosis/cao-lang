@@ -268,3 +268,29 @@ def hadamard_cases():
                        (matrix(0x16,1,9,[0]*9)+good,3),(good+matrix(0x18,1,1,[1]),5),
                        (good+matrix(0x16,2,1,[1,2]),3),(good+good[:-1],2),(good+good+b'X',2)):
         yield 44,131,req,status,b''
+
+def trace_cases():
+    """Exact signed scalar trace; off-diagonal terms never contribute."""
+    rng=random.Random(45)
+    for tag,lo,hi in ((0x15,0,255),(0x16,0,65535),(0x18,-32768,32767)):
+        def matrix(m,n,x):
+            return bytes([tag,m,n])+(bytes(x) if tag==0x15 else words(x))
+        for n in range(1,9):
+            for diag in ([lo]*n,[hi]*n,[lo if i%2 else hi for i in range(n)],
+                         [rng.randint(lo,hi) for _ in range(n)]):
+                x=[rng.randint(lo,hi) for _ in range(n*n)]
+                for i,v in enumerate(diag):x[i*n+i]=v
+                expect=b'\x0a'+struct.pack('<q',sum(diag))
+                yield 45,9,matrix(n,n,x),0,expect
+            # Trace is invariant under transpose.
+            if n in (2,8):
+                y=[x[i*n+j] for j in range(n) for i in range(n)]
+                yield 45,131,matrix(n,n,y),0,expect
+        yield 45,9,matrix(2,3,[hi]*6),3,b''
+        yield 45,9,matrix(0,0,[]),3,b''
+        yield 45,9,matrix(9,9,[lo]*81),3,b''
+        yield 45,9,matrix(2,2,[lo]*4)[:-1],2,b''
+        yield 45,9,matrix(1,1,[hi])+b'X',2,b''
+        yield 45,8,matrix(8,8,[hi]*64),8,b''
+    yield 45,9,b'\x15\x01',2,b''
+    yield 45,9,b'\x14\x01\x01',5,b''

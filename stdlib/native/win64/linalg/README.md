@@ -1,6 +1,6 @@
 # Windows x64 原生线性代数标准库
 
-`cao-linalg 1.6.0` 与 [Linux x86-64](../../linux-x64/linalg/) 和 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同十项数值方法（叉积、矩阵乘法、向量加减、点积、矩阵转置、行列式与矩阵逐元素加减乘）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
+`cao-linalg 1.7.0` 与 [Linux x86-64](../../linux-x64/linalg/) 和 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同十一项数值方法（叉积、矩阵乘法、向量加减、点积、矩阵转置、行列式、矩阵逐元素加减乘和矩阵迹）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
 
 Win64 ABI 参数依次为方法号、输入地址、输入长度、输出地址、输出容量。前四项通过 ECX、RDX、R8D、R9 传递，第五项为栈参数；RAX 低 32 位为状态，高 32 位为输出长度。输入/输出的标签见 [标准契约](../../SPEC.md)。出错保留输出缓冲区，返回长度 0。
 
@@ -12,15 +12,18 @@ Win64 ABI 参数依次为方法号、输入地址、输入长度、输出地址�
 
 ```sh
 python3 -B verification/fixtures/win64-coff-provider/build-linalg-reference.py clang
-python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite legacy --receipt legacy.json --previous-package OLD_1_5_0_PACKAGE
+python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite legacy --receipt legacy.json --previous-package OLD_1_6_0_PACKAGE
 python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite elementwise --receipt elementwise.json
 python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite hadamard --receipt hadamard.json
+python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite trace --receipt trace.json
 ```
 
-验收回执：[Win64 ABI](../../../../verification/windows-x64-linalg-matrix-hadamard-abi-acceptance.json)。Linux x86-64 Win64 ABI harness 运行同一 449 项跨平台算例，直接及管理构建、第三方更新和原锁复建；[既有完整 SDK 双代回执](../../../../verification/windows-x64-linalg-signed-sdk-acceptance.json) 记录上一版本的工具链验收；实际 Windows OS 仍需实机验收。
+验收回执：[Win64 ABI](../../../../verification/windows-x64-linalg-matrix-trace-abi-acceptance.json)。Linux x86-64 Win64 ABI harness 运行同一 571 项跨平台算例，直接及管理构建、第三方更新和原锁复建；[既有完整 SDK 双代回执](../../../../verification/windows-x64-linalg-signed-sdk-acceptance.json) 记录上一版本的工具链验收；实际 Windows OS 仍需实机验收。
 
 方法 37 接受 u8/u16/i16 矩阵并返回同类型转置；方法 38 接受 1–3 阶同类方阵并返回精确 i64 行列式（标签 0A）。
 
 方法 42/43 为矩阵逐元素加减，输入同标签同形状。u8 加法结果为 u16，减法结果为 i16；u16/i16 输入保持原类型，所有溢出或下溢均返回 6 且保留输出。
 
 方法 44 为 Hadamard 逐元素乘法：同标签、同形状矩阵对应元素相乘，u8 提升为 u16，u16/i16 保持类型，任一乘积溢出返回 6 且输出不变。
+
+方法 45（trace）接收 1–8 阶 u8/u16/i16 方阵，精确求主对角线之和，返回标签 0A 的 i64 标量。非方阵、非法标签、长度、容量错误仍遵守统一状态和原子输出契约。

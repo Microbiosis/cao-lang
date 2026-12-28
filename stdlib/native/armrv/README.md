@@ -39,11 +39,11 @@
 
 此包通过固定 trio ABI 的标准库角色进入原生链接器；其余二十五个名称由跨对象符号解析器绑定。此阶段是原生静态符号接口，普通 Cao `曹操` 的任意方法分派仍以各目标已有实现为准。
 
-[验收回执](../../../verification/armrv-trio/integer-minmax-acceptance.json)：两个目标的直接 CBL3 路径及原生管理工作区，验证全部三十项方法、整数包 1.5→1.6、第三方包升级、旧锁复建与错误拒绝。复现：[verify-integer-library.py](../../../verification/armrv-trio/verify-integer-library.py) `QEMU_BIN_DIR --cross-rebuild --direct-only --target arm64`（或 `riscv64`）；管理工作区去掉 `--direct-only`。以提交 `b3ac6d6` 的目标旧数值包和旧 `*-app-integer-object.cao` 作为 `--previous-package`、`--previous-app-source`，可复现数值包 1.5→1.6 和旧锁复建。
+[验收回执](../../../verification/armrv-trio/integer-minmax-acceptance.json)：两个目标的直接 CBL3 路径及原生管理工作区，验证全部三十一项方法、整数包 1.5→1.6、第三方包升级、旧锁复建与错误拒绝。复现：[verify-integer-library.py](../../../verification/armrv-trio/verify-integer-library.py) `QEMU_BIN_DIR --cross-rebuild --direct-only --target arm64`（或 `riscv64`）；管理工作区去掉 `--direct-only`。以提交 `b3ac6d6` 的目标旧数值包和旧 `*-app-integer-object.cao` 作为 `--previous-package`、`--previous-app-source`，可复现数值包 1.5→1.6 和旧锁复建。
 
 ## 向量与矩阵
 
-[linux-arm64-linalg](linux-arm64-linalg/) 和 [linux-riscv64-linalg](linux-riscv64-linalg/) 提供 `cao-linalg 1.6.0`（[Linux x86-64 同版本](../linux-x64/linalg/)），与 `cao-number` 及第三方对象组合链接。使用 [既有数值标签和方法号](../SPEC.md)，通过单个原生符号 `cao_number_linalg` 执行：
+[linux-arm64-linalg](linux-arm64-linalg/) 和 [linux-riscv64-linalg](linux-riscv64-linalg/) 提供 `cao-linalg 1.7.0`（[Linux x86-64 同版本](../linux-x64/linalg/)），与 `cao-number` 及第三方对象组合链接。使用 [既有数值标签和方法号](../SPEC.md)，通过单个原生符号 `cao_number_linalg` 执行：
 
 | 方法号 | 运算 | 结果 |
 |---|---|---|
@@ -57,10 +57,11 @@
 | 42 | u8/u16/i16 矩阵加法 | u16/u16/i16 矩阵 |
 | 43 | u8/u16/i16 矩阵减法 | i16/u16/i16 矩阵 |
 | 44 | u8/u16/i16 矩阵逐元素乘法 | u16/u16/i16 矩阵 |
+| 45 | u8/u16/i16 方阵迹 | 精确 i64 标量 |
 
 原生寄存器遵循 AArch64 / RV64 调用约定：参数依次为 32 位方法号、输入地址、32 位长度、输出地址、32 位容量。返回寄存器低 32 位为状态，高 32 位为实际输出字节数；错误不修改输出，长度为零。输入、结果均为小端带标签记录；向量长度及矩阵行列均为 1–8。容量不足返回 8；点积结果超出对应标量范围或矩阵元素超出对应 u16/i16 返回 6。u8 矩阵乘积可直接作为下一次 u16 矩阵乘法的输入。此接口不增加编译器专用指令。
 
-可读开发参考：[number-linalg.reference.c](number-linalg.reference.c)。[验收回执](../../../verification/armrv-trio/matrix-hadamard-acceptance.json) 记录原生管理工作区四对象构建、双代对象发射、库升级、旧锁复建及非法输入。
+可读开发参考：[number-linalg.reference.c](number-linalg.reference.c)。[验收回执](../../../verification/armrv-trio/matrix-trace-acceptance.json) 记录原生管理工作区四对象构建、双代对象发射、库升级、旧锁复建及非法输入。
 
 复现：用两代 x86-64 原生草语言编译器生成发射器；`--compact` 通过已有字节运算缩短对象发射源码，使其符合 SDK 的 64 KiB 输入限制；本版采用 `--packed`，在保留当前字节与输出后清零之间选择较短的整个发射程序，开发参考对象可用 Clang 19 的目标后端按下列参数独立生成（RV64 另加 `-march=rv64im -mabi=lp64 -mno-relax -fno-inline-functions`）：
 
@@ -72,7 +73,7 @@ llvm-objcopy --strip-unneeded --remove-section=.comment --remove-section=.note.G
   --remove-section=.llvm_addrsig linalg.o linalg-stripped.o
 python3 verification/armrv-pair/emit.py --packed linalg-stripped.o stdlib/native/armrv/linux-arm64-linalg/fragments/obj-linalg.cao
 python3 verification/armrv-trio/verify-linalg-library.py QEMU_BIN_DIR \
-  --target arm64 --compiler-pair G1_G2_DIR --reference-object linalg-stripped.o --receipt receipt.json --previous-package OLD_1_5_0_PACKAGE
+  --target arm64 --compiler-pair G1_G2_DIR --reference-object linalg-stripped.o --receipt receipt.json --previous-package OLD_1_6_0_PACKAGE
 ```
 
 `G1_G2_DIR` 中的 `g1`、`g2` 是相继重建且字节一致的 x86-64 编译器。RISC-V64 将目标三元组改为 `riscv64-linux-gnu`，剥离时另移除 `.riscv.attributes`，验证参数改为 `--target riscv64`。这些非装载元数据剥离是开发步骤；对象发射和正式构建使用草语言工具。

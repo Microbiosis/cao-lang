@@ -1,0 +1,55 @@
+{
+  "schema": "cao-matrix-trace-exhaustive-v1",
+  "targets": {
+    "linux-x64": {
+      "object_sha256": "839fb385487a12c818c00bc745f8b3294c2fe3d982eb22d96a314dcfcac3bf19",
+      "dual_generation_identical": true,
+      "u8_values": 256,
+      "u16_values": 65536,
+      "i16_values": 65536,
+      "matrix_dimensions": 8,
+      "method_comparisons": 2101248,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-arm64": {
+      "object_sha256": "cd2d85b6644e0812179d58bb5a480235e36089aff194cd2cb5534271d9e5055b",
+      "dual_generation_identical": true,
+      "u8_values": 256,
+      "u16_values": 65536,
+      "i16_values": 65536,
+      "matrix_dimensions": 8,
+      "method_comparisons": 2101248,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-riscv64": {
+      "object_sha256": "1004b743e785829aa48cb7b730f548bed2bbebae9472815a5562d731399a979c",
+      "dual_generation_identical": true,
+      "u8_values": 256,
+      "u16_values": 65536,
+      "i16_values": 65536,
+      "matrix_dimensions": 8,
+      "method_comparisons": 2101248,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "win64": {
+      "object_sha256": "cd703f2dfec812eb5e62830bec10b49c028903c25dd2ba788dbb4acc921b2723",
+      "dual_generation_identical": true,
+      "u8_values": 256,
+      "u16_values": 65536,
+      "i16_values": 65536,
+      "matrix_dimensions": 8,
+      "method_comparisons": 2101248,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "native COFF builder"
+    }
+  },
+  "comparisons": 8404992,
+  "runtime": "Linux x64 native; ARM64/RISC-V64 QEMU; Windows Linux Win64 ABI"
+}
