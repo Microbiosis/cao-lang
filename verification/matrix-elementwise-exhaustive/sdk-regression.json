@@ -1,0 +1,20 @@
+{
+  "baseline": "530dc46d096816a524539fc8976cbb9a51d8c438",
+  "package": "cao-linalg 1.5.0",
+  "common_test_cases": 389,
+  "native_managed_comparisons_lower_bound": 4550,
+  "supplemental_boundary_comparisons": 8912896,
+  "platforms": {
+    "linux-x64": 1556,
+    "linux-arm64": 719,
+    "linux-riscv64": 719,
+    "win64": 1556
+  },
+  "four_platform_version_upgrade_and_old_lock": true,
+  "compiler_or_sdk_core_source_changed": false,
+  "x64_sdk_unchanged_pair_sha256": "99f0c45777659659ad7e0e43ce152d36909e093330b388723e11b7124543da14",
+  "emitted_objects_match_exhaustive_and_managed_receipts": true,
+  "all_old_linalg_methods_tested": true,
+  "no_compiler_instruction_added": true,
+  "runtime_caveat": "Linux x64 native, ARM64 and RISC-V64 QEMU-user, Windows Linux Win64 ABI, no new real Windows OS acceptance"
+}

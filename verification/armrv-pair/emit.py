@@ -5,8 +5,10 @@ from heapq import heappop, heappush
 import sys
 
 args=sys.argv[1:]
-dense='--dense' in args
-if dense:args.remove('--dense')
+packed='--packed' in args
+if packed:args.remove('--packed')
+dense='--dense' in args or packed
+if '--dense' in args:args.remove('--dense')
 compact='--compact' in args or dense
 if '--compact' in args:args.remove('--compact')
 profile=args[0] if args and args[0] in ('--bundle','--archive') else ''
@@ -36,6 +38,31 @@ def shortest(start):
 current = 0
 lines = []
 paths={}
+
+# Packed mode adds the existing output-and-clear operations.
+# Choose the shortest one-cell emitter under these operations, preserving the current byte
+# or zero after output. This changes only developer fixture encoding.
+if packed:
+    states={0:(0,None)}
+    nodes=[]
+    for byte in code:
+        new={}
+        for prev,(cost,tail) in states.items():
+            if prev not in paths:paths[prev]=shortest(prev)
+            step=paths[prev][byte]
+            for nxt,out in ((byte,'·艹'),(0,'嘈·')):
+                seq=step+out
+                c=cost+len(seq.encode())
+                if nxt not in new or c<new[nxt][0]:
+                    nodes.append((tail,seq));new[nxt]=(c,len(nodes)-1)
+        states=new
+    _,tail=min(states.values())
+    while tail is not None:
+        tail,seq=nodes[tail];lines.append(seq)
+    lines.reverse()
+    lines=[''.join(lines[i:i+128]) for i in range(0,len(lines),128)]
+    dst.write_bytes(('\n'.join(lines)+'\n').encode())
+    sys.exit(0)
 
 for byte in code:
     if compact:

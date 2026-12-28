@@ -195,3 +195,46 @@ def composition_cases():
     yield 10,4,um(1,1,[1])+um(1,1,[2]),8,b''
     yield 10,131,um(0,1,[])+um(1,1,[2]),3,b''
     yield 10,131,um(1,9,[1]*9)+um(9,1,[1]*9),3,b''
+
+def elementwise_cases():
+    """Exact matrix addition/subtraction, checked ranges and unchanged errors."""
+    rng=random.Random(150)
+    def matrix(tag,m,n,x):
+        return bytes([tag,m,n])+(bytes(x) if tag==0x15 else words(x))
+    def calc(method,tag,m,n,a,b,cap=131):
+        ot=0x16 if tag==0x15 and method==42 else 0x18 if tag==0x15 else tag
+        bounds=(0,65535) if ot==0x16 else (-32768,32767)
+        v=[x+y if method==42 else x-y for x,y in zip(a,b)]
+        status=6 if any(not bounds[0]<=x<=bounds[1] for x in v) else 8 if 3+2*m*n>cap else 0
+        return method,cap,matrix(tag,m,n,a)+matrix(tag,m,n,b),status,matrix(ot,m,n,v) if not status else b''
+    for tag,lo,hi in ((0x15,0,255),(0x16,0,65535),(0x18,-32768,32767)):
+        for method in (42,43):
+            for m,n in ((1,1),(2,3),(8,8)):
+                count=m*n
+                a=[rng.randint(max(lo,-120),min(120,hi)) for _ in range(count)]
+                b=[rng.randint(max(lo,-120),min(120,hi)) for _ in range(count)]
+                if tag==0x16 and method==43:a,b=map(list,zip(*(sorted((x,y),reverse=True) for x,y in zip(a,b))))
+                yield calc(method,tag,m,n,a,b)
+            for x,y in ((lo,hi),(hi,hi),(hi,1),(lo,1),(hi,lo)):
+                yield calc(method,tag,1,1,[x],[y])
+            # Error on the final element after an otherwise valid one.
+            if tag!=0x15:
+                x,y=(hi,1) if method==42 else (lo,1)
+                yield calc(method,tag,1,2,[2,x],[1,y])
+            yield calc(method,tag,1,1,[1],[1],4)
+    for method in (42,43):
+        good=matrix(0x16,1,1,[1])
+        yield method,131,b'\x16\x01',2,b''
+        yield method,131,b'\x14\x01\x01',5,b''
+        yield method,131,matrix(0x16,0,1,[])+good,3,b''
+        yield method,131,matrix(0x16,1,9,[0]*9)+good,3,b''
+        yield method,131,good+matrix(0x18,1,1,[1]),5,b''
+        yield method,131,good+matrix(0x16,2,1,[1,2]),3,b''
+        yield method,131,good+good[:-1],2,b''
+        yield method,131,good+good+b'X',2,b''
+    # The promoted u8 output is usable by the existing typed matrix methods.
+    a=[255,2,3,4];b=[1,6,7,8]
+    yield calc(42,0x15,2,2,a,b)
+    yield calc(43,0x15,2,2,a,b)
+    yield 10,131,matrix(0x16,2,2,[256,8,10,12])+matrix(0x16,2,2,[1,0,0,1]),0,matrix(0x16,2,2,[256,8,10,12])
+    yield 37,131,matrix(0x18,2,2,[254,-4,-4,-4]),0,matrix(0x18,2,2,[254,-4,-4,-4])

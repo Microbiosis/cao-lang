@@ -1,4 +1,4 @@
 CAO-PACKAGE	1
-package	cao-linalg	1.4.0
+package	cao-linalg	1.5.0
 license	7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c
-file	fragment	obj-linalg	93edf878771f9c076d7b3b80b08a0b7fea4e4f618c23f38ecebc9efb0d7ee761
+file	fragment	obj-linalg	ddbf7b7724cfd36831aef04c88370912a5fcf228d7fb99543d358bbcff335bd2

@@ -1,0 +1,51 @@
+{
+  "schema": "cao-matrix-elementwise-exhaustive-v1",
+  "targets": {
+    "linux-x64": {
+      "object_sha256": "370c6e467bd083e4572a5f10d64d2685d3afcd687c05be44bded4b99e41b32d8",
+      "dual_generation_identical": true,
+      "u8_pairs_per_method": 65536,
+      "wide_pairs_per_domain_per_method": 524288,
+      "wide_rhs_boundary_classes": 8,
+      "method_comparisons": 2228224,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-arm64": {
+      "object_sha256": "70a918aa2dc6d99fb72cecda49ca3f692cbc6cb2d3abd25f76b3c5b4dc380b64",
+      "dual_generation_identical": true,
+      "u8_pairs_per_method": 65536,
+      "wide_pairs_per_domain_per_method": 524288,
+      "wide_rhs_boundary_classes": 8,
+      "method_comparisons": 2228224,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-riscv64": {
+      "object_sha256": "4cd88701235322d06e50d40eef594e7aea1374a5c3cec6e8ee790b67d51e40e2",
+      "dual_generation_identical": true,
+      "u8_pairs_per_method": 65536,
+      "wide_pairs_per_domain_per_method": 524288,
+      "wide_rhs_boundary_classes": 8,
+      "method_comparisons": 2228224,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "win64": {
+      "object_sha256": "6405f6c3fcbc1e5b7a094d2338653aa3d09c7b1cee7e7e5542e74bedd4c2c4fe",
+      "dual_generation_identical": true,
+      "u8_pairs_per_method": 65536,
+      "wide_pairs_per_domain_per_method": 524288,
+      "wide_rhs_boundary_classes": 8,
+      "method_comparisons": 2228224,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "native COFF builder"
+    }
+  },
+  "comparisons": 8912896,
+  "runtime": "Linux x64 native; ARM64/RISC-V64 QEMU; Windows Linux Win64 ABI"
+}

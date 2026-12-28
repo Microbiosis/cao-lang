@@ -40,6 +40,8 @@ service	method	name
 1	39	number.uand
 1	40	number.uor
 1	41	number.uxor
+1	42	number.matadd
+1	43	number.matsub
 2	64	vars.set
 2	65	vars.get
 2	66	vars.clear

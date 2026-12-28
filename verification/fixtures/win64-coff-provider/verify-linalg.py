@@ -6,8 +6,8 @@ from pathlib import Path
 from linalg_coff import obj,frame,emitter
 here=Path(__file__).resolve().parent;repo=here.parents[2]
 sys.path.insert(0,str(repo/'verification'))
-from linalg_cases import cases
-p=argparse.ArgumentParser();p.add_argument('--receipt',type=Path,required=True);p.add_argument('--previous-package',type=Path);p.add_argument('--reference-sha',default='0316492d327f66fae7a0b846551af7b16d792a084204f2dd44b3edddcdb22422');a=p.parse_args()
+from linalg_cases import cases,elementwise_cases
+p=argparse.ArgumentParser();p.add_argument('--receipt',type=Path,required=True);p.add_argument('--previous-package',type=Path);p.add_argument('--suite',choices=('legacy','elementwise'),default='legacy');p.add_argument('--reference-sha',default='6405f6c3fcbc1e5b7a094d2338653aa3d09c7b1cee7e7e5542e74bedd4c2c4fe');a=p.parse_args()
 if not __debug__:p.error('assertions required')
 native=os.name=='nt'
 env={'PATH':''}
@@ -20,7 +20,7 @@ pkg=repo/'stdlib/native/win64/linalg'
 stdlib=(here/'stdlib-small.cao').read_bytes()
 abi=b'CAO-NATIVE-ABI\t1\tcao-winpair\t1.0.0\tcao_pfn\nwinpair.sum\t64\t1\tu8,u8\tu32\n'
 sha=lambda b:hashlib.sha256(b).hexdigest()
-rows=list(cases());data=bytearray()
+rows=list(cases()) if a.suite=='legacy' else list(elementwise_cases());data=bytearray()
 for method,cap,req,status,out in rows:data+=struct.pack('<5I',method,cap,len(req),status,len(out))+req+out
 data+=b'\xff'*4
 vectors=obj(b'.rdata',data,[(b'test_vectors',0,1,0)])
@@ -74,9 +74,9 @@ with tempfile.TemporaryDirectory(prefix='cao-win-linalg-') as tmp:
     version_replay=False
     if a.previous_package:
         shutil.copytree(a.previous_package,reg/'linalg-old')
-        assert b'cao-linalg\t1.3.0' in (reg/'linalg-old/cao.package').read_bytes()
-    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.4.0\tlinalg\n'
-    registry+=package('app','1.0.0',[('app',app),('vectors',vectors)],stdlib,[('cao-linalg','1.4.0'),('provider','^1.0.0')])
+        assert b'cao-linalg\t1.4.0' in (reg/'linalg-old/cao.package').read_bytes()
+    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.5.0\tlinalg\n'
+    registry+=package('app','1.0.0',[('app',app),('vectors',vectors)],stdlib,[('cao-linalg','1.5.0'),('provider','^1.0.0')])
     registry+=package('provider','1.0.0',[('bias',provider(42))],emit=True)
     db=reg/'cao.registry';db.write_bytes(registry.encode())
     ws=d/'workspace';ws.write_bytes(b'CAO-WORKSPACE\t1\nrequire\tapp\t1.0.0\nuse\tapp\tfragment\tmain\n')
@@ -89,24 +89,24 @@ with tempfile.TemporaryDirectory(prefix='cao-win-linalg-') as tmp:
     old=d/'old.exe';run(build,'--replay',lock,old);assert old.read_bytes()==out.read_bytes();run(old,rc=42)
     if a.previous_package:
         prev_table=bytearray()
-        for method,cap,req,status,out0 in cases(include_composition=False):
+        for method,cap,req,status,out0 in cases():
             prev_table+=struct.pack('<5I',method,cap,len(req),status,len(out0))+req+out0
         prev_table+=b'\xff'*4
         oldvec=obj(b'.rdata',prev_table,[(b'test_vectors',0,1,0)])
         registry+=package('legacy-app','1.0.0',[('app',app),('vectors',oldvec)],stdlib,[('cao-linalg','^1.0.0'),('provider','1.0.0')])
-        prior=registry.replace('package\tcao-linalg\t1.4.0\tlinalg','package\tcao-linalg\t1.3.0\tlinalg-old')
+        prior=registry.replace('package\tcao-linalg\t1.5.0\tlinalg','package\tcao-linalg\t1.4.0\tlinalg-old')
         oldws=d/'old-workspace';oldws.write_bytes(ws.read_bytes().replace(b'\tapp\t',b'\tlegacy-app\t'))
         db.write_bytes(prior.encode());pd,pl,pe=[d/x for x in ('prior-dep','prior-lock','prior.exe')]
         run(build,'--fresh-managed',reg,oldws,contract,pd,pl,pe);run(pe,rc=42)
-        registry+='package\tcao-linalg\t1.3.0\tlinalg-old\n';db.write_bytes(registry.encode())
+        registry+='package\tcao-linalg\t1.4.0\tlinalg-old\n';db.write_bytes(registry.encode())
         nd,nl,ne=[d/x for x in ('new-dep','new-lock','new.exe')]
         run(build,'--fresh-managed',reg,oldws,contract,nd,nl,ne);run(ne,rc=42)
         assert pe.read_bytes()!=ne.read_bytes()
-        assert b'1.3.0' in pd.read_bytes() and b'1.4.0' in nd.read_bytes()
+        assert b'1.4.0' in pd.read_bytes() and b'1.5.0' in nd.read_bytes()
         replay=d/'prior-replay.exe';run(build,'--replay',pl,replay);assert replay.read_bytes()==pe.read_bytes();run(replay,rc=42)
         version_replay=True
     stale=d/'stale.exe';run(build,'--reviewed-managed',reg,ws,contract,dep,lock2,stale,rc=1);assert not stale.exists()
     source=reg/'linalg/objects/linalg.cao';source.write_bytes(source.read_bytes()+b'\n')
     bad=[d/'bad-dep',d/'bad-lock',d/'bad.exe'];run(build,'--fresh-managed',reg,ws,contract,*bad,rc=1);assert not any(x.exists() for x in bad)
-    result={'runtime':'windows-x64-process' if native else 'linux-win64-abi-harness','native_windows_os_acceptance':native,'compiler_dual_generation_identical':True,'object_dual_generation_reference_sha256':sha(lib),'methods':['cross3','matmul','vadd','vdot','vsub','transpose','det'],'cases_per_application':len(rows),'applications_checked':4,'method_comparisons':len(rows)*4,'negative_link_or_build_cases':4,'deliberately_wrong_oracle_rejected':True,'error_output_unchanged':True,'provider_upgrade_and_old_lock':True,'linalg_version_upgrade_and_old_lock':version_replay,'managed_source_package_verified':True,'path_empty':True}
+    result={'runtime':'windows-x64-process' if native else 'linux-win64-abi-harness','native_windows_os_acceptance':native,'compiler_dual_generation_identical':True,'object_dual_generation_reference_sha256':sha(lib),'methods':['cross3','matmul','vadd','vdot','vsub','transpose','det'] if a.suite=='legacy' else ['matadd','matsub'],'suite':a.suite,'cases_per_application':len(rows),'applications_checked':4,'method_comparisons':len(rows)*4,'negative_link_or_build_cases':4,'deliberately_wrong_oracle_rejected':True,'error_output_unchanged':True,'provider_upgrade_and_old_lock':True,'linalg_version_upgrade_and_old_lock':version_replay,'managed_source_package_verified':True,'path_empty':True}
     a.receipt.write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result))
