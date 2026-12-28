@@ -40,9 +40,9 @@
 
 - **10–11 张量与几何**：参见 [记录格式和运算契约](SPATIAL.md)。采用既有算术类型、原生状态和统一库边界。
 
-### 原生整数库（cao-number 1.5.0）
+### 原生整数库（cao-number 1.6.0）
 
-固定 16 位整数库提供二十六个原生 `cao_number_*` 符号。`urotl`、`urotr` 循环左移和右移，移位数取模 16，回绕且状态为 0。[循环移位全域验证](../../verification/rotate-exhaustive/acceptance.json)覆盖全部 u16 输入与 16 种移位余数。`uclz`、`uctz` 返回前导零、末尾零个数，范围 0–16，零输入返回 16；单目运算忽略第二操作数，成功状态 0。各目标的寄存器及结果契约见 [Linux x64](linux-x64/number/)、[ARM64/RISC-V64](armrv/) 和 [Windows x64](win64/number/)。[四目标全域验证](../../verification/bitcount-exhaustive/acceptance.json)覆盖各目标全部 65,536 个 u16 输入。
+固定 16 位整数库提供三十个原生 `cao_number_*` 符号。`umin`、`umax` 根据 u16 次序选择输入；`smin`、`smax` 根据 i16 二补码次序选择输入。成功状态恒为 0，返回选中输入的低 16 位。[四目标有序选择验证](../../verification/minmax-exhaustive/acceptance.json)覆盖全部 65,536 个左操作数、八类右操作数和四项方法。`urotl`、`urotr` 循环左移和右移，移位数取模 16，回绕且状态为 0。[循环移位全域验证](../../verification/rotate-exhaustive/acceptance.json)覆盖全部 u16 输入与 16 种移位余数。`uclz`、`uctz` 返回前导零、末尾零个数，范围 0–16，零输入返回 16；单目运算忽略第二操作数，成功状态 0。各目标的寄存器及结果契约见 [Linux x64](linux-x64/number/)、[ARM64/RISC-V64](armrv/) 和 [Windows x64](win64/number/)。[四目标全域验证](../../verification/bitcount-exhaustive/acceptance.json)覆盖各目标全部 65,536 个 u16 输入。
 
 ### 原生线性代数（cao-linalg 1.4.0）
 

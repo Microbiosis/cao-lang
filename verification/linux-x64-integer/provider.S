@@ -93,6 +93,10 @@ row:
     check uctz
     check urotl
     check urotr
+    check umin
+    check umax
+    check smin
+    check smax
     dec r15d
     jne row
     pop r12

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Cross-platform scalar number oracle and shared deterministic edge cases."""
 import math, random
-METHODS="uadd usub umul sadd ssub smul sneg sabs ucmp scmp udivmod sdivmod ugcd uisqrt uand uor uxor unot ushiftl ushiftr sshiftr upopcount uclz uctz urotl urotr".split()
+METHODS="uadd usub umul sadd ssub smul sneg sabs ucmp scmp udivmod sdivmod ugcd uisqrt uand uor uxor unot ushiftl ushiftr sshiftr upopcount uclz uctz urotl urotr umin umax smin smax".split()
 def cases():
     result=[(x,y) for x in (0,1,2,255,32767,32768,32769,65534,65535) for y in (0,1,2,255,32767,32768,65535)]
     rng=random.Random(4609);result.extend((rng.randrange(65536),rng.randrange(65536)) for _ in range(64))
@@ -27,4 +27,4 @@ def results(x,y):
     n=y&15
     rotl=((x<<n)|(x>>((16-n)&15)))&65535
     rotr=((x>>n)|(x<<((16-n)&15)))&65535
-    return pairs+[(compare(x,y),0,0),(compare(sx,sy),0,0),divmod16(x,y),divmod16(sx,sy),(math.gcd(x,y),0,0),(math.isqrt(x),0,0),(x&y,0,0),(x|y,0,0),(x^y,0,0),((~x)&65535,0,0),shift(x<<y) if y<16 else (x,6,0),shift(x>>y),shift(sx>>y),(x.bit_count(),0,0),(16-x.bit_length(),0,0),((x&-x).bit_length()-1 if x else 16,0,0),(rotl,0,0),(rotr,0,0)]
+    return pairs+[(compare(x,y),0,0),(compare(sx,sy),0,0),divmod16(x,y),divmod16(sx,sy),(math.gcd(x,y),0,0),(math.isqrt(x),0,0),(x&y,0,0),(x|y,0,0),(x^y,0,0),((~x)&65535,0,0),shift(x<<y) if y<16 else (x,6,0),shift(x>>y),shift(sx>>y),(x.bit_count(),0,0),(16-x.bit_length(),0,0),((x&-x).bit_length()-1 if x else 16,0,0),(rotl,0,0),(rotr,0,0),(min(x,y),0,0),(max(x,y),0,0),(min(sx,sy)&65535,0,0),(max(sx,sy)&65535,0,0)]

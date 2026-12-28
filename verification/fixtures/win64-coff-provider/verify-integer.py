@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Run shared scalar conformance cases through all twenty-six Win64 native exports."""
+"""Run shared scalar conformance cases through all thirty Win64 native exports."""
 import argparse, hashlib, json, os, shutil, struct, subprocess as sp, sys, tempfile
 from pathlib import Path
 from linalg_coff import obj,frame,emitter
 here=Path(__file__).resolve().parent;repo=here.parents[2]
 sys.path.insert(0,str(repo/'verification'))
 from integer_cases import cases, results, METHODS
-p=argparse.ArgumentParser();p.add_argument('--receipt',type=Path,required=True);p.add_argument('--reference-sha',default='1a9df101a3714249a4a8a3d0dfe03198145af7b53ae1f0fbec274d3dd8a8f25a');p.add_argument('--previous-package',type=Path);p.add_argument('--previous-app',type=Path);a=p.parse_args();assert bool(a.previous_package)==bool(a.previous_app)
+p=argparse.ArgumentParser();p.add_argument('--receipt',type=Path,required=True);p.add_argument('--reference-sha',default='ce660ade56d3b7baf52fb64eeae3f80eeafe31a25b3856dc8734727fe6be5951');p.add_argument('--previous-package',type=Path);p.add_argument('--previous-app',type=Path);a=p.parse_args();assert bool(a.previous_package)==bool(a.previous_app)
 if not __debug__:p.error('assertions required')
 native=os.name=='nt'
 env={'PATH':''}
@@ -23,7 +23,7 @@ sha=lambda b:hashlib.sha256(b).hexdigest()
 rows=cases();data=bytearray(struct.pack("<I",len(rows)))
 for x,y in rows:
     packed=[value|(status<<16)|(rem<<32) for value,status,rem in results(x,y)]
-    data+=struct.pack("<HH26Q",x,y,*packed)
+    data+=struct.pack("<HH30Q",x,y,*packed)
 vectors=obj(b'.rdata',data,[(b'test_vectors',0,1,0)])
 app=(here/'integer-test.obj').read_bytes()
 provider=lambda n:obj(b'.text',b'\xb8'+struct.pack('<I',n)+b'\xc3',[(b'test_provider',0,1,0x20)])
@@ -72,8 +72,8 @@ with tempfile.TemporaryDirectory(prefix='cao-win-integer-') as tmp:
         (pp/'cao.package').write_bytes(text.encode())
         if deps:(pp/'cao.deps').write_bytes(('CAO-DEPS\t1\n'+''.join(f'require\t{n}\t{v}\n' for n,v in deps)).encode())
         return f'package\t{name}\t{version}\t{folder}\n'
-    registry='CAO-REGISTRY\t1\npackage\tcao-number\t1.5.0\tnumber\n'
-    registry+=package('app','1.0.0',[('app',app),('vectors',vectors)],stdlib,[('cao-number','1.5.0'),('provider','^1.0.0')])
+    registry='CAO-REGISTRY\t1\npackage\tcao-number\t1.6.0\tnumber\n'
+    registry+=package('app','1.0.0',[('app',app),('vectors',vectors)],stdlib,[('cao-number','1.6.0'),('provider','^1.0.0')])
     registry+=package('provider','1.0.0',[('bias',provider(42))],emit=True)
     db=reg/'cao.registry';db.write_bytes(registry.encode())
     ws=d/'workspace';ws.write_bytes(b'CAO-WORKSPACE\t1\nrequire\tapp\t1.0.0\nuse\tapp\tfragment\tmain\n')
@@ -90,17 +90,17 @@ with tempfile.TemporaryDirectory(prefix='cao-win-integer-') as tmp:
         shutil.copytree(a.previous_package.resolve(),reg/'number-old')
         legacy_data=bytearray(struct.pack('<I',len(rows)))
         for x,y in rows:
-            packed=[v|(st<<16)|(r<<32) for v,st,r in results(x,y)[:24]]
-            legacy_data+=struct.pack('<HH24Q',x,y,*packed)
+            packed=[v|(st<<16)|(r<<32) for v,st,r in results(x,y)[:26]]
+            legacy_data+=struct.pack('<HH26Q',x,y,*packed)
         legacy_vec=obj(b'.rdata',legacy_data,[(b'test_vectors',0,1,0)])
-        legacy_registry='CAO-REGISTRY\t1\npackage\tcao-number\t1.4.0\tnumber-old\n'
+        legacy_registry='CAO-REGISTRY\t1\npackage\tcao-number\t1.5.0\tnumber-old\n'
         legacy_registry+=package('legacy-app','1.0.0',[('app',a.previous_app.read_bytes()),('vectors',legacy_vec)],stdlib,[('cao-number','^1.0.0'),('provider','1.0.0')])
         legacy_registry+='package\tprovider\t1.0.0\tprovider-1.0.0\n'
         legacy_ws=d/'legacy-ws';legacy_ws.write_text(ws.read_text().replace('require\tapp','require\tlegacy-app').replace('use\tapp','use\tlegacy-app'))
         db.write_text(legacy_registry)
         bd,bl,before=d/'before-dep',d/'before-lock',d/'number-before.exe'
         run(build,'--fresh-managed',reg,legacy_ws,contract,bd,bl,before);run(before,rc=42)
-        db.write_text(legacy_registry+'package\tcao-number\t1.5.0\tnumber\n')
+        db.write_text(legacy_registry+'package\tcao-number\t1.6.0\tnumber\n')
         ad,al,after=d/'after-dep',d/'after-lock',d/'number-after.exe'
         run(build,'--fresh-managed',reg,legacy_ws,contract,ad,al,after);run(after,rc=42)
         assert bd.read_bytes()!=ad.read_bytes() and before.read_bytes()!=after.read_bytes()

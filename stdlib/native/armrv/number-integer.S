@@ -185,6 +185,27 @@ begin urotr
     orr w2,w0,w0,lsl #16
     ror w2,w2,w1
 done urotr
+
+begin umin
+    cmp w0,w1
+    csel w2,w0,w1,ls
+done umin
+begin umax
+    cmp w0,w1
+    csel w2,w0,w1,hs
+done umax
+begin smin
+    sxth w2,w0
+    sxth w3,w1
+    cmp w2,w3
+    csel w2,w0,w1,le
+done smin
+begin smax
+    sxth w2,w0
+    sxth w3,w1
+    cmp w2,w3
+    csel w2,w0,w1,ge
+done smax
 #else
 .macro begin name
 .p2align 2
@@ -384,4 +405,38 @@ begin urotr
     sll t3,a0,t2
     or t0,t0,t3
 done urotr
+
+
+/* Selection returns an already zero-extended input: no arithmetic failure
+ * or second normalization is necessary. Keep the bounded object source
+ * compact without changing the calling convention. */
+.macro select_done name
+    li a1,0
+    ret
+.size cao_number_\name,.-cao_number_\name
+.endm
+begin umin
+    bleu a0,a1,8
+    mv a0,a1
+select_done umin
+begin umax
+    bgeu a0,a1,8
+    mv a0,a1
+select_done umax
+begin smin
+    slli t1,a0,48
+    srai t1,t1,48
+    slli t2,a1,48
+    srai t2,t2,48
+    ble t1,t2,8
+    mv a0,a1
+select_done smin
+begin smax
+    slli t1,a0,48
+    srai t1,t1,48
+    slli t2,a1,48
+    srai t2,t2,48
+    bge t1,t2,8
+    mv a0,a1
+select_done smax
 #endif

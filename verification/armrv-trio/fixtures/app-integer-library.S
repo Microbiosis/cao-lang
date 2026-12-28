@@ -5,7 +5,7 @@
 .type _start,%function
 _start:
 #if defined(__aarch64__)
-    sub sp,sp,#128
+    sub sp,sp,#144
     mov x0,#0
     mov x1,sp
     mov x2,#4
@@ -27,7 +27,7 @@ _start:
 #else
     .option norelax
     .option norvc
-    addi sp,sp,-128
+    addi sp,sp,-144
     li a0,0
     mv a1,sp
     li a2,4
@@ -82,29 +82,33 @@ _start:
     check uctz,100
     check urotl,104
     check urotr,108
+    check umin,112
+    check umax,116
+    check smin,120
+    check smax,124
 #if defined(__aarch64__)
     ldrh w0,[sp]
     bl provider
-    strh w0,[sp,#112]
+    strh w0,[sp,#128]
     mov x0,#1
     add x1,sp,#4
-    mov x2,#110
+    mov x2,#126
     mov x8,#64
     svc #0
-    cmp x0,#110
+    cmp x0,#126
     cset w0,ne
     mov x8,#93
     svc #0
 #else
     lhu a0,0(sp)
     jal ra,provider
-    sh a0,112(sp)
+    sh a0,128(sp)
     li a0,1
     addi a1,sp,4
-    li a2,110
+    li a2,126
     li a7,64
     ecall
-    li t0,110
+    li t0,126
     xor a0,a0,t0
     snez a0,a0
     li a7,93

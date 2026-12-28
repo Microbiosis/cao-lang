@@ -205,3 +205,24 @@ begin urotr
     movl %r11d,%ecx
     rorw %cl,%ax
 done urotr
+
+begin umin
+    cmpl %r11d,%eax
+    cmoval %r11d,%eax
+done umin
+begin umax
+    cmpl %r11d,%eax
+    cmovbl %r11d,%eax
+done umax
+begin smin
+    movswl %ax,%eax
+    movswl %r11w,%r11d
+    cmpl %r11d,%eax
+    cmovgl %r11d,%eax
+done smin
+begin smax
+    movswl %ax,%eax
+    movswl %r11w,%r11d
+    cmpl %r11d,%eax
+    cmovll %r11d,%eax
+done smax
