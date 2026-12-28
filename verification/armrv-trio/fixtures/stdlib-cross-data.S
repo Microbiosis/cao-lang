@@ -80,7 +80,29 @@ cao_number_uadd:
 std_extra:
 #if defined(__aarch64__)
     add w0,w0,#5
-#ifdef CAO_NARROW_ADDRESS
+#ifdef CAO_SIMD_ADDRESS
+    adrp x9,std_counter
+    ldr s9,[x9,:lo12:std_counter]
+    fmov w10,s9
+    add w10,w10,#1
+    fmov s9,w10
+    str s9,[x9,:lo12:std_counter]
+    ldr d9,[x9,:lo12:std_counter]
+    str d9,[x9,:lo12:std_counter]
+    ldr q9,[x9,:lo12:std_counter]
+    str q9,[x9,:lo12:std_counter]
+    ldr h9,[x9,:lo12:std_counter]
+    str h9,[x9,:lo12:std_counter]
+    ldr b9,[x9,:lo12:std_counter]
+    str b9,[x9,:lo12:std_counter]
+    umov w10,v9.b[0]
+    add w0,w0,w10
+    mov w11,#1
+    fmov s9,w11
+    adrp x9,provider_zero
+    str q9,[x9,:lo12:provider_zero]
+    ret
+#elif defined(CAO_NARROW_ADDRESS)
     adrp x9,std_counter
     ldrh w10,[x9,:lo12:std_counter]
     add w10,w10,#1
@@ -270,7 +292,9 @@ std_counter:
     .hword 0x8007
 #else
     .word 7
-#ifdef CAO_MEMORY_ADDRESS
+#ifdef CAO_SIMD_ADDRESS
+    .word 0,0,0
+#elif defined(CAO_MEMORY_ADDRESS)
     .word 1
 #endif
 #endif

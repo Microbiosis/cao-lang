@@ -105,6 +105,7 @@ rebuild() {
         if [[ "$arch" == arm64 ]]; then
             for role in app stdlib provider; do
                 "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_ADR_ADDRESS -c "verification/armrv-trio/fixtures/$role-cross-data.S" -o "verification/armrv-trio/fixtures/$tag-$role-adr-address.o"
+                "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_SIMD_ADDRESS -c "verification/armrv-trio/fixtures/$role-cross-data.S" -o "verification/armrv-trio/fixtures/$tag-$role-simd-address.o"
             done
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -c verification/armrv-trio/fixtures/arm-conditional-far.S -o verification/armrv-trio/fixtures/arm-conditional-far.o
         fi
@@ -137,12 +138,13 @@ rebuild() {
     roles+=(app-interleaved-address stdlib-interleaved-address provider-interleaved-address)
     roles+=(app-shared-high stdlib-shared-high provider-shared-high)
     roles+=(app-narrow-address stdlib-narrow-address provider-narrow-address app-byte-pointer)
-    if [[ $arch == riscv64 ]]; then roles+=(provider-long); else roles+=(app-adr-address stdlib-adr-address provider-adr-address); fi
+    if [[ $arch == riscv64 ]]; then roles+=(provider-long); else roles+=(app-adr-address stdlib-adr-address provider-adr-address app-simd-address stdlib-simd-address provider-simd-address); fi
     for role in "${roles[@]}"; do
         local obj="verification/armrv-trio/fixtures/$tag-$role.o"
         local obj_src="verification/armrv-trio/fixtures/$tag-$role-object.cao"
         if [[ $mode == --reference ]]; then
             case "$role" in
+                *-simd-address) python3 verification/armrv-pair/emit.py --packed "$obj" "$obj_src" ;;
                 *-wide-*|provider-limit-48|provider-limit-49)
                     python3 verification/armrv-pair/emit.py --dense "$obj" "$obj_src" ;;
                 *) python3 verification/armrv-pair/emit.py "$obj" "$obj_src" ;;

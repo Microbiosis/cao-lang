@@ -1,0 +1,671 @@
+{
+  "schema": "cao-arm64-simd-sdk-acceptance-v1",
+  "base_commit": "811aebef3cf1ae86fd828370dead1ae1584e92bf",
+  "runtime": "QEMU-user",
+  "physical_hardware_verified": false,
+  "path_empty": true,
+  "native_dual": {
+    "products": {
+      "cao-prel-link-trio": "fb34b8f004d6f14761489851347f2237b653ec7d2a6c92ab595d257c91453d4d",
+      "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+      "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+      "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+      "cao-workspace-range": "bd660677fa2ed1fc17ea60c94987391df7bd821528607c8080bcd1f20dff6228",
+      "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8",
+      "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+      "cao-package-pack": "5a4635ad46bb1b9fc04a82ef7e5e453d411e9ff470619f45bef024655dafa493",
+      "cao-workspace-replay": "a7aa52278cfd38d3db5122a555ed55eb977f163f2ba2104f443ee864026ebce3",
+      "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+      "cao-workspace-build": "ccc7cbd42b6fb324c44bb5220ab7caf472dc7ccbbcf7f860f7981bb4db9dc9c2"
+    },
+    "generations_identical": true,
+    "release_identical": true,
+    "occupied_output_and_incomplete_source_refused": true
+  },
+  "independent_developer_reference": {
+    "arm64_sha256": "fb34b8f004d6f14761489851347f2237b653ec7d2a6c92ab595d257c91453d4d",
+    "riscv64_unchanged_sha256": "6d0c618bd9acb1c02962060175abd206af245a94804da55d128a71c972fe989c"
+  },
+  "fixture_source_dual_sha256": {
+    "g1-app": "4d441956c5a512b42f78e8dbb5c59fed5d1e5ba93108a01fa668df53be988200",
+    "g1-stdlib": "324e3446a35b6e5d69e0419ccfff6221e55aaa45d6a70ff192e5787cf43313cf",
+    "g1-provider": "41267efdc2dba6dfc5290463d4d96ca825be73ada86a27f15bb5d6d040b6b956",
+    "g2-app": "4d441956c5a512b42f78e8dbb5c59fed5d1e5ba93108a01fa668df53be988200",
+    "g2-stdlib": "324e3446a35b6e5d69e0419ccfff6221e55aaa45d6a70ff192e5787cf43313cf",
+    "g2-provider": "41267efdc2dba6dfc5290463d4d96ca825be73ada86a27f15bb5d6d040b6b956"
+  },
+  "direct_simd": {
+    "simd": {
+      "schema": "cao-arm64-simd-address-v1",
+      "runtime": "QEMU-user",
+      "physical_hardware_verified": false,
+      "path_empty": true,
+      "native_runtime_checks": 28,
+      "decoded_relocations": 92,
+      "nonzero_low_offsets": 20,
+      "accepted_widths_and_operations": [
+        [
+          278,
+          "vector-load"
+        ],
+        [
+          278,
+          "vector-store"
+        ],
+        [
+          284,
+          "vector-load"
+        ],
+        [
+          284,
+          "vector-store"
+        ],
+        [
+          285,
+          "signed-word"
+        ],
+        [
+          285,
+          "vector-load"
+        ],
+        [
+          285,
+          "vector-store"
+        ],
+        [
+          286,
+          "vector-load"
+        ],
+        [
+          286,
+          "vector-store"
+        ],
+        [
+          299,
+          "vector-load"
+        ],
+        [
+          299,
+          "vector-store"
+        ]
+      ],
+      "reorder_byte_identical": true,
+      "provider_upgrade_and_old_replay": true,
+      "malformed_or_stale_refusals": 22,
+      "prior_refusals": 4,
+      "tool_sha256": "fb34b8f004d6f14761489851347f2237b653ec7d2a6c92ab595d257c91453d4d"
+    },
+    "simd-g1": {
+      "schema": "cao-arm64-simd-address-v1",
+      "runtime": "QEMU-user",
+      "physical_hardware_verified": false,
+      "path_empty": true,
+      "native_runtime_checks": 28,
+      "decoded_relocations": 92,
+      "nonzero_low_offsets": 20,
+      "accepted_widths_and_operations": [
+        [
+          278,
+          "vector-load"
+        ],
+        [
+          278,
+          "vector-store"
+        ],
+        [
+          284,
+          "vector-load"
+        ],
+        [
+          284,
+          "vector-store"
+        ],
+        [
+          285,
+          "signed-word"
+        ],
+        [
+          285,
+          "vector-load"
+        ],
+        [
+          285,
+          "vector-store"
+        ],
+        [
+          286,
+          "vector-load"
+        ],
+        [
+          286,
+          "vector-store"
+        ],
+        [
+          299,
+          "vector-load"
+        ],
+        [
+          299,
+          "vector-store"
+        ]
+      ],
+      "reorder_byte_identical": true,
+      "provider_upgrade_and_old_replay": true,
+      "malformed_or_stale_refusals": 22,
+      "prior_refusals": 4,
+      "tool_sha256": "fb34b8f004d6f14761489851347f2237b653ec7d2a6c92ab595d257c91453d4d"
+    },
+    "simd-g2": {
+      "schema": "cao-arm64-simd-address-v1",
+      "runtime": "QEMU-user",
+      "physical_hardware_verified": false,
+      "path_empty": true,
+      "native_runtime_checks": 28,
+      "decoded_relocations": 92,
+      "nonzero_low_offsets": 20,
+      "accepted_widths_and_operations": [
+        [
+          278,
+          "vector-load"
+        ],
+        [
+          278,
+          "vector-store"
+        ],
+        [
+          284,
+          "vector-load"
+        ],
+        [
+          284,
+          "vector-store"
+        ],
+        [
+          285,
+          "signed-word"
+        ],
+        [
+          285,
+          "vector-load"
+        ],
+        [
+          285,
+          "vector-store"
+        ],
+        [
+          286,
+          "vector-load"
+        ],
+        [
+          286,
+          "vector-store"
+        ],
+        [
+          299,
+          "vector-load"
+        ],
+        [
+          299,
+          "vector-store"
+        ]
+      ],
+      "reorder_byte_identical": true,
+      "provider_upgrade_and_old_replay": true,
+      "malformed_or_stale_refusals": 22,
+      "prior_refusals": 4,
+      "tool_sha256": "fb34b8f004d6f14761489851347f2237b653ec7d2a6c92ab595d257c91453d4d"
+    }
+  },
+  "previous_reference_fixture_profiles_unchanged": [
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-app-cross-data.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "35eb0d34f0e2675fc164a7cdc5db127ffbad4c3b0f6884f2eb10dd07258bede6",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-stdlib-cross-data.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "f24f35495b9570e116728e35b65e82a4d4f1d8d47e329537bc688c4f5d0c45ca",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-provider-cross-data.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "adb800c2b7cc825c6b43634f1b9f725b3a76865eac7314b7e727867ac874cf89",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-app-page-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "153aee581862f0dadc3f765a2deffa8d52f9c98b614f3439587cede787eeecbd",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-stdlib-page-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "041e03006ea25d0aefadb022962fc24294bd424023ba0c5c2a308df7c3de9389",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-provider-page-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "177aa6cf19a88034f60d2e21e82ca951078fb28cd2f0100147197400b93aec48",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-app-got-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "76857e3e0d5dec1dcd019b554baf4ca158793421e156ec7172ca30c6bfad6af7",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-stdlib-got-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "a7cc19f202b37f98c1854dbc239b2a9f0338833081a1f39eb643042a48545a1f",
+      "stored_fixture_same": false
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-provider-got-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "d2a418888e8c898320b2ee9b2b653d88cd63b908a2c6eda54e86a70352eb739c",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-app-memory-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "ada7bb17556be675aa246c02e9c1fc67d3bdcedc803470d0d80e7712b5c077c5",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-stdlib-memory-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "2cd3eb4963eaa3194e9ed426f3445fc1bbf62cafac5599d9c308d484bc23b434",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-provider-memory-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "3b989ed758f5b5f3c88059d83404f77b65e30f773c2309f8013f2c0fabe6e610",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-app-interleaved-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "ca40ec68543bde575dedc52d726d90ff3b3140682640a8677979e411f1b1b0a6",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-stdlib-interleaved-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "81e41763b7b61303bbbe32909efef7bf5d2493f749b7db8d38d42dc82375b77e",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-provider-interleaved-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "1c3c131a0e30a44efafcfeec9269848ab6b313da399e2c69d50c64a2a282c110",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-app-shared-high.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "a7201b930a1c345bb6e09af8630554ee11df65f8dc98d28ab63d9bc86f2d229a",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-stdlib-shared-high.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "4762799f980c73d99636f61751362e9482cba29defe750ba18c11046fdabaae2",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-provider-shared-high.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "1c3c131a0e30a44efafcfeec9269848ab6b313da399e2c69d50c64a2a282c110",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-app-narrow-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "9af143e8bccd5477577250449d966725e6022bb6fc1be08acd143560e794fdb3",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-stdlib-narrow-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "a383d281269335d2179a0eccef359f49ac9981c55306c4c0110872b2ac8036c3",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-provider-narrow-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "3a94990f0451316cf25a6b4e220e2b9a00aff2b63f45e438f0c2ffda1c6b1ece",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-app-adr-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "ee892a2680cca1a7b6b41307de3d801c9ffb634a9ef0b994b22fa56fb453136d",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-stdlib-adr-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "3e4d3c75e74d38dee7dddd11e8257919a91d9779054f4833a184d644f25360c5",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-provider-adr-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "db51214c6d59b6e3797b30719d025d5da18a20d957b61e15ee9978cd44cd8976",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/arm-app-byte-pointer.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "d944adbcb51df35646bf57af5095d210e64fe9f021c55fe7c0290a365a671e6b",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-app-cross-data.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "095eac37f830827bbbcf00e3d8179c8c8daf67d8786823b433fde832824eebec",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-stdlib-cross-data.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "a350f950fa0d882f830db92347154033a83df376415abb95d84a6dcfbf442ba2",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-provider-cross-data.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "a4b60cec3a90f5004ca4030a8c7c15d107f6a6b58d09b8dfa8c7c96de2b0c9a9",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-app-page-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "138b6ee3eed18c78af8c4a6efcaf30f29814eb2699dc542d8364ac2aefdd4697",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-stdlib-page-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "73e03acc10ed2dd2d2750a25fc91a78493031d95b2e403b6a345321a86c89f9a",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-provider-page-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "1156d61b81b80729ccaf4775ce2587f319b4b992513d92b2bae0772f80e470bc",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-app-got-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "df4134f16467b7d2e95674ba5f721119feed8072a34e896e69f372304c58cd87",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-stdlib-got-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "b519b10a683e5adf0f32b6a6641b5326377f61df9ea96e8934e2ffae687dd873",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-provider-got-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "5056f93d0c4c6fd03a4ac526aef2bf9748c0f9acd851937ef88c681fc0f2e6e6",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-app-memory-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "c9056f04bd11b6f53bee6565f6f3292444b9576cc4227a6fd0379a99f52091cd",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-stdlib-memory-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "a01ccab360e6a332bf47c84a631be989e7a4bea30429619c5fb7b4539c5a7093",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-provider-memory-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "c6ca8c62e908698b8abf561d9264782e13dbfe266436e84cc91db97fcd0d3bce",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-app-interleaved-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "85f9598bc0275941ab68dbf55e9cc9c11d19b56465e440f56add9d065c869b35",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-stdlib-interleaved-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "4c71fa43e68291e7708689a067f4c76fa08a544e43062a2a4a77056a6c9fa17c",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-provider-interleaved-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "75102e4863db8cbaafb1651edb3ba44b35f4fbae21f14d7aa90c92eee3de7737",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-app-shared-high.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "2f7e68a26f5a00e00071b27a2e6fe25a1a09c44cee083f4bf7741f7b03b2dcaf",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-stdlib-shared-high.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "0def4206911633c24d76d848a413a482b5161ab4a6238c9a8bc18dda1895387d",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-provider-shared-high.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "75102e4863db8cbaafb1651edb3ba44b35f4fbae21f14d7aa90c92eee3de7737",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-app-narrow-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "61ccd82c0a7440584b478f04cab0d0f03a24c9c6b58a849529426a079e965093",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-stdlib-narrow-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "feabd907cda911d6075361f1c1dccfee9614e7506408c582a45c603f5df502d2",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-provider-narrow-address.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "b9d0ba15a871fab5f279ad303e4df9c0076776f3dfdab258af3883bfb62279da",
+      "stored_fixture_same": true
+    },
+    {
+      "profile": "verification/armrv-trio/fixtures/rv-app-byte-pointer.o",
+      "new_and_parent_reference_identical": true,
+      "sha256": "0dc844c950243cb58ad59d629ce9305b0c924324d3e1bbeee60e24a18453c04c",
+      "stored_fixture_same": true
+    }
+  ],
+  "existing_direct_regression_profiles": {
+    "verify": "1e4cd88f222ac1eca31b06bfeb433cd73379c883cf177830f5c5b30897e29a1a",
+    "verify-sections": "3ad2bb13e257e94d63138b07f4433c61d4deb56c28ffb4349d68e12aa42a2703",
+    "verify-multi-text": "ac1832d5d19cae1c91bafede25e728e630c908f9fd524bba470eede5dbb132f5",
+    "verify-all-text": "7d53c99e2bcd227a41c2fb4ad11e8cbef11b4a7080277b4a3fab126b6beeeaa6",
+    "verify-repeat": "c05a8c9700daf0e1fc3dba3a662c39f51dc518e2cafe2ea471d49d7bc4bb71af",
+    "verify-provider-bundle": "3dab8fabdf0d14f8cba52b1f664d511e960cb9b170439fed76fe958869e87a46",
+    "verify-cross-symbol": "8b33513b31787996dcf2743c6132123fb054172711cf20a61e1c74b2765a7424",
+    "verify-cross-data": "32f46a5b433195c9847153266fc5a7c4a55c14fd03eee62ad97d7285b03e8e25",
+    "verify-data-origin": "8525946088e5d03c9a990c6100fcafe028c1bf42432e790d884d088e0f0b237e",
+    "verify-absolute-data": "70238e331226dd5d52e5624b2ecc454e16acdd1ff3f0af1a63cfdde14a8ae81b",
+    "verify-absolute32": "44cc0c2696f9d61294ed6fdd1cc63a55f28ddde7fb901a4622e3de1a1e6e1beb",
+    "verify-function-pointer": "9711b3b3ac975df1b54ae9b79175c24b07c56916efb7690cba49ba3f3b963a90",
+    "verify-ro-plain": "16952a89736297fa306e641fffbe141996f8ca21f4aef1ae8ba96cfbac60dd98",
+    "verify-ro-provider-dependency": "050d961e008bc90ad120b5c0fc5c6ecf2a2dd93a9b74fe7f88f26967c19a5222",
+    "verify-ro-pool": "9ba11c7f9be91054376b1f28312c82b7d9e299ec40be47dbbe6f1dfb02d50a3d",
+    "verify-ro-named": "e08450a8cb6aa26eb9b17259916925ad0eae56d23fab9abcb8664ad10f263f0d",
+    "verify-ro-writable": "eb9c243acf184e79776eedda7be533ec133af9f352376889971799856f287bb1",
+    "verify-ro-bss": "6aaf5d62648c807e9250b67fa1ebed3687b63103c9460820a251294c8bf25e42",
+    "arm64-page": "1bb1c084f746aca1eab1b66861406e91cd930d09a26c444af9e9e940ff0ffcd9",
+    "arm64-memory": "4b9e5a9eff6fe715647014a3067aa2ee89d84942e04592c6fe1ddb6706e6e1ab",
+    "arm64-interleaved": "73971989ff298ecd434726358223a4ac3e6a446d42b97c850cb0fc57d413a32d",
+    "arm64-shared-high": "c82832d0dacd8e06d1dc5ab32fd73065f8b5f3313ead232bf3da15f0e34d4392",
+    "arm64-narrow": "48e81d6f0f40218f7b7d9d3a9e5d7af48b383fb8dfbe9e0bf450c07fa8bd52a1",
+    "arm64-got": "807be3459b810e5bc26a7fc53b69164ac35e31ff7dcdf179a75535af0865613f",
+    "arm64-byte-pointer": "76a2b55318530017ecbb98dd17e629021f88c45dc56c9e64ec086caf2dd48a43",
+    "arm64-tail-branch": "6c93d3bcc166d278e446886ec1fe6fb128ac28fce918badc99b512bb22c6d588",
+    "arm64-conditional-branch": "23c4169a8cea23edc3fe1d7ca28ca2b6969a42abf9ae6d12fbf5b1a4fc97dd6c",
+    "arm64-defined-weak": "73b86dc7eb213c32e2dd2cb8e866c66f32c6bdb1d201be3690b5deb5ba58474c",
+    "arm64-optional-weak": "ae4d4e0c0720e2d797e64fd3aeeb7e257d7519f980f8115aa2444db64b2e5f1a",
+    "arm64-common": "2de4327b7c01328165208c7f0171ee39398e431e2d69fd75b5c17e643fafc105",
+    "arm64-shn-abs": "3598e3a53f34385bb011c9dc5df5b033d84fb79e81c06c2ac0e20e2d1a0f095b",
+    "arm64-archive-selection": "2ed51db3f067d7615bd8df44e69dcc1b432f5139f219c8921b8e25f64b7f0b72",
+    "riscv64-page": "dc8232a95de9d16356adcd17a67dff1dcd3b78aeafb6380170fd693af780404d",
+    "riscv64-memory": "b1d750e7328bcdd176cc8f6785e3a76b4472275ee05953e370d45a358a410ed1",
+    "riscv64-interleaved": "a83261f1509deaa103688174d7eb7c1ebeac5ae381ed25672289572487e9309b",
+    "riscv64-shared-high": "db18e795f6fb6309ab541d064bf0d4792dbf4c6b7d2b11a893f5a07b48a65591",
+    "riscv64-narrow": "5f23f76c04c5c1e764ed3cf7a71eb0613ac2b42a22fc216f4c8f5e0094bcded2",
+    "riscv64-got": "7a0ce9206a74952de448ae8e7ff43ec150fe9d0cc54c893e27fa6301c8398e23",
+    "riscv64-byte-pointer": "a108eb29a259bccad14f1d2c957929bc16c04812b3c5cb6faf755c140eab7305",
+    "riscv64-tail-branch": "d31794e736a9ecb4a61eab2d953151a912ac825d65a21f43bcc94592d49f4b61",
+    "riscv64-conditional-branch": "a7b3f040c5eedad9a51b47f08ad1c3f7cf8540021021303dbfd2c75a77e9cf12",
+    "riscv64-defined-weak": "50738f0fffaa8aaf6d0b0265ae8f9ff13b4bf0d210d749872d19223af58263d0",
+    "riscv64-optional-weak": "32ba1f117499f1824506044e6cf51e5c3ddfe727f9572c38f4fcb6aef30d38ec",
+    "riscv64-common": "d1862201e20aff29f0dba0857bc5f838f72261ca6f5f82cbe75f83a90732833c",
+    "riscv64-shn-abs": "1db63250874a3e2fed4b6b93200076410ad4aee64a9ec48f8ffdb46a70859f6c",
+    "riscv64-archive-selection": "1a82cd01bd1aee714bee81ac77c9187567fbfb749c2c25e57c9a428df457c045",
+    "arm-adr": "9cd87c24e32baee3a00930bdfc0b17b2f37c86ae1d05d95d6a5b5a060ec8adfb",
+    "rv-rvc": "b820efd2c8ff91fb68c047f2ed21d5b13775877966454f8efc03b281ddf2364d"
+  },
+  "g2_official_sdk_profiles": {
+    "ordinary": "2bcdf3d7424c037c307cfd80ca7dca88ca27cee4835a67fcf60981c286f8ed6d",
+    "multi-data-sections": "111cb472c0232d85fc8d73829105dc5599e88add00b7b0c03bca533d10960a56",
+    "multi-text": "a6b45a8b3fad594719c1b8268ea1e446e8ad17220bf0b80d07609228b974a153",
+    "all-multi-text": "a6b45a8b3fad594719c1b8268ea1e446e8ad17220bf0b80d07609228b974a153",
+    "cross-symbol": "953c2afc77f3a0723c23e926d122ab07a745f37361d63d643b10bdd3ae656812",
+    "tail-branch": "76117d4cbef0813f832680369bdfad55a6d188b4fb7f59218a6cbe698f33c58e",
+    "cross-data": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "data-origin": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "absolute-data": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "absolute32": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "function-pointer": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "page-address": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "memory-address": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "interleaved-address": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "shared-high": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "narrow-address": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "byte-pointer": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "provider-bundle": "126a87c538a42f3866e758abbf58b9bc702fe3e2bb9eb77910652147a1501e66",
+    "adr-address": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "simd-address": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "managed": "2ab59c4f847cb6f955d66cfd836d3a58af6e3e1ab4dbf6c255c2fec1d4909413",
+    "managed-data-only": "dfbb7f7d263be5d328faefa1c3af4342b74cd2453324293941240e9be95d0089",
+    "managed-multi-fragment": "2c89fba6f2c97acb05d2e7d57c4f6579ab53706ec5ff2ea27cb0cc15e584489a",
+    "managed-large-chain": "cc324fd1585e9c9d67b1cad0db7d7c905a74c8ed624fa4965358d428a148c210",
+    "managed-auto-large-smoke": "7d3d15e8fc53d6cb48f74d5dbef1edc035bab41e23806811319244180d6e515f",
+    "bound": "aa523b7dc159b4f3ce0b107c9ac3bac2975fefae11a3aaf18fadd6040b524696",
+    "declared-objects": "1e7408c3afcaab45dbba1eeed117657cc39e8ef88aa6b2c616bc227558b4bb9f",
+    "auto-roles": "322d8406d26abaa72df684aeb18e76f44cc6780b7b8092df04bd25ea9f477bbe",
+    "locked-object-graph": "f05be0fb59186673a560082554e85a96e8f9372099117c8812ddcefef4da8ff8",
+    "source-lock-graph": "fa01934c6680568aae81b35b5a65f7d65fe48a4c863e9a3700a81dfd5dfd2abf"
+  },
+  "g2_supplemental_managed_profiles": {
+    "conditional-branch": "76117d4cbef0813f832680369bdfad55a6d188b4fb7f59218a6cbe698f33c58e",
+    "got-address": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+    "ro-pool": "b78f7f8a28a421c1ed2ea2bdf4413816af8978c77f77bc9023feacf533351110",
+    "bss-provider": "ed636a67d455027b738e0329cf4e0d342f1b5c3cb7f942cfce05b7d77dc1840f"
+  },
+  "g1_managed_simd_sha256": "62e9b907233dad632217921cfa1dc242160d799781fb763cb9b5effa32cd1032",
+  "released_managed_simd_sha256": "04ab5f6fc39fa9751854f97509baf8731e3fde51d68d7c8b45c64192647c546c",
+  "number": {
+    "target": "arm64",
+    "runtime": "qemu-user",
+    "compiler_rebuild_host": "linux-x64",
+    "compiler_generations_identical": true,
+    "object_generations_identical": true,
+    "number_object_sha256": "afe0b1bdf02e403d59539172dacbe488699b6ad1a8dbb30e9bd7158c2ff91604",
+    "operations": [
+      "uadd",
+      "usub",
+      "umul",
+      "sadd",
+      "ssub",
+      "smul",
+      "sneg",
+      "sabs",
+      "ucmp",
+      "scmp",
+      "udivmod",
+      "sdivmod",
+      "ugcd",
+      "uisqrt",
+      "uand",
+      "uor",
+      "uxor",
+      "unot",
+      "ushiftl",
+      "ushiftr",
+      "sshiftr",
+      "upopcount",
+      "uclz",
+      "uctz",
+      "urotl",
+      "urotr",
+      "umin",
+      "umax",
+      "smin",
+      "smax"
+    ],
+    "application_comparisons": 209,
+    "scalar_comparisons": 6270,
+    "provider_upgrade_and_old_lock": true,
+    "negative_cases": 3,
+    "path_empty": true,
+    "fixed_trio_abi": true,
+    "managed_workspace_verified": true,
+    "number_upgrade_and_old_lock": false
+  },
+  "linalg": {
+    "target": "arm64",
+    "runtime": "qemu-user",
+    "compiler_rebuild_host": "linux-x64",
+    "compiler_generations_identical": true,
+    "object_generations_match_reference": true,
+    "object_sha256": "47a78fd9b5ac02cc6fcfb803920b4196fdcf9559352e517f0702b997ec1d8ef3",
+    "methods": [
+      "cross3",
+      "matmul",
+      "vadd",
+      "vdot",
+      "vsub",
+      "transpose",
+      "det",
+      "matadd",
+      "matsub",
+      "hadamard"
+    ],
+    "application_comparisons": 917,
+    "case_count": 449,
+    "error_output_unchanged": true,
+    "provider_upgrade_and_old_lock": true,
+    "linalg_version_upgrade_and_old_lock": false,
+    "actual_u16_chain": true,
+    "actual_add_matmul_chain": true,
+    "negative_build_or_process_cases": 3,
+    "path_empty": true,
+    "managed_workspace_verified": true
+  }
+}

@@ -19,6 +19,11 @@
     ld t0,%pcrel_lo(1b)(t0)
     lwu t1,\offset(t0)
     add a0,a0,t1
+#elif defined(__aarch64__) && defined(CAO_SIMD_ADDRESS)
+    adrp x9,\sym+\offset
+    ldr s9,[x9,:lo12:\sym+\offset]
+    fmov w9,s9
+    add w0,w0,w9
 #elif defined(__aarch64__) && defined(CAO_MEMORY_ADDRESS)
     adrp x9,\sym+\offset
     ldr w9,[x9,:lo12:\sym+\offset]
@@ -54,7 +59,7 @@
     jal zero,8
 1:  .reloc 1b,R_RISCV_32_PCREL,\sym+\offset
 #endif
-#if !defined(CAO_PAGE_ADDRESS) && !defined(CAO_MEMORY_ADDRESS) && !defined(CAO_ADR_ADDRESS)
+#if !defined(CAO_PAGE_ADDRESS) && !defined(CAO_MEMORY_ADDRESS) && !defined(CAO_ADR_ADDRESS) && !defined(CAO_SIMD_ADDRESS)
     .word 0
 2:
 #endif
@@ -201,7 +206,41 @@ _start:
 .globl app_data
 .type app_data,%function
 app_data:
-#if defined(CAO_NARROW_ADDRESS) && defined(__aarch64__)
+#if defined(CAO_SIMD_ADDRESS) && defined(__aarch64__)
+    /* A single ADRP serves SIMD register 9 and integer register 9
+       without aliasing. Distinct load widths exercise the scale. */
+    adrp x9,app_const
+    ldr q9,[x9,:lo12:app_const]
+    ldr d10,[x9,:lo12:app_const]
+    ldr s11,[x9,:lo12:app_const]
+    ldr h12,[x9,:lo12:app_const]
+    ldr b13,[x9,:lo12:app_const]
+    ldrsw x14,[x9,:lo12:app_const]
+    umov w15,v9.s[0]
+    fmov x10,d10
+    fmov w11,s11
+    umov w12,v12.h[0]
+    umov w13,v13.b[0]
+    add w0,w0,w15
+    add w0,w0,w10
+    add w0,w0,w11
+    add w0,w0,w12
+    add w0,w0,w13
+    add w0,w0,w14
+    sub w0,w0,#10
+    /* Distinct nonzero Q addend, signed word sign extension. */
+    adrp x16,app_const+16
+    ldr q16,[x16,:lo12:app_const+16]
+    umov w15,v16.s[0]
+    sub w15,w15,#5
+    add w0,w0,w15
+    adrp x16,app_const+4
+    ldrsw x14,[x16,:lo12:app_const+4]
+    asr x14,x14,#32
+    add x14,x14,#1
+    add w0,w0,w14
+    add_data std_counter
+#elif defined(CAO_NARROW_ADDRESS) && defined(__aarch64__)
     adrp x9,app_const
     adrp x11,std_counter
     ldrsb x10,[x9,:lo12:app_const]
@@ -402,6 +441,8 @@ app_data:
 app_const:
 #ifdef CAO_NARROW_ADDRESS
     .byte 254
+#elif defined(CAO_SIMD_ADDRESS)
+    .word 2,-2,0,0,5,0,0,0
 #elif defined(CAO_MEMORY_ADDRESS)
     .word 3,1
 #else

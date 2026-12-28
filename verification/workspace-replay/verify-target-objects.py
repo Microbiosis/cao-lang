@@ -27,6 +27,7 @@ p.add_argument('--target',choices=['arm64','riscv64'],help='run only one target'
 fixtures=p.add_mutually_exclusive_group()
 fixtures.add_argument('--rvc',action='store_true',help='RISC-V64 compressed branches and jumps in mixed-linkable objects')
 fixtures.add_argument('--provider-bundle',action='store_true',help='exercise a locked provider with three independently linked ELF objects')
+fixtures.add_argument('--simd-address',action='store_true',help='AArch64 SIMD/FP scaled memory and signed word load relocations')
 fixtures.add_argument('--adr-address',action='store_true',help='AArch64 single ADR data and function address relocations')
 fixtures.add_argument('--got-address',action='store_true',help='canonical static GOT relaxation for named data and function pointers')
 fixtures.add_argument('--byte-pointer',action='store_true',help='byte-granular ADD/ADDI and ABS64 data addresses')
@@ -66,7 +67,8 @@ if a.interleaved_address:
     a.cross_data=True
 if a.memory_address:
     a.cross_data=True
-if a.page_address or a.adr_address:a.cross_data=True
+if a.page_address or a.adr_address or a.simd_address:a.cross_data=True
+if a.simd_address and a.target!="arm64":p.error("--simd-address requires --target arm64")
 if a.adr_address and a.target!="arm64":p.error("--adr-address requires --target arm64")
 if a.absolute32:a.function_pointer=True
 if a.function_pointer:a.absolute_data=True
@@ -135,6 +137,7 @@ def verify(t,isa,tag,other):
         if a.tail_branch:kinds=tuple(k+'-tail' for k in roles)
         if a.conditional_branch:kinds=tuple(k+'-conditional' for k in roles)
         if a.adr_address:kinds=tuple(k+'-adr-address' for k in roles)
+        if a.simd_address:kinds=tuple(k+'-simd-address' for k in roles)
         if a.page_address:kinds=tuple(k+'-page-address' for k in roles)
         if a.memory_address:kinds=tuple(k+'-memory-address' for k in roles)
         if a.interleaved_address:kinds=tuple(k+'-interleaved-address' for k in roles)

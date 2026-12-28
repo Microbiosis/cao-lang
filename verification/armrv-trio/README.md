@@ -694,3 +694,30 @@ Run `python3 verification/armrv-trio/verify-rvc.py QEMU_DIR --receipt RECEIPT`
 (optionally pass `--old-link` for the baseline refusal comparison). The
 direct test independently decodes relocated immediates and executes mixed
 objects and archive selection under matching QEMU-user with an empty PATH.
+
+### AArch64 SIMD/FP scaled memory addressing
+
+The fixed-image ARM64 linker accepts canonical zero-immediate unsigned-offset
+LDR/STR for SIMD/FP B, H, S, D and Q registers using ADRP with matching
+LDST8/16/32/64/128_ABS_LO12_NC pair (including relocation 299, scale 16).
+It also accepts signed-word LDRSW with LDST32. The actual access width
+determines extent and natural alignment checks; stores, including STR Q,
+may not target a read-only pool. SIMD destinations with the same numerical
+index as a high GPR do not clobber that GPR, so shared high consumers remain
+legal. Paired relocation table ordering does not affect the linked image.
+This does not implement arbitrary SIMD instructions or infer arbitrary
+register dataflow, dynamic linking, or PIE.
+
+Developer regeneration uses CAO_SIMD_ADDRESS fixtures and packed Cao
+object emitters. Independent ELF byte decoding and matching-QEMU execution:
+`python3 verification/armrv-trio/verify-simd-address.py QEMU_DIR --receipt RECEIPT`.
+Actual workspace upgrade and replay:
+`python3 verification/workspace-replay/verify-target-objects.py --target arm64 --simd-address --without-manager QEMU_DIR`.
+
+[SIMD acceptance receipt](simd-address-acceptance.json): two complete target-native
+SDK generations with eleven byte-identical products each, the three fixture
+objects from both generations, 28 application checks and 92 decoded relocated
+slots per release/G1/G2, 22 malformed/stale and four previous-linker refusals
+per generation. All 48 existing direct profiles, 30 G2 managed profiles and
+four supplemental managed profiles passed; integer and linalg regression
+covers 7,187 numerical comparisons. Matching QEMU is not physical ARM hardware.

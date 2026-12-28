@@ -108,15 +108,22 @@ static int call_slot(const B *text,U type){
 #endif
  return 0;
 }
-/* Integer immediate loads and stores with zero initial immediate.
-   Include byte/halfword signed and unsigned loads. */
+/* Canonical unsigned-offset integer and AArch64 SIMD/FP loads/stores
+   with zero initial immediate. The returned size is the scaled access width. */
 static U address_mem_size(U word){
 #if defined(__aarch64__)
  U opcode=word&0xfffffc00u;
  if(opcode==0x39000000u||opcode==0x39400000u||opcode==0x39800000u||opcode==0x39c00000u)return 1;
  if(opcode==0x79000000u||opcode==0x79400000u||opcode==0x79800000u||opcode==0x79c00000u)return 2;
- if(opcode==0xb9000000u||opcode==0xb9400000u)return 4;
+ if(opcode==0xb9000000u||opcode==0xb9400000u||opcode==0xb9800000u)return 4; /* STR/LDR/LDRSW */
  if(opcode==0xf9000000u||opcode==0xf9400000u)return 8;
+ /* SIMD registers are distinct from the integer base register. The
+    Q forms encode a 16-byte access using size=00, opc=10/11. */
+ if(opcode==0x3d000000u||opcode==0x3d400000u)return 1;
+ if(opcode==0x7d000000u||opcode==0x7d400000u)return 2;
+ if(opcode==0xbd000000u||opcode==0xbd400000u)return 4;
+ if(opcode==0xfd000000u||opcode==0xfd400000u)return 8;
+ if(opcode==0x3d800000u||opcode==0x3dc00000u)return 16;
 #else
  U op=word&127,funct=(word>>12)&7;
  if((op==3&&!(word>>20))||(op==35&&!(word&0xfe000f80u))){
@@ -130,7 +137,8 @@ static U address_mem_size(U word){
 }
 static int address_store(U word){
 #if defined(__aarch64__)
- return !(word&0x00c00000u); /* opc=00, including STRB/STRH; sign extending loads have opc=10/11 */
+ if(word&0x04000000u)return !(word&0x00400000u); /* SIMD opc bit 0 distinguishes load/store even for Q. */
+ return !(word&0x00c00000u); /* integer opc=00, sign extending loads have opc=10/11 */
 #else
  return (word&127)==35;
 #endif
@@ -142,6 +150,9 @@ static int reference_addend(const B *site,U type,Q addend){
  if(address_pair(type)){
   U access=address_mem_size(read32(site+low_offset(type)));
   if(!access)return addend<LIMIT_TEXT; /* ADD/ADDI forms an address, not a memory access */
+  #if defined(__aarch64__)
+  if(access==16)return addend<=LIMIT_TEXT-access&&!(addend&(access-1));
+#endif
   if(access==1||access==2)return addend<=LIMIT_TEXT-access&&!(addend&(access-1));
  }
  return addend<=LIMIT_TEXT-4&&!(addend&3);
@@ -184,16 +195,16 @@ static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q 
  for(U i=0;i<count;i++){
   const B *r=rows+24*i;U t=read32(r+8);Q at=read64(r);
   if(t>65535||(at&3)||!within(at,4,len))return 0;
-  if(t!=277&&t!=278&&t!=284&&t!=285&&t!=286&&t!=312&&!width(t))return 0;
+  if(t!=277&&t!=278&&t!=284&&t!=285&&t!=286&&t!=299&&t!=312&&!width(t))return 0;
   if(t==275||t==311){U word=read32(code+at),rd=word&31;if(rd==31||word!=(0x90000000|rd))return 0;}
   types[i]=t;bases[i]=i;
   for(U j=0;j<i;j++)if(read64(rows+24*j)==at)return 0;
  }
- for(U i=0;i<count;i++)if(types[i]==277||types[i]==278||types[i]==284||types[i]==285||types[i]==286||types[i]==312){
+ for(U i=0;i<count;i++)if(types[i]==277||types[i]==278||types[i]==284||types[i]==285||types[i]==286||types[i]==299||types[i]==312){
   const B *r=rows+24*i;U low=types[i];Q at=read64(r);
   U lo=read32(code+at),rd=(lo>>5)&31,access=address_mem_size(lo);
   if(rd==31||!((low==277&&(lo&~31u)==(0x91000000|(rd<<5))&&(lo&31)!=31)||
-      (low==278&&access==1)||(low==284&&access==2)||(low==285&&access==4)||(low==286&&access==8)||(low==312&&lo==(0xf9400000|(rd<<5)|rd))))return 0;
+      (low==278&&access==1)||(low==284&&access==2)||(low==285&&access==4)||(low==286&&access==8)||(low==299&&access==16)||(low==312&&lo==(0xf9400000|(rd<<5)|rd))))return 0;
   U found=count;Q hiat=0;
   for(U j=0;j<count;j++)if(read32(rows+24*j+8)==275||read32(rows+24*j+8)==311){
    Q pos=read64(rows+24*j);
@@ -220,7 +231,7 @@ static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q 
    for(U j=0;j<count;j++)if(j!=i&&address_pair(types[j])&&bases[i]==bases[j])return 0;
    write32(code+at,0x91000000|(rd<<5)|rd);
   }
-  if((word&31)!=rd||(address_mem_size(word)&&address_store(word)))continue;
+  if((word&31)!=rd||(address_mem_size(word)&&(address_store(word)||(word&0x04000000u))))continue;
   for(U j=0;j<count;j++)if(address_pair(types[j])&&bases[i]==bases[j]&&read64(rows+24*j)>at)return 0;
  }
  return 1;
