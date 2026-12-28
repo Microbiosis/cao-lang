@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * Freestanding readable reference for the target-native number object.
- * Service 1 methods 4/10/34/35/36/37/38/42/43; byte contract per SPEC.md.
+ * Service 1 methods 4/10/34/35/36/37/38/42/43/44; byte contract per SPEC.md.
  * Returns low32 status, high32 output length; errors preserve output.
  */
 typedef unsigned char B;
@@ -21,9 +21,9 @@ static inline I64 matrix_element(const B *p,U tag,U i){
 Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
     B result[131];
     U size=0;
-    if(method!=4&&method!=10&&method!=34&&method!=35&&method!=36&&method!=37&&method!=38&&method!=42&&method!=43)return 1;
+    if(method!=4&&method!=10&&(method<34||method>38)&&(method<42||method>44))return 1;
     if(!in)return 2;
-    if(method==10||method==37||method==38||method==42||method==43){
+    if(method==10||method==37||method==38||method>=42){
         if(len<3)return 2;
         U tag=in[0],m=in[1],k=in[2];
         if(tag!=0x15&&tag!=0x16&&tag!=0x18)return 5;
@@ -60,7 +60,7 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
                 }else{
                     v=matrix_element(a,tag,i*n+j);
                     I64 y=matrix_element(b,tag,i*n+j);
-                    v=method==42?v+y:v-y;
+                    v=method==42?v+y:method==43?v-y:v*y;
                 }
                 if(ot==0x18?(v<-32768||v>32767):(v<0||v>65535))return 6;
                 put16(result+3+2*(i*n+j),(U)v);

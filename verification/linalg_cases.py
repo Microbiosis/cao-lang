@@ -238,3 +238,33 @@ def elementwise_cases():
     yield calc(43,0x15,2,2,a,b)
     yield 10,131,matrix(0x16,2,2,[256,8,10,12])+matrix(0x16,2,2,[1,0,0,1]),0,matrix(0x16,2,2,[256,8,10,12])
     yield 37,131,matrix(0x18,2,2,[254,-4,-4,-4]),0,matrix(0x18,2,2,[254,-4,-4,-4])
+
+def hadamard_cases():
+    """Matrix elementwise product; exact independent Python integer oracle."""
+    rng=random.Random(160)
+    def matrix(tag,m,n,x):
+        return bytes([tag,m,n])+(bytes(x) if tag==0x15 else words(x))
+    def calc(tag,m,n,a,b,cap=131):
+        ot=0x16 if tag==0x15 else tag
+        lo,hi=(0,65535) if ot==0x16 else (-32768,32767)
+        v=[x*y for x,y in zip(a,b)]
+        status=6 if any(not lo<=x<=hi for x in v) else 8 if 3+2*m*n>cap else 0
+        return 44,cap,matrix(tag,m,n,a)+matrix(tag,m,n,b),status,matrix(ot,m,n,v) if not status else b''
+    for tag,lo,hi in ((0x15,0,255),(0x16,0,65535),(0x18,-32768,32767)):
+        for m,n in ((1,1),(2,3),(8,8),(1,8),(8,1)):
+            a=[rng.randint(max(lo,-120),min(120,hi)) for _ in range(m*n)]
+            b=[rng.randint(max(lo,-120),min(120,hi)) for _ in range(m*n)]
+            yield calc(tag,m,n,a,b)
+        for x,y in ((lo,hi),(hi,hi),(hi,1),(lo,1),(hi,lo),(0,hi),(1,1)):
+            yield calc(tag,1,1,[x],[y])
+        yield calc(tag,1,2,[2,hi],[1,2])
+        yield calc(tag,1,1,[1],[1],4)
+        yield calc(tag,8,8,[1]*64,[1]*64,130)
+        if tag==0x18:
+            for x,y in ((-32768,-1),(-1,-32768),(-32768,0),(-128,256),(-128,-256),(-181,181),(181,181)):
+                yield calc(tag,1,1,[x],[y])
+    good=matrix(0x16,1,1,[1])
+    for req,status in ((b'\x16\x01',2),(b'\x14\x01\x01',5),(matrix(0x16,0,1,[])+good,3),
+                       (matrix(0x16,1,9,[0]*9)+good,3),(good+matrix(0x18,1,1,[1]),5),
+                       (good+matrix(0x16,2,1,[1,2]),3),(good+good[:-1],2),(good+good+b'X',2)):
+        yield 44,131,req,status,b''

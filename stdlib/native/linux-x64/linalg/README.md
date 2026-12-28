@@ -1,6 +1,6 @@
 # Linux x86-64 原生线性代数标准库
 
-`cao-linalg 1.5.0` 与 [ARM64/RISC-V64](../../armrv/README.md#向量与矩阵)、[Windows x64](../../win64/linalg/) 共用九项方法：叉积、矩阵乘法、向量加法、点积、减法、矩阵转置、行列式与矩阵加减。沿用 [数值标签与状态码](../../SPEC.md)。
+`cao-linalg 1.6.0` 与 [ARM64/RISC-V64](../../armrv/README.md#向量与矩阵)、[Windows x64](../../win64/linalg/) 共用十项方法：叉积、矩阵乘法、向量加法、点积、减法、矩阵转置、行列式与矩阵逐元素加减乘。沿用 [数值标签与状态码](../../SPEC.md)。
 
 System V AMD64 ABI：`cao_number_linalg(method, input, length, output, capacity)` 参数依次使用 EDI、RSI、EDX、RCX、R8D；RAX 低 32 位为状态，高 32 位为结果长度。失败时长度为零且输出缓冲区不变。输入输出采用小端带标签记录；向量和矩阵各维度为 1–8。
 
@@ -19,12 +19,15 @@ python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite legacy 
 python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite geometry --receipt geometry.json
 python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite composition --receipt composition.json
 python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite elementwise --receipt elementwise.json
+python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite hadamard --receipt hadamard.json
 ```
 
-[验收回执](../../../../verification/linux-x64-linalg/matrix-elementwise-acceptance.json) 对两代发射、同一跨平台 389 组算例、依赖升级、旧锁复建及错误输入进行原生实跑验证。
+[验收回执](../../../../verification/linux-x64-linalg/matrix-hadamard-acceptance.json) 对两代发射、同一跨平台 449 组算例、依赖升级、旧锁复建及错误输入进行原生实跑验证。
 
-如需复验从已发布 1.0.0、1.1.0、1.2.0、1.3.0 或 1.4.0 到 1.5.0 的升级与旧锁重放，将原版包目录一并传给验收脚本：`--suite legacy --previous-package PATH_TO_PREVIOUS_PACKAGE`。旧版保留其原始内容和版本，不用新源码覆盖旧锁。
+如需复验从已发布 1.0.0、1.1.0、1.2.0、1.3.0 、1.4.0 或 1.5.0 到 1.6.0 的升级与旧锁重放，将原版包目录一并传给验收脚本：`--suite legacy --previous-package PATH_TO_PREVIOUS_PACKAGE`。旧版保留其原始内容和版本，不用新源码覆盖旧锁。
 
 方法 37 接受 u8/u16/i16 矩阵并返回同类型转置；方法 38 接受 1–3 阶同类方阵并返回精确 i64 行列式（标签 0A）。
 
 方法 42/43 为矩阵逐元素加减，输入同标签同形状。u8 加法结果为 u16，减法结果为 i16；u16/i16 输入保持原类型，所有溢出或下溢均返回 6 且保留输出。
+
+方法 44 为 Hadamard 逐元素乘法：同标签、同形状矩阵对应元素相乘，u8 提升为 u16，u16/i16 保持类型，任一乘积溢出返回 6 且输出不变。
