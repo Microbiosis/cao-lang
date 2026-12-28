@@ -16,10 +16,14 @@ stride=4 if plan else 3
 # Place frequently adjacent generator operations closer in Cao's 16/8/1 move
 # encoding. This changes layout only, not the protocol or runtime state count.
 # The diagnostic (non-plan) layout remains unchanged.
-layout=(0,4,2,34,20,12,16,10,18,9,22,14,7,8,13,11,
-        15,19,27,26,23,25,21,24,28,29,33,31,3,17,5,6,32,30,1) if plan else tuple(range(16+len(weights)+6))
-assert len(layout)==16+len(weights)+6 and sorted(layout)==list(range(len(layout)))
-def slot(i):return stride*layout[i]
+# In the plan path flag, pending and mflag no longer occupy tape blocks.
+# They survive only in the independent diagnostic generator.
+layout=(0,4,None,None,20,10,14,18,16,None,22,9,7,6,2,3,
+        11,5,1,17,13,8,15,29,31,19,23,27,21,12,26,24,30,28,25) if plan else tuple(range(16+len(weights)+6))
+active=[v for v in layout if v is not None]
+assert len(layout)==16+len(weights)+6 and sorted(active)==list(range(len(active)))
+if plan:assert len(active)==len(layout)-3 and layout[0]==0
+def slot(i):return None if layout[i] is None else stride*layout[i]
 buckets={n:slot(16+i) for i,n in enumerate(weights)}
 base=16+len(weights)
 depth,remain_lo,remain_hi,slot_lo,slot_hi,guard=map(slot,range(base,base+6))
@@ -27,7 +31,7 @@ run,x,flag,pending,byte,clear,delta,plus,minus,mflag,count,mode,length,c0,c1,c2=
 if plan:
  # Copy touches +1,+2. Left constants are disjoint from every accumulator
  # and scratch; the minus sign extension must not overlap a left constant.
- used={j+k for j in map(slot,range(len(layout))) for k in (0,1,2)}
+ used={j+k for j in map(slot,range(len(layout))) if j is not None for k in (0,1,2)}
  constants=(clear-1,delta-1,plus-1,minus-1,minus+3)
  assert min(constants)>=0 and len(set(constants))==len(constants)
  assert not used.intersection(constants)
@@ -194,12 +198,15 @@ def traverse(node):
   if i==len(cases):zero(run);return
   n,child=cases[i];add(x,prev-n);mv(x);emit("草曹")
   if plan:
-   # A nonzero comparison scratch takes the miss branch directly.
-   # Both recursive branches consume flag and x+1 before returning;
-   # the old secondary pending bit is redundant.
-   setv(flag,1)
-   def miss():zero(flag);dispatch(i+1,n)
-   once(x+1,miss);once(flag,lambda:traverse(child))
+   # 草曹 clears x+2 while copying the byte into x+1.
+   # Use that local flag instead of the remote flag block. The miss
+   # branch consumes it before recursively trying the next sibling;
+   # the match branch consumes it before reading the next UTF-8 byte.
+   # Every recursive branch returns with both scratch cells zero.
+   local=x+2
+   add(local,1)
+   def miss():zero(local);dispatch(i+1,n)
+   once(x+1,miss);once(local,lambda:traverse(child))
   else:
    setv(flag,1);once(x+1,lambda:zero(flag));setv(pending,1)
    def yes():zero(pending);traverse(child)

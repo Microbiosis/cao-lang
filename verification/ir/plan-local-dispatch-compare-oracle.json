@@ -1,0 +1,11 @@
+{
+  "schema": "cao-plan-local-comparison-oracle-v1",
+  "execution": "native linux-x64",
+  "path_empty": true,
+  "value_constant_pairs": 65536,
+  "nested_same_slot_matches": 256,
+  "scratch_zero_checks": 131072,
+  "accumulator_preservation_checks": 256,
+  "generator_source_sha256": "a7a383716f96157def497b3b56e326c844379ff3688ce45205385ff308302b66",
+  "test_program_source_sha256": "46f15c021a290e113f959a0c7930948a0e14f509871b6ed633b450db09c5bc92"
+}

@@ -112,3 +112,17 @@ python3 -B verification/ir/benchmark-plan-dispatch.py PRIOR --receipt /tmp/bench
 [固定 CPU 的七组五对交错基准](plan-local-compare-benchmark.json)运行时另有独立 SDK 回归。七组机器码及三组实际带库程序输出逐字节不变；以 CPU 时间中位数计，张量与清零压力完整构建分别约减少 6.2% 与 6.3%，外部提供者约增加 0.9%。独立[四组长流七对基准](plan-local-compare-stage-benchmark.json)中混合、清零、移动阶段约减少 1.7%、3.2%、0.5%，复合阶段约增加 1.8%，RSS 在每对内不变。小样本和完整降级有混合变化，不能宣称全部程序提速。
 
 [58 项完整 SDK 回归](plan-local-compare-sdk-regression.json)通过 25 个链接配置、33 个工作区配置，整数库和线性代数分别至少 22,920、1,556 次真实数值对照。现行本体、库和工作区协议保持原有语义。
+
+## UTF-8 分派局部化与单元布局精简
+
+正式 `native-source-plan` 在 UTF-8 决策树中用 `草曹` 清零读取块的 +2 格，作为每次候选分派的局部标志；失败分支与匹配分支都在递归前消耗该标志。删除三个不再使用的逻辑块（flag、pending、mflag），重排 32 个剩余四格块以减少 16/8/1 格位移指令。独立诊断生成器字节不变，原生编译器核心和字对语法、A4/A7 规范骨架、预算、ABI 与发行镜像大小不变。
+
+生成指令 15,845 → 14,621（−7.7%），移动指令 8,227 → 7,133（−13.3%），源码 103,284 → 95,510 字节（−7.5%），逻辑块 35 → 32。来源为真实生成源码与两代原生编译器跨目标重建；[跨目标与静态指标](plan-local-dispatch-cross-rebuild.json)记录两代实际二进制 SHA256 与诊断一致性。
+
+[四目标语义](plan-local-dispatch-acceptance.json)覆盖两种模式各 117,924 条骨架记录与每模式 565 项拒绝样例，并核对精确预算；[降级边界](plan-local-dispatch-boundary-acceptance.json)与[比较辅助函数穷举](plan-local-dispatch-compare-oracle.json)另行验证。[前缀转移穷举](plan-local-dispatch-prefix-oracle.json)核对 89 状态、130 合法边、22,654 非法转移在两模式实际拒绝（45,308 次），以及全部 42 种终止叶在两模式接受。独立前缀转移验证使用 `python3 -B verification/ir/verify-plan-local-dispatch.py --receipt RECEIPT`。ARM/RISC-V 为 QEMU，Windows 为 Linux Win64 ABI，并非实机。
+
+[固定 CPU 的交错完整基准](plan-local-dispatch-benchmark.json)（五对，另有独立回归）七组骨架与机器码、三组带库构建及输出一致。按 CPU 时间，中位张量、第三方构建分别约减少 9.0%、3.5%，清零压力完整构建增加约 2.2%；同配对峰值 RSS 无变化。[七对长流阶段基准](plan-local-dispatch-stage-benchmark.json)中混合、清零、移动分别约减少 6.3%、0.5%、5.3%，复合增加 10.5%。本轮主要是内部状态精简，不能宣称所有程序加速。
+
+[增量双代重建](plan-local-dispatch-incremental-dual-rebuild.json)、[正式带库入口](plan-local-dispatch-official-bound-acceptance.json)记录实际工具及输出；未改动 SDK 产品沿用先前双代验收的精确字节。
+
+[59 项完整 SDK 回归](plan-local-dispatch-sdk-regression.json)覆盖 25 个链接配置及 34 个工作区配置，包含当前整数库 22,920 次和线性代数标准库 1,796 次真实数值对照（含逐元素乘法），全部通过。原有工作区和公开调用契约未改变。

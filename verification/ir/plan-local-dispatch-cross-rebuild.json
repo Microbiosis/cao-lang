@@ -1,0 +1,50 @@
+{
+  "schema": "cao-plan-local-dispatch-cross-v1",
+  "parent": "85c4ae78dab355622232a05b1b2e11645c843968",
+  "native_compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+  "compiler_g1_g2_equal": true,
+  "targets": {
+    "linux-x64": {
+      "g1_sha256": "585ea689b16ce5b1eca44c8905f6958badfece134d6e387d16daedfbf46707f3",
+      "g2_sha256": "585ea689b16ce5b1eca44c8905f6958badfece134d6e387d16daedfbf46707f3",
+      "distributed_sha256": "585ea689b16ce5b1eca44c8905f6958badfece134d6e387d16daedfbf46707f3",
+      "image_bytes": 529920
+    },
+    "linux-arm64": {
+      "g1_sha256": "301f1e5bb0d3e3adddae80ef44a509f13e0b27b5b7798fab0123bd1279d8ad07",
+      "g2_sha256": "301f1e5bb0d3e3adddae80ef44a509f13e0b27b5b7798fab0123bd1279d8ad07",
+      "distributed_sha256": "301f1e5bb0d3e3adddae80ef44a509f13e0b27b5b7798fab0123bd1279d8ad07",
+      "image_bytes": 529920
+    },
+    "linux-riscv64": {
+      "g1_sha256": "f2113ad683dad6958403349cee0cd86317eefa780aa5a15612997fd396236885",
+      "g2_sha256": "f2113ad683dad6958403349cee0cd86317eefa780aa5a15612997fd396236885",
+      "distributed_sha256": "f2113ad683dad6958403349cee0cd86317eefa780aa5a15612997fd396236885",
+      "image_bytes": 529920
+    },
+    "win64": {
+      "g1_sha256": "f2f6e3b9c0469b6ce8f9ce757eba1d8859fae615566049c2ae2327fca3a4b71c",
+      "g2_sha256": "f2f6e3b9c0469b6ce8f9ce757eba1d8859fae615566049c2ae2327fca3a4b71c",
+      "distributed_sha256": "f2f6e3b9c0469b6ce8f9ce757eba1d8859fae615566049c2ae2327fca3a4b71c",
+      "image_bytes": 529920
+    }
+  },
+  "source_instructions": {
+    "prior": 15845,
+    "candidate": 14621
+  },
+  "movement_instructions": {
+    "prior": 8227,
+    "candidate": 7133
+  },
+  "source_bytes": {
+    "prior": 103284,
+    "candidate": 95510
+  },
+  "logical_blocks": {
+    "prior": 35,
+    "candidate": 32
+  },
+  "diagnostic_source_identical": true,
+  "path_empty": true
+}
