@@ -1,0 +1,34 @@
+{
+  "parent": "adf6d80d5b76622bcbc300a92722d76f70137311",
+  "path_empty": true,
+  "targets": {
+    "linux-x64": {
+      "fresh_compiler_generations": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "fresh_plan_generations": true,
+      "plan_sha256": "57e5131e533f7537b3fb64573fd2d42ae49eb18df0dec278a1785be902a13ada",
+      "execution": "native Linux x86-64"
+    },
+    "win64": {
+      "fresh_compiler_generations": true,
+      "compiler_sha256": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07",
+      "fresh_plan_generations": true,
+      "plan_sha256": "ad57b41ac19c55399a2528f7a6223eeb048e1b84c014977f050c141d9625c4b0",
+      "execution": "Linux Win64 ABI harness; not Windows"
+    },
+    "linux-arm64": {
+      "fresh_compiler_generations": false,
+      "compiler_sha256": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8",
+      "fresh_plan_generations": true,
+      "plan_sha256": "7a7639db4f395117db615e8570cc4417481ccea3896a5268ce4237a0873404fa",
+      "execution": "QEMU target ISA, not physical hardware"
+    },
+    "linux-riscv64": {
+      "fresh_compiler_generations": false,
+      "compiler_sha256": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9",
+      "fresh_plan_generations": true,
+      "plan_sha256": "4c5cf495f84c8b653ca3a0c128d5e3fb8bde70dceb51adeb68e1aed667c6831f",
+      "execution": "QEMU target ISA, not physical hardware"
+    }
+  }
+}

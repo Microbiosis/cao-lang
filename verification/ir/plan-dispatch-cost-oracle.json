@@ -1,0 +1,1073 @@
+{
+  "schema": "cao-plan-dispatch-cost-v1",
+  "prefixes": 89,
+  "legal_leaves": 42,
+  "states": 24946,
+  "prior_weighted_cost": 80293,
+  "candidate_weighted_cost": 31330,
+  "cost_is_not_wall_time": true,
+  "generator_sha256": "d0ff58b40f3da11076c40637733e04fe8a32d2359256f1d5e0ebfc72e5b2d7f9",
+  "nodes": [
+    {
+      "prefix_hex": "",
+      "prior": [
+        9,
+        10,
+        13,
+        32,
+        194,
+        228,
+        229,
+        230,
+        231,
+        232,
+        239,
+        255
+      ],
+      "candidate": [
+        32,
+        194,
+        228,
+        229,
+        230,
+        231,
+        232,
+        239,
+        255,
+        9,
+        10,
+        13
+      ],
+      "prior_cost": 75837,
+      "candidate_cost": 26874
+    },
+    {
+      "prefix_hex": "c2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 50,
+      "candidate_cost": 50
+    },
+    {
+      "prefix_hex": "c2b7",
+      "prior": [
+        194,
+        230,
+        232
+      ],
+      "candidate": [
+        194,
+        230,
+        232
+      ],
+      "prior_cost": 389,
+      "candidate_cost": 389
+    },
+    {
+      "prefix_hex": "c2b7c2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "c2b7e6",
+      "prior": [
+        147,
+        155
+      ],
+      "candidate": [
+        147,
+        155
+      ],
+      "prior_cost": 49,
+      "candidate_cost": 49
+    },
+    {
+      "prefix_hex": "c2b7e693",
+      "prior": [
+        141
+      ],
+      "candidate": [
+        141
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "c2b7e69b",
+      "prior": [
+        185
+      ],
+      "candidate": [
+        185
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "c2b7e8",
+      "prior": [
+        137,
+        141
+      ],
+      "candidate": [
+        137,
+        141
+      ],
+      "prior_cost": 43,
+      "candidate_cost": 43
+    },
+    {
+      "prefix_hex": "c2b7e889",
+      "prior": [
+        185
+      ],
+      "candidate": [
+        185
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "c2b7e88d",
+      "prior": [
+        137
+      ],
+      "candidate": [
+        137
+      ],
+      "prior_cost": 14,
+      "candidate_cost": 14
+    },
+    {
+      "prefix_hex": "e4",
+      "prior": [
+        146
+      ],
+      "candidate": [
+        146
+      ],
+      "prior_cost": 12,
+      "candidate_cost": 12
+    },
+    {
+      "prefix_hex": "e492",
+      "prior": [
+        145
+      ],
+      "candidate": [
+        145
+      ],
+      "prior_cost": 12,
+      "candidate_cost": 12
+    },
+    {
+      "prefix_hex": "e49291",
+      "prior": [
+        194
+      ],
+      "candidate": [
+        194
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e49291c2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e5",
+      "prior": [
+        152,
+        177
+      ],
+      "candidate": [
+        152,
+        177
+      ],
+      "prior_cost": 81,
+      "candidate_cost": 81
+    },
+    {
+      "prefix_hex": "e598",
+      "prior": [
+        136
+      ],
+      "candidate": [
+        136
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "e59888",
+      "prior": [
+        194
+      ],
+      "candidate": [
+        194
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e59888c2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e5b1",
+      "prior": [
+        174
+      ],
+      "candidate": [
+        174
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "e5b1ae",
+      "prior": [
+        194
+      ],
+      "candidate": [
+        194
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e5b1aec2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e6",
+      "prior": [
+        147,
+        155,
+        167,
+        188
+      ],
+      "candidate": [
+        147,
+        155,
+        167,
+        188
+      ],
+      "prior_cost": 583,
+      "candidate_cost": 583
+    },
+    {
+      "prefix_hex": "e693",
+      "prior": [
+        141
+      ],
+      "candidate": [
+        141
+      ],
+      "prior_cost": 52,
+      "candidate_cost": 52
+    },
+    {
+      "prefix_hex": "e6938d",
+      "prior": [
+        194,
+        230,
+        232,
+        239
+      ],
+      "candidate": [
+        194,
+        230,
+        232,
+        239
+      ],
+      "prior_cost": 350,
+      "candidate_cost": 350
+    },
+    {
+      "prefix_hex": "e6938dc2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e6938de6",
+      "prior": [
+        147
+      ],
+      "candidate": [
+        147
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "e6938de693",
+      "prior": [
+        141
+      ],
+      "candidate": [
+        141
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "e6938de8",
+      "prior": [
+        141
+      ],
+      "candidate": [
+        141
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "e6938de88d",
+      "prior": [
+        137
+      ],
+      "candidate": [
+        137
+      ],
+      "prior_cost": 14,
+      "candidate_cost": 14
+    },
+    {
+      "prefix_hex": "e6938def",
+      "prior": [
+        188
+      ],
+      "candidate": [
+        188
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e6938defbc",
+      "prior": [
+        159
+      ],
+      "candidate": [
+        159
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "e69b",
+      "prior": [
+        185,
+        186
+      ],
+      "candidate": [
+        185,
+        186
+      ],
+      "prior_cost": 73,
+      "candidate_cost": 73
+    },
+    {
+      "prefix_hex": "e69bb9",
+      "prior": [
+        194,
+        230,
+        232,
+        239
+      ],
+      "candidate": [
+        194,
+        230,
+        232,
+        239
+      ],
+      "prior_cost": 438,
+      "candidate_cost": 438
+    },
+    {
+      "prefix_hex": "e69bb9c2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e69bb9e6",
+      "prior": [
+        147,
+        155
+      ],
+      "candidate": [
+        147,
+        155
+      ],
+      "prior_cost": 49,
+      "candidate_cost": 49
+    },
+    {
+      "prefix_hex": "e69bb9e693",
+      "prior": [
+        141
+      ],
+      "candidate": [
+        141
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "e69bb9e69b",
+      "prior": [
+        185
+      ],
+      "candidate": [
+        185
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "e69bb9e8",
+      "prior": [
+        141
+      ],
+      "candidate": [
+        141
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "e69bb9e88d",
+      "prior": [
+        137
+      ],
+      "candidate": [
+        137
+      ],
+      "prior_cost": 14,
+      "candidate_cost": 14
+    },
+    {
+      "prefix_hex": "e69bb9ef",
+      "prior": [
+        188
+      ],
+      "candidate": [
+        188
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e69bb9efbc",
+      "prior": [
+        159
+      ],
+      "candidate": [
+        159
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "e69bba",
+      "prior": [
+        194
+      ],
+      "candidate": [
+        194
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e69bbac2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e6a7",
+      "prior": [
+        189
+      ],
+      "candidate": [
+        189
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e6a7bd",
+      "prior": [
+        194
+      ],
+      "candidate": [
+        194
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e6a7bdc2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e6bc",
+      "prior": [
+        149
+      ],
+      "candidate": [
+        149
+      ],
+      "prior_cost": 12,
+      "candidate_cost": 12
+    },
+    {
+      "prefix_hex": "e6bc95",
+      "prior": [
+        194
+      ],
+      "candidate": [
+        194
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e6bc95c2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e7",
+      "prior": [
+        179
+      ],
+      "candidate": [
+        179
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "e7b3",
+      "prior": [
+        153
+      ],
+      "candidate": [
+        153
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "e7b399",
+      "prior": [
+        194
+      ],
+      "candidate": [
+        194
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e7b399c2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e8",
+      "prior": [
+        137,
+        141,
+        158,
+        165
+      ],
+      "candidate": [
+        137,
+        141,
+        158,
+        165
+      ],
+      "prior_cost": 441,
+      "candidate_cost": 441
+    },
+    {
+      "prefix_hex": "e889",
+      "prior": [
+        154,
+        185
+      ],
+      "candidate": [
+        154,
+        185
+      ],
+      "prior_cost": 336,
+      "candidate_cost": 336
+    },
+    {
+      "prefix_hex": "e8899a",
+      "prior": [
+        194
+      ],
+      "candidate": [
+        194
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e8899ac2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e889b9",
+      "prior": [
+        230,
+        232
+      ],
+      "candidate": [
+        230,
+        232
+      ],
+      "prior_cost": 44,
+      "candidate_cost": 44
+    },
+    {
+      "prefix_hex": "e889b9e6",
+      "prior": [
+        147,
+        155
+      ],
+      "candidate": [
+        147,
+        155
+      ],
+      "prior_cost": 49,
+      "candidate_cost": 49
+    },
+    {
+      "prefix_hex": "e889b9e693",
+      "prior": [
+        141
+      ],
+      "candidate": [
+        141
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "e889b9e69b",
+      "prior": [
+        185
+      ],
+      "candidate": [
+        185
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "e889b9e8",
+      "prior": [
+        137,
+        141
+      ],
+      "candidate": [
+        137,
+        141
+      ],
+      "prior_cost": 43,
+      "candidate_cost": 43
+    },
+    {
+      "prefix_hex": "e889b9e889",
+      "prior": [
+        185
+      ],
+      "candidate": [
+        185
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "e889b9e88d",
+      "prior": [
+        137
+      ],
+      "candidate": [
+        137
+      ],
+      "prior_cost": 14,
+      "candidate_cost": 14
+    },
+    {
+      "prefix_hex": "e88d",
+      "prior": [
+        137
+      ],
+      "candidate": [
+        137
+      ],
+      "prior_cost": 56,
+      "candidate_cost": 56
+    },
+    {
+      "prefix_hex": "e88d89",
+      "prior": [
+        194,
+        230,
+        232
+      ],
+      "candidate": [
+        194,
+        230,
+        232
+      ],
+      "prior_cost": 287,
+      "candidate_cost": 287
+    },
+    {
+      "prefix_hex": "e88d89c2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e88d89e6",
+      "prior": [
+        147,
+        155
+      ],
+      "candidate": [
+        147,
+        155
+      ],
+      "prior_cost": 49,
+      "candidate_cost": 49
+    },
+    {
+      "prefix_hex": "e88d89e693",
+      "prior": [
+        141
+      ],
+      "candidate": [
+        141
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "e88d89e69b",
+      "prior": [
+        185
+      ],
+      "candidate": [
+        185
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "e88d89e8",
+      "prior": [
+        137
+      ],
+      "candidate": [
+        137
+      ],
+      "prior_cost": 14,
+      "candidate_cost": 14
+    },
+    {
+      "prefix_hex": "e88d89e889",
+      "prior": [
+        185
+      ],
+      "candidate": [
+        185
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "e89e",
+      "prior": [
+        172
+      ],
+      "candidate": [
+        172
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e89eac",
+      "prior": [
+        194
+      ],
+      "candidate": [
+        194
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e89eacc2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "e8a5",
+      "prior": [
+        153
+      ],
+      "candidate": [
+        153
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "e8a599",
+      "prior": [
+        194
+      ],
+      "candidate": [
+        194
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "e8a599c2",
+      "prior": [
+        183
+      ],
+      "candidate": [
+        183
+      ],
+      "prior_cost": 10,
+      "candidate_cost": 10
+    },
+    {
+      "prefix_hex": "ef",
+      "prior": [
+        188
+      ],
+      "candidate": [
+        188
+      ],
+      "prior_cost": 45,
+      "candidate_cost": 45
+    },
+    {
+      "prefix_hex": "efbc",
+      "prior": [
+        159
+      ],
+      "candidate": [
+        159
+      ],
+      "prior_cost": 55,
+      "candidate_cost": 55
+    },
+    {
+      "prefix_hex": "efbc9f",
+      "prior": [
+        230,
+        232,
+        239
+      ],
+      "candidate": [
+        230,
+        232,
+        239
+      ],
+      "prior_cost": 95,
+      "candidate_cost": 95
+    },
+    {
+      "prefix_hex": "efbc9fe6",
+      "prior": [
+        147,
+        155
+      ],
+      "candidate": [
+        147,
+        155
+      ],
+      "prior_cost": 49,
+      "candidate_cost": 49
+    },
+    {
+      "prefix_hex": "efbc9fe693",
+      "prior": [
+        141
+      ],
+      "candidate": [
+        141
+      ],
+      "prior_cost": 13,
+      "candidate_cost": 13
+    },
+    {
+      "prefix_hex": "efbc9fe69b",
+      "prior": [
+        185
+      ],
+      "candidate": [
+        185
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "efbc9fe8",
+      "prior": [
+        137,
+        141
+      ],
+      "candidate": [
+        137,
+        141
+      ],
+      "prior_cost": 43,
+      "candidate_cost": 43
+    },
+    {
+      "prefix_hex": "efbc9fe889",
+      "prior": [
+        185
+      ],
+      "candidate": [
+        185
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    },
+    {
+      "prefix_hex": "efbc9fe88d",
+      "prior": [
+        137
+      ],
+      "candidate": [
+        137
+      ],
+      "prior_cost": 14,
+      "candidate_cost": 14
+    },
+    {
+      "prefix_hex": "efbc9fef",
+      "prior": [
+        188
+      ],
+      "candidate": [
+        188
+      ],
+      "prior_cost": 9,
+      "candidate_cost": 9
+    },
+    {
+      "prefix_hex": "efbc9fefbc",
+      "prior": [
+        159
+      ],
+      "candidate": [
+        159
+      ],
+      "prior_cost": 11,
+      "candidate_cost": 11
+    }
+  ]
+}

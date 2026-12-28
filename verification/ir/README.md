@@ -138,3 +138,11 @@ python3 -B verification/ir/benchmark-plan-dispatch.py PRIOR --receipt /tmp/bench
 固定 CPU [七对长流](plan-bounded-moves-stage-benchmark.json)按 CPU 时间中位数：混合及移动样例约 +5.1%、+7.6%，清零及复合样例约 −0.2%、−0.7%；[五对完整构建](plan-bounded-moves-benchmark.json)张量、第三方及清零压力样例分别约 −0.8%、−1.2%、+3.6%。两组均逐字节核对实际产物、同配对峰值 RSS 一致，运行时另有独立 SDK 验收。本轮收益是生成源码的指令长度具有明确最优性且更紧凑，不是全面运行加速。
 
 [全新双代原生 SDK](plan-bounded-moves-dual-rebuild.json)在空 PATH 内通过正式重建器从源码完整重建 x86-64 两代各 85 个链接、24 个工作区产物，另有两代共四个动态工具和两代四目标源码规划产物；对应代际与发行目录逐字节匹配。测试安装的工具和最终完整重建结果逐文件一致。[60 项 SDK 回归](plan-bounded-moves-sdk-regression.json)覆盖 25 个链接、35 个工作区配置（包含 22,920 次整数和 2,284 次线性代数实际数值对照），所有退出状态和输出通过。Linux x86-64 为原生执行；其余目标口径同上。
+
+### UTF-8 残值代价分派
+
+正式生成器使用确定性的子集动态规划选择每个前缀的候选字节顺序，避免高位 UTF-8 字节在前几个 ASCII 检查中重复进行高代价复制。代价模型见 [源码规划协议](../../source/tools/NATIVE-SOURCE-PLAN.md)。独立 [前向子集 DP 审计](verify-plan-dispatch-cost.py) 检查全部 89 个前缀、42 个合法叶和 24,946 个状态，估算总代价由 80,293 降至 31,330（不是实际时间）。诊断生成器不变；正式草语言源码条数 14,175 → 14,173，固定发行镜像仍为 529,920 字节。
+
+五对交替实测：[规划器阶段](plan-dispatch-cost-stage-benchmark.json) 的 mixed、clear stress、compound 与 movement CPU 时间中位数分别减少 32.1%、54.1%、20.7%、46.0%；输出骨架、记录数及内存峰值对照一致。[实际降级及完整带库构建](plan-dispatch-cost-benchmark.json) 的五个短/压力降级样例 CPU 时间减少 6.8–51.3%，完整构建 tensor、provider、stress 的 CPU 时间中位数分别变化 −2.8%、+0.7%、+15.8%；完整构建与 SDK 回归同时运行、样本有波动，不能宣称整体提速。应用 ELF 和实际输出逐字节一致。独立 4 MiB 边界测试另行完成。复现时可用 `benchmark-plan-dispatch.py BASELINE --receipt OUT --skip-budget-edge`。
+
+四目标 [源码一致性与边界](plan-dispatch-cost-acceptance.json)、[完整叶与移动边界](plan-dispatch-cost-boundary.json)、[UTF-8 前缀拒绝穷举](plan-dispatch-cost-prefix-oracle.json)；[原生规划器双代](plan-dispatch-cost-target-native.json)、[x86-64 SDK 双代](plan-dispatch-cost-dual-rebuild.json)、[正式带库入口](plan-dispatch-cost-official-bound.json)、[SDK 回归](plan-dispatch-cost-sdk-regression.json)。ARM64/RISC-V64 使用目标架构 QEMU，Windows 使用 Linux Win64 ABI harness，而非相应实体机器/Windows OS。

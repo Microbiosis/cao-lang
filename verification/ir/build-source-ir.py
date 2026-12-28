@@ -4,6 +4,7 @@ Developer generator takes the released opcode table as input.
 """
 import sys,re
 from collections import deque
+from functools import lru_cache
 from pathlib import Path
 table=Path(sys.argv[1])
 plan="--plan" in sys.argv[3:]
@@ -214,9 +215,36 @@ for row in table.read_text().splitlines()[1:]:
 insert("曹操".encode(),b"C")
 for ws in b" \t\n\r":insert(bytes([ws]),b"")
 insert(b"\xff",b"\xa8")
+# Compare residuals modulo 256. The copy primitive has work proportional
+# to the residual, so sorting byte values numerically can be very expensive
+# (e.g. a common UTF-8 lead byte compared against ASCII tab first).
+# Use a deterministic minimum-cost sibling ordering based only on legal
+# leaf counts and an explicit ordinary-whitespace prior. No runtime profiling
+# or data-dependent acceptance rule is introduced.
+def leaf_weight(node):
+ if "leaf" in node:return 1
+ return sum(leaf_weight(child) for child in node.values())
+def dispatch_order(node):
+ pairs=sorted(node.items());values=tuple(v for v,_ in pairs)
+ weights=tuple(({32:37,10:4,9:1,13:1}.get(v,1) if node is trie and "leaf" in child else leaf_weight(child)) for v,child in pairs)
+ size=len(values)
+ @lru_cache(None)
+ def best(mask,prev):
+  if not mask:return 0,()
+  options=[]
+  for i,n in enumerate(values):
+   if not mask>>i&1:continue
+   # One copy and its restoration traverse the unsigned residue twice.
+   # Include a small base comparison cost and the adjustment instructions.
+   cost=sum(weights[j]*(2*((v-n)%256)+4+len(deltas[(prev-n)%256])) for j,v in enumerate(values) if mask>>j&1)
+   tail,order=best(mask^(1<<i),n)
+   options.append((cost+tail,(i,)+order))
+  return min(options)
+ _,order=best((1<<size)-1,0)
+ return [pairs[i] for i in order]
 def traverse(node):
  if "leaf" in node:fold_known(node["leaf"]);return
- mv(x);emit("·曹");cases=sorted(node.items())
+ mv(x);emit("·曹");cases=dispatch_order(node) if plan else sorted(node.items())
  def dispatch(i,prev=0):
   if i==len(cases):zero(run);return
   n,child=cases[i];add(x,prev-n);mv(x);emit("草曹")

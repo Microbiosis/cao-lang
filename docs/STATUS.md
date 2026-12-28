@@ -1,11 +1,12 @@
 # 草语言：当前能力与验收
 
-更新：2026-12-28。本页只记录现有能力、验收边界与缺口；具体协议和测试在对应技术文档。
+更新：2026-12-29。本页只记录现有能力、验收边界与缺口；具体协议和测试在对应技术文档。
 
 ## 1. 架构与自举
 
 - `source/compiler.cao`：前端、中端和原生机器码后端。
 - Linux x86-64 带库编译采用[单阶段源码到结构化 IR](../source/tools/NATIVE-SOURCE-PLAN.md)，共享 UTF-8 前缀解析、流式归约、循环和绑定结构校验合一，直接输出 A4/A7 骨架，随后布局及原生编码；内部单元布局按位移编码成本重排，[生成阶段源指令减少 21.4%](../verification/ir/README.md#结构化-ir-的内部单元布局)。四目标[结构化 IR 一致性](../verification/ir/source-plan-acceptance.json)与[正式带库入口](../verification/ir/source-plan-official-bound-acceptance.json)。ARM64/RISC-V64 为 QEMU，Windows 为 Linux Win64 ABI。
+- [UTF-8 残值代价分派](../verification/ir/README.md#utf-8-残值代价分派)：正式源码规划的四类配对样例 CPU 耗时下降 20.7–54.1%，语法、结构化 IR 与 ABI 不变；完整带库构建对照有升有降，不能推论全流程提速。
 - [有界最短指令路径](../verification/ir/README.md#有界最短指令路径)：正式源码规划生成器内的 128 格最短移动编码，14,621 → 14,175 条草语言指令；实际语义不变，完整构建耗时有升有降。
 - [UTF-8 分派局部化与单元布局精简](../verification/ir/README.md#utf-8-分派局部化与单元布局精简)：15,845 → 14,621 条生成指令；正式路径取消三个废弃逻辑块，四目标规范骨架与原语法、ABI 保持一致。
 - [源码计划比较状态局部化](../verification/ir/README.md#比较状态局部化)：16,680 → 15,845 条内部生成指令；全量字节比较、嵌套回调及四目标语义验证。编译器核心无一般变量类型系统，ABI 带类型契约；未引入新语法。
