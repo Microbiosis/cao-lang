@@ -1,0 +1,53 @@
+{
+  "baseline": "ae45be1a48735999d644c3785faa28f13d43075c",
+  "case_count": 6440,
+  "valid_batches": 31,
+  "input_cases": {
+    "single_pairs": 37,
+    "adjacent_pairs": 1369,
+    "random_atomic_pairs": 9984,
+    "max_nesting": 120,
+    "max_calls": 512,
+    "full_move_residue_cases": 160,
+    "leaf_liveness_cases": 4550
+  },
+  "targets": {
+    "linux-x64": {
+      "both_modes": true,
+      "valid_skeleton_records": 117924,
+      "plan_bytes": 589682,
+      "sha256": "7f7555847e1c7e441eb542f3484a8afaa947e7d80f20a4baa0c6cede80ca0d6f",
+      "invalid_per_mode": 565,
+      "binary_sha256": "f36666577c94a425792fb6533b1599eae0d72db21e75bc0b533763f6406fe27f"
+    },
+    "linux-arm64": {
+      "both_modes": true,
+      "valid_skeleton_records": 117924,
+      "plan_bytes": 589682,
+      "sha256": "7f7555847e1c7e441eb542f3484a8afaa947e7d80f20a4baa0c6cede80ca0d6f",
+      "invalid_per_mode": 565,
+      "binary_sha256": "dc09cf74aef1b7104dbf936adf4789bd4b6a54a8ad33447dd3df054fdec11107"
+    },
+    "linux-riscv64": {
+      "both_modes": true,
+      "valid_skeleton_records": 117924,
+      "plan_bytes": 589682,
+      "sha256": "7f7555847e1c7e441eb542f3484a8afaa947e7d80f20a4baa0c6cede80ca0d6f",
+      "invalid_per_mode": 565,
+      "binary_sha256": "e1f9983b2bc09fed881bfa09a45a4f5685b9eba6be4402520f4eab14f7570eb4"
+    },
+    "win64-abi": {
+      "both_modes": true,
+      "valid_skeleton_records": 117924,
+      "plan_bytes": 589682,
+      "sha256": "7f7555847e1c7e441eb542f3484a8afaa947e7d80f20a4baa0c6cede80ca0d6f",
+      "invalid_per_mode": 565,
+      "binary_sha256": "8ceba6a3cc559f24fe2a6a5303fc3c9455570f1ce851edfbd5c6fba49a232c54"
+    }
+  },
+  "budget_edge_linux_x64": {
+    "limit": 4194304,
+    "accepted": true,
+    "one_over_refused": true
+  }
+}

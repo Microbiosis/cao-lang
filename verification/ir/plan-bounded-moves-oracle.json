@@ -1,0 +1,63 @@
+{
+  "schema": "cao-plan-bounded-moves-v1",
+  "tape_cells": 128,
+  "ordered_pairs": 16384,
+  "strictly_improved_pairs": 5952,
+  "sum_prior_route_lengths": 100480,
+  "sum_candidate_route_lengths": 79968,
+  "identical_non_move_operations_and_positions": 7488,
+  "prior": {
+    "instructions": 14621,
+    "moves": 7133,
+    "source_bytes": 95510,
+    "lowest_cell": 0,
+    "highest_cell": 126,
+    "sha256": "64d8dc930985b9df64a1a15171c9c8eb4a3beef17494148c46c99d7f326ca1f6",
+    "expanded_primitive_move_steps": 29994,
+    "images": {
+      "linux-x64": {
+        "file_bytes": 529920,
+        "last_nonzero_offset_exclusive": 327664
+      },
+      "linux-arm64": {
+        "file_bytes": 529920,
+        "last_nonzero_offset_exclusive": 327664
+      },
+      "linux-riscv64": {
+        "file_bytes": 529920,
+        "last_nonzero_offset_exclusive": 327661
+      },
+      "win64": {
+        "file_bytes": 529920,
+        "last_nonzero_offset_exclusive": 327664
+      }
+    }
+  },
+  "candidate": {
+    "instructions": 14175,
+    "moves": 6687,
+    "source_bytes": 92347,
+    "lowest_cell": 0,
+    "highest_cell": 126,
+    "sha256": "2376615b491bd4bed39a2b9a6e7b467814012f965def32da5f38dada2f717ebc",
+    "expanded_primitive_move_steps": 30548,
+    "images": {
+      "linux-x64": {
+        "file_bytes": 529920,
+        "last_nonzero_offset_exclusive": 329840
+      },
+      "linux-arm64": {
+        "file_bytes": 529920,
+        "last_nonzero_offset_exclusive": 329840
+      },
+      "linux-riscv64": {
+        "file_bytes": 529920,
+        "last_nonzero_offset_exclusive": 329837
+      },
+      "win64": {
+        "file_bytes": 529920,
+        "last_nonzero_offset_exclusive": 329840
+      }
+    }
+  }
+}

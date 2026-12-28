@@ -1,0 +1,27 @@
+{
+  "linux-arm64": {
+    "compiler_sha256": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8",
+    "plan_sha256": "dc09cf74aef1b7104dbf936adf4789bd4b6a54a8ad33447dd3df054fdec11107",
+    "qemu_native_target_execution": true,
+    "unchanged_previously_verified_target_compiler": true
+  },
+  "linux-riscv64": {
+    "compiler_sha256": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9",
+    "plan_sha256": "e1f9983b2bc09fed881bfa09a45a4f5685b9eba6be4402520f4eab14f7570eb4",
+    "qemu_native_target_execution": true,
+    "unchanged_previously_verified_target_compiler": true
+  },
+  "win64": {
+    "runtime": "Linux Win64 ABI harness; not Windows OS",
+    "fresh_compiler_generations": {
+      "g1": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07",
+      "g2": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07"
+    },
+    "fresh_native_plan_emissions": {
+      "g1": "8ceba6a3cc559f24fe2a6a5303fc3c9455570f1ce851edfbd5c6fba49a232c54",
+      "g2": "8ceba6a3cc559f24fe2a6a5303fc3c9455570f1ce851edfbd5c6fba49a232c54"
+    },
+    "equal_to_distribution": true,
+    "path_empty": true
+  }
+}

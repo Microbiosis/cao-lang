@@ -126,3 +126,15 @@ python3 -B verification/ir/benchmark-plan-dispatch.py PRIOR --receipt /tmp/bench
 [增量双代重建](plan-local-dispatch-incremental-dual-rebuild.json)、[正式带库入口](plan-local-dispatch-official-bound-acceptance.json)记录实际工具及输出；未改动 SDK 产品沿用先前双代验收的精确字节。
 
 [59 项完整 SDK 回归](plan-local-dispatch-sdk-regression.json)覆盖 25 个链接配置及 34 个工作区配置，包含当前整数库 22,920 次和线性代数标准库 1,796 次真实数值对照（含逐元素乘法），全部通过。原有工作区和公开调用契约未改变。
+
+## 有界最短指令路径
+
+正式源码规划工具将 128 个已分配的纸带位置作为图顶点，±1、±8、±16 格纯指针移动作为等权边。生成器预计算所有端点对的最短字对序列，旧单向编码若已经最短则保持不变。所有中途位置均受 0–127 的边界约束，不会访问或改写格值；诊断工具仍生成逐字节相同的旧源码。非移动指令、其访问位置、循环控制点与骨架格式不变。
+
+[独立全对最短路径验证](plan-bounded-moves-oracle.json)采用 Floyd–Warshall 与生成器的 BFS 作交叉对照，覆盖 16,384 对端点，5,952 对严格缩短；真实生成程序中的 7,488 个非移动指令及位置逐一相同，全部 128 格边界检查通过。生成指令 14,621 → 14,175（−3.1%），移动字对 7,133 → 6,687（−6.3%），源码 95,510 → 92,347 字节（−3.3%）。这里的最短是**草语言指令编码长度**，不是最短物理位移或最快机器码。反向修正使原语级移动总步数 29,994 → 30,548，四目标固定大小 529,920 字节镜像不变，非零字节末端位置向后移动 2,176 字节。不能宣称机器码压缩。
+
+[四目标骨架](plan-bounded-moves-acceptance.json)与[降级边界](plan-bounded-moves-boundary-acceptance.json)结果一致，另有[45,308 次非法前缀检查](plan-bounded-moves-prefix-oracle.json)、[比较函数穷举](plan-bounded-moves-compare-oracle.json)、[正式带库入口](plan-bounded-moves-official-bound-acceptance.json)和[ARM64/RISC-V64 目标本地重编及 Win64 ABI 原生双代重编](plan-bounded-moves-target-native.json)。Windows 使用 Linux Win64 ABI；ARM64/RISC-V64 使用 QEMU，不代表实体设备。
+
+固定 CPU [七对长流](plan-bounded-moves-stage-benchmark.json)按 CPU 时间中位数：混合及移动样例约 +5.1%、+7.6%，清零及复合样例约 −0.2%、−0.7%；[五对完整构建](plan-bounded-moves-benchmark.json)张量、第三方及清零压力样例分别约 −0.8%、−1.2%、+3.6%。两组均逐字节核对实际产物、同配对峰值 RSS 一致，运行时另有独立 SDK 验收。本轮收益是生成源码的指令长度具有明确最优性且更紧凑，不是全面运行加速。
+
+[全新双代原生 SDK](plan-bounded-moves-dual-rebuild.json)在空 PATH 内通过正式重建器从源码完整重建 x86-64 两代各 85 个链接、24 个工作区产物，另有两代共四个动态工具和两代四目标源码规划产物；对应代际与发行目录逐字节匹配。测试安装的工具和最终完整重建结果逐文件一致。[60 项 SDK 回归](plan-bounded-moves-sdk-regression.json)覆盖 25 个链接、35 个工作区配置（包含 22,920 次整数和 2,284 次线性代数实际数值对照），所有退出状态和输出通过。Linux x86-64 为原生执行；其余目标口径同上。

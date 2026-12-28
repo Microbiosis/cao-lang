@@ -43,11 +43,34 @@ while q:
   w=(v+n)%256
   if w not in deltas:deltas[w]=deltas[v]+[k];q.append(w)
 def emit(*a):out.extend(a)
+# The formal plan generator uses a bounded shortest-path move encoder.
+# Pure pointer moves touch no cell values. Both endpoints and all transient
+# positions are inside the allocated tape, even at the first/last block.
+# Keep the old monotone route whenever it is already optimal.
+move_ops=((16,"漕·"),(8,"曹曹"),(1,"艹草"),(-16,"曺·"),(-8,"操操"),(-1,"艹艹"))
+def monotone_move(start,end):
+ d=end-start;result=[]
+ for n,k in [(16,"漕·" if d>0 else "曺·"),(8,"曹曹" if d>0 else "操操"),(1,"艹草" if d>0 else "艹艹")]:
+  result.extend([k]*(abs(d)//n));d=(1 if d>=0 else -1)*(abs(d)%n)
+ return tuple(result)
+def shortest_moves(size):
+ paths=[]
+ for start in range(size):
+  row={start:()};queue=deque([start])
+  while queue:
+   pos=queue.popleft()
+   for step,op in move_ops:
+    nxt=pos+step
+    if 0<=nxt<size and nxt not in row:
+     row[nxt]=row[pos]+(op,);queue.append(nxt)
+  assert len(row)==size
+  paths.append(tuple(monotone_move(start,end) if len(monotone_move(start,end))==len(row[end]) else row[end] for end in range(size)))
+ return tuple(paths)
+move_paths=shortest_moves(stride*len(active)) if plan else None
 def mv(j):
  global p
- d=j-p
- for n,k in [(16,"漕·" if d>0 else "曺·"),(8,"曹曹" if d>0 else "操操"),(1,"艹草" if d>0 else "艹艹")]:
-  emit(*([k]*(abs(d)//n)));d=(1 if d>=0 else -1)*(abs(d)%n)
+ if plan:assert 0<=p<len(move_paths) and 0<=j<len(move_paths)
+ emit(*(move_paths[p][j] if plan else monotone_move(p,j)))
  p=j
 def add(j,n):mv(j);emit(*deltas[n%256])
 def zero(j):mv(j);emit("··")
