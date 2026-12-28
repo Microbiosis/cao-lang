@@ -1,4 +1,4 @@
 CAO-PACKAGE	1
-package	cao-linalg	1.7.0
+package	cao-linalg	1.8.0
 license	7e42742b936835f33132429b5ac81c99faeae9d6cd456425b3318edb96759e6c
-file	object-source	linalg	80a83db02048d6d50b5da7e7d267daa2161c7d4ae450d2464af316e8607d2828
+file	object-source	linalg	7c52eb4ea751c95ee5f4f627d778bb6785f6455fd0d3dd170ddf75c7ea9ab377

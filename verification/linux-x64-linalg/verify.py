@@ -4,13 +4,13 @@
 import argparse,hashlib,json,pathlib,shutil,struct,subprocess,sys,tempfile
 P=pathlib.Path; here=P(__file__).resolve().parent; repo=here.parents[1]
 sys.path.insert(0,str(here.parent))
-from linalg_cases import cases, composition_cases, elementwise_cases, hadamard_cases, trace_cases
+from linalg_cases import cases, composition_cases, elementwise_cases, hadamard_cases, trace_cases, matrix_inner_cases
 p=argparse.ArgumentParser()
 p.add_argument('g1',type=P);p.add_argument('g2',type=P)
 p.add_argument('--receipt',type=P,required=True)
-p.add_argument('--suite',choices=('legacy','geometry','composition','elementwise','hadamard','trace'),default='geometry',help='each suite fits native object emitter limits')
-p.add_argument('--previous-package',type=P,help='immutable cao-linalg 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0 or 1.6.0 package for upgrade/replay regression')
-p.add_argument('--reference-sha',default='839fb385487a12c818c00bc745f8b3294c2fe3d982eb22d96a314dcfcac3bf19')
+p.add_argument('--suite',choices=('legacy','geometry','composition','elementwise','hadamard','trace','matinner'),default='geometry',help='each suite fits native object emitter limits')
+p.add_argument('--previous-package',type=P,help='immutable cao-linalg 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0 or 1.7.0 package for upgrade/replay regression')
+p.add_argument('--reference-sha',default='1e3965c13891f68ccf8601fe7c7b0ec74d0f0c44687380068716673acc6d418f')
 a=p.parse_args()
 if not __debug__:p.error('assertions required')
 g1,g2=a.g1.resolve(),a.g2.resolve()
@@ -23,7 +23,7 @@ def invoke(*cmd,data=b'',rc=0):
 def tree(p):return {str(x.relative_to(p)):x.read_bytes() for x in p.rglob('*') if x.is_file()}
 pkg=repo/'stdlib/native/linux-x64/linalg'
 source=pkg/'fragments/obj-linalg.cao'
-rows=list(cases(True,True,False)) if a.suite=='legacy' else list(cases(True,True,True,False))[len(list(cases(True,True,False))):] if a.suite=='geometry' else list(composition_cases()) if a.suite=='composition' else list(elementwise_cases()) if a.suite=='elementwise' else list(hadamard_cases()) if a.suite=='hadamard' else list(trace_cases());table=bytearray()
+rows=list(cases(True,True,False)) if a.suite=='legacy' else list(cases(True,True,True,False))[len(list(cases(True,True,False))):] if a.suite=='geometry' else list(composition_cases()) if a.suite=='composition' else list(elementwise_cases()) if a.suite=='elementwise' else list(hadamard_cases()) if a.suite=='hadamard' else list(trace_cases()) if a.suite=='trace' else list(matrix_inner_cases());table=bytearray()
 for method,cap,req,status,out in rows:table+=struct.pack('<5I',method,cap,len(req),status,len(out))+req+out
 table+=b'\xff'*4
 with tempfile.TemporaryDirectory(prefix='cao-x64-linalg-') as tmp:
@@ -55,8 +55,8 @@ with tempfile.TemporaryDirectory(prefix='cao-x64-linalg-') as tmp:
     app=(repo/'examples/native/static-provider.cao').read_bytes()
     provider=assemble('provider',(here/'provider.S').read_bytes())
     bias=(here/'bias.S').read_bytes()
-    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.7.0\tlinalg\n'
-    registry+=package('app','1.0.0',[('app',app,False),('obj-check',provider,True),('obj-vectors',vec(table),True)],[('cao-linalg','1.7.0'),('provider','^1.0.0')])
+    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.8.0\tlinalg\n'
+    registry+=package('app','1.0.0',[('app',app,False),('obj-check',provider,True),('obj-vectors',vec(table),True)],[('cao-linalg','1.8.0'),('provider','^1.0.0')])
     registry+=package('provider','1.0.0',[('obj-bias',assemble('bias',bias),True)])
     db=reg/'cao.registry';db.write_text(registry)
     ws=d/'workspace';ws.write_text('CAO-OBJECT-WORKSPACE\t1\nrequire\tapp\t1.0.0\nuse\tapp\tfragment\tapp\n')
@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory(prefix='cao-x64-linalg-') as tmp:
     second=d/'second';replay(g2,second,first)
     assert tree(first)==tree(second)
     assert invoke(second/'app',data=b'\x01')==out
-    assert b'cao-linalg\t1.7.0' in (first/'cao.resolved').read_bytes()
+    assert b'cao-linalg\t1.8.0' in (first/'cao.resolved').read_bytes()
     registry+=package('provider','1.1.0',[('obj-bias',assemble('bias2',bias.replace(b'mov eax,42',b'mov eax,43')),True)])
     db.write_text(registry)
     upgraded=d/'upgraded';author(g2,upgraded)
@@ -93,32 +93,32 @@ with tempfile.TemporaryDirectory(prefix='cao-x64-linalg-') as tmp:
         # Use the unmodified released package, never relabel the current source.
         shutil.copytree(a.previous_package,reg/'linalg-old')
         old_version=(reg/'linalg-old/cao.package').read_text().splitlines()[1].split('\t')[2]
-        assert old_version in ('1.0.0','1.1.0','1.2.0','1.3.0','1.4.0','1.5.0','1.6.0')
+        assert old_version in ('1.0.0','1.1.0','1.2.0','1.3.0','1.4.0','1.5.0','1.6.0','1.7.0')
         legacy_table=bytearray()
-        prior_rows=list(hadamard_cases()) if old_version=='1.6.0' else list(elementwise_cases()) if old_version=='1.5.0' else list(cases(old_version!='1.0.0',old_version in ('1.2.0','1.3.0','1.4.0'),False))
+        prior_rows=list(trace_cases()) if old_version=='1.7.0' else list(hadamard_cases()) if old_version=='1.6.0' else list(elementwise_cases()) if old_version=='1.5.0' else list(cases(old_version!='1.0.0',old_version in ('1.2.0','1.3.0','1.4.0'),False))
         for method,cap,req,status,expected in prior_rows:
             legacy_table+=struct.pack('<5I',method,cap,len(req),status,len(expected))+req+expected
         legacy_table+=b'\xff'*4
         legacy=package('legacy-app','1.0.0',[('app',app,False),('obj-check',provider,True),('obj-vectors',vec(legacy_table),True)],[('cao-linalg','^1.0.0'),('provider','1.0.0')])
         registry+=f'package\tcao-linalg\t{old_version}\tlinalg-old\n'+legacy
         legacyws=d/'legacyws';legacyws.write_text(ws.read_text().replace('\tapp\t','\tlegacy-app\t'))
-        db.write_text(registry.replace('package\tcao-linalg\t1.7.0\tlinalg\n',''))
+        db.write_text(registry.replace('package\tcao-linalg\t1.8.0\tlinalg\n',''))
         before=d/'before-linalg-upgrade';author(g1,before,legacyws)
         assert ('cao-linalg\t'+old_version).encode() in (before/'cao.resolved').read_bytes()
         assert invoke(before/'app',data=b'\x01')==out
         db.write_text(registry)
         after=d/'after-linalg-upgrade';author(g2,after,legacyws)
-        assert b'cao-linalg\t1.7.0' in (after/'cao.resolved').read_bytes()
+        assert b'cao-linalg\t1.8.0' in (after/'cao.resolved').read_bytes()
         assert invoke(after/'app',data=b'\x01')==out
         assert (before/'app').read_bytes()!=(after/'app').read_bytes()
         replayed=d/'replayed-linalg-1.0';replay(g2,replayed,before,workspace=legacyws)
         assert tree(before)==tree(replayed)
         assert invoke(replayed/'app',data=b'\x01')==out
         version_replay=True
-        print('linalg '+old_version+' -> 1.7.0 and old lock',flush=True)
+        print('linalg '+old_version+' -> 1.8.0 and old lock',flush=True)
     # Wrong oracle must fail in actual code, rather than pass on unchanged output.
     mutant=bytearray(table);struct.pack_into('<I',mutant,12,7)
-    registry+=package('bad-app','1.0.0',[('app',app,False),('obj-check',provider,True),('obj-vectors',vec(mutant),True)],[('cao-linalg','1.7.0'),('provider','^1.0.0')])
+    registry+=package('bad-app','1.0.0',[('app',app,False),('obj-check',provider,True),('obj-vectors',vec(mutant),True)],[('cao-linalg','1.8.0'),('provider','^1.0.0')])
     db.write_text(registry)
     badws=d/'badws';badws.write_text(ws.read_text().replace('\tapp\t','\tbad-app\t'))
     bad=d/'bad';author(g2,bad,badws);invoke(bad/'app',data=b'\x01',rc=99)
@@ -126,5 +126,5 @@ with tempfile.TemporaryDirectory(prefix='cao-x64-linalg-') as tmp:
     stale=d/'stale';replay(g2,stale,first,rc=1,lock=upgraded/'cao.resolved');assert not stale.exists()
     installed=reg/'linalg/fragments/obj-linalg.cao';installed.write_bytes(installed.read_bytes()+b'\n')
     broken=d/'broken';replay(g2,broken,first,rc=1);assert not broken.exists()
-    result={'runtime':'linux-x86-64','path_empty':True,'compiler_generations_identical':True,'compiler_sha256':h((g1/'cao').read_bytes()),'workspace_tools_unchanged':all((g1/name).read_bytes()==(g2/name).read_bytes() for name in ('cao-workspace-build','cao-workspace-replay','cao-workspace-range','cao-integrity')),'object_generations_identical':True,'object_sha256':h(objs[0]),'methods':['cross3','matmul','vadd','vdot','vsub'] if a.suite=='legacy' else ['transpose','det'] if a.suite=='geometry' else ['matmul u16'] if a.suite=='composition' else ['matadd','matsub'] if a.suite=='elementwise' else ['hadamard'] if a.suite=='hadamard' else ['trace'],'suite':a.suite,'case_count':len(rows),'application_runs':4,'method_comparisons_lower_bound':len(rows)*4,'error_output_unchanged':True,'managed_workspace_verified':True,'wrong_oracle_rejected':True,'negative_build_cases':2,'provider_upgrade_and_old_lock':True,'linalg_version_upgrade_and_old_lock':version_replay,'old_stdout_hex':out.hex(),'new_stdout_hex':new.hex()}
+    result={'runtime':'linux-x86-64','path_empty':True,'compiler_generations_identical':True,'compiler_sha256':h((g1/'cao').read_bytes()),'workspace_tools_unchanged':all((g1/name).read_bytes()==(g2/name).read_bytes() for name in ('cao-workspace-build','cao-workspace-replay','cao-workspace-range','cao-integrity')),'object_generations_identical':True,'object_sha256':h(objs[0]),'methods':['cross3','matmul','vadd','vdot','vsub'] if a.suite=='legacy' else ['transpose','det'] if a.suite=='geometry' else ['matmul u16'] if a.suite=='composition' else ['matadd','matsub'] if a.suite=='elementwise' else ['hadamard'] if a.suite=='hadamard' else ['trace'] if a.suite=='trace' else ['matinner'],'suite':a.suite,'case_count':len(rows),'application_runs':4,'method_comparisons_lower_bound':len(rows)*4,'error_output_unchanged':True,'managed_workspace_verified':True,'wrong_oracle_rejected':True,'negative_build_cases':2,'provider_upgrade_and_old_lock':True,'linalg_version_upgrade_and_old_lock':version_replay,'old_stdout_hex':out.hex(),'new_stdout_hex':new.hex()}
     a.receipt.write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result))

@@ -1,0 +1,115 @@
+{
+  "schema": "cao-linalg-1.8.0-win64-managed",
+  "case_count": 687,
+  "method_comparisons": 2748,
+  "native_windows_os_acceptance": false,
+  "suites": {
+    "legacy": {
+      "runtime": "linux-win64-abi-harness",
+      "native_windows_os_acceptance": false,
+      "compiler_dual_generation_identical": true,
+      "object_dual_generation_reference_sha256": "0c397a57e55466e073bd830a701bff2e1a1f3674f8728ca3d6eef655b2da4712",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub",
+        "transpose",
+        "det"
+      ],
+      "suite": "legacy",
+      "cases_per_application": 311,
+      "applications_checked": 4,
+      "method_comparisons": 1244,
+      "negative_link_or_build_cases": 4,
+      "deliberately_wrong_oracle_rejected": true,
+      "error_output_unchanged": true,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": true,
+      "managed_source_package_verified": true,
+      "path_empty": true
+    },
+    "elementwise": {
+      "runtime": "linux-win64-abi-harness",
+      "native_windows_os_acceptance": false,
+      "compiler_dual_generation_identical": true,
+      "object_dual_generation_reference_sha256": "0c397a57e55466e073bd830a701bff2e1a1f3674f8728ca3d6eef655b2da4712",
+      "methods": [
+        "matadd",
+        "matsub"
+      ],
+      "suite": "elementwise",
+      "cases_per_application": 78,
+      "applications_checked": 4,
+      "method_comparisons": 312,
+      "negative_link_or_build_cases": 4,
+      "deliberately_wrong_oracle_rejected": true,
+      "error_output_unchanged": true,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "managed_source_package_verified": true,
+      "path_empty": true
+    },
+    "hadamard": {
+      "runtime": "linux-win64-abi-harness",
+      "native_windows_os_acceptance": false,
+      "compiler_dual_generation_identical": true,
+      "object_dual_generation_reference_sha256": "0c397a57e55466e073bd830a701bff2e1a1f3674f8728ca3d6eef655b2da4712",
+      "methods": [
+        "hadamard"
+      ],
+      "suite": "hadamard",
+      "cases_per_application": 60,
+      "applications_checked": 4,
+      "method_comparisons": 240,
+      "negative_link_or_build_cases": 4,
+      "deliberately_wrong_oracle_rejected": true,
+      "error_output_unchanged": true,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "managed_source_package_verified": true,
+      "path_empty": true
+    },
+    "trace": {
+      "runtime": "linux-win64-abi-harness",
+      "native_windows_os_acceptance": false,
+      "compiler_dual_generation_identical": true,
+      "object_dual_generation_reference_sha256": "0c397a57e55466e073bd830a701bff2e1a1f3674f8728ca3d6eef655b2da4712",
+      "methods": [
+        "trace"
+      ],
+      "suite": "trace",
+      "cases_per_application": 122,
+      "applications_checked": 4,
+      "method_comparisons": 488,
+      "negative_link_or_build_cases": 4,
+      "deliberately_wrong_oracle_rejected": true,
+      "error_output_unchanged": true,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "managed_source_package_verified": true,
+      "path_empty": true
+    },
+    "matinner": {
+      "runtime": "linux-win64-abi-harness",
+      "native_windows_os_acceptance": false,
+      "compiler_dual_generation_identical": true,
+      "object_dual_generation_reference_sha256": "0c397a57e55466e073bd830a701bff2e1a1f3674f8728ca3d6eef655b2da4712",
+      "methods": [
+        "matinner"
+      ],
+      "suite": "matinner",
+      "cases_per_application": 116,
+      "applications_checked": 4,
+      "method_comparisons": 464,
+      "negative_link_or_build_cases": 4,
+      "deliberately_wrong_oracle_rejected": true,
+      "error_output_unchanged": true,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "managed_source_package_verified": true,
+      "path_empty": true
+    }
+  }
+}

@@ -294,3 +294,28 @@ def trace_cases():
         yield 45,8,matrix(8,8,[hi]*64),8,b''
     yield 45,9,b'\x15\x01',2,b''
     yield 45,9,b'\x14\x01\x01',5,b''
+
+def matrix_inner_cases():
+    """Frobenius inner product; exact i64, same-shaped matrices."""
+    rng=random.Random(46)
+    def matrix(tag,m,n,x):
+        return bytes([tag,m,n])+(bytes(x) if tag==0x15 else words(x))
+    for tag,lo,hi in ((0x15,0,255),(0x16,0,65535),(0x18,-32768,32767)):
+        for m,n in ((1,1),(1,8),(8,1),(2,3),(3,2),(8,8)):
+            for x,y in (([lo]*(m*n),[hi]*(m*n)),([hi]*(m*n),[hi]*(m*n)),
+                        ([rng.randint(lo,hi) for _ in range(m*n)],[rng.randint(lo,hi) for _ in range(m*n)])):
+                expected=b'\x0a'+struct.pack('<q',sum(a*b for a,b in zip(x,y)))
+                yield 46,9,matrix(tag,m,n,x)+matrix(tag,m,n,y),0,expected
+                if m!=n:
+                    yield 46,9,matrix(tag,n,m,[x[i*n+j] for j in range(n) for i in range(m)])+matrix(tag,n,m,[y[i*n+j] for j in range(n) for i in range(m)]),0,expected
+            good=matrix(tag,m,n,[hi]*(m*n))
+            if (m,n)==(8,8):
+                yield 46,8,good+good,8,b''
+        good=matrix(tag,1,1,[hi])
+        for req,status in ((good[:-1],2),(good+good[:-1],2),(good+good+b'X',2),
+                           (matrix(tag,0,1,[])+good,3),(matrix(tag,1,9,[lo]*9)+good,3),
+                           (good+matrix(tag,2,1,[lo,hi]),3),(good+matrix(0x18 if tag!=0x18 else 0x16,1,1,[0]),5)):
+            yield 46,9,req,status,b''
+    yield 46,9,b'\x14\x01\x01',5,b''
+    # Summed positive and negative products cancel without 32-bit truncation.
+    yield 46,9,matrix(0x18,2,8,[-32768]*16)+matrix(0x18,2,8,[32767]*8+[-32767]*8),0,b'\x0a'+struct.pack('<q',0)

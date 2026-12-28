@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * Freestanding readable reference for the target-native number object.
- * Service 1 methods 4/10/34/35/36/37/38/42/43/44/45; byte contract per SPEC.md.
+ * Service 1 methods 4/10/34/35/36/37/38/42/43/44/45/46; byte contract per SPEC.md.
  * Returns low32 status, high32 output length; errors preserve output.
  */
 typedef unsigned char B;
@@ -21,7 +21,7 @@ static inline I64 matrix_element(const B *p,U tag,U i){
 Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
     B result[131];
     U size=0;
-    if(method!=4&&method!=10&&(method<34||method>38)&&(method<42||method>45))return 1;
+    if(method!=4&&method!=10&&(method<34||method>38)&&(method<42||method>46))return 1;
     if(!in)return 2;
     if(method==10||method==37||method==38||method>=42){
         if(len<3)return 2;
@@ -55,6 +55,7 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
             if(!n||n>8||(method==10?r!=k:(r!=m||n!=k)))return 3;
             if(len!=off+3+w*r*n)return 2;
             const B *a=in+3,*b=in+off+3;
+            I64 dot=0;
             U ot=tag==0x18||(tag==0x15&&method==43)?0x18:0x16;
             result[0]=(B)ot;result[1]=(B)m;result[2]=(B)n;size=3+2*m*n;
             for(U i=0;i<m;i++)for(U j=0;j<n;j++){
@@ -66,8 +67,12 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
                     I64 y=matrix_element(b,tag,i*n+j);
                     v=method==42?v+y:method==43?v-y:v*y;
                 }
+                if(method==46){dot+=v;continue;}
                 if(ot==0x18?(v<-32768||v>32767):(v<0||v>65535))return 6;
                 put16(result+3+2*(i*n+j),(U)v);
+            }
+            if(method==46){
+                result[0]=0x0a;put32(result+1,(U)(Q)dot);put32(result+5,(U)((Q)dot>>32));size=9;
             }
         }
     }else{

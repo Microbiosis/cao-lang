@@ -44,6 +44,7 @@ service	method	name
 1	43	number.matsub
 1	44	number.hadamard
 1	45	number.trace
+1	46	number.matinner
 2	64	vars.set
 2	65	vars.get
 2	66	vars.clear

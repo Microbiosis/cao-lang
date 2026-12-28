@@ -26,9 +26,9 @@
 
 ## 方法组
 
-方法目录以 [catalog.tsv](catalog.tsv) 为准（目录编号十进制，下文标注十六进制的除外）。统一分派器的 [ABI 清单](abi.tsv) 保持 0.4.0 的 77 项，37/38 由独立原生线性代数符号提供，39–41 是四平台独立原生整数库的 u16 按位与、或、异或；42–44 为独立原生线性代数库的矩阵逐元素加、减、乘；45 为精确矩阵迹。
+方法目录以 [catalog.tsv](catalog.tsv) 为准（目录编号十进制，下文标注十六进制的除外）。统一分派器的 [ABI 清单](abi.tsv) 保持 0.4.0 的 77 项，37/38 由独立原生线性代数符号提供，39–41 是四平台独立原生整数库的 u16 按位与、或、异或；42–44 为独立原生线性代数库的矩阵逐元素加、减、乘；45 为精确矩阵迹；46 为精确矩阵内积。
 
-- **1 数值**：43 项。transpose、det 是独立原生线性代数库的一元矩阵方法。一元为 uisqrt、sneg、sabs、rabs、rceil、rconst、rfloor、rneg、rround、rsign、rsqrt、rtrunc；其余二元。按方法所属类型传入。rconst 接受 u8 常量号。加减乘检查 u16/i16 溢出、除法商向零截断；大数为精确十进制。向量/矩阵依方法接收带标签数组，输出类型以运算为准。
+- **1 数值**：46 项。transpose、det 是独立原生线性代数库的一元矩阵方法。一元为 uisqrt、sneg、sabs、rabs、rceil、rconst、rfloor、rneg、rround、rsign、rsqrt、rtrunc；其余二元。按方法所属类型传入。rconst 接受 u8 常量号。加减乘检查 u16/i16 溢出、除法商向零截断；大数为精确十进制。向量/矩阵依方法接收带标签数组，输出类型以运算为准。
 - **2 变量、运行时类型、函数**：16 个 u16 槽，状态只在一个原生会话中保留。十六进制 40 set(u8 槽,u16 值)、41 get(u8 槽)、42 clear(u8 槽)、43 has(u8 槽) → bool、44 copy(u8 源,u8 目标)、45 reset() → 无结果；其他槽操作返回 u16。48 validate(标量)、49 cast(标量,u8 目标类型)、4A width(u8 类型) → u8；50 call(u8 函数号,u16 A,u16 B) → 标签 09；58 checked_add(u16 A 或槽引用,u16 B) → u16。函数 1–6：回绕加、减、乘、比较、取 A、交换；加减报告进借位。
 - **3 字节**：方法 1 copy、2 drop_zero、3 invert 接受并返回原始字节；4 from_hex 接收 ASCII 十六进制，忽略空格/Tab/LF/CR，不需要终止字符。最多 65,536 字节；非法字符或半字节拒绝，无部分结果。
 - **4 静态检查**：1 check，零到多条六字节类型记录，无结果；见下节。
@@ -44,9 +44,9 @@
 
 固定 16 位整数库提供三十个原生 `cao_number_*` 符号。`umin`、`umax` 根据 u16 次序选择输入；`smin`、`smax` 根据 i16 二补码次序选择输入。成功状态恒为 0，返回选中输入的低 16 位。[四目标有序选择验证](../../verification/minmax-exhaustive/acceptance.json)覆盖全部 65,536 个左操作数、八类右操作数和四项方法。`urotl`、`urotr` 循环左移和右移，移位数取模 16，回绕且状态为 0。[循环移位全域验证](../../verification/rotate-exhaustive/acceptance.json)覆盖全部 u16 输入与 16 种移位余数。`uclz`、`uctz` 返回前导零、末尾零个数，范围 0–16，零输入返回 16；单目运算忽略第二操作数，成功状态 0。各目标的寄存器及结果契约见 [Linux x64](linux-x64/number/)、[ARM64/RISC-V64](armrv/) 和 [Windows x64](win64/number/)。[四目标全域验证](../../verification/bitcount-exhaustive/acceptance.json)覆盖各目标全部 65,536 个 u16 输入。
 
-### 原生线性代数（cao-linalg 1.6.0）
+### 原生线性代数（cao-linalg 1.8.0）
 
-`cao_number_linalg(method,input,length,output,capacity)` 复用服务 1 的方法号。双输入向量方法须为同一向量标签且长度相同；叉积要求长度 3。矩阵加减、矩阵乘法、逐元素乘法、转置与行列式均接受 15（u8）、16（u16）或 18（i16）。所有结果为精确整数，点积或矩阵乘法、逐元素乘法的元素超出相应标量范围时返回状态 6。加减及叉积的 i32 向量按标签 14 小端补码输出。容量不足返回 8；错误不写输出。
+`cao_number_linalg(method,input,length,output,capacity)` 复用服务 1 的方法号。双输入向量方法须为同一向量标签且长度相同；叉积要求长度 3。矩阵加减、矩阵乘法、逐元素乘法、转置、行列式、迹与矩阵内积均接受 15（u8）、16（u16）或 18（i16）。所有结果为精确整数，点积或矩阵乘法、逐元素乘法的元素超出相应标量范围时返回状态 6。加减及叉积的 i32 向量按标签 14 小端补码输出。容量不足返回 8；错误不写输出。
 
 | 方法 | u8 向量（11） | i16 向量（13） |
 | --- | --- | --- |
@@ -61,7 +61,9 @@
 
 方法 44（hadamard）使用与方法 42/43 相同的二元同标签、同形状矩阵输入，计算 C[i,j]=A[i,j]×B[i,j]，不同于方法 10 的行列求和。u8 输入提升为 u16；u16/i16 保持原标签，使用足够宽的整数计算后检查范围，任一元素溢出均返回 6，结果长度为零且输出不变。形状、标签、长度、容量与错误契约同上。[逐元素乘法独立数值对照](../../verification/matrix-hadamard-exhaustive/acceptance.json) 与 [加减回归](../../verification/matrix-hadamard-exhaustive/addsub-regression.json) 使用相同的新包对象。
 
-方法 45（trace）接收单个 15/16/18 标签的 1–8 阶方阵，返回标签 0A 的精确 i64 主对角线和。最小值 -262144，最大值 524280，不可能超出 i64；非方阵或阶数错误返回 3，非法标签返回 5，长度错误返回 2，容量不足返回 8，失败不修改输出。它可直接接收同类矩阵运算的结果，没有新的编译器指令。[独立全标量域数值对照](../../verification/matrix-trace-exhaustive/acceptance.json)与[逐元素乘法](../../verification/matrix-trace-exhaustive/hadamard-regression.json)、[逐元素加减](../../verification/matrix-trace-exhaustive/addsub-regression.json)回归均使用本版原生对象。
+方法 45（trace）接收单个 15/16/18 标签的 1–8 阶方阵，返回标签 0A 的精确 i64 主对角线和。最小值 -262144，最大值 524280，不可能超出 i64；非方阵或阶数错误返回 3，非法标签返回 5，长度错误返回 2，容量不足返回 8，失败不修改输出。它可直接接收同类矩阵运算的结果，没有新的编译器指令。[独立全标量域数值对照](../../verification/matrix-trace-exhaustive/acceptance.json)与[逐元素乘法](../../verification/matrix-trace-exhaustive/hadamard-regression.json)、[逐元素加减](../../verification/matrix-trace-exhaustive/addsub-regression.json)回归记录 1.7.0 原生对象。
+
+方法 46（matinner）接收两个同标签、同形状的 15/16/18 矩阵（行列各 1–8），返回标签 0A 的精确 i64 Frobenius 内积 Σ AᵢⱼBᵢⱼ；同一矩阵作为两输入时得到其 Frobenius 范数的平方。最大绝对值不超过 64×65535² = 274869518400，无 i64 溢出。标签不一致返回 5，形状不合法返回 3，长度不符返回 2，容量少于 9 返回 8；失败长度为零且输出不变。此为独立原生包方法，不改变统一分派 ABI。[独立全标量域验证](../../verification/matrix-inner-exhaustive/acceptance.json)覆盖四平台所有输入标量及容量边界。
 
 ### 类型检查记录
 
