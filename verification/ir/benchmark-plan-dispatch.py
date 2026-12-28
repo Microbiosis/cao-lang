@@ -3,7 +3,7 @@
 import argparse,hashlib,json,os,struct,subprocess,tempfile,time,statistics
 from pathlib import Path
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('baseline',type=Path)
-p.add_argument('--receipt',type=Path,required=True);p.add_argument('--pairs',type=int,default=5)
+p.add_argument('--receipt',type=Path,required=True);p.add_argument('--pairs',type=int,default=5);p.add_argument('--compound-heavy',action='store_true')
 a=p.parse_args();assert a.pairs>=5
 candidate=Path(__file__).resolve().parents[2];prior=a.baseline.resolve();roots={'prior':prior,'plan':candidate}
 ENV={'PATH':'/nonexistent'}
@@ -26,7 +26,8 @@ with tempfile.TemporaryDirectory(prefix='cao-source-plan-') as td:
  bind=tmp/'stress.caobind';lines=(e/'ember-provider.caobind').read_text().splitlines();lines[0]='CAO-SOURCE-BIND 1 '+h(stress.read_bytes());bind.write_text('\n'.join(lines)+'\n')
  moves=tmp/'moves.cao';moves.write_bytes(('艹草 漕· 曺· 艹艹 曹曹 操操\n'*128).encode())
  large=tmp/'large.cao';large.write_bytes(('曹草'*262144).encode())
- for name,src in [('mixed',mixed),('stress',stress),('tensor',e/'tensor-geometry.cao'),('provider',e/'static-provider.cao'),('movement',moves),('budget_edge',large)]:
+ compound=tmp/'compound.cao';compound.write_bytes(('草曹 草操 艹曹 艹操 屮· 槽· 䒑· 糙· 襙· 艚· 螬·\n'*64).encode())
+ for name,src in [('mixed',mixed),('stress',stress),('tensor',e/'tensor-geometry.cao'),('provider',e/'static-provider.cao'),('movement',moves),('budget_edge',large)]+([('compound',compound)] if a.compound_heavy else []):
   raw=src.read_bytes();tokens=''.join(raw.decode().split());assert len(tokens)%2==0
   count=sum(tokens[i:i+2]=='曹操' for i in range(0,len(tokens),2));mode=1 if len(raw)<=838860 else 2
   # The source is already an immutable known-valid benchmark snapshot.

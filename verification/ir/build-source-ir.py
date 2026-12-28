@@ -69,7 +69,13 @@ def finish_plan():
  for j in (depth,remain_lo,remain_hi):
   mv(j);emit("草曹");once(j+1,lambda:zero(run))
  once(run,lambda:write(0xA7))
+# Compile-time may-be-nonzero set, scoped to a single decoder leaf.
+# A generated unconditional flush proves a cell zero; a conditional
+# threshold flush does not. The set is never materialized on the tape.
+dirty=set()
 def flushed(j):
+ if plan and j not in dirty:return
+ if plan:dirty.discard(j)
  def body():
   if plan:
    mv(j-1);emit("·艹")
@@ -86,7 +92,10 @@ def scalar():
  def clear_record():
   if plan:mv(clear-1);emit("·艹");mv(clear);emit(*["·艹"]*4)
   else:literal(ord("Z"))
- once(clear,clear_record);flushed(delta)
+ if not plan or clear in dirty:
+  once(clear,clear_record)
+  if plan:dirty.discard(clear)
+ flushed(delta)
 def moves():flushed(plus);flushed(minus)
 def flush():scalar();moves()
 def eq(j,n,cb):
@@ -102,10 +111,18 @@ def move_run(j,opp,n):
   return
  def step():
   add(j,1);eq(j,16,lambda:flushed(j))
+ if plan and j not in dirty:
+  # Prior generated code in the same leaf has proved this accumulator zero.
+  add(j,n);dirty.add(j);return
+ if plan:dirty.add(j)
  if n==1:step()
  else:
   setv(count,n);loop(count,lambda:(step(),add(count,-1)))
+ if plan:dirty.add(j) # Runtime conditional flushing does not prove zero.
 def fold_known(data):
+ # Every trie leaf starts with arbitrary incoming accumulator state.
+ # Track only facts established within the emitted body of this leaf.
+ if plan:dirty.clear();dirty.update((clear,delta,plus,minus))
  if data==b"\xa8":
   mv(mode);emit("草曹");once(mode+1,finalize_budget)
   if plan:
@@ -127,8 +144,12 @@ def fold_known(data):
  for grp in re.findall(rb"[+\-Z]+|>+|<+|.",data):
   if grp[0] in b"+-Z":
    moves()
-   if b"Z" in grp:zero(delta);setv(clear,1);grp=grp.rsplit(b"Z",1)[1]
-   add(delta,grp.count(b"+")-grp.count(b"-"))
+   if b"Z" in grp:
+    zero(delta);setv(clear,1);grp=grp.rsplit(b"Z",1)[1]
+    if plan:dirty.discard(delta);dirty.add(clear)
+   v=grp.count(b"+")-grp.count(b"-")
+   add(delta,v)
+   if plan and v%256:dirty.add(delta)
   elif grp[0]==ord(">"):move_run(plus,minus,len(grp))
   elif grp[0]==ord("<"):move_run(minus,plus,len(grp))
   else:flush();literal(grp[0],internal)

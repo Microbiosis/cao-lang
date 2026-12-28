@@ -8,6 +8,7 @@ p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--qemu-dir',type=Path,required=True);p.add_argument('--pe-runner',type=Path,required=True)
 p.add_argument('--baseline',type=Path,required=True);p.add_argument('--receipt',type=Path,required=True)
 p.add_argument('--budget-edge',action='store_true')
+p.add_argument('--leaf-liveness',action='store_true',help='exhaust incoming accumulator classes around compound leaves')
 a=p.parse_args();q=a.qemu_dir.resolve();old=a.baseline.resolve()/'native-toolchain/linux-x64';t=root/'native-toolchain'
 spec=importlib.util.spec_from_file_location('fold',root/'verification/ir/verify-fold.py')
 mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod);oracle=mod.oracle
@@ -56,6 +57,16 @@ for unit,full,opposite in [('艹草','漕·','艹艹'),('艹艹','曺·','艹草
   for tail in ([],[unit],[opposite],['··'],[full]):
    cases.append([unit]*n+[full]+tail)
 cases += [['曹草']*257+['曹曹']*33+['操操']*35+['草·']*257+['草艹']*258]
+# Enter each multi-primitive leaf with arbitrary pending scalar/move classes.
+# Following operation forces the final pending state to be observed.
+leaf_cases=0
+if a.leaf_liveness:
+ compounds=[k for k,v in TABLE.items() if len(v)>1]
+ prefixes=[[],['··'],['草·'],['··','草艹'],['曹草']*15+['曹·']+['草·']*5]
+ for operation in ('艹草','艹艹'):
+  prefixes.extend([[operation]*i for i in range(1,16)])
+ for k,prefix,suffix in product(compounds,prefixes,(['？艹'],['艹草'],['艹艹'],['草·'],['··'])):
+  cases.append(balance(prefix+[k]+suffix));leaf_cases+=1
 # Bound each aggregate to <=512 declared calls. N separates each case.
 batch=[];batches=[];count=0
 for items in cases:
@@ -80,7 +91,7 @@ for pair in TABLE:
 invalid.extend([(b'\xef\xbb\xbf',0),(b'\x80',0),(b'\xc0\xaf',0),('　'.encode(),0)])
 invalid += [(source(['？草']*121+['？？']*121),0),(source(['？草']*120+['草曹']+['？？']*120),0),(source(['？？']),0),(source(['？草']),0),(source(['曹操']*513),512),(source(['曹操']*512),511),(source(['曹操']*255),256),(b'',513),(b'',65535),(b'',1)]
 cmds={'linux-x64':[t/'linux-x64/native-source-plan'],'linux-arm64':[q/'qemu-aarch64',t/'linux-arm64/native-source-plan'],'linux-riscv64':[q/'qemu-riscv64',t/'linux-riscv64/native-source-plan'],'win64-abi':[a.pe_runner.resolve(),t/'win64/native-source-plan.exe']}
-report={'baseline':subprocess.check_output(['git','rev-parse','HEAD'],cwd=a.baseline,text=True).strip(),'case_count':len(cases),'valid_batches':len(valid),'input_cases':{'single_pairs':37,'adjacent_pairs':1369,'random_atomic_pairs':9984,'max_nesting':120,'max_calls':512,'full_move_residue_cases':160},'targets':{}}
+report={'baseline':subprocess.check_output(['git','rev-parse','HEAD'],cwd=a.baseline,text=True).strip(),'case_count':len(cases),'valid_batches':len(valid),'input_cases':{'single_pairs':37,'adjacent_pairs':1369,'random_atomic_pairs':9984,'max_nesting':120,'max_calls':512,'full_move_residue_cases':160,'leaf_liveness_cases':leaf_cases},'targets':{}}
 for name,cmd in cmds.items():
  for mode in (1,2):
   for src,c,expected in valid:

@@ -78,3 +78,17 @@ python3 -B verification/ir/benchmark-plan-dispatch.py PRIOR --receipt /tmp/dispa
 ```
 
 [四目标对照](plan-dispatch-acceptance.json)涵盖两种预算模式各 73760 条骨架记录、565 项非法输入及 160 个完整位移余量组合，Linux x64 的 [实际降级边界](plan-dispatch-boundary-acceptance.json)另行验证。[双代源重建](plan-dispatch-dual-rebuild.json)中 85 个链接产物及 24 个工作区产物各代一致，8 个跨目标阶段产物亦一致。[正式带库入口](plan-dispatch-official-bound-acceptance.json)与[完整 SDK 回归](plan-dispatch-sdk-regression.json)通过 57 个配置及至少 19580 次数值对照。ARM/RISC-V 使用 QEMU，Windows 使用 Linux Win64 ABI 测试。
+
+
+## 复合指令内待归约状态分析
+
+`native-source-plan.cao` 生成阶段跟踪单个 UTF-8 解析叶内部的待归约状态，省去已知空单元的重复刷新；条件阈值刷新保留未知状态。生成源码从 201292 字节缩减为 139707 字节（减少 30.6%），指令数从 30452 减为 21215；发行镜像大小、语法和规范 IR 不变。
+
+[交错基准](plan-liveness-benchmark.json)中七个阶段样例及三个正式带库构建的输出与上一版本一致。混合源码至骨架耗时下降约 3.0%，复合指令压力例增加约 5.0%；完整张量、第三方、清零压力构建分别约 +8.7%、−4.8%、−0.5%。本次主要收益为编译阶段结构简化，不宣称整体提速。
+
+```sh
+python3 -B verification/ir/verify-plan-dispatch.py --baseline PRIOR --qemu-dir QEMU_BIN_DIR --pe-runner PE_RUNNER --receipt /tmp/liveness.json --budget-edge --leaf-liveness
+python3 -B verification/ir/benchmark-plan-dispatch.py PRIOR --receipt /tmp/benchmark.json --pairs 5 --compound-heavy
+```
+
+[四目标及复合指令入态对照](plan-liveness-acceptance.json)、[降级边界](plan-liveness-boundary-acceptance.json)、[双代重建](plan-liveness-dual-rebuild.json)、[正式带库入口](plan-liveness-official-bound-acceptance.json)和[完整 SDK 回归](plan-liveness-sdk-regression.json)记录本轮验收。ARM/RISC-V 使用 QEMU，Windows 为 Linux Win64 ABI 测试。
