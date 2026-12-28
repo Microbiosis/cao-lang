@@ -100,3 +100,15 @@ python3 -B verification/ir/benchmark-plan-dispatch.py PRIOR --receipt /tmp/bench
 [五组交错基准](plan-tape-layout-benchmark.json)以精确上一发行版为基线。七组降级结果、三组正式带库构建及运行输出相同。移动压力解析阶段中位时间减少 25.7%；混合、清零、复合指令和精确预算样例的解析时间分别增加约 3.8%、4.4%、17.0% 和 10.8%。完整降级六组时间下降约 2.8%–5.5%，混合例增加约 3.0%。完整带库张量、第三方、清零压力构建分别约 −1.4%、−1.7%、+1.2%；峰值 RSS 不变。本轮收益主要是指令与源码精简，不能宣称全面提速。
 
 [四目标语义对照](plan-tape-layout-acceptance.json)、[实际降级边界](plan-tape-layout-boundary-acceptance.json)、[双代源码重建](plan-tape-layout-dual-rebuild.json)、[正式带库路径](plan-tape-layout-official-bound-acceptance.json)及[完整 SDK 回归](plan-tape-layout-sdk-regression.json)提供验收回执。ARM/RISC-V 使用 QEMU，Windows 为 Linux Win64 ABI 测试。
+
+## 比较状态局部化
+
+`native-source-plan` 比较临时状态复用每个四格块的 +2 格：`草曹` 复制比较值同时清零该格，匹配标志在进入回调前消费。共享比较标志不再进入正式解析路径；诊断路径不变。生成指令 16,680 → 15,845（减少 5.0%），源码 108,147 → 103,284 字节（减少 4.5%）。原生编译器、源码语法、ABI 与 A4/A7 骨架语义不变。
+
+独立验证实际生成器的比较函数，遍历 65,536 种字节与常量组合，包含同一块嵌套比较、临时格清零及原格保留：`python3 -B verification/ir/verify-plan-local-compare.py --receipt RECEIPT`。另通过四目标规范骨架、实际降级边界、正式带库入口；本轮从两代重建的原生 x64 编译器跨目标重新生成四工具，未变的 SDK 产品沿用先前已验证双代的精确字节。
+
+[穷举比较](plan-local-compare-oracle.json)、[四目标语义](plan-local-compare-acceptance.json)、[实际降级边界](plan-local-compare-boundary-acceptance.json)、[四目标双代](plan-local-compare-cross-rebuild.json)、[SDK 增量双代](plan-local-compare-incremental-dual-rebuild.json)、[正式带库](plan-local-compare-official-bound-acceptance.json)。ARM/RISC-V 为 QEMU，Windows 为 Linux Win64 ABI。
+
+[固定 CPU 的七组五对交错基准](plan-local-compare-benchmark.json)运行时另有独立 SDK 回归。七组机器码及三组实际带库程序输出逐字节不变；以 CPU 时间中位数计，张量与清零压力完整构建分别约减少 6.2% 与 6.3%，外部提供者约增加 0.9%。独立[四组长流七对基准](plan-local-compare-stage-benchmark.json)中混合、清零、移动阶段约减少 1.7%、3.2%、0.5%，复合阶段约增加 1.8%，RSS 在每对内不变。小样本和完整降级有混合变化，不能宣称全部程序提速。
+
+[58 项完整 SDK 回归](plan-local-compare-sdk-regression.json)通过 25 个链接配置、33 个工作区配置，整数库和线性代数分别至少 22,920、1,556 次真实数值对照。现行本体、库和工作区协议保持原有语义。

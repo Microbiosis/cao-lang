@@ -1,0 +1,28 @@
+{
+  "schema": "cao-plan-local-compare-cross-dual-v1",
+  "baseline": "2d22cc81d8ee6be8baa0fbbc4c73641dc254fc58",
+  "path_empty": true,
+  "compiler_source_sha256": "fb57570147ef19320dcdeab583a6355d1f886495d77d3f587a8df61e48825031",
+  "compiler_generations": {
+    "g1": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+    "g2": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990"
+  },
+  "targets": {
+    "linux-x64": {
+      "g1": "5290dbd46a8690d7b54f7660325bd4a7fbff02588d07e05a17f2945584cffd18",
+      "g2": "5290dbd46a8690d7b54f7660325bd4a7fbff02588d07e05a17f2945584cffd18"
+    },
+    "linux-arm64": {
+      "g1": "bc0878240d2a8addfe3745c4a30ab3322499425db6631b0cabdb77ceee482bf1",
+      "g2": "bc0878240d2a8addfe3745c4a30ab3322499425db6631b0cabdb77ceee482bf1"
+    },
+    "linux-riscv64": {
+      "g1": "e1f1d29eedd34f60960ef0828557d645f15d3b7795cbf2100b428a10bd3725d8",
+      "g2": "e1f1d29eedd34f60960ef0828557d645f15d3b7795cbf2100b428a10bd3725d8"
+    },
+    "win64": {
+      "g1": "b6d29942621260c9a98fb15bac69b7dcae887da52b1aef10648e6a010b8d903b",
+      "g2": "b6d29942621260c9a98fb15bac69b7dcae887da52b1aef10648e6a010b8d903b"
+    }
+  }
+}

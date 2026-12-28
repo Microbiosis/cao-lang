@@ -113,8 +113,17 @@ def scalar():
 def moves():flushed(plus);flushed(minus)
 def flush():scalar();moves()
 def eq(j,n,cb):
- mv(j);emit("草曹");add(j+1,-n);setv(mflag,1)
- once(j+1,lambda:zero(mflag));once(mflag,cb)
+ # A plan compare needs no shared flag: 草曹 copies the accumulator
+ # into +1 and clears +2, so +2 is private to this comparison.
+ # once() consumes the flag before entering cb; nested comparisons
+ # finish with their own local flags cleared. Accumulator blocks are
+ # disjoint; no ABI-visible state or skeleton field changes.
+ f=j+2 if plan else mflag
+ if plan:assert j in set(map(slot,range(len(layout))))
+ mv(j);emit("草曹");add(j+1,-n)
+ if plan:add(f,1) # 草曹 already proved the local flag is zero.
+ else:setv(f,1)
+ once(j+1,lambda:zero(f));once(f,cb)
 def move_run(j,opp,n):
  scalar();flushed(opp)
  if plan and n==16:
