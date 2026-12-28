@@ -658,3 +658,26 @@ QEMU-user with an empty tool PATH. The replay was resumed in groups, with
 two RISC-V tests retried after a subprocess deadline expired. The changed
 harness deadlines only accommodate slow execution; product bytes are
 unchanged. This is not physical-board acceptance.
+
+### RISC-V64 compressed object replay
+
+The managed native SDK supports fixed-image RV64C branch/jump relocations
+in soft-float ELF objects with `EF_RISCV_RVC`. The selected objects' flags
+are propagated to the final executable; mixed RVC/non-RVC objects remain
+linkable. The `--rvc` fixture exercises fresh project resolution, compilation
+from source fragments, provider version upgrade, refusal of missing named
+imports and byte-identical previous-lock replay through the native SDK.
+Use `verify-target-objects.py QEMU_DIR --target riscv64 --rvc --without-manager`
+or the full `verify-native-sdk-suite.py --target riscv64 QEMU_DIR OUTPUT`
+for matching QEMU-user acceptance. No general RISC-V relaxation or physical
+board claim is made.
+
+The [incremental two-generation receipt](rvc-incremental-sdk-acceptance.json)
+records 20 target-native helper emissions (ten helpers per generation),
+byte-identical release products, and four independent fixture source
+emissions per generation. The unchanged compiler bytes match both
+generations of [the previous full native rebuild](armrv-wide-dual-rebuild.json);
+the incremental test does not claim a fresh full compiler self-rebuild.
+Run `verify-rvc-sdk-incremental.py QEMU_DIR OUTPUT` to rebuild the helpers
+and test the public managed entry, or pass `--helpers-only` to verify the
+helper generation independently.

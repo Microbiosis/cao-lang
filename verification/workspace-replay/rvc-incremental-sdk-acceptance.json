@@ -1,0 +1,84 @@
+{
+  "baseline_receipt_sha256": "e6859c4b73822ab5f030b9118a1877a5471fc2bf7185238bce958045475abf67",
+  "compiler_reused_from_prior_full_native_dual_rebuild": true,
+  "compiler_source_sha256": "fb57570147ef19320dcdeab583a6355d1f886495d77d3f587a8df61e48825031",
+  "direct_rvc_reconstructed_linker_verified": true,
+  "four_native_fixture_source_emissions_per_generation": {
+    "rv-app-rvc.o": "12af503457db9f583b3ec116aa964887feebfcff54a44dae61ddbc1d46c1ce84",
+    "rv-provider-rvc-upgrade.o": "dcb88d70117abd623f35d640d189573112e3406ac728588041f94953fe9345e5",
+    "rv-provider-rvc.o": "50f2e8cc98b77829bb80b3b2a557be8f284c920a8005a27fd1d256fe738aba9c",
+    "rv-stdlib-rvc.o": "0a9d57d03ed244152fbcd8152037abc56d132c4365c69f347ea50012ec483c61"
+  },
+  "generations": {
+    "g1": {
+      "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+      "cao-prel-link-trio": "6d0c618bd9acb1c02962060175abd206af245a94804da55d128a71c972fe989c",
+      "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+      "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+      "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+      "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+      "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+      "cao-workspace-replay": "909f168f938736253921ec3bf6f20173ec93292927d74098d4c7cc10a915aadf",
+      "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+      "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+      "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+    },
+    "g2": {
+      "cao-package-pack": "793585ea813bf1c5aa652c491457e51dcf5864d1310fc278a6991a4301c346e9",
+      "cao-prel-link-trio": "6d0c618bd9acb1c02962060175abd206af245a94804da55d128a71c972fe989c",
+      "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+      "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+      "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+      "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+      "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+      "cao-workspace-replay": "909f168f938736253921ec3bf6f20173ec93292927d74098d4c7cc10a915aadf",
+      "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+      "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+      "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+    }
+  },
+  "helper_generations_rebuilt": 20,
+  "integer_regression_receipt": "rvc-integer-regression.json",
+  "linalg_incremental_regression_receipt": "rvc-linalg-regression.json",
+  "managed_rvc_output_values": [
+    52,
+    53
+  ],
+  "managed_rvc_public_entry_log": [
+    "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+    "riscv64 short SDK: resolve-only, locked source and locked bound build ran; stale and occupied outputs refused",
+    "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 52 -> 53; five refusals"
+  ],
+  "managed_rvc_upgrade_and_old_replay": true,
+  "path_empty": true,
+  "physical_hardware_verified": false,
+  "release_products_match": true,
+  "runtime": "QEMU-user",
+  "schema": "cao-riscv64-rvc-incremental-v1",
+  "unchanged_profile_regression_scripts_passed": [
+    "verify-archive-selection.py",
+    "verify-defined-weak.py",
+    "verify-common.py",
+    "verify-conditional-branch.py",
+    "verify-optional-weak.py",
+    "verify-tail-branch.py",
+    "verify-shn-abs.py",
+    "narrow-address",
+    "page-address",
+    "got-address",
+    "interleaved-address",
+    "shared-high",
+    "all-text",
+    "absolute-data",
+    "absolute32",
+    "cross-data",
+    "cross-symbol",
+    "data-origin",
+    "function-pointer",
+    "multi-text",
+    "ro",
+    "sections",
+    "repeat",
+    "provider-bundle"
+  ]
+}

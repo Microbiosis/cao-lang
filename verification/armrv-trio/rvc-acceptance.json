@@ -1,0 +1,17 @@
+{
+  "schema": "cao-riscv64-rvc-v1",
+  "runtime": "QEMU-user",
+  "path_empty": true,
+  "native_runtime_checks": 63,
+  "decoded_compressed_relocations": 27,
+  "positive_displacements": 14,
+  "negative_displacements": 13,
+  "malformed_author_replay_refusals": 108,
+  "range_overflow_refusals": 2,
+  "prior_linker_refusals": 4,
+  "mixed_rvc_nonrvc": true,
+  "selected_archive_flag_propagation": true,
+  "unselected_archive_flag_ignored": true,
+  "halfword_last_instruction": true,
+  "provider_upgrade_and_old_replay": true
+}

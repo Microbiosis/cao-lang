@@ -25,6 +25,7 @@ p.add_argument('--compiler-set',type=Path,help='only use the reconstructed stati
 p.add_argument('--fresh-only',action='store_true')
 p.add_argument('--target',choices=['arm64','riscv64'],help='run only one target')
 fixtures=p.add_mutually_exclusive_group()
+fixtures.add_argument('--rvc',action='store_true',help='RISC-V64 compressed branches and jumps in mixed-linkable objects')
 fixtures.add_argument('--provider-bundle',action='store_true',help='exercise a locked provider with three independently linked ELF objects')
 fixtures.add_argument('--adr-address',action='store_true',help='AArch64 single ADR data and function address relocations')
 fixtures.add_argument('--got-address',action='store_true',help='canonical static GOT relaxation for named data and function pointers')
@@ -55,6 +56,9 @@ p.add_argument('--sdk-entry',type=Path,help='directory with source-rebuilt cao-w
 a=p.parse_args()
 if not __debug__:
     p.error("acceptance requires Python assertions (do not use -O)")
+if a.rvc:
+    if a.target!='riscv64':p.error('--rvc requires --target riscv64')
+    a.tail_branch=True
 if a.conditional_branch:a.tail_branch=True
 if a.tail_branch:a.cross_symbol=True
 if a.shared_high or a.narrow_address or a.byte_pointer or a.got_address:a.cross_data=True
@@ -137,6 +141,7 @@ def verify(t,isa,tag,other):
         if a.shared_high:kinds=tuple(k+'-shared-high' for k in roles)
         if a.narrow_address:kinds=tuple(k+'-narrow-address' for k in roles)
         if a.got_address:kinds=tuple(k+'-got-address' for k in roles)
+        if a.rvc:kinds=tuple(k+'-rvc' for k in roles)
         if a.byte_pointer:kinds=('app-byte-pointer','stdlib-narrow-address','provider-narrow-address')
         ws=d/'trio.workspace'
         dep=d/'trio.resolved'
@@ -204,6 +209,7 @@ def verify(t,isa,tag,other):
                     r=run(*first_cmd,solver,link,contract,out,ok=ok)
                 if not ok: assert r.returncode==1 and not bad.exists() and not list(d.glob('*.cao-replay.*')),(r,out)
             def oracle(out,label,want,version):
+                if a.rvc:assert struct.unpack_from('<I',(out/'app').read_bytes(),48)[0]==1
                 approved=out/'cao.resolved'
                 assert b'package\ttrio-provider\t'+version+b'\t' in approved.read_bytes()
                 records=[out/f'{r}.cbl3' for r in roles]
@@ -240,7 +246,9 @@ def verify(t,isa,tag,other):
             higher=reg/'provider-next';shutil.copytree(sources[2].parent.parent,higher)
             new_source=higher/'fragments/emit.cao'
             data=bytearray(objects[-1])
-            if a.provider_bundle:
+            if a.rvc:
+                data=bytearray((FIX/'rv-provider-rvc-upgrade.o').read_bytes())
+            elif a.provider_bundle:
                 assert data[:4]==b'CMR1'
                 at=8
                 for i in range(struct.unpack_from('<I',data,4)[0]):

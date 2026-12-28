@@ -1,0 +1,12 @@
+{
+  "schema": "cao-rvc-linalg-incremental-regression-v1",
+  "runtime": "matching RISC-V64 QEMU-user",
+  "path_empty": true,
+  "managed_fresh_case_count": 389,
+  "approved_object_locks_replay_cases": 778,
+  "parent_and_candidate_replay_byte_identical": true,
+  "app_sha256": "b856eb70f14a140a28c58a215047ada3bb1f75d44d9ff2fe5d0eedaf2bce902f",
+  "approved_locks_sha256": "4b6e8188fd1f75cfa4126eb59d333e42ecd7ed4e87046848b1b755b777e3ce25",
+  "compiler_pair_matches_reference_object_sha256": "4cd88701235322d06e50d40eef594e7aea1374a5c3cec6e8ee790b67d51e40e2",
+  "managed_linalg_full_upgrade_suite_completed": false
+}

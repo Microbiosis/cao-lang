@@ -117,6 +117,11 @@ if any(arch=="arm64" for arch,_ in pairs):
     sp.run([sys.executable, object_test, *adr_args, "--target", "arm64",
             "--rebuilt", out, "--compiler-set", out, "--sdk-entry", out,
             "--without-manager", "--adr-address"], check=True)
+if any(arch=="riscv64" for arch,_ in pairs):
+    rvc_args = ["--host-native"] if a.host_native else [engines]
+    sp.run([sys.executable, object_test, *rvc_args, "--target", "riscv64",
+            "--rebuilt", out, "--compiler-set", out, "--sdk-entry", out,
+            "--without-manager", "--rvc"], check=True)
 for arch, _ in pairs:
     discovery_args = ["--host-native"] if a.host_native else [engines]
     sp.run([sys.executable, Path(__file__).with_name("verify-declared-objects.py"),
@@ -144,7 +149,7 @@ for arch, _ in pairs:
                             for f in sorted((out / arch / gen).iterdir())}
     assert generations["g1"] == generations["g2"]
     receipt["targets"][arch] = {
-        "generations": generations, "release_products_match": True, "adr_address_upgrade_and_replay": arch=="arm64",
+        "generations": generations, "release_products_match": True, "adr_address_upgrade_and_replay": arch=="arm64", "rvc_upgrade_and_replay": arch=="riscv64",
         "ordinary_bound_build": True, "multi_data_upgrade_and_replay": True, "multi_text_upgrade_and_replay": True, "all_multi_text_upgrade_and_replay": True, "cross_symbol_upgrade_and_replay": True, "tail_branch_upgrade_and_replay": True, "cross_data_upgrade_and_replay": True, "data_origin_upgrade_and_replay": True, "absolute_data_upgrade_and_replay": True, "function_pointer_upgrade_and_replay": True, "provider_bundle_upgrade_and_replay": True, "managed_provider_packages_upgrade_and_replay": True, "managed_data_only_packages_upgrade_and_replay": True, "managed_multi_fragment_packages_upgrade_and_replay": True, "managed_large_chain_upgrade_and_replay": True, "managed_declared_object_discovery": True, "managed_single_app_auto_roles": True, "managed_auto_large_chain": True, "managed_object_locked_graph_validation": True,
         "package_registry_and_bound_build": True,
     }

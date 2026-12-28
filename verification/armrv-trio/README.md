@@ -673,3 +673,24 @@ malformed instructions and out-of-bounds offsets. The matching SDK's
 `verify-target-objects.py --target arm64 --adr-address` verifies fresh
 package resolution, upgrade and old-lock replay. The existing RISC-V64
 linker image is unchanged.
+
+### RISC-V64 compressed fixed-image relocations
+
+The RV64 LP64 static linker accepts `EF_RISCV_RVC` on otherwise supported
+soft-float ELF objects, permitting two-byte instruction/symbol alignment and
+canonical `R_RISCV_RVC_BRANCH` (C.BEQZ/C.BNEZ) and `R_RISCV_RVC_JUMP`
+(C.J) relocation slots. Each slot is written as exactly 16 bits; signed
+displacements must be even and fit the instruction (branch −256 to 254,
+jump −2048 to 2046). Existing 32-bit instruction relocations can occupy
+halfword-aligned sites within RVC objects. Fixed-address data relocations
+retain their previous alignment and permission rules. The output flag is
+the OR of selected input objects, not of unselected archive members.
+Non-RVC objects and existing ARM64 behavior are preserved; other nonzero
+RV ELF flags, noncanonical immediate fields, malformed records and
+out-of-range relocations are rejected. This does not implement general
+RISC-V relaxation, floating-point ABI conversion, TLS, PIE or dynamic linking.
+
+Run `python3 verification/armrv-trio/verify-rvc.py QEMU_DIR --receipt RECEIPT`
+(optionally pass `--old-link` for the baseline refusal comparison). The
+direct test independently decodes relocated immediates and executes mixed
+objects and archive selection under matching QEMU-user with an empty PATH.

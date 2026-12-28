@@ -15,7 +15,11 @@ static const B trio_contract[]="cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16
 typedef struct { U site,type,target,addend; } Fix;
 typedef struct { U slot,site,cross,target,target_slot,addend,type; } DataRel;
 typedef struct { const B *name; U len,at,data,size,pool,weak; Q value; } Named;
-typedef struct {const B *text,*pool[3]; B data[2][LIMIT_TEXT],code[LIMIT_TEXT]; U pool_len[3], pool_align[3], ndatafix, data_sites[MAX_CALLS], data_targets[MAX_CALLS], data_pool[MAX_CALLS], data_type[MAX_CALLS], calls_std, stdsite[MAX_CALLS], stdtype[MAX_CALLS],
+typedef struct {const B *text,*pool[3]; B data[2][LIMIT_TEXT],code[LIMIT_TEXT];
+#if defined(__riscv)
+ U rvc; /* EF_RISCV_RVC, no other nonzero flag is supported. */
+#endif
+ U pool_len[3], pool_align[3], ndatafix, data_sites[MAX_CALLS], data_targets[MAX_CALLS], data_pool[MAX_CALLS], data_type[MAX_CALLS], calls_std, stdsite[MAX_CALLS], stdtype[MAX_CALLS],
     len, align, entry, span, nfix, nlocal, nimport, nexport, ncross, nrel;
     DataRel rel[MAX_CALLS];
     Named imports[MAX_CALLS], exports[2*MAX_CALLS]; Fix fixes[MAX_CALLS],local[MAX_CALLS],cross[MAX_CALLS];} Piece;
@@ -57,11 +61,23 @@ static U low_offset(U type){
  if(address_pair(type)&&(type>>16))return type>>16;
  return 4;
 }
+#if defined(__riscv)
+#define CODE_ALIGN_MASK mask
+#define RELOC_ALIGN_MASK(type) ((type)==RELOC?3u:mask)
+#define PAIR_MASK_PARAM ,U mask
+#define PAIR_MASK_ARG ,mask
+#else
+#define CODE_ALIGN_MASK 3u
+#define RELOC_ALIGN_MASK(type) 3u
+#define PAIR_MASK_PARAM
+#define PAIR_MASK_ARG
+#endif
 static U width(U type){
  if(address_pair(type))return low_offset(type)+4;
 #if defined(__riscv)
  if(type==18||type==19)return 8; /* non-relaxable CALL / CALL_PLT */
  if(type==16)return 4; /* R_RISCV_BRANCH */
+ if(type==44||type==45)return 2; /* R_RISCV_RVC_BRANCH / RVC_JUMP */
 #endif
 #if defined(__aarch64__)
  if(type==282||type==280||type==279||address_single(type))return 4; /* JUMP26, CONDBR19, TSTBR14 */
@@ -79,6 +95,8 @@ static int call_slot(const B *text,U type){
  if(type==282)return word==0x14000000u;
  if(type==DIRECT)return read32(text)==CALL;
 #else
+ if(type==44){U word=read16(text)&~0x0380u;return word==0xc001||word==0xe001;}
+ if(type==45)return read16(text)==0xa001;
  if(type==16){
   U word=read32(text),funct=(word>>12)&7;
   return (word&127)==0x63&&!(word&0xfe000f80u)&&funct!=2&&funct!=3;
@@ -161,7 +179,7 @@ static int fix_overlap(U a,U at,U b,U bt){
    symbol/addend. Multiple low consumers can share one high, provided
    an earlier consumer does not overwrite its base register. The relocation
    table itself need not be ordered. */
-static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q ns,U section_id,U *types,U *bases){
+static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q ns,U section_id,U *types,U *bases PAIR_MASK_PARAM){
  (void)symbols;(void)ns;(void)section_id;
  for(U i=0;i<count;i++){
   const B *r=rows+24*i;U t=read32(r+8);Q at=read64(r);
@@ -213,11 +231,12 @@ static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q 
    in machine code and reference that exact local AUIPC label.
    Multiple consumers may share a high, but a previous consumer may
    not overwrite the base register. */
-static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q ns,U section_id,U *types,U *bases){
+static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q ns,U section_id,U *types,U *bases PAIR_MASK_PARAM){
  for(U i=0;i<count;i++){
   const B *r=rows+24*i;
   U t=read32(r+8);Q at=read64(r);
-  if(t>65535||(at&3)||!within(at,t==24||t==25||t==23||t==20?4:width(t),len))return 0;
+  if(t>65535||(at&(t==RELOC?3:mask))||((t==44||t==45)&&mask!=1)||
+     !within(at,t==24||t==25||t==23||t==20?4:width(t),len))return 0;
   if(t!=24&&t!=25&&!width(t))return 0;
   types[i]=t;bases[i]=i;
   for(U j=0;j<i;j++)if(read64(rows+24*j)==at)return 0;
@@ -228,7 +247,7 @@ static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q 
   if(!label||label>=ns||read64(r+16))return 0;
   const B *sym=symbols+24ull*label;
   Q hiat=read64(sym+8);
-  if(sym[4]||sym[5]||read16(sym+6)!=section_id||read64(sym+16)||hiat>=at||(hiat&3)||!within(hiat,4,len))return 0;
+  if(sym[4]||sym[5]||read16(sym+6)!=section_id||read64(sym+16)||hiat>=at||(hiat&mask)||!within(hiat,4,len))return 0;
   U found=count;
   for(U j=0;j<count;j++)if((read32(rows+24*j+8)==23||read32(rows+24*j+8)==20)&&read64(rows+24*j)==hiat){
    if(found!=count)return 0;
@@ -279,8 +298,17 @@ static U find_import(const Piece *o,U id){
  return i;
 }
 static int parse(const B *p,U n,U role,Piece *o){
+#if defined(__riscv)
+ if(!acceptable(p,n,MACHINE)||read16(p+52)!=64||read16(p+58)!=64||
+    read64(p+32)||read16(p+56))return 0;
+ U flags=read32(p+48);
+ if(flags&~1u)return 0;
+ o->rvc=flags&1u;
+ U mask=o->rvc?1:3;
+#else
  if(!acceptable(p,n,MACHINE)||read32(p+48)||read16(p+52)!=64||read16(p+58)!=64||
     read64(p+32)||read16(p+56))return 0;
+#endif
  Q base=read64(p+40);
  U count=read16(p+60),tid=0,syid=0,rid=0;
  U section_slot[256],section_base[256],section_len[256],section_reloc[256];
@@ -308,7 +336,7 @@ static int parse(const B *p,U n,U role,Piece *o){
     }
     continue;
    }
-   if(kind!=1||flags!=6||len>LIMIT_TEXT||a<4||a>64||(a&(a-1))||
+   if(kind!=1||flags!=6||len>LIMIT_TEXT||a<CODE_ALIGN_MASK+1||a>64||(a&(a-1))||
       !within(read64(s+24),len,n))return 0;
    if(!tid)tid=i;
    U dest=(o->len+(U)a-1)&~((U)a-1);
@@ -388,7 +416,7 @@ static int parse(const B *p,U n,U role,Piece *o){
   if(!is_start&&!is_provider&&!is_std){
    if(idx&&idx<count&&section_slot[idx]==4&&(kind==0x12||kind==0x22)){
     U klen=object_name(p+no,nl,key);
-    if(s[5]||!klen||nfunc==MAX_CALLS||o->nexport==2*MAX_CALLS||!sz||(at&3)||!within(at,sz,section_len[idx]))return 0;
+    if(s[5]||!klen||nfunc==MAX_CALLS||o->nexport==2*MAX_CALLS||!sz||(at&CODE_ALIGN_MASK)||!within(at,sz,section_len[idx]))return 0;
     U offset=section_base[idx]+(U)at;
     for(U k=0;k<nfunc;k++)if(intersects(func_off[k],func_size[k],offset,(U)sz)||
       (func_name_len[k]==klen&&same(p+no+func_key[k],p+no+key,klen)))return 0;
@@ -413,7 +441,7 @@ static int parse(const B *p,U n,U role,Piece *o){
    if(is_start||(role!=APP&&(role<PROVIDER||!is_std))||undef[ext]||at||sz||(kind!=0x10&&kind!=0x12))return 0;
    undef[ext]=i;continue;
   }
-  if(idx>=count||section_slot[idx]!=4||kind!=0x12||!sz||(at&3)||!within(at,sz,section_len[idx]))return 0;
+  if(idx>=count||section_slot[idx]!=4||kind!=0x12||!sz||(at&CODE_ALIGN_MASK)||!within(at,sz,section_len[idx]))return 0;
   if(is_start){if(role!=APP||start)return 0;start=i;}
   else{if(role!=(is_std?STANDARD:PROVIDER)||def)return 0;def=i;}
   o->entry=section_base[idx]+(U)at;o->span=(U)sz;
@@ -515,13 +543,17 @@ static int parse(const B *p,U n,U role,Piece *o){
       bytes>48ull*MAX_CALLS||read64(s+56)!=24||!within(at,bytes,n))return 0;
    U seen=0;
    U types[2*MAX_CALLS],bases[2*MAX_CALLS];
-   if(!prepare_pairs(p+at,(U)(bytes/24),o->code+section_base[codeid],section_len[codeid],p+so,sl/24,codeid,types,bases))return 0;
+   if(!prepare_pairs(p+at,(U)(bytes/24),o->code+section_base[codeid],section_len[codeid],p+so,sl/24,codeid,types,bases PAIR_MASK_ARG))return 0;
    for(U j=0;j<bytes/24;j++){
     const B *r=p+at+24*bases[j];
     Q where=read64(r);U type=read32(r+8),id=read32(r+12);
     Q addend=read64(r+16);
     if(!(type=types[j]))continue;
+#if defined(__riscv)
+    if(where&RELOC_ALIGN_MASK(type))return 0;
+#else
     if((where&3)||!within(where,4,section_len[codeid]))return 0;
+#endif
     U w=width(type);
     if(!w||!within(where,w,section_len[codeid]))return 0;
     where+=section_base[codeid];
@@ -567,7 +599,7 @@ static int parse(const B *p,U n,U role,Piece *o){
   if(kind!=4||read32(s+40)!=syid||bytes%24||
      bytes>48ull*MAX_CALLS||read64(s+56)!=24||!within(at,bytes,n))return 0;
   U types[2*MAX_CALLS],bases[2*MAX_CALLS];
-  if(!prepare_pairs(p+at,(U)(bytes/24),o->code+section_base[codeid],section_len[codeid],p+so,sl/24,codeid,types,bases))return 0;
+  if(!prepare_pairs(p+at,(U)(bytes/24),o->code+section_base[codeid],section_len[codeid],p+so,sl/24,codeid,types,bases PAIR_MASK_ARG))return 0;
   for(U j=0;j<bytes/24;j++){
    const B *r=p+at+24*bases[j];
    Q where=read64(r);
@@ -575,7 +607,7 @@ static int parse(const B *p,U n,U role,Piece *o){
    Q addend=read64(r+16);
    if(!(type=types[j]))continue;
    w=width(type);
-   if(!w||(where&3)||!within(where,w,section_len[codeid]))return 0;
+   if(!w||(where&RELOC_ALIGN_MASK(type))||!within(where,w,section_len[codeid]))return 0;
    where+=section_base[codeid];
    for(U prev=0;prev<o->nfix;prev++){
     const Fix *f=&o->fixes[prev];
@@ -772,12 +804,12 @@ static int howto(U type,long delta,U *word){
  if((type!=DIRECT&&type!=282)||(delta&3))return 0;
 #else
  if(type==16){
-  if((delta&3)||delta<-4096||delta>=4096)return 0;
+  if((delta&1)||delta<-4096||delta>=4096)return 0;
   U off=(U)delta;
   *word|=((off&0x1000)<<19)|((off&0x7e0)<<20)|((off&0x1e)<<7)|((off&0x800)>>4);
   return 1;
  }
- if(type!=DIRECT||(delta&3))return 0;
+ if(type!=DIRECT||(delta&1))return 0;
 #endif
  U off=(U)delta;
 #if defined(__aarch64__)
@@ -791,8 +823,16 @@ static int howto(U type,long delta,U *word){
 }
 static int apply(B *site,U type,long delta){
 #if defined(__riscv)
+ if(type==44||type==45){
+  long limit=type==44?256:2048;
+  if((delta&1)||delta<-limit||delta>=limit||!call_slot(site,type))return 0;
+  U off=(U)delta,word=read16(site);
+  if(type==44)word|=((off&0x100)<<4)|((off&0x18)<<7)|((off&0xc0)>>1)|((off&6)<<2)|((off&0x20)>>3);
+  else word|=((off&0x800)<<1)|((off&0x10)<<7)|((off&0x300)<<1)|((off&0x400)>>2)|((off&0x40)<<1)|((off&0x80)>>1)|((off&0xe)<<2)|((off&0x20)>>3);
+  put(site,word,2);return 1;
+ }
  if(type==18||type==19){
-  if((delta&3)||delta< -2147483648l||delta>2147481599l)return 0;
+  if((delta&1)||delta< -2147483648l||delta>2147481599l)return 0;
   long hi=(delta+2048)>>12,lo=delta-hi*4096;
   write32(site,read32(site)|((U)hi<<12));
   write32(site+4,read32(site+4)|(((U)lo&0xfff)<<20));
@@ -927,6 +967,11 @@ static int link_trio(Piece *all,U count){
  write32(p,0x464c457f);p[4]=2;p[5]=1;p[6]=1;
  put(p+16,2,2);put(p+18,MACHINE,2);write32(p+20,1);
  put(p+24,0x400000ull+LOAD_CODE+a->entry,8);put(p+32,64,8);
+#if defined(__riscv)
+ /* Only selected members contribute flags; skipped archive entries do not. */
+ U rvc=0;for(U k=0;k<count;k++)rvc|=pieces[k]->rvc;
+ write32(p+48,rvc);
+#endif
  put(p+52,64,2);put(p+54,56,2);put(p+56,phnum,2);
  write32(p+64,1);write32(p+68,5);
  put(p+80,0x400000,8);put(p+88,0x400000,8);
