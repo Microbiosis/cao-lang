@@ -11,7 +11,7 @@ ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8  ./bootstrap/li
 993258a0e66f8d9c869e2396485e071f3c0905340269907f7fdb28562e776387  ./docs/HISTORY.md
 0a3051c95c9b394e39dbb13a8c766b311bf87ee6bc76c3827e7dde7e7142dc63  ./docs/LANGUAGE.md
 c1af13a85a40b27221140af046b6b778a7040e2c219c657088c1d5f8b02c6a9d  ./docs/NO-COMPAT.md
-66c26ab213dc0ce5541e4cc66dea1e09066745b39536dc5b8bd3851e992ea5f0  ./docs/STATUS.md
+283aea1fc4bfed174da405c3d671ea52953a52fc7d66d5484e638665bc67d0b6  ./docs/STATUS.md
 cf1a12542c444cc685134fee7e843b07be58f74d1ffdeb20adc1c2044910dab9  ./docs/cao16.ebnf
 ae66801c2e9e5465b8ab8ecaab7df09e00b3c347c343ce6a76f4f4ab7b5d9fe9  ./examples/cao-assemble.cao
 5514ba655ef1e347ad64afae3a4906544c991f90d195a4e0163792b52e2528b7  ./examples/cao-vm.cao
@@ -185,7 +185,7 @@ b9f6666d7004018096d277291a0b34019c5e6b4294cf72300fb74c7b01dd1931  ./native-toolc
 cbfc7f6b627ce85ae1635cab1297753d481b7e8552ed19555eeebfa0dbd3dbf1  ./native-toolchain/linux-arm64/native-primitive-fold
 e9bb5f33167870a6561d9ab3cf0de5fa5b325704ebf6aa218fa54f0a41f037ec  ./native-toolchain/linux-arm64/native-source-decode
 6d514ce08afef95106ee4ea047279d89e101b5bc7b4d8df6b9512949a63f76d0  ./native-toolchain/linux-arm64/native-source-ir
-93bc818996797e924aa2409ae88a72494d7e0a6dffd7d6e39861f5f8b43ce6ec  ./native-toolchain/linux-arm64/native-source-plan
+0aef1f454cbfb3171fc1900a9250c5eb2f96fa01de6b03b9d07a894b9cfa1691  ./native-toolchain/linux-arm64/native-source-plan
 4c6d0acdae570d48db995268dde1678f8647cac3bb68b859081b10e864e4bca0  ./native-toolchain/linux-arm64/native-structure
 47e20de08c9e4136796a964663db0eab3a76b8b71f9039f7bcf0954455e31489  ./native-toolchain/linux-arm64/native-x64-app-code
 4a810871bed1604a7fbc82157fdb8bbcc449b0cb20c684a39ebd10de4265963e  ./native-toolchain/linux-arm64/provider-hex
@@ -201,7 +201,7 @@ eb818e3faea1f46ea94b7a66cbdaeed422edd1b34c6037c057c7a1dad6ab9dd1  ./native-toolc
 15f05cb7739c7a2521f3badcf9f5eebaa97dee6d1bd5a2539a1341951b9fb2e1  ./native-toolchain/linux-riscv64/native-primitive-fold
 935b887df50ea15cd4a32d9921f8535189187d8d87399ba764305563e26054d1  ./native-toolchain/linux-riscv64/native-source-decode
 51973df206624649865527f67c4d422a1b61190a302a90fc2b99487e96622e3c  ./native-toolchain/linux-riscv64/native-source-ir
-514822782162055806b6314eeacf6c6dd80f1e46e0f9420969521b8de04c4279  ./native-toolchain/linux-riscv64/native-source-plan
+6903593ac0c28a5c680cb308549ef8956f4c22b45776947e2ab29c21289cd45e  ./native-toolchain/linux-riscv64/native-source-plan
 d9458db6e9a87e04df04c6c49fa1a7e799488f8deb4f2ea8910fa25853c0c73b  ./native-toolchain/linux-riscv64/native-structure
 3d4289d10de161ded75f48eeae2ad7051c6bc9e3eea055f1682e3448626f2640  ./native-toolchain/linux-riscv64/native-x64-app-code
 54ef73687869996a9757ada75d6c995da285b8015a8ada623beaa911a79f4e4a  ./native-toolchain/linux-riscv64/provider-hex
@@ -228,7 +228,7 @@ e01162692c530fdc8b0e5fe48c91d88cc8b7833ed2eba6700de739698d4bb2a1  ./native-toolc
 0af5e97acd12380a5b238695f5fe86357fbe45cfbf8b28b8b3df5043c3171daf  ./native-toolchain/linux-x64/native-slot-write
 456f25d3af128538a699f5b61a6b78aa9e8adabbb4bad0b9ca868597c7d540a6  ./native-toolchain/linux-x64/native-source-decode
 37ba7b971732abd71f08ec70d7d385c220a34e8e22259ce6b25b1981f46e7366  ./native-toolchain/linux-x64/native-source-ir
-ce2efb39924c51f435da1607da6dfcaebab61f3923e5f94375189706696ecc00  ./native-toolchain/linux-x64/native-source-plan
+13aa3f6aab31c4b0bc9caf18cbfe495dba2ca46a77fb3b740e24dc791c0b864d  ./native-toolchain/linux-x64/native-source-plan
 f3dfeb1e2c7d496758a814204528a5f9fac3d61f5e050f11cdfcbddb3056c145  ./native-toolchain/linux-x64/native-structure
 5966315dbbad72c3c9823ed4b2d97739ea4a5ae874554a82fbf1910bc4bb8e67  ./native-toolchain/linux-x64/native-x64-app-code
 d80926c39e3d73b502185e933e5b633b6f56eb2d6e998fe9bc4bb28ed2a0603c  ./native-toolchain/linux-x64/provider-hex
@@ -247,7 +247,7 @@ bff94d1697928b5da0933f819422bb97970a95f9f9ca2065692673028d5c5d83  ./native-toolc
 3243634a126d83b92dd479c6bfd415822e2e6357493f716503ed7b8646e29d4c  ./native-toolchain/win64/native-primitive-fold.exe
 6ac3fa0c9a916628fb1b643bd19e94de27f386836ec59acf34759f0905f55968  ./native-toolchain/win64/native-source-decode.exe
 96864624fb276c934b283e590e532a355e2068eacab0b821e329ef5bbbbac6e9  ./native-toolchain/win64/native-source-ir.exe
-2a6dec4f7b8a1d55a79ed4c1039dcfc53070e94e85d8f3e7314cfe2cce7ca640  ./native-toolchain/win64/native-source-plan.exe
+710a5c3868a8d5a394a9d0d8a4123ae30c7268434684e1f85a41f007156d6a61  ./native-toolchain/win64/native-source-plan.exe
 7066878309913c4c1f10474c00922fea4bb286abbba030728adcb354bfa6eb58  ./native-toolchain/win64/native-structure.exe
 5814313d5ed73f7c569b91d082f859572862f09a824a8ae882fb9789f8105c9e  ./native-toolchain/win64/native-x64-app-code.exe
 ba5de5256ee64bcff71c2e222951a6fc76d923eed6c2b2ce564d89badfafdbf6  ./native-toolchain/win64/provider-hex.exe
@@ -431,7 +431,7 @@ e5b108192744b7832079b392c76172b7999cecb5a7da5479534cf19eabb07cf2  ./source/tools
 b9a56b4e41b52be0fc7938449698bd1ef593f319669b4a8df16e8b4037e049b9  ./source/tools/NATIVE-SLOT-WRITE.md
 622f82cd2b6631de9f5d05ee04db67bc22d076eb199b18f4e738a9c7f67dcaaf  ./source/tools/NATIVE-SOURCE-DECODE.md
 114d3c45a87c12dde193b501b885742515feb046189e7712dac11f4f6d7f8750  ./source/tools/NATIVE-SOURCE-IR.md
-0f4dd2088149c067162729e35afb2a56d611d8507878f024b4fa62c8b9a119be  ./source/tools/NATIVE-SOURCE-PLAN.md
+18dfffa0f89120cc176488a33d6d83397e45048273a49845b056b05502984e4f  ./source/tools/NATIVE-SOURCE-PLAN.md
 9c2dfee81235bed0b3ef5e2ecfcdbd21085fe2b8e4904a2822b649cf5d6729f2  ./source/tools/NATIVE-STRUCTURE-LAYOUT.md
 d7267ddb4f5410e7ba7e5f01ecc802999c3f16c632bebab239d41ddf0f8edccf  ./source/tools/NATIVE-X64-APP-CODE.md
 e2eaca484a04ab5a025b596e60b833605516a36f9cb06efa5c41c52ceddb4d38  ./source/tools/README.md
@@ -466,7 +466,7 @@ f75748636183b2c27da37989470e4f5de5de73b81e12c3aec5992d1d226e23f3  ./source/tools
 c2f43808cd29723b37a99cda1cb01ee75778142796aea101d773e613bdb8c7d2  ./source/tools/native-slot-write.cao
 aed1e83a7669bbbc75a6fcfdfe5d7b76b09cb25ee6fa1d2e9b4bcca31647c8ff  ./source/tools/native-source-decode.cao
 cab36528f5e8bfa5f8a13a04678d1bb6103503dece965633cff44f34c71f893a  ./source/tools/native-source-ir.cao
-38cb11b4017d5adb103f64e5ad37745b65fa46926af19bacf5c88f43e3da9ecb  ./source/tools/native-source-plan.cao
+fe6ae543e2b350ab1d4b272f3833be8bd91b3ff06e0b06592186e5699df58391  ./source/tools/native-source-plan.cao
 3fb97eda058f8555047767495b6dc098d913c3dc768989714a8e8720c75b5534  ./source/tools/native-structure.cao
 2223c323eee5c95693b23bead77dc63e056526cb341efaf52813ce326af67b8f  ./source/tools/native-x64-app-code.cao
 160416ac94137fe032f5edb2696312a32978f0263f6f8fc152fdcefc3a6be480  ./source/tools/provider-hex.cao
@@ -1372,7 +1372,7 @@ afe35fb070a81956ab8b54d71379e567f31aef2d35b4159d7de27299e0c4ce9e  ./verification
 3ec2b80e42a753e597d6cc934940ee9518400caf55285965a454d3254c3c98e0  ./verification/geometry-differential.txt
 78b14efbd2afb7566f801bfd3147382add20bb1f7f3b7f1ac2933a8d4db584ac  ./verification/geometry-expansion.txt
 c7870e90514889353494aefe31fa65d696e21161c76231a7ba98f16beb05e052  ./verification/integer_cases.py
-0c51988ec803b50e20b83110aa9f313d78b1f76f6c0e0c1a778cf7c50d088b94  ./verification/ir/README.md
+d957c7cae141adef43f15efd16994c76bbed03250fca74b411a13b36d73bf5c6  ./verification/ir/README.md
 f7a120d7d455ccbfbae1ba78e2685f0d4e819c8694414c1ceee3cd36dbffab62  ./verification/ir/benchmark-acceptance.json
 b596f99a05818c1c298a8543a01c65c3ea858a4086823dfe4efff5cdfadef6d4  ./verification/ir/benchmark-decode.py
 0e51dcc491c5676bdb65d573bc20995507c9d7c9ae2f8f5ad67bcac7c543157b  ./verification/ir/benchmark-fold.py
@@ -1381,7 +1381,7 @@ d3c5f025394092fc220d5867176a072663c6bce4b15dfbfaea843b1b53405bd1  ./verification
 46932b74b273f3c6de0d9632299ee2eab515f9071b98c6209fe7872de09ae3b2  ./verification/ir/benchmark-source-plan.py
 3be1c019fa06d170d4b8c0af4d47646fcc0a92e29718be5d212824f4993fd0ca  ./verification/ir/build-decode.py
 938f468ccd5da11ad578f9c599e4e6a29884697f1e18c9482ab956f9607c17cd  ./verification/ir/build-fold.py
-c4f2d89fb555456ecf3bc15ee09688cb217254496cce1eeea6a1882ec5a45880  ./verification/ir/build-source-ir.py
+e117baf7d7133700b53138c8ea064f78fb74dec72c56738fdf54d0fc68dada4b  ./verification/ir/build-source-ir.py
 747596e6fa6e5dbb785a4eb67c9fcdc102b36d245dc91c5d643a466ec9b31421  ./verification/ir/decode-acceptance.json
 aa7b52a0d858166c54d4b57a665cd6170c1d846b8c0e7ef3c87d6af94acf9a38  ./verification/ir/decode-benchmark.json
 4b5256c03de260b5efeab3f7a0b5aeac078232716d2a05cd1401882f50aeb765  ./verification/ir/decode-sdk-acceptance.json
@@ -1399,6 +1399,12 @@ a9574d9decca8321970ac94eb00b2d9278b430e8ffe23797ddc6a37baaf5eb7b  ./verification
 3c9198779e087b4ec7cd2821c8b4766a6b03a6f667ad64a27156320b44ea7bbd  ./verification/ir/plan-liveness-dual-rebuild.json
 50dba188a25a904fb5ef05aad4bda004fbcb5927d738572ab3bc70ed82f1e8ac  ./verification/ir/plan-liveness-official-bound-acceptance.json
 fe7bb50a81b05724202f4c31fe77d6ce91143a0b0b153bc3413ccc04db93bb4d  ./verification/ir/plan-liveness-sdk-regression.json
+2e3a228fc36796077095ecfe6131d31ee5cdb099db23c2b660f93d3cc39f7ece  ./verification/ir/plan-tape-layout-acceptance.json
+dbaed43b1d315bb5f9a546b5e7bef2bbc483ae2d23addbab3ab53a94d02866ae  ./verification/ir/plan-tape-layout-benchmark.json
+57a000a8b93380303a93d055f25dc146b5b4b775bf471d7ad5625eafd7aa6433  ./verification/ir/plan-tape-layout-boundary-acceptance.json
+95a226aa981f4354ef2172944c9f0a023765b691dc2ff618c53dc7f4b36d3130  ./verification/ir/plan-tape-layout-dual-rebuild.json
+50dba188a25a904fb5ef05aad4bda004fbcb5927d738572ab3bc70ed82f1e8ac  ./verification/ir/plan-tape-layout-official-bound-acceptance.json
+a4cc44557c2e1d43cdfb38d4deabdfc443a795f502dcc07a44693009567122a6  ./verification/ir/plan-tape-layout-sdk-regression.json
 e96b7a14425cecaf5df09a24841bc096919813f2594e8ac836ffe4020b74ef0b  ./verification/ir/source-ir-acceptance.json
 1d9789d1a89a9314479e393ea347c4ba26c88a19d4252c4a3e78681b36c24d88  ./verification/ir/source-ir-benchmark.json
 26381d36fedf1400a3ab1e28ffdd9664469c39280d5ce1aee4e5b496e70481d2  ./verification/ir/source-ir-boundary-acceptance.json
@@ -1473,7 +1479,7 @@ c60ef5a3866eab6ffc462a2fc87676c7aad6330fbf44a89412be311a0d341cdd  ./verification
 751486bdead66043a05035be197f36ba0b6c503d56d9c1414a3f50e3d8e422f0  ./verification/linux-x64-sdk-replay/dynamic-weak-initialized-acceptance.json
 aa744aa98d129bed8c2ba7973d1c8e9b1898ad6ac7f9f9d0c61c6ea0c821ea2a  ./verification/linux-x64-sdk-replay/eight-object-acceptance.json
 c88069c5124def0237deae13a0ce6ff944cf8780f54814f9920e95f0f197691f  ./verification/linux-x64-sdk-replay/full-sdk-replay-2026-12-25.json
-d402245439b6d7f21379d70f1bd9ab2e4b4d5466062960f98f2da598382b1d93  ./verification/linux-x64-sdk-replay/linux-x64-g2.sha256
+63d930b30b0d2277dfad136afc9dc8d3463c27713720ee77f3e42892c7588d9e  ./verification/linux-x64-sdk-replay/linux-x64-g2.sha256
 1528dab68dd3a6a6ff993ee80194e20f96a70de91dc100e7bb9891b07a3efba1  ./verification/linux-x64-sdk-replay/narrow-absolute-acceptance.json
 87edf31ee2c2c6bf0c17aa1271a52e3ac48e90c5f72c0e523e10634a130fec66  ./verification/linux-x64-sdk-replay/native-archive-acceptance.json
 02cd3ceffc990383d30fe13495f8f11a3df57464ae895e07dd3401de28cd93a1  ./verification/linux-x64-sdk-replay/recursive-archive-acceptance.json

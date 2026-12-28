@@ -5,7 +5,7 @@
 ## 1. 架构与自举
 
 - `source/compiler.cao`：前端、中端和原生机器码后端。
-- Linux x86-64 带库编译采用[单阶段源码到结构化 IR](../source/tools/NATIVE-SOURCE-PLAN.md)，共享 UTF-8 前缀解析、流式归约、循环和绑定结构校验合一，直接输出 A4/A7 骨架，随后布局及原生编码。四目标[结构化 IR 一致性](../verification/ir/source-plan-acceptance.json)与[正式带库入口](../verification/ir/source-plan-official-bound-acceptance.json)。ARM64/RISC-V64 为 QEMU，Windows 为 Linux Win64 ABI。
+- Linux x86-64 带库编译采用[单阶段源码到结构化 IR](../source/tools/NATIVE-SOURCE-PLAN.md)，共享 UTF-8 前缀解析、流式归约、循环和绑定结构校验合一，直接输出 A4/A7 骨架，随后布局及原生编码；内部单元布局按位移编码成本重排，[生成阶段源指令减少 21.4%](../verification/ir/README.md#结构化-ir-的内部单元布局)。四目标[结构化 IR 一致性](../verification/ir/source-plan-acceptance.json)与[正式带库入口](../verification/ir/source-plan-official-bound-acceptance.json)。ARM64/RISC-V64 为 QEMU，Windows 为 Linux Win64 ABI。
 - 独立[规范 IR](../source/tools/NATIVE-SOURCE-IR.md)与[结构校验](../source/tools/NATIVE-STRUCTURE-LAYOUT.md)作为诊断及语义对照；普通编译器的正式语法及内部 IR 保持不变。
 - `source/runtime/*.cao`：原生 SDK 组件与发射源码；可读 C/汇编开发参考仍保留。
 - 普通编译、工具双代重建、带库应用、完整管理器自举分别验收。Byte emitter 重建不证明高层实现已全部迁入草语言。

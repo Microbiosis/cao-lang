@@ -11,12 +11,26 @@ assert sys.argv[3:] in ([],["--plan"])
 out=[];p=0
 weights=sorted(set(len(row.split("\t")[-1]) for row in table.read_text().splitlines()[1:])|{1})
 stride=4 if plan else 3
-buckets={n:16*stride+stride*i for i,n in enumerate(weights)}
-# Copy uses both right neighbours. Plan constants occupy only the
-# fourth cell, outside that scratch space.
-base=stride*(16+len(weights))
-depth,remain_lo,remain_hi,slot_lo,slot_hi,guard=range(base,base+6*stride,stride)
-run,x,flag,pending,byte,clear,delta,plus,minus,mflag,count,mode,length,c0,c1,c2=range(0,16*stride,stride)
+# Source-plan tape allocation. Each logical four-cell block has an accumulator,
+# two temporary cells for copy/compare, and a reserved adjacent constant cell.
+# Place frequently adjacent generator operations closer in Cao's 16/8/1 move
+# encoding. This changes layout only, not the protocol or runtime state count.
+# The diagnostic (non-plan) layout remains unchanged.
+layout=(0,4,2,34,20,12,16,10,18,9,22,14,7,8,13,11,
+        15,19,27,26,23,25,21,24,28,29,33,31,3,17,5,6,32,30,1) if plan else tuple(range(16+len(weights)+6))
+assert len(layout)==16+len(weights)+6 and sorted(layout)==list(range(len(layout)))
+def slot(i):return stride*layout[i]
+buckets={n:slot(16+i) for i,n in enumerate(weights)}
+base=16+len(weights)
+depth,remain_lo,remain_hi,slot_lo,slot_hi,guard=map(slot,range(base,base+6))
+run,x,flag,pending,byte,clear,delta,plus,minus,mflag,count,mode,length,c0,c1,c2=map(slot,range(16))
+if plan:
+ # Copy touches +1,+2. Left constants are disjoint from every accumulator
+ # and scratch; the minus sign extension must not overlap a left constant.
+ used={j+k for j in map(slot,range(len(layout))) for k in (0,1,2)}
+ constants=(clear-1,delta-1,plus-1,minus-1,minus+3)
+ assert min(constants)>=0 and len(set(constants))==len(constants)
+ assert not used.intersection(constants)
 steps={"草·":1,"草艹":-1,"曹·":10,"操·":-10,"曹草":16,"操草":-16}
 deltas={0:[]};q=deque([0])
 while q:

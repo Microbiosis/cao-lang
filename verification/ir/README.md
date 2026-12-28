@@ -92,3 +92,11 @@ python3 -B verification/ir/benchmark-plan-dispatch.py PRIOR --receipt /tmp/bench
 ```
 
 [四目标及复合指令入态对照](plan-liveness-acceptance.json)、[降级边界](plan-liveness-boundary-acceptance.json)、[双代重建](plan-liveness-dual-rebuild.json)、[正式带库入口](plan-liveness-official-bound-acceptance.json)和[完整 SDK 回归](plan-liveness-sdk-regression.json)记录本轮验收。ARM/RISC-V 使用 QEMU，Windows 为 Linux Win64 ABI 测试。
+
+## 结构化 IR 的内部单元布局
+
+按 Cao16 的 16、8、1 格移动指令编码成本重排 35 个逻辑四格块。复制和比较的临时格、操作码及符号扩展常量保持隔离。源码生成器不改变运行状态数、语法或 A4/A7 骨架语义。移动指令 13,428 → 8,893（减少 33.8%），总指令 21,215 → 16,680（减少 21.4%），源码 139,707 → 108,147 字节（减少 22.6%），固定大小发行镜像不变。
+
+[五组交错基准](plan-tape-layout-benchmark.json)以精确上一发行版为基线。七组降级结果、三组正式带库构建及运行输出相同。移动压力解析阶段中位时间减少 25.7%；混合、清零、复合指令和精确预算样例的解析时间分别增加约 3.8%、4.4%、17.0% 和 10.8%。完整降级六组时间下降约 2.8%–5.5%，混合例增加约 3.0%。完整带库张量、第三方、清零压力构建分别约 −1.4%、−1.7%、+1.2%；峰值 RSS 不变。本轮收益主要是指令与源码精简，不能宣称全面提速。
+
+[四目标语义对照](plan-tape-layout-acceptance.json)、[实际降级边界](plan-tape-layout-boundary-acceptance.json)、[双代源码重建](plan-tape-layout-dual-rebuild.json)、[正式带库路径](plan-tape-layout-official-bound-acceptance.json)及[完整 SDK 回归](plan-tape-layout-sdk-regression.json)提供验收回执。ARM/RISC-V 使用 QEMU，Windows 为 Linux Win64 ABI 测试。
