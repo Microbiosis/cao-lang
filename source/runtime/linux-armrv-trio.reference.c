@@ -39,6 +39,20 @@ static int address_pair(U type){
  return (type&65535)==23; /* R_RISCV_PCREL_HI20; internal high bits encode low site */
 #endif
 }
+/* ADR is a single instruction, never a paired relocation. */
+#if defined(__aarch64__)
+static int address_single(U type){return type==274; /* R_AARCH64_ADR_PREL_LO21 */}
+static int adr_slot(const B *site){
+ U word=read32(site);return (word&~31u)==0x10000000u&&(word&31)!=31;
+}
+#define data_address(type) ((type)==RELOC||address_pair(type)||address_single(type))
+#define instruction_address(type) (address_pair(type)||address_single(type))
+#define invalid_data_address(type) ((type)!=RELOC&&!address_pair(type)&&!address_single(type))
+#else
+#define data_address(type) ((type)==RELOC||address_pair(type))
+#define instruction_address(type) address_pair(type)
+#define invalid_data_address(type) ((type)!=RELOC&&!address_pair(type))
+#endif
 static U low_offset(U type){
  if(address_pair(type)&&(type>>16))return type>>16;
  return 4;
@@ -50,13 +64,14 @@ static U width(U type){
  if(type==16)return 4; /* R_RISCV_BRANCH */
 #endif
 #if defined(__aarch64__)
- if(type==282||type==280||type==279)return 4; /* JUMP26, CONDBR19, TSTBR14 */
+ if(type==282||type==280||type==279||address_single(type))return 4; /* JUMP26, CONDBR19, TSTBR14 */
 #endif
  return type==DIRECT||type==RELOC?4:0;
 }
 static int call_slot(const B *text,U type){
 #if defined(__aarch64__)
  U word=read32(text);
+ if(address_single(type))return adr_slot(text);
  if(type==280)return !(word&0x00ffffe0u)&&
    (((word&0xff000010u)==0x54000000u&&(word&15)<14)||
     (word&0x7e000000u)==0x34000000u);
@@ -103,6 +118,9 @@ static int address_store(U word){
 #endif
 }
 static int reference_addend(const B *site,U type,Q addend){
+ #if defined(__aarch64__)
+ if(address_single(type))return adr_slot(site)&&addend<LIMIT_TEXT;
+#endif
  if(address_pair(type)){
   U access=address_mem_size(read32(site+low_offset(type)));
   if(!access)return addend<LIMIT_TEXT; /* ADD/ADDI forms an address, not a memory access */
@@ -111,6 +129,9 @@ static int reference_addend(const B *site,U type,Q addend){
  return addend<=LIMIT_TEXT-4&&!(addend&3);
 }
 static int data_reference(const B *site,U type,U pool,U size,Q addend){
+ #if defined(__aarch64__)
+ if(address_single(type))return adr_slot(site)&&addend<size;
+#endif
  if(address_pair(type)){
   U word=read32(site+low_offset(type)),access=address_mem_size(word);
   if(access){
@@ -514,7 +535,7 @@ static int parse(const B *p,U n,U role,Piece *o){
     for(U k=0;k<nfunc;k++)if(where>=func_off[k]&&within(where-func_off[k],w,func_size[k]))inside=1;
     U target=0;
     while(target<ndata&&data_id[target]!=id)target++;
-    if((type==RELOC||address_pair(type))&&target<ndata&&im==o->nimport&&data_reference(o->text+where,type,data_slot[target],data_size[target],addend)&&o->ndatafix<MAX_CALLS&&(address_pair(type)?inside:!read32(o->text+where))){
+    if(data_address(type)&&target<ndata&&im==o->nimport&&data_reference(o->text+where,type,data_slot[target],data_size[target],addend)&&o->ndatafix<MAX_CALLS&&(instruction_address(type)?inside:!read32(o->text+where))){
      for(U k=0;k<o->calls_std;k++)if(fix_overlap((U)where,type,o->stdsite[k],o->stdtype[k]))return 0;
      for(U k=0;k<o->ndatafix;k++)if(fix_overlap((U)where,type,o->data_sites[k],o->data_type[k]))return 0;
      o->data_sites[o->ndatafix]=(U)where;o->data_type[o->ndatafix]=type;o->data_targets[o->ndatafix]=data_off[target]+(U)addend;o->data_pool[o->ndatafix++]=data_slot[target];seen|=1u<<(2*data_slot[target]);
@@ -531,7 +552,7 @@ static int parse(const B *p,U n,U role,Piece *o){
      for(U k=0;k<o->ndatafix;k++)if(fix_overlap((U)where,type,o->data_sites[k],o->data_type[k]))return 0;
      for(U k=0;k<o->calls_std;k++)if(fix_overlap((U)where,type,o->stdsite[k],o->stdtype[k]))return 0;
      Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=0;used_imports|=1ull<<im;
-    }else if((type==RELOC||address_pair(type))&&im<o->nimport&&o->imports[im].data&&o->ncross<MAX_CALLS&&reference_addend(o->text+where,type,addend)&&(address_pair(type)?inside:!read32(o->text+where))){
+    }else if(data_address(type)&&im<o->nimport&&o->imports[im].data&&o->ncross<MAX_CALLS&&reference_addend(o->text+where,type,addend)&&(instruction_address(type)?inside:!read32(o->text+where))){
      for(U k=0;k<o->ndatafix;k++)if(fix_overlap((U)where,type,o->data_sites[k],o->data_type[k]))return 0;
      for(U k=0;k<o->calls_std;k++)if(fix_overlap((U)where,type,o->stdsite[k],o->stdtype[k]))return 0;
      Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=(U)addend;used_imports|=1ull<<im;
@@ -584,9 +605,9 @@ static int parse(const B *p,U n,U role,Piece *o){
     Fix *f=&o->local[o->nlocal++];f->site=(U)where;f->type=type;f->target=func_off[fn];
    }else if(!addend&&im<o->nimport&&!o->imports[im].data&&type!=RELOC&&o->ncross<MAX_CALLS&&inside&&(got_pair(type)||call_slot(o->text+where,type))){
     Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=0;used_imports|=1ull<<im;
-   }else if((type==RELOC||address_pair(type))&&target<ndata&&im==o->nimport&&data_reference(o->text+where,type,data_slot[target],data_size[target],addend)&&o->ndatafix<MAX_CALLS&&(address_pair(type)?inside:!read32(o->text+where))){
+   }else if(data_address(type)&&target<ndata&&im==o->nimport&&data_reference(o->text+where,type,data_slot[target],data_size[target],addend)&&o->ndatafix<MAX_CALLS&&(instruction_address(type)?inside:!read32(o->text+where))){
     o->data_sites[o->ndatafix]=(U)where;o->data_type[o->ndatafix]=type;o->data_targets[o->ndatafix]=data_off[target]+(U)addend;o->data_pool[o->ndatafix++]=data_slot[target];data_seen|=1u<<(2*data_slot[target]);
-   }else if((type==RELOC||address_pair(type))&&im<o->nimport&&o->imports[im].data&&o->ncross<MAX_CALLS&&reference_addend(o->text+where,type,addend)&&(address_pair(type)?inside:!read32(o->text+where))){
+   }else if(data_address(type)&&im<o->nimport&&o->imports[im].data&&o->ncross<MAX_CALLS&&reference_addend(o->text+where,type,addend)&&(instruction_address(type)?inside:!read32(o->text+where))){
     Fix *f=&o->cross[o->ncross++];f->site=(U)where;f->type=type;f->target=im;f->addend=(U)addend;used_imports|=1ull<<im;
     if(target<ndata)data_seen|=1u<<(2*data_slot[target]);
    }else return 0;
@@ -737,6 +758,11 @@ static void put(B *p,Q x,U n){for(U i=0;i<n;i++)p[i]=(B)(x>>(8*i));}
 static int howto(U type,long delta,U *word){
  if(type==RELOC){if(delta < -2147483648l||delta > 2147483647l)return 0;*word=(U)delta;return 1;}
 #if defined(__aarch64__)
+ if(address_single(type)){
+  if(delta<-(1l<<20)||delta>=(1l<<20))return 0;
+  U imm=(U)delta&0x1fffff;
+  *word|=((imm&3)<<29)|((imm>>2)<<5);return 1;
+ }
  if(type==280||type==279){
   long limit=type==280?(1l<<20):(1l<<15);
   if((delta&3)||delta<-limit||delta>=limit)return 0;
@@ -923,7 +949,7 @@ static int link_trio(Piece *all,U count){
   const Named *ex=resolve(pieces,count,im,&h);
   if(!ex||ex->data==2)return 1;
   if(ex->data){
-   if((f->type!=RELOC&&!address_pair(f->type))||!data_reference(code+offsets[k]+f->site,f->type,ex->pool,ex->size,f->addend))return 1;
+   if(invalid_data_address(f->type)||!data_reference(code+offsets[k]+f->site,f->type,ex->pool,ex->size,f->addend))return 1;
    target=named_address(ex,h,base,data_offsets)+f->addend-LOAD_CODE;
   }else target=offsets[h]+ex->at;
   U at=offsets[k]+f->site;

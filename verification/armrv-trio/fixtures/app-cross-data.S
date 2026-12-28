@@ -10,6 +10,10 @@
     ldr x9,[x9,:got_lo12:\sym]
     ldr w9,[x9,#\offset]
     add w0,w0,w9
+#elif defined(__aarch64__) && defined(CAO_ADR_ADDRESS)
+    adr x9,\sym+\offset
+    ldr w9,[x9]
+    add w0,w0,w9
 #elif defined(__riscv) && defined(CAO_GOT_ADDRESS)
 1:  auipc t0,%got_pcrel_hi(\sym)
     ld t0,%pcrel_lo(1b)(t0)
@@ -50,7 +54,7 @@
     jal zero,8
 1:  .reloc 1b,R_RISCV_32_PCREL,\sym+\offset
 #endif
-#if !defined(CAO_PAGE_ADDRESS) && !defined(CAO_MEMORY_ADDRESS)
+#if !defined(CAO_PAGE_ADDRESS) && !defined(CAO_MEMORY_ADDRESS) && !defined(CAO_ADR_ADDRESS)
     .word 0
 2:
 #endif
@@ -68,6 +72,9 @@ app_helper:
 #ifdef CAO_GOT_ADDRESS
     adrp x9,:got:cao_number_uadd
     ldr x9,[x9,:got_lo12:cao_number_uadd]
+    blr x9
+#elif defined(CAO_ADR_ADDRESS)
+    adr x9,cao_number_uadd
     blr x9
 #else
     bl cao_number_uadd
@@ -113,6 +120,11 @@ _start:
     blr x9
     adrp x9,:got:provider_extra
     ldr x9,[x9,:got_lo12:provider_extra]
+    blr x9
+#elif defined(CAO_ADR_ADDRESS)
+    adr x9,provider
+    blr x9
+    adr x9,provider_extra
     blr x9
 #else
     bl provider
@@ -322,6 +334,11 @@ app_data:
     add a0,a0,t1
 #else
     add_data cao_provider_bias,4
+#ifdef CAO_ADR_ADDRESS
+    adr x9,cao_provider_bias+5
+    ldrb w10,[x9]
+    add w0,w0,w10
+#endif
 #endif
 #if defined(CAO_BYTE_POINTER) && defined(__aarch64__)
     adrp x9,app_const

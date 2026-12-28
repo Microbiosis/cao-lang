@@ -103,6 +103,9 @@ rebuild() {
             python3 verification/armrv-pair/emit.py "verification/armrv-trio/fixtures/$tag-$role-conditional.o" "verification/armrv-trio/fixtures/$tag-$role-conditional-object.cao"
         done
         if [[ "$arch" == arm64 ]]; then
+            for role in app stdlib provider; do
+                "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_ADR_ADDRESS -c "verification/armrv-trio/fixtures/$role-cross-data.S" -o "verification/armrv-trio/fixtures/$tag-$role-adr-address.o"
+            done
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -c verification/armrv-trio/fixtures/arm-conditional-far.S -o verification/armrv-trio/fixtures/arm-conditional-far.o
         fi
         "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -c stdlib/native/armrv/number-uadd.S -o "verification/armrv-trio/fixtures/$tag-stdlib.o"
@@ -134,7 +137,7 @@ rebuild() {
     roles+=(app-interleaved-address stdlib-interleaved-address provider-interleaved-address)
     roles+=(app-shared-high stdlib-shared-high provider-shared-high)
     roles+=(app-narrow-address stdlib-narrow-address provider-narrow-address app-byte-pointer)
-    if [[ $arch == riscv64 ]]; then roles+=(provider-long); fi
+    if [[ $arch == riscv64 ]]; then roles+=(provider-long); else roles+=(app-adr-address stdlib-adr-address provider-adr-address); fi
     for role in "${roles[@]}"; do
         local obj="verification/armrv-trio/fixtures/$tag-$role.o"
         local obj_src="verification/armrv-trio/fixtures/$tag-$role-object.cao"

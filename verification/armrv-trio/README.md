@@ -655,3 +655,21 @@ from declared Cao object sources, upgrade the last symbol from result 1 to
 also runs on riscv64. The matching native SDK source reconstruction creates
 both G1 and G2. See [wide acceptance](wide-capacity-acceptance.json) and
 [SDK acceptance](../workspace-replay/armrv-wide-sdk-acceptance.json).
+
+### AArch64 single-instruction address relocation
+
+The ARM64 linker also accepts `R_AARCH64_ADR_PREL_LO21` for a canonical
+ADR instruction with an initially zero immediate and writable destination
+register. It resolves same-object and cross-object functions, the two ABI
+entry points, and named read-only, writable and zero-filled data. Function
+addresses require a zero addend; named data addresses accept byte offsets
+strictly within the symbol. The signed 21-bit displacement is encoded
+directly, independently of the paired ADRP/LO12 profile. Relocation sites
+must be in a declared function and must not overlap other sites.
+
+`verify-adr-address.py QEMU_BIN_DIR` exercises indirect calls in both
+directions, local and external data, an unaligned byte address, stale locks,
+malformed instructions and out-of-bounds offsets. The matching SDK's
+`verify-target-objects.py --target arm64 --adr-address` verifies fresh
+package resolution, upgrade and old-lock replay. The existing RISC-V64
+linker image is unchanged.

@@ -49,6 +49,9 @@ cao_number_uadd:
     adrp x9,:got:std_helper
     ldr x9,[x9,:got_lo12:std_helper]
     blr x9
+#elif defined(CAO_ADR_ADDRESS)
+    adr x9,std_helper
+    blr x9
 #else
     bl std_helper
 #endif
@@ -117,6 +120,8 @@ std_extra:
 #if defined(CAO_GOT_ADDRESS)
     adrp x9,:got:std_counter
     ldr x9,[x9,:got_lo12:std_counter]
+#elif defined(CAO_ADR_ADDRESS)
+    adr x9,std_counter
 #elif defined(CAO_PAGE_ADDRESS)
     adrp x9,std_counter
     add x9,x9,:lo12:std_counter
@@ -132,6 +137,8 @@ std_extra:
 #if defined(CAO_GOT_ADDRESS)
     adrp x9,:got:provider_zero
     ldr x9,[x9,:got_lo12:provider_zero]
+#elif defined(CAO_ADR_ADDRESS)
+    adr x9,provider_zero
     mov w11,#1
     str w11,[x9]
     ret
