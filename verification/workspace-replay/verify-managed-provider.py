@@ -18,7 +18,10 @@ P.add_argument('--data-only',action='store_true',help='independent RO/RW/BSS dat
 P.add_argument('--multi-fragment',action='store_true',help='select two distinct fragments from one locked package')
 P.add_argument('--auto-large-smoke',action='store_true',help='single application selection and all 15 other objects discovered, classify ABI roles, one real 16-object build')
 P.add_argument('--large-chain',action='store_true',help='16 independent packages and cross-object function calls')
+P.add_argument('--wide-source',nargs=2,type=int,metavar=('OLD_BYTES','NEW_BYTES'),help='pad the selected bundled leaf source to exact sizes; verify CMS1 lengths and locked hashes')
 a=P.parse_args()
+if a.wide_source and (a.auto_large_smoke or a.multi_fragment or a.data_only):P.error('--wide-source uses the explicit provider fixture')
+if a.wide_source and not (65536<=a.wide_source[0]<a.wide_source[1]<=0xffffffff):P.error('invalid wide source sizes')
 if a.auto_large_smoke and not a.large_chain:P.error("--auto-large-smoke requires --large-chain")
 if a.large_chain and (a.data_only or a.multi_fragment):P.error('--large-chain is a separate fixture')
 if a.multi_fragment and not a.data_only:P.error('--multi-fragment requires --data-only')
@@ -75,6 +78,8 @@ def verify(t,isa,tag,m):
             src=p/'fragments'/f'{fragment}.cao';raw=d/f'{folder}.o';raw.write_bytes(obj)
             # Only the verifier generates test source fixtures; runtime compiles them independently.
             subprocess.run([sys.executable,EMIT,raw,src],check=True)
+            if a.wide_source and name==leaf_name and version in ('1.0.0','1.1.0'):
+                n=a.wide_source[version=='1.1.0'];b=src.read_bytes();assert len(b)<=n;src.write_bytes(b+b' '*(n-len(b)))
             (p/'cao.package').write_text(f'CAO-PACKAGE\t1\npackage\t{name}\t{version}\nlicense\t{h(lic)}\nfile\tfragment\t{fragment}\t{h(src.read_bytes())}\n')
             if deps[name]:
                 (p/'cao.deps').write_text('CAO-DEPS\t1\n'+''.join(f'require\t{k}\t^1.0.0\n' for k in deps[name]))
@@ -175,6 +180,10 @@ def verify(t,isa,tag,m):
             ws.write_text(text+same2)
             approved(next_out,bad,ok=False);assert not bad.exists()
         ws.write_text(text)
+        if a.wide_source:
+            src=reg/'leaf-next/fragments/emit.cao';original=src.read_bytes();assert len(original)==a.wide_source[1]
+            src.write_bytes(original[:-1]+b'\n');approved(next_out,bad,ok=False);assert not bad.exists();src.write_bytes(original)
+            print(t,'exact CMS1 source lengths',*a.wide_source,'and same-size source tamper refused',flush=True)
         assert tree(next_out)==before and tree(start)==first and not list(d.glob('*.cao-replay.*'))
         print(t,'corrupt member, missing export, duplicate package and changed order rejected without outputs',flush=True)
 pairs=[('arm64','aarch64','arm',183),('riscv64','riscv64','rv',243)]

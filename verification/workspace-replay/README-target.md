@@ -717,3 +717,20 @@ self-hosted by this incremental helper test.
 源文件和许可证通过分块校验与私有快照签发、安装、注册和重放，不再设置 256 KiB 单片、4 MiB 合计及 128 MiB 注册表固定容量。记录数量、元数据语法、各目标编译器/对象格式、SHA-256 位长和实际 I/O 资源独立检查。QEMU-user 不是物理板卡验证。
 
 复验：`verify-native-payload-size.py` 在匹配架构的 SDK 目录上执行；QEMU 路径使用 `--runner`，指定 `--arch arm64` 或 `--arch riscv64`。开发参考生成器 `build-payload-reference.sh` 不参与正式 SDK 重建；`verify-manager-native-dual.py` 在原生目标解码器上重建两代工作区 helper。
+
+### Bundled emitter source lengths
+
+A provider bundle's CMS1 source descriptor contains the exact U32 source
+length and the CSP1 SHA-256 of each verified private fragment. The native
+workspace builder previously copied each fragment into its 64 KiB raw
+CBL3 source buffer merely to read its length. It now reads the size of
+the already verified private regular-file snapshot, checks nonzero U32
+representation, and keeps the unchanged source hash and emitted object
+lock. This does not change the CMS1 or CBL3 formats or the direct raw CBL3
+source limit for unbundled objects, ABI bounds, or the aggregate CMR1 object
+packet limit. The ordinary compiler's independent resource limits still apply.
+
+```sh
+python3 -B verification/workspace-replay/verify-managed-provider.py QEMU_BIN_DIR \
+  --suite SDK_TWO_GENERATIONS --wide-source 65536 131073
+```

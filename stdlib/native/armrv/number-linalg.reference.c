@@ -58,10 +58,23 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
             I64 dot=0;
             U ot=tag==0x18||(tag==0x15&&method==43)?0x18:0x16;
             result[0]=(B)(vector?(ot==0x18?0x13:0x12):ot);result[1]=(B)m;result[2]=(B)n;size=header+2*m*n;
-            for(U i=0;i<m;i++)for(U j=0;j<n;j++){
+            /* Reuse decoded right-hand columns and each decoded left row
+               when a product has enough work to amortize the staging cost.
+               Keep the small-product path and all wire/error semantics. */
+            U product=method==10||vector, staged=product&&m*n*k>=32;
+            int columns[64], row[8];
+            if(staged)for(U j=0;j<n;j++)for(U l=0;l<k;l++)
+                columns[j*k+l]=(int)matrix_element(b,tag,l*n+j);
+            for(U i=0;i<m;i++){
+              if(staged)for(U l=0;l<k;l++)row[l]=(int)matrix_element(a,tag,i*k+l);
+              for(U j=0;j<n;j++){
                 I64 v=0;
-                if(method==10||vector){
-                    for(U l=0;l<k;l++)v+=matrix_element(a,tag,i*k+l)*matrix_element(b,tag,l*n+j);
+                if(product){
+                    if(staged){
+                        for(U l=0;l<k;l++)v+=(I64)row[l]*columns[j*k+l];
+                    }else{
+                        for(U l=0;l<k;l++)v+=matrix_element(a,tag,i*k+l)*matrix_element(b,tag,l*n+j);
+                    }
                 }else{
                     v=matrix_element(a,tag,i*n+j);
                     I64 y=matrix_element(b,tag,i*n+j);
@@ -70,6 +83,7 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
                 if(method==46){dot+=v;continue;}
                 if(ot==0x18?(v<-32768||v>32767):(v<0||v>65535))return 6;
                 put16(result+header+2*(i*n+j),(U)v);
+              }
             }
             if(method==46){
                 result[0]=0x0a;put32(result+1,(U)(Q)dot);put32(result+5,(U)((Q)dot>>32));size=9;

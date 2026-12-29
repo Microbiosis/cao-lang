@@ -9,8 +9,8 @@ p=argparse.ArgumentParser()
 p.add_argument('g1',type=P);p.add_argument('g2',type=P)
 p.add_argument('--receipt',type=P,required=True)
 p.add_argument('--suite',choices=('legacy','geometry','composition','elementwise','hadamard','trace','matinner','u16-vector','matvec'),default='geometry',help='each suite fits native object emitter limits')
-p.add_argument('--previous-package',type=P,help='immutable cao-linalg 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0, 1.8.0 or 1.9.0 package for upgrade/replay regression')
-p.add_argument('--reference-sha',default='f34e3672fcd92f1a8dce6a4620e1abf3280861c5c37ddcd1d446ad2253f7a384')
+p.add_argument('--previous-package',type=P,help='immutable cao-linalg 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0, 1.8.0, 1.9.0 or 1.10.0 package for upgrade/replay regression')
+p.add_argument('--reference-sha',default='59876fab8c0e6e6258b909cca44ad5cea6ce260cd49ac93a84ae8790e79ddb48')
 a=p.parse_args()
 if not __debug__:p.error('assertions required')
 g1,g2=a.g1.resolve(),a.g2.resolve()
@@ -55,8 +55,8 @@ with tempfile.TemporaryDirectory(prefix='cao-x64-linalg-') as tmp:
     app=(repo/'examples/native/static-provider.cao').read_bytes()
     provider=assemble('provider',(here/'provider.S').read_bytes())
     bias=(here/'bias.S').read_bytes()
-    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.10.0\tlinalg\n'
-    registry+=package('app','1.0.0',[('app',app,False),('obj-check',provider,True),('obj-vectors',vec(table),True)],[('cao-linalg','1.10.0'),('provider','^1.0.0')])
+    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.11.0\tlinalg\n'
+    registry+=package('app','1.0.0',[('app',app,False),('obj-check',provider,True),('obj-vectors',vec(table),True)],[('cao-linalg','1.11.0'),('provider','^1.0.0')])
     registry+=package('provider','1.0.0',[('obj-bias',assemble('bias',bias),True)])
     db=reg/'cao.registry';db.write_text(registry)
     ws=d/'workspace';ws.write_text('CAO-OBJECT-WORKSPACE\t1\nrequire\tapp\t1.0.0\nuse\tapp\tfragment\tapp\n')
@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory(prefix='cao-x64-linalg-') as tmp:
     second=d/'second';replay(g2,second,first)
     assert tree(first)==tree(second)
     assert invoke(second/'app',data=b'\x01')==out
-    assert b'cao-linalg\t1.10.0' in (first/'cao.resolved').read_bytes()
+    assert b'cao-linalg\t1.11.0' in (first/'cao.resolved').read_bytes()
     registry+=package('provider','1.1.0',[('obj-bias',assemble('bias2',bias.replace(b'mov eax,42',b'mov eax,43')),True)])
     db.write_text(registry)
     upgraded=d/'upgraded';author(g2,upgraded)
@@ -93,32 +93,32 @@ with tempfile.TemporaryDirectory(prefix='cao-x64-linalg-') as tmp:
         # Use the unmodified released package, never relabel the current source.
         shutil.copytree(a.previous_package,reg/'linalg-old')
         old_version=(reg/'linalg-old/cao.package').read_text().splitlines()[1].split('\t')[2]
-        assert old_version in ('1.0.0','1.1.0','1.2.0','1.3.0','1.4.0','1.5.0','1.6.0','1.7.0','1.8.0','1.9.0')
+        assert old_version in ('1.0.0','1.1.0','1.2.0','1.3.0','1.4.0','1.5.0','1.6.0','1.7.0','1.8.0','1.9.0','1.10.0')
         legacy_table=bytearray()
-        prior_rows=list(u16_vector_cases()) if old_version=='1.9.0' else list(matrix_inner_cases()) if old_version=='1.8.0' else list(trace_cases()) if old_version=='1.7.0' else list(hadamard_cases()) if old_version=='1.6.0' else list(elementwise_cases()) if old_version=='1.5.0' else list(cases(old_version!='1.0.0',old_version in ('1.2.0','1.3.0','1.4.0'),False))
+        prior_rows=list(matrix_vector_cases()) if old_version=='1.10.0' else list(u16_vector_cases()) if old_version=='1.9.0' else list(matrix_inner_cases()) if old_version=='1.8.0' else list(trace_cases()) if old_version=='1.7.0' else list(hadamard_cases()) if old_version=='1.6.0' else list(elementwise_cases()) if old_version=='1.5.0' else list(cases(old_version!='1.0.0',old_version in ('1.2.0','1.3.0','1.4.0'),False))
         for method,cap,req,status,expected in prior_rows:
             legacy_table+=struct.pack('<5I',method,cap,len(req),status,len(expected))+req+expected
         legacy_table+=b'\xff'*4
         legacy=package('legacy-app','1.0.0',[('app',app,False),('obj-check',provider,True),('obj-vectors',vec(legacy_table),True)],[('cao-linalg','^1.0.0'),('provider','1.0.0')])
         registry+=f'package\tcao-linalg\t{old_version}\tlinalg-old\n'+legacy
         legacyws=d/'legacyws';legacyws.write_text(ws.read_text().replace('\tapp\t','\tlegacy-app\t'))
-        db.write_text(registry.replace('package\tcao-linalg\t1.10.0\tlinalg\n',''))
+        db.write_text(registry.replace('package\tcao-linalg\t1.11.0\tlinalg\n',''))
         before=d/'before-linalg-upgrade';author(g1,before,legacyws)
         assert ('cao-linalg\t'+old_version).encode() in (before/'cao.resolved').read_bytes()
         assert invoke(before/'app',data=b'\x01')==out
         db.write_text(registry)
         after=d/'after-linalg-upgrade';author(g2,after,legacyws)
-        assert b'cao-linalg\t1.10.0' in (after/'cao.resolved').read_bytes()
+        assert b'cao-linalg\t1.11.0' in (after/'cao.resolved').read_bytes()
         assert invoke(after/'app',data=b'\x01')==out
         assert (before/'app').read_bytes()!=(after/'app').read_bytes()
         replayed=d/'replayed-linalg-1.0';replay(g2,replayed,before,workspace=legacyws)
         assert tree(before)==tree(replayed)
         assert invoke(replayed/'app',data=b'\x01')==out
         version_replay=True
-        print('linalg '+old_version+' -> 1.10.0 and old lock',flush=True)
+        print('linalg '+old_version+' -> 1.11.0 and old lock',flush=True)
     # Wrong oracle must fail in actual code, rather than pass on unchanged output.
     mutant=bytearray(table);struct.pack_into('<I',mutant,12,7)
-    registry+=package('bad-app','1.0.0',[('app',app,False),('obj-check',provider,True),('obj-vectors',vec(mutant),True)],[('cao-linalg','1.10.0'),('provider','^1.0.0')])
+    registry+=package('bad-app','1.0.0',[('app',app,False),('obj-check',provider,True),('obj-vectors',vec(mutant),True)],[('cao-linalg','1.11.0'),('provider','^1.0.0')])
     db.write_text(registry)
     badws=d/'badws';badws.write_text(ws.read_text().replace('\tapp\t','\tbad-app\t'))
     bad=d/'bad';author(g2,bad,badws);invoke(bad/'app',data=b'\x01',rc=99)

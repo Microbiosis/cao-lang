@@ -124,21 +124,37 @@ static int classify_roles(char **a){
     }
     return role_order[1]&&role_order[2]&&extra==ordered_count;
 }
-static int load_role_object(char **a,unsigned position){
+// A bundled provider pins each exact private source via CSP1 and its
+// U32 byte length in CMS1. It does not embed that source in CBL3. Avoid
+// reading it into the unbundled raw-source buffer solely to obtain a length.
+static unsigned role_source_length(const char *path,int metadata_only) {
+    if(!metadata_only){
+        int n=read_fixed(path,object_source,sizeof object_source);
+        return n>0&&n<=source_max?(unsigned)n:0;
+    }
+    int fd=regular(AT_FDCWD,path);
+    if(fd<0)return 0;
+    struct statx st;
+    int ok=sc(__NR_statx,fd,(long)"",AT_EMPTY_PATH,STATX_SIZE,(long)&st)>=0 &&
+        (st.stx_mask&STATX_SIZE)&&st.stx_size>0&&st.stx_size<=0xffffffffUL;
+    S(close,fd,0,0);
+    return ok?(unsigned)st.stx_size:0;
+}
+static int load_role_object(char **a,unsigned position,int metadata_only){
     unsigned role=role_order[position-1];
     if(automatic_roles&&role>1){
         char name[]="/000.cao";number_name(name+1,role-1);
         if(!join(snap,res_plan,name))return 0;
-        int sl=read_fixed(snap,object_source,sizeof object_source);
+        unsigned sl=role_source_length(snap,metadata_only);
         unsigned ol=cache_len[role-1];
-        if(sl<1||sl>source_max||ol<64||ol>object_max)return 0;
+        if(!sl||ol<64||ol>object_max)return 0;
         for(unsigned j=0;j<ol;j++)object_compare[j]=object_cache[role-1][j];
         emit_source_len=(unsigned)sl;emit_object_len=ol;return 1;
     }
     if(!emit_object(a,role))return 0;
-    int sl=read_fixed(snap,object_source,sizeof object_source);
+    unsigned sl=role_source_length(snap,metadata_only);
     int ol=read_fixed(object_bytes,object_compare,sizeof object_compare);
-    if(sl<1||sl>source_max||ol<64||ol>object_max)return 0;
+    if(!sl||ol<64||ol>object_max)return 0;
     emit_source_len=(unsigned)sl;emit_object_len=(unsigned)ol;
     return REMOVE_FILE(object_emitter)==0&&REMOVE_FILE(object_bytes)==0;
 }
@@ -150,7 +166,7 @@ static void set32(char *p,unsigned x) {
    exact verified CSP1 SHA-256 rows, then generate CMR1 directly from the
    per-fragment compiler outputs. No synthetic emitter or external packer. */
 static int prepare_role(char **a,unsigned role) {
-    if(role!=3||ordered_count==3)return load_role_object(a,role);
+    if(role!=3||ordered_count==3)return load_role_object(a,role,0);
     int pn=read_fixed(res_csp,bundle_plan,sizeof bundle_plan);
     if(pn!=(int)(5+65*ordered_count)||!same(bundle_plan,"CSP1\n",5))return 0;
     unsigned count=ordered_count-2,srcat=8,objat=8;
@@ -160,7 +176,7 @@ static int prepare_role(char **a,unsigned role) {
         char *rowhash=bundle_plan+5+65*(role_order[r-1]-1);
         if(rowhash[64]!='\n')return 0;
         for(unsigned j=0;j<64;j++)if(!((rowhash[j]>='0'&&rowhash[j]<='9')||(rowhash[j]>='a'&&rowhash[j]<='f')))return 0;
-        if(!load_role_object(a,r))return 0;
+        if(!load_role_object(a,r,1))return 0;
         unsigned sl=emit_source_len,ol=emit_object_len;
         if(objat>object_max-4||ol>object_max-objat-4||(!same(object_compare,"\177ELF\2\1\1",7)&&!(r>3&&ol>=8&&same(object_compare,"!<arch>\n",8))))return 0;
         set32(bundle_source+srcat,(unsigned)sl);srcat+=4;

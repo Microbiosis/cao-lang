@@ -11,7 +11,7 @@ ap.add_argument('--target',choices=('arm64','riscv64'),required=True)
 ap.add_argument('--compiler-pair',type=Path,required=True)
 ap.add_argument('--reference-object',type=Path,required=True)
 ap.add_argument('--receipt',type=Path,required=True)
-ap.add_argument('--previous-package',type=Path,help='exact released cao-linalg 1.9.0 package')
+ap.add_argument('--previous-package',type=Path,help='exact released cao-linalg 1.10.0 package')
 args=ap.parse_args()
 if not __debug__:ap.error('assertions required')
 t=args.target
@@ -75,14 +75,14 @@ with tempfile.TemporaryDirectory(prefix='cao-linalg-') as tmp:
     assert objs[0]==objs[1]==args.reference_object.read_bytes()
     reg=d/'registry';reg.mkdir();shutil.copytree(std,reg/'number');shutil.copytree(lin,reg/'linalg')
     deps=[('cao-number','1.6.0'),('cao-linalg','^1.0.0')]
-    rows='CAO-REGISTRY\t1\npackage\tcao-number\t1.6.0\tnumber\npackage\tcao-linalg\t1.10.0\tlinalg\n'
+    rows='CAO-REGISTRY\t1\npackage\tcao-number\t1.6.0\tnumber\npackage\tcao-linalg\t1.11.0\tlinalg\n'
     rows+=package(reg,'app','linalg-app','1.0.0',app.read_bytes(),deps+[('linalg-provider','^1.0.0')])
     rows+=package(reg,'provider','linalg-provider','1.0.0',prov.read_bytes(),[])
     registry=reg/'cao.registry'
     if args.previous_package:
         shutil.copytree(args.previous_package,reg/'linalg-old')
-        assert b'cao-linalg\t1.9.0' in (reg/'linalg-old/cao.package').read_bytes()
-        registry.write_text(rows.replace('package\tcao-linalg\t1.10.0\tlinalg','package\tcao-linalg\t1.9.0\tlinalg-old'))
+        assert b'cao-linalg\t1.10.0' in (reg/'linalg-old/cao.package').read_bytes()
+        registry.write_text(rows.replace('package\tcao-linalg\t1.11.0\tlinalg','package\tcao-linalg\t1.10.0\tlinalg-old'))
     else:registry.write_text(rows)
     ws=d/'workspace';ws.write_text('CAO-OBJECT-WORKSPACE\t1\nrequire\tlinalg-app\t1.0.0\nuse\tlinalg-app\tfragment\tobj-main\n')
     contract=d/'abi';contract.write_bytes(abi)
@@ -91,8 +91,8 @@ with tempfile.TemporaryDirectory(prefix='cao-linalg-') as tmp:
     entry=stage/'cao-workspace-sdk'
     cmd=('--runner',q,'--fresh',stage,reg,ws,contract)
     first=d/'first';run(entry,*cmd,first)
-    assert (b'cao-linalg\t1.9.0' if args.previous_package else b'cao-linalg\t1.10.0') in (first/'cao.resolved').read_bytes()
-    checks=validate(first/'app',23,old_version=bool(args.previous_package))
+    assert (b'cao-linalg\t1.10.0' if args.previous_package else b'cao-linalg\t1.11.0') in (first/'cao.resolved').read_bytes()
+    checks=validate(first/'app',23,old_version=False)
     print(t,'fresh',checks,flush=True)
     run(first/'app',data=b'',rc=1)
     initial={str(p.relative_to(first)):p.read_bytes() for p in first.rglob('*') if p.is_file()}
@@ -101,13 +101,13 @@ with tempfile.TemporaryDirectory(prefix='cao-linalg-') as tmp:
     if not args.previous_package:
         run(entry,*cmd,first,rc=1);assert initial=={str(p.relative_to(first)):p.read_bytes() for p in first.rglob('*') if p.is_file()}
     rows+=package(reg,'provider-new','linalg-provider','1.1.0',emitter(upgrade((here/'fixtures'/f'{tag}-provider-stdlib.o').read_bytes())),[])
-    if args.previous_package:rows+='package\tcao-linalg\t1.9.0\tlinalg-old\n'
+    if args.previous_package:rows+='package\tcao-linalg\t1.10.0\tlinalg-old\n'
     registry.write_text(rows)
     second=d/'second';run(entry,*cmd,second)
-    assert b'cao-linalg\t1.10.0' in (second/'cao.resolved').read_bytes()
+    assert b'cao-linalg\t1.11.0' in (second/'cao.resolved').read_bytes()
     old=d/'old';run(entry,'--runner',q,'--replay',stage,reg,ws,first,old)
     assert (old/'app').read_bytes()==(first/'app').read_bytes()
-    checks+=validate(second/'app',24)+validate(old/'app',23,False,old_version=bool(args.previous_package))
+    checks+=validate(second/'app',24)+validate(old/'app',23,False,old_version=False)
     # Feed the actual first output back into the next invocation of the
     # same native method. No Python re-encoding or narrowing of P.
     p=run(second/'app',data=bytes([10,131,0x15,2,2,10,20,30,40,0x15,2,2,5,6,7,8]))
@@ -151,8 +151,8 @@ with tempfile.TemporaryDirectory(prefix='cao-linalg-') as tmp:
     assert struct.unpack_from('<II',mv)==(0,6) and mv[16:22]==bytes([0x12,2])+struct.pack('<2H',1072,112)
     checks+=2
     if args.previous_package:
-        refused=run(old/'app',data=bytes([47,6,0x15,1,1,2,0x11,1,3]))
-        assert struct.unpack_from('<II',refused)==(1,0) and refused[16:]==b'\xa5'*131
+        prior=run(old/'app',data=bytes([47,6,0x15,1,1,2,0x11,1,3]))
+        assert struct.unpack_from('<II',prior)==(0,4) and prior[16:20]==bytes([0x12,1,6,0]) and prior[20:]==b'\xa5'*127
         checks+=1
     # No success when a locked library's source bytes change.
     bad=d/'bad';p=reg/'linalg/fragments/obj-linalg.cao';p.write_bytes(p.read_bytes()+b'\n')
