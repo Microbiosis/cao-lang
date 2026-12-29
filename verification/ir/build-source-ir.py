@@ -36,6 +36,13 @@ if plan:
  constants=(clear-1,delta-1,plus-1,minus-1,minus+3)
  assert min(constants)>=0 and len(set(constants))==len(constants)
  assert not used.intersection(constants)
+ # A checked-mode bucket uses two countdown digits (radix 16).
+ # Keep the second digit in a spare fourth cell. Three bucket blocks
+ # have fixed output constants there, so use three otherwise free cells.
+ free_high=iter(j+3 for j in (run,x,byte) if j+3 not in constants)
+ high_digits={n:(b+3 if b+3 not in constants else next(free_high)) for n,b in buckets.items()}
+ assert len(set(high_digits.values()))==len(weights)
+ assert not set(high_digits.values()).intersection(used|set(constants))
 steps={"草·":1,"草艹":-1,"曹·":10,"操·":-10,"曹草":16,"操草":-16}
 deltas={0:[]};q=deque([0])
 while q:
@@ -278,10 +285,34 @@ def upper_add(n):
  def step():
   add(c1,1);eq(c1,0,lambda:add(c2,1));add(length,-1)
  loop(length,step);check_cap()
+def reverse_eq_zero(h,cb):
+ # h is a fourth cell; the two preceding cells are that block's
+ # private temporaries. Reverse copy retains h without touching the
+ # neighbouring block or the accumulator at h-3.
+ zero(h-1);zero(h-2)
+ loop(h,lambda:(add(h,-1),add(h-1,1),add(h-2,1)))
+ loop(h-2,lambda:(add(h-2,-1),add(h,1)))
+ add(h-2,1)
+ once(h-1,lambda:zero(h-2));once(h-2,cb)
 def account_bucket(n):
- b=buckets[n];add(b,1);eq(b,0,lambda:upper_add(n))
+ b=buckets[n]
+ if not plan:
+  add(b,1);eq(b,0,lambda:upper_add(n));return
+ h=high_digits[n]
+ add(b,-1)
+ def carry():
+  setv(b,16);add(h,-1)
+  def wrap():setv(h,16);upper_add(n)
+  reverse_eq_zero(h,wrap)
+ eq(b,0,carry)
 def finalize_budget():
  for n,b in buckets.items():
+  if plan:
+   # Convert countdown digits to the old unsigned residue:
+   # (16 - low) + 16*(16 - high), modulo 256.
+   mv(b);emit("糙·");add(b,16)
+   h=high_digits[n]
+   loop(h,lambda:(add(h,-1),add(b,-16)))
   def one(n=n,b=b):
    setv(length,n)
    def step():
@@ -296,6 +327,8 @@ def iteration():traverse(trie)
 mv(x);emit("·曹");eq(x,1,lambda:setv(run,1))
 def checked():
  setv(run,1);setv(mode,1)
+ if plan:
+  for n,b in buckets.items():setv(b,16);setv(high_digits[n],16)
 eq(x,2,checked)
 if plan:
  # Read and validate declared call count (0..512). Mode is already checked.

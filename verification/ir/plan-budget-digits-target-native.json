@@ -1,0 +1,39 @@
+{
+  "schema": "cao-plan-budget-digits-target-native-v1",
+  "parent": "6d039b827366d8f4e8ae6109d198d4927bb61ed2",
+  "path_empty": true,
+  "targets": {
+    "linux-x64": {
+      "core_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "core_pair_fresh_this_round": true,
+      "native_plan_pair_fresh": true,
+      "candidate_sha256": "80079e62a6036ed6a4b554fbf9ce644a2389bc1fd26522d8656ebf0ca2c718c8",
+      "size": 529920,
+      "runtime": "native Linux"
+    },
+    "linux-arm64": {
+      "core_sha256": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8",
+      "core_pair_fresh_this_round": false,
+      "native_plan_pair_fresh": true,
+      "candidate_sha256": "5d9da9a09541b62dcde5aab9ac291174edf9fc6d20a10fabdfe3e51532f2454b",
+      "size": 529920,
+      "runtime": "QEMU aarch64"
+    },
+    "linux-riscv64": {
+      "core_sha256": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9",
+      "core_pair_fresh_this_round": false,
+      "native_plan_pair_fresh": true,
+      "candidate_sha256": "a9e87b2c7de5fcb7a1a7dc761e53f76c8d01d3277b3f762e975e189ac7d20f41",
+      "size": 529920,
+      "runtime": "QEMU riscv64"
+    },
+    "win64-abi": {
+      "core_sha256": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07",
+      "core_pair_fresh_this_round": true,
+      "native_plan_pair_fresh": true,
+      "candidate_sha256": "98a4ff94170ce32192194818e5f0946577cc6689ecb0ca5437bba506fb9f5e28",
+      "size": 529920,
+      "runtime": "Linux PE Win64 ABI harness"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "cao-plan-local-dispatch-prefix-oracle-v1",
+  "runtime": "linux-x64 native",
+  "path_empty": true,
+  "prefix_states": 89,
+  "valid_edges": 130,
+  "invalid_transitions": 22654,
+  "invalid_checks_both_modes": 45308,
+  "accepted_leaf_paths": 42,
+  "valid_leaf_checks_both_modes": 84,
+  "tool_sha256": "80079e62a6036ed6a4b554fbf9ce644a2389bc1fd26522d8656ebf0ca2c718c8"
+}
