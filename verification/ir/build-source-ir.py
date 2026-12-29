@@ -17,7 +17,10 @@ stride=4 if plan else 3
 # retains its original tape allocation and historical budget semantics.
 if plan:
  # run,x,flag,pending,byte,clear,delta,plus,minus,mflag,count,mode,length,c0,c1,c2
- layout=(0,1,None,None,6,2,4,7,5,None,8,None,None,None,None,None) + (None,)*len(weights) + (3,11,9,13,12,10)
+ # Re-layout the reduced 14-block tape to lower the actual generated
+ # movement count. Scratch pairs remain local; the negative movement
+ # sign-extension cell cannot alias any predecessor constant.
+ layout=(0,4,None,None,12,2,6,8,10,None,9,None,None,None,None,None) + (None,)*len(weights) + (1,7,3,13,11,5)
 else:layout=tuple(range(16+len(weights)+6))
 active=[v for v in layout if v is not None]
 assert len(layout)==16+len(weights)+6 and sorted(active)==list(range(len(active)))
@@ -74,8 +77,17 @@ def zero(j):mv(j);emit("··")
 def setv(j,n):zero(j);add(j,n)
 def loop(j,cb):mv(j);emit("？草");cb();mv(j);emit("？？")
 def once(j,cb):loop(j,lambda:(zero(j),cb()))
-def write(n):setv(byte,n);emit("·艹")
-def repeated(n,count):setv(byte,n);emit(*["·艹"]*count)
+def write(n):
+ if not plan:setv(byte,n);emit("·艹");return
+ # The formal output scratch is zero at every record boundary. Every
+ # nonzero constant is consumed by the output-and-clear instruction.
+ # No comparison, binding copy, or accumulator flush touches this cell.
+ add(byte,n);emit("嘈·" if n%256 else "·艹")
+def repeated(n,count):
+ if not plan:setv(byte,n);emit(*["·艹"]*count);return
+ assert count>0
+ add(byte,n)
+ emit(*["·艹"]*(count-1),"嘈·" if n%256 else "·艹")
 def record(op,arg=0):
  write(op)
  if arg:write(arg);repeated(0,3)

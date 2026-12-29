@@ -186,3 +186,25 @@ The checked developer assembly reference is not a rebuild input.
 - `build-dynamic-image-seed.py`、`build-dynamic-consumers.py` 及 `build-streaming-drivers.py` 为可选的开发参考重建工具；发行 SDK 从 Cao 源码重建，不使用这些脚本及系统汇编/C 工具。
 
 历史 03 流式规划回执中旧 1 MiB 槽及 SHA u24 拒绝为当时的结果。现行 `verify-streaming-lower.py`、`verify-streaming-public.py` 按动态布局验证前述边界的新接受行为。应用槽不再固定填充；不保证历史 ELF 字节一致，程序语义、ABI 及源锁格式不变。编译器安装槽和独立对象格式、平台及工作区约束不在此升级中解除。
+
+
+## 协议03输出格与纸带布局精简
+
+正式规划器保持专用输出格在每次输出后为零：非零常量末次输出用既有的输出并清零指令，零填充直接输出，避免下一次重复清零。其余状态不变。将协议 03 已有的 14 个四格逻辑块按生成源码实际移动次数重新布局，局部比较与绑定复制格保持独立，负移动符号扩展不与相邻常量冲突。
+
+[独立结构对照](plan-output-layout-oracle.json) 逐一核对布局前后 4,952 个非移动指令及其逻辑位置（不含移动指令）；检查全部 3,136 对纸带位置的最短路径，并执行 1,536 组常量及重复输出、1,536 组输出格零值 canary。诊断生成器输出完全不变。生成源码 61,068 → 54,863 字节（−10.2%），总指令 9,291 → 8,429（−9.3%），移动指令 4,234 → 3,477（−17.9%）。固定大小发行镜像不变。
+
+[固定 CPU 五对交错基准](plan-output-layout-benchmark.json) 记录 7 种源码、骨架记录数和机器帧以及三种实际带库构建的相同 ELF/输出；输出压力样例 20,480 条骨架记录、462,862 字节机器帧完全一致。长样例规划 CPU 时间有升有降，移动/复合例约 −3.9%/−3.4%，输出压力约 +1.3%；小样例变化受亚毫秒尺度影响。张量、外部提供者、清零压力完整构建约 −1.2%/+1.1%/−0.1%，每对峰值 RSS 不变。主要收益是结构与源码编码的精简，不是全面运行加速。
+
+[四目标规范骨架](plan-output-layout-semantic.json)、[非法前缀](plan-output-layout-prefix.json)、[比较状态穷举](plan-output-layout-compare.json)、[超过历史展开上限](plan-output-layout-cross-over.json)、[完整降级边界](plan-output-layout-lower.json) 与 [正式带库入口](plan-output-layout-official-bound.json) 均按协议 03 验证。四目标规划器从双代曹编译器生成并逐字节核对；ARM64/RISC-V64 通过 QEMU 的目标本地编译，Windows 通过 Linux Win64 ABI harness 编译，非实体设备。旧 01/02 明确拒绝，外部 Cao16 语法及调用 ABI 无变化。
+
+复现：
+```sh
+python3 -B verification/ir/build-source-ir.py examples/vm/opcodes.tsv /tmp/plan.cao --plan
+cmp /tmp/plan.cao source/tools/native-source-plan.cao
+python3 -B verification/ir/verify-plan-output-layout.py PRIOR --receipt /tmp/layout.json
+python3 -B verification/ir/verify-source-plan.py --baseline PRIOR --qemu-dir QEMU_BIN_DIR --pe-runner PE_RUNNER --receipt /tmp/semantic.json --budget-edge
+python3 -B verification/ir/benchmark-plan-output-layout.py PRIOR --receipt /tmp/bench.json --pairs 5 --compound-heavy --skip-budget-edge
+```
+
+[全新 x86-64 双代源重建](plan-output-layout-dual.json) 每代 85 个链接和 24 个工作区产物与安装于验收环境的产物逐字节相同。[四目标双代规划器](plan-output-layout-native.json)、[超历史容量实际带库 ELF](plan-output-layout-large-public.json) 与 [完整 SDK 回归](plan-output-layout-sdk-regression.json) 同时通过；此前 4 MiB 展开与 1 MiB 槽限制未恢复，全部三类大应用的新旧 ELF 和输出字节一致。

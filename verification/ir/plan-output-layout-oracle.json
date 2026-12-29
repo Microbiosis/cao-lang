@@ -1,0 +1,29 @@
+{
+  "schema": "cao-plan-output-layout-v1",
+  "prior": {
+    "instructions": 9291,
+    "move_instructions": 4234,
+    "source_bytes": 61068,
+    "sha256": "69d854f0dd7cab7e959b762d2ae96c8b0007aeb2422fc2e5d3a6eb7a8fc2f698"
+  },
+  "zero_scratch_before_layout": {
+    "instructions": 9186,
+    "move_instructions": 4234,
+    "source_bytes": 60543,
+    "sha256": "ab57c592212c6324d7717b7c129236749779ddf3e30aa9147f12548ae6de7936"
+  },
+  "candidate": {
+    "instructions": 8429,
+    "move_instructions": 3477,
+    "source_bytes": 54863,
+    "sha256": "8aa6e9f2fcfcd9052f04af910be415c6af71f1bb4ce1b230bb3d876b19cb1e60"
+  },
+  "identical_nonmove_logical_operations": 4952,
+  "tape_cells": 56,
+  "shortest_paths_checked": 3136,
+  "constant_and_repeated_output_cases": 1536,
+  "post_output_zero_canary_checks": 1536,
+  "diagnostic_generator_unchanged": true,
+  "runtime": "native Linux x64",
+  "path_empty": true
+}

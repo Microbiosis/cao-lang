@@ -1,0 +1,95 @@
+{
+  "over-cap": {
+    "prior": {
+      "source_bytes": 1573383,
+      "source_sha256": "442700f7c402232bb7136b938bbf3feb07c211c77437cb0a8e0d071753824008",
+      "prefix_expanded_primitives": 4194560,
+      "accepted": true,
+      "seconds": 1.1994509139999536,
+      "driver_sha256": "35b5cc5ea0c8d896ec1382bd36919329ffe3a6c998786b8f1c422243c8f99f99",
+      "plan_sha256": "072aba786743f8dbb3717717974cf71150eed147a82b39c9cb7d8002fa3a7de7",
+      "diagnostic": "",
+      "elf_bytes": 22880,
+      "elf_sha256": "766a691f2915785a958be394e6fe7a30141413faf93776f9e6fbb85a59da90c4",
+      "output_bytes": 4,
+      "output_sha256": "d43c7e07b3c5e14d34f00485bb68843251fc1c87038b66655c34c394bb56c856"
+    },
+    "candidate": {
+      "source_bytes": 1573383,
+      "source_sha256": "442700f7c402232bb7136b938bbf3feb07c211c77437cb0a8e0d071753824008",
+      "prefix_expanded_primitives": 4194560,
+      "accepted": true,
+      "seconds": 1.1949581279999393,
+      "driver_sha256": "35b5cc5ea0c8d896ec1382bd36919329ffe3a6c998786b8f1c422243c8f99f99",
+      "plan_sha256": "f23fff792bc41c4ea02f1e11fc85556de3a96a18855762e3ed919594d1d729a7",
+      "diagnostic": "",
+      "elf_bytes": 22880,
+      "elf_sha256": "766a691f2915785a958be394e6fe7a30141413faf93776f9e6fbb85a59da90c4",
+      "output_bytes": 4,
+      "output_sha256": "d43c7e07b3c5e14d34f00485bb68843251fc1c87038b66655c34c394bb56c856"
+    },
+    "elf_and_output_byte_identical": true
+  },
+  "large-code": {
+    "prior": {
+      "source_bytes": 195423,
+      "source_sha256": "0520d560c559bcbabd929a01c3c03bf2ab83d45e385e49d7d47518c2d6786969",
+      "prefix_expanded_primitives": 39000,
+      "accepted": true,
+      "seconds": 0.5103105809999988,
+      "driver_sha256": "35b5cc5ea0c8d896ec1382bd36919329ffe3a6c998786b8f1c422243c8f99f99",
+      "plan_sha256": "072aba786743f8dbb3717717974cf71150eed147a82b39c9cb7d8002fa3a7de7",
+      "diagnostic": "",
+      "elf_bytes": 997888,
+      "elf_sha256": "683fc727c619aa87342b535f23b69b1a3a7355e9ec515dfb4f317b94dfd39ca6",
+      "output_bytes": 39004,
+      "output_sha256": "2ce7f238c4556f8373ffbd1b7ae75ddcbf8736ea5106be5dcf668661bd3821a3"
+    },
+    "candidate": {
+      "source_bytes": 195423,
+      "source_sha256": "0520d560c559bcbabd929a01c3c03bf2ab83d45e385e49d7d47518c2d6786969",
+      "prefix_expanded_primitives": 39000,
+      "accepted": true,
+      "seconds": 0.5029971800000794,
+      "driver_sha256": "35b5cc5ea0c8d896ec1382bd36919329ffe3a6c998786b8f1c422243c8f99f99",
+      "plan_sha256": "f23fff792bc41c4ea02f1e11fc85556de3a96a18855762e3ed919594d1d729a7",
+      "diagnostic": "",
+      "elf_bytes": 997888,
+      "elf_sha256": "683fc727c619aa87342b535f23b69b1a3a7355e9ec515dfb4f317b94dfd39ca6",
+      "output_bytes": 39004,
+      "output_sha256": "2ce7f238c4556f8373ffbd1b7ae75ddcbf8736ea5106be5dcf668661bd3821a3"
+    },
+    "elf_and_output_byte_identical": true
+  },
+  "past-old-slot": {
+    "prior": {
+      "source_bytes": 210423,
+      "source_sha256": "691c2dd4d6a12191a3d52ae79a73bbcc70689aa454cf09f81aa497593a38a50a",
+      "prefix_expanded_primitives": 42000,
+      "accepted": true,
+      "seconds": 0.5420595520000688,
+      "driver_sha256": "35b5cc5ea0c8d896ec1382bd36919329ffe3a6c998786b8f1c422243c8f99f99",
+      "plan_sha256": "072aba786743f8dbb3717717974cf71150eed147a82b39c9cb7d8002fa3a7de7",
+      "diagnostic": "",
+      "elf_bytes": 1072880,
+      "elf_sha256": "60b78e48737a8caad013df914fae14cf843b579610267ef6f41d6da2c1016dc8",
+      "output_bytes": 42004,
+      "output_sha256": "aa6a418cdd205a8c3f5e0a4b7fa8d7da5dbf13c015bd46ec7c6e76afca55fd79"
+    },
+    "candidate": {
+      "source_bytes": 210423,
+      "source_sha256": "691c2dd4d6a12191a3d52ae79a73bbcc70689aa454cf09f81aa497593a38a50a",
+      "prefix_expanded_primitives": 42000,
+      "accepted": true,
+      "seconds": 0.5541619350000246,
+      "driver_sha256": "35b5cc5ea0c8d896ec1382bd36919329ffe3a6c998786b8f1c422243c8f99f99",
+      "plan_sha256": "f23fff792bc41c4ea02f1e11fc85556de3a96a18855762e3ed919594d1d729a7",
+      "diagnostic": "",
+      "elf_bytes": 1072880,
+      "elf_sha256": "60b78e48737a8caad013df914fae14cf843b579610267ef6f41d6da2c1016dc8",
+      "output_bytes": 42004,
+      "output_sha256": "aa6a418cdd205a8c3f5e0a4b7fa8d7da5dbf13c015bd46ec7c6e76afca55fd79"
+    },
+    "elf_and_output_byte_identical": true
+  }
+}
