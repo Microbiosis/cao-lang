@@ -26,6 +26,10 @@ for g in 0 1; do
   out="$result/sdk-G$((g+1))"
   [[ ! -e "$out" ]]
   mkdir "$out"
+  # Preserve distribution metadata and source inputs for integrity/front-data
+  # checks; the tested native executable entries below are rebuilt products.
+  for metadata in bootstrap linux-x64 stdlib examples source verification; do cp -a "$root/$metadata" "$out/"; done
+  rm -f "$out/linux-x64/caolib"
   for name in cao cao-workspace-build cao-workspace-replay cao-workspace-range cao-integrity cao-package-pack; do
     install -m755 "${workspace[g]}/$name" "$out/$name"
   done

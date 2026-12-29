@@ -1,0 +1,67 @@
+{
+  "schema": "cao-matrix-vector-exhaustive-v1",
+  "targets": {
+    "linux-x64": {
+      "object_sha256": "f34e3672fcd92f1a8dce6a4620e1abf3280861c5c37ddcd1d446ad2253f7a384",
+      "dual_generation_identical": true,
+      "domains": {
+        "u8": 256,
+        "u16": 65536,
+        "i16": 65536
+      },
+      "rectangular_shapes": 8,
+      "composition_checks": 5,
+      "method_comparisons": 2101248,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-arm64": {
+      "object_sha256": "cb4c3121551b4a7d51931658b35e73f763faa175f6ac293e7df9933432e7fe0f",
+      "dual_generation_identical": true,
+      "domains": {
+        "u8": 256,
+        "u16": 65536,
+        "i16": 65536
+      },
+      "rectangular_shapes": 8,
+      "composition_checks": 5,
+      "method_comparisons": 2101248,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-riscv64": {
+      "object_sha256": "fd574bed665904c7fceac35edb9d115aa14967e8124527bef85e5a22cfed28cc",
+      "dual_generation_identical": true,
+      "domains": {
+        "u8": 256,
+        "u16": 65536,
+        "i16": 65536
+      },
+      "rectangular_shapes": 8,
+      "composition_checks": 5,
+      "method_comparisons": 2101248,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "win64": {
+      "object_sha256": "ec87e8c6a98407c9af300d30cbee3eef444f28176561d4595a06e03d511ca802",
+      "dual_generation_identical": true,
+      "domains": {
+        "u8": 256,
+        "u16": 65536,
+        "i16": 65536
+      },
+      "rectangular_shapes": 8,
+      "composition_checks": 5,
+      "method_comparisons": 2101248,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "native COFF builder"
+    }
+  },
+  "comparisons": 8404992,
+  "runtime": "Linux x64 native; ARM64/RISC-V64 QEMU; Windows Linux Win64 ABI"
+}

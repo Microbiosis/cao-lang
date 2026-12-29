@@ -356,3 +356,35 @@ def u16_vector_cases():
     yield 35,131,(v([65535])+v([1]))[:-1],2,b''
     yield 35,131,v([1])+v([2])+b'X',2,b''
     yield 34,131,b'\x12\x01\x00',2,b''
+
+def matrix_vector_cases():
+    """Matrix-vector product with exact row sums and atomic checked narrowing."""
+    rng=random.Random(47)
+    def matrix(tag,m,k,x):
+        return bytes([tag,m,k])+(bytes(x) if tag==0x15 else words(x))
+    def vector(tag,k,x):
+        vt={0x15:0x11,0x16:0x12,0x18:0x13}[tag]
+        return bytes([vt,k])+(bytes(x) if tag==0x15 else words(x))
+    def case(tag,m,k,x,y,cap=131):
+        values=[sum(x[i*k+j]*y[j] for j in range(k)) for i in range(m)]
+        lo,hi=(-32768,32767) if tag==0x18 else (0,65535)
+        out=bytes([0x13 if tag==0x18 else 0x12,m])+words(values) if all(lo<=v<=hi for v in values) else b''
+        return 47,cap,matrix(tag,m,k,x)+vector(tag,k,y),6 if not out else 8 if len(out)>cap else 0,out if len(out)<=cap else b''
+    for tag,lo,hi in ((0x15,0,255),(0x16,0,65535),(0x18,-32768,32767)):
+        for m,k in ((1,1),(1,8),(8,1),(2,3),(3,2),(8,8),(5,7),(7,5)):
+            yield case(tag,m,k,[hi]*(m*k),[0]*k)
+            yield case(tag,m,k,[hi]*(m*k),[hi]*k)
+            yield case(tag,m,k,[rng.randint(max(lo,-4),4) for _ in range(m*k)],[rng.randint(max(lo,-4),4) for _ in range(k)],2+2*m)
+        yield case(tag,2,2,[1,0,0,1],[lo,hi],5)
+        yield case(tag,2,2,[1,0,0,1],[lo,hi],6)
+        yield case(tag,2,1,[1,hi],[2],0)
+        good=matrix(tag,1,1,[1]); vec1=vector(tag,1,[1])
+        for req,status in ((good[:-1],2),(good+vec1[:-1],2),(good+vec1+b'X',2),
+            (matrix(tag,0,1,[])+vec1,3),(matrix(tag,1,9,[0]*9)+vec1,3),
+            (good+vector(tag,2,[1,1]),3),(good+vector(0x18 if tag!=0x18 else 0x16,1,[1]),5)):
+            yield 47,131,req,status,b''
+    # Intermediate signed accumulation exceeds 32 bits but final result cancels.
+    yield case(0x18,1,8,[-32768]*8,[32767]*4+[-32767]*4)
+    yield case(0x18,2,8,[-32768]*8+[1]*8,[32767]*4+[-32767]*4)
+    yield case(0x18,1,1,[-32768],[-1])
+    yield 47,131,b'\x14\x01\x01',5,b''

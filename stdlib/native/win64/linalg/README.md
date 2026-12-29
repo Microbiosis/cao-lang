@@ -1,6 +1,6 @@
 # Windows x64 原生线性代数标准库
 
-`cao-linalg 1.9.0` 与 [Linux x86-64](../../linux-x64/linalg/) 和 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同十二项数值方法（叉积、矩阵乘法、向量加减、点积、矩阵转置、行列式、矩阵逐元素加减乘、矩阵迹及矩阵内积）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
+`cao-linalg 1.10.0` 与 [Linux x86-64](../../linux-x64/linalg/) 和 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同十三项数值方法（叉积、矩阵乘法、向量加减、点积、矩阵转置、行列式、矩阵逐元素加减乘、矩阵迹、矩阵内积及矩阵乘向量）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
 
 Win64 ABI 参数依次为方法号、输入地址、输入长度、输出地址、输出容量。前四项通过 ECX、RDX、R8D、R9 传递，第五项为栈参数；RAX 低 32 位为状态，高 32 位为输出长度。输入/输出的标签见 [标准契约](../../SPEC.md)。出错保留输出缓冲区，返回长度 0。
 
@@ -17,9 +17,10 @@ python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite el
 python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite hadamard --receipt hadamard.json
 python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite trace --receipt trace.json
 python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite matinner --receipt matinner.json
+python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite matvec --receipt matvec.json
 ```
 
-验收回执：[Win64 ABI](../../../../verification/windows-x64-linalg-matrix-inner-abi-acceptance.json)。Linux x86-64 Win64 ABI harness 运行同一 687 项跨平台算例，直接及管理构建、第三方更新和原锁复建；[既有完整 SDK 双代回执](../../../../verification/windows-x64-linalg-signed-sdk-acceptance.json) 记录上一版本的工具链验收；实际 Windows OS 仍需实机验收。
+验收回执：[Win64 ABI](../../../../verification/matrix-vector-exhaustive/managed-regression.json)。Linux x86-64 Win64 ABI 运行 1.10.0 的直接及管理构建、第三方更新和原锁复建；[既有完整 SDK 双代回执](../../../../verification/windows-x64-linalg-signed-sdk-acceptance.json) 记录上一版本的工具链验收；实际 Windows OS 仍需实机验收。
 
 方法 37 接受 u8/u16/i16 矩阵并返回同类型转置；方法 38 接受 1–3 阶同类方阵并返回精确 i64 行列式（标签 0A）。
 
@@ -32,3 +33,5 @@ python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite ma
 方法 46（matinner）精确计算同类型、同形状的 1–8 × 1–8 矩阵 Frobenius 内积，返回 i64（标签 0A）。可将相同矩阵作为两个输入计算平方范数；可与前一运算得到的 u16 或 i16 矩阵直接组合。
 
 1.9.0 同时支持 12 标签 u16 向量的叉积、加法、点积、减法。加减精确提升至 i32；叉积检查 i32 范围，点积检查 u16 范围。可直接将 u8 向量加法返回的 u16 结果用于这四种方法，不需重新编码。
+
+方法 47（matvec）接收同元素类型的 m×k 矩阵及长度 k 向量，生成长度 m 的 u16/u16/i16 向量。精确 i64 行累加后检查结果范围，失败保留原输出；可直接组合既有矩阵及向量加法结果。
