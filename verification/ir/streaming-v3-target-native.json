@@ -1,0 +1,53 @@
+{
+  "schema": "cao-streaming-v3-target-native",
+  "parent": "84a2e4f651b8a454421a34c6d3876991a2b07ca8",
+  "path_empty": true,
+  "targets": {
+    "linux-x64": {
+      "core_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "core_pair_fresh_this_round": true,
+      "native_plan_pair_fresh": true,
+      "plan_sha256": "072aba786743f8dbb3717717974cf71150eed147a82b39c9cb7d8002fa3a7de7",
+      "size": 529920,
+      "runtime": "native Linux"
+    },
+    "linux-arm64": {
+      "core_sha256": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8",
+      "core_pair_fresh_this_round": false,
+      "native_plan_pair_fresh": true,
+      "plan_sha256": "eecff2c8a4ebd92871dcc46f27a962184eff6e0fbaf31bb6474bc2dd988508cd",
+      "size": 529920,
+      "runtime": "QEMU aarch64"
+    },
+    "linux-riscv64": {
+      "core_sha256": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9",
+      "core_pair_fresh_this_round": false,
+      "native_plan_pair_fresh": true,
+      "plan_sha256": "b078f5c3dc91ab519dcd8440e8d158272c8f17210aa9ef2ed243504cad5f22fb",
+      "size": 529920,
+      "runtime": "QEMU riscv64"
+    },
+    "win64-abi": {
+      "core_sha256": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07",
+      "core_pair_fresh_this_round": true,
+      "native_plan_pair_fresh": true,
+      "plan_sha256": "33c4cddcd2ae10e7da288165ec1015bfed80de2a18aca4b378eb3c5530c87790",
+      "size": 529920,
+      "runtime": "Linux PE Win64 ABI harness"
+    }
+  },
+  "drivers": {
+    "lower": {
+      "emitter_sha256": "1c5903f8e9dcb7dd6cdfe3f9c901dde557275ac61168f95817d5cb8825c237d3",
+      "driver_sha256": "68fbfb927d3e72df4b10f3bf9908f911c43f228c666d8917a01f7a4695f0a015",
+      "size": 6389,
+      "fresh_cao_dual": true
+    },
+    "front-data": {
+      "emitter_sha256": "65102478c762b5ea49a421df2ebcb2b39a2fb70bd4b3c468044a3a868c6af199",
+      "driver_sha256": "a3f08dde460fec85434c0fd6b76819408877a8f5cf23d0eec7336cf733d3789a",
+      "size": 5998,
+      "fresh_cao_dual": true
+    }
+  }
+}

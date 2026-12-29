@@ -1,0 +1,185 @@
+{
+  "schema": "cao-streaming-lower-v3",
+  "parent": "84a2e4f651b8a454421a34c6d3876991a2b07ca8",
+  "cases": {
+    "historical_exact": {
+      "source_bytes": 1572864,
+      "binding_count": 0,
+      "accepted": true,
+      "frame_bytes": 14,
+      "output_sha256": "3396554134da4124b2cf5ceb7eb6c612e136e1c634cdb349328febffcd219267",
+      "seconds": 1.5907831199999691,
+      "diagnostic": "",
+      "old_accepted": true
+    },
+    "historical_over": {
+      "source_bytes": 1572960,
+      "binding_count": 0,
+      "accepted": true,
+      "frame_bytes": 14,
+      "output_sha256": "3396554134da4124b2cf5ceb7eb6c612e136e1c634cdb349328febffcd219267",
+      "seconds": 2.5560316830000147,
+      "diagnostic": "",
+      "old_accepted": false
+    },
+    "mixed_bound_over": {
+      "source_bytes": 1573058,
+      "binding_count": 2,
+      "accepted": true,
+      "frame_bytes": 3733,
+      "output_sha256": "e6cb70e36989798176ab2ac1c090b0f8bdc3ae82ba0c185a8f17d28bc93ab171",
+      "seconds": 13.117309631000012,
+      "diagnostic": "",
+      "old_accepted": false
+    },
+    "mixed_bound_reference": {
+      "source_bytes": 97,
+      "binding_count": 2,
+      "accepted": true,
+      "frame_bytes": 3733,
+      "output_sha256": "e6cb70e36989798176ab2ac1c090b0f8bdc3ae82ba0c185a8f17d28bc93ab171",
+      "seconds": 0.18322035700009565,
+      "diagnostic": "",
+      "old_accepted": true
+    },
+    "large_source_file": {
+      "source_bytes": 4259850,
+      "binding_count": 0,
+      "accepted": true,
+      "frame_bytes": 64,
+      "output_sha256": "47ba0d0161eb3a75b99d5ad08eee473a49203956ea4d4d857ccd1ecfce8cc08f",
+      "seconds": 10.143315461000043,
+      "diagnostic": "",
+      "old_accepted": false
+    },
+    "small_source": {
+      "source_bytes": 11,
+      "binding_count": 0,
+      "accepted": true,
+      "frame_bytes": 64,
+      "output_sha256": "47ba0d0161eb3a75b99d5ad08eee473a49203956ea4d4d857ccd1ecfce8cc08f",
+      "seconds": 0.009961765000070955,
+      "diagnostic": "",
+      "old_accepted": true
+    },
+    "large_code": {
+      "source_bytes": 200000,
+      "binding_count": 0,
+      "accepted": true,
+      "frame_bytes": 1000014,
+      "output_sha256": "3271d45ba51c51ae65e8088e70a3ea90858c15ffe729cde282156bfa02cdf3f1",
+      "seconds": 20.99924827399991,
+      "diagnostic": "",
+      "old_accepted": true
+    },
+    "machine_capacity": {
+      "source_bytes": 210000,
+      "binding_count": 0,
+      "accepted": false,
+      "frame_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "seconds": 1.2690708549999954,
+      "diagnostic": "cao-lower-x64: actual IR or machine frame exceeds native image capacity"
+    },
+    "plan_capacity": {
+      "source_bytes": 1050000,
+      "binding_count": 0,
+      "accepted": false,
+      "frame_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "seconds": 4.702755585999967,
+      "diagnostic": "cao-lower-x64: actual IR or machine frame exceeds native image capacity"
+    },
+    "raw_sentinel": {
+      "source_bytes": 65536,
+      "binding_count": 0,
+      "accepted": false,
+      "frame_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "seconds": 0.008849443000030988,
+      "diagnostic": "cao-lower-x64: incomplete or invalid lowering stage"
+    },
+    "incomplete_utf8": {
+      "source_bytes": 65539,
+      "binding_count": 0,
+      "accepted": false,
+      "frame_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "seconds": 0.058104517999936434,
+      "diagnostic": "cao-lower-x64: incomplete or invalid lowering stage"
+    },
+    "call_mismatch": {
+      "source_bytes": 6,
+      "binding_count": 0,
+      "accepted": false,
+      "frame_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "seconds": 0.001076928999964366,
+      "diagnostic": "cao-lower-x64: incomplete or invalid lowering stage"
+    },
+    "loop_depth": {
+      "source_bytes": 1452,
+      "binding_count": 0,
+      "accepted": false,
+      "frame_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "seconds": 0.02456238700005997,
+      "diagnostic": "cao-lower-x64: incomplete or invalid lowering stage"
+    },
+    "loop_unbalanced": {
+      "source_bytes": 6,
+      "binding_count": 0,
+      "accepted": false,
+      "frame_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "seconds": 0.01711372499994468,
+      "diagnostic": "cao-lower-x64: incomplete or invalid lowering stage"
+    },
+    "inherited_resource_limit": {
+      "source_bytes": 1800,
+      "binding_count": 0,
+      "accepted": false,
+      "frame_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "seconds": 0.03398231599999235,
+      "diagnostic": "cao-lower-x64: actual IR or machine frame exceeds native image capacity"
+    },
+    "machine_edge": {
+      "source_bytes": 209705,
+      "binding_count": 0,
+      "accepted": true,
+      "frame_bytes": 1048539,
+      "output_sha256": "d94e8010a07cf43bf03fe25e40da0ac74f471bf6e3842917da71f5cc459fa7ea",
+      "seconds": 6.068394927999975,
+      "diagnostic": ""
+    },
+    "machine_one_over": {
+      "source_bytes": 209710,
+      "binding_count": 0,
+      "accepted": false,
+      "frame_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "seconds": 0.49308880799992494,
+      "diagnostic": "cao-lower-x64: actual IR or machine frame exceeds native image capacity"
+    },
+    "eight_times_old_expansion": {
+      "source_bytes": 12582912,
+      "expanded_primitives": 33554432,
+      "binding_count": 0,
+      "accepted": true,
+      "frame_bytes": 14,
+      "output_sha256": "3396554134da4124b2cf5ceb7eb6c612e136e1c634cdb349328febffcd219267",
+      "seconds": 23.19905353099989,
+      "diagnostic": "",
+      "old_accepted": false
+    }
+  },
+  "source_snapshot": {
+    "source_bytes": 4259850,
+    "sha256": "f7e0eb9c9804a377f2316739a5bbc18df6b106ed3dc2e54e20180ad2ce2c49e1",
+    "copy_exact": true,
+    "u24_one_over_refused": true,
+    "u24_exact_accepted": true
+  },
+  "mixed_protocol_refused": true
+}

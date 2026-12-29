@@ -8,6 +8,7 @@ p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--qemu-dir',type=Path,required=True);p.add_argument('--pe-runner',type=Path,required=True)
 p.add_argument('--baseline',type=Path,required=True);p.add_argument('--receipt',type=Path,required=True)
 p.add_argument('--budget-edge',action='store_true')
+p.add_argument('--legacy-frame',action='store_true',help='test a historical mode-01/02 release')
 p.add_argument('--leaf-liveness',action='store_true',help='exhaust incoming accumulator classes around compound leaves')
 a=p.parse_args();q=a.qemu_dir.resolve();old=a.baseline.resolve()/'native-toolchain/linux-x64';t=root/'native-toolchain'
 spec=importlib.util.spec_from_file_location('fold',root/'verification/ir/verify-fold.py')
@@ -44,6 +45,7 @@ def skeleton(ir,bind):
  return bytes(out)+b'\xa7'
 def source(items):return ' \n'.join(items).encode()
 def pack(mode,count,src):return bytes([mode])+struct.pack('<H',count)+src+b'\xff'
+baseline_modes=(3,) if run([old/'native-source-plan'],pack(3,0,b''))==b'\xa4\xa7' else (1,2)
 cases=[balance([i]) for i in ops]+[balance([i,j]) for i,j in product(ops,repeat=2)]
 rng=random.Random(481);choices=[x for x in ops if x not in ('？草','？？')]
 cases += [balance(rng.choices(choices,k=32)) for _ in range(312)]
@@ -82,7 +84,7 @@ for batch in batches:
  prev=run([old/'native-source-ir'],b'\x01'+src+b'\xff')
  assert prev==ir
  assert run([old/'native-structure'],struct.pack('<H',bind)+b'\xa3'+ir)==expected
- for mode in (1,2):assert run([old/'native-source-plan'],pack(mode,bind,src))==expected
+ for mode in baseline_modes:assert run([old/'native-source-plan'],pack(mode,bind,src))==expected
  valid.append((src,bind,expected))
 invalid=[((x+y).encode(),0) for x,y in product(glyphs,repeat=2) if x+y not in TABLE]
 for pair in TABLE:
@@ -92,20 +94,22 @@ invalid.extend([(b'\xef\xbb\xbf',0),(b'\x80',0),(b'\xc0\xaf',0),('　'.encode(),
 invalid += [(source(['？草']*121+['？？']*121),0),(source(['？草']*120+['草曹']+['？？']*120),0),(source(['？？']),0),(source(['？草']),0),(source(['曹操']*513),512),(source(['曹操']*512),511),(source(['曹操']*255),256),(b'',513),(b'',65535),(b'',1)]
 cmds={'linux-x64':[t/'linux-x64/native-source-plan'],'linux-arm64':[q/'qemu-aarch64',t/'linux-arm64/native-source-plan'],'linux-riscv64':[q/'qemu-riscv64',t/'linux-riscv64/native-source-plan'],'win64-abi':[a.pe_runner.resolve(),t/'win64/native-source-plan.exe']}
 report={'baseline':subprocess.check_output(['git','rev-parse','HEAD'],cwd=a.baseline,text=True).strip(),'case_count':len(cases),'valid_batches':len(valid),'input_cases':{'single_pairs':37,'adjacent_pairs':1369,'random_atomic_pairs':9984,'max_nesting':120,'max_calls':512,'full_move_residue_cases':160,'leaf_liveness_cases':leaf_cases},'targets':{}}
+modes=(1,2) if a.legacy_frame else (3,)
 for name,cmd in cmds.items():
- for mode in (1,2):
+ for mode in modes:
   for src,c,expected in valid:
    got=run(cmd,pack(mode,c,src));assert got==expected,(name,mode,c,len(got),len(expected))
   for src,c in invalid:
    assert not run(cmd,pack(mode,c,src)).endswith(b'\xa7'),(name,mode,c,src[:80])
- for data in (b'\xff',b'\x00\0\0\xff',b'\x03\0\0\xff'):
+ for data in [b'\xff']+[bytes([m,0,0,255]) for m in (0,1,2,3,4) if m not in modes]:
   assert not run(cmd,data).endswith(b'\xa7'),(name,data)
- report['targets'][name]={'both_modes':True,'valid_skeleton_records':sum((len(z)-2)//5 for _,_,z in valid),'plan_bytes':sum(len(z) for _,_,z in valid),'sha256':hashlib.sha256(b''.join(z for _,_,z in valid)).hexdigest(),'invalid_per_mode':len(invalid),'binary_sha256':hashlib.sha256(cmd[-1].read_bytes()).hexdigest()}
+ report['targets'][name]={'frame_versions':list(modes),'valid_skeleton_records':sum((len(z)-2)//5 for _,_,z in valid),'plan_bytes':sum(len(z) for _,_,z in valid),'sha256':hashlib.sha256(b''.join(z for _,_,z in valid)).hexdigest(),'invalid_per_mode':len(invalid),'binary_sha256':hashlib.sha256(cmd[-1].read_bytes()).hexdigest()}
  print(name,report['targets'][name],flush=True)
 if a.budget_edge:
  x=('曹草'*262144).encode()
- for src,ok in ((x,True),(x+'草·'.encode(),False)):
-  y=run(cmds['linux-x64'],pack(2,0,src));assert y.endswith(b'\xa7')==ok
-  if ok:assert y==b'\xa4\xa7'
- report['budget_edge_linux_x64']={'limit':4194304,'accepted':True,'one_over_refused':True}
+ for src,expected in ((x,b'\xa4\xa7'),(x+'草·'.encode(),b'\xa4\x02\x01\x00\x00\x00\xa7')):
+  y=run(cmds['linux-x64'],pack(modes[-1],0,src))
+  if a.legacy_frame and src!=x:assert not y.endswith(b'\xa7')
+  else:assert y==expected
+ report['budget_edge_linux_x64']={'historical_limit':4194304,'exact_accepted':True,'one_over_accepted':not a.legacy_frame}
 a.receipt.write_text(json.dumps(report,indent=2)+'\n')

@@ -14,7 +14,7 @@ _start:
     cmp qword ptr [r12],4
     ja fail
     xor edi,edi
-    mov esi,0x403000
+    mov esi,0x200000
     mov edx,3
     mov r10d,34
     mov r8,-1
@@ -44,9 +44,12 @@ _start:
     mov r13d,1048576
     cmp ebp,'o'
     je .snapshot
-    mov r13d,4194304
     cmp ebp,'s'
     jne fail
+    // The SHA padding frame carries a u24 byte length. Stream the
+    // exact source snapshot up to that representable byte length;
+    // do not impose the former primitive expansion or 4 MiB file cap.
+    jmp source_snapshot
 .snapshot:
     mov rdi,[r12+24]
     call open_regular
@@ -82,6 +85,57 @@ _start:
     mov rdx,rbx
     call write_all
     jmp done
+source_snapshot:
+    mov rdi,[r12+24]
+    call open_regular
+    mov r14d,edi
+    mov rbx,[r15+48]
+    cmp rbx,0xffffff
+    ja sha_length_fail
+.source_loop:
+    test rbx,rbx
+    jz .source_eof
+    mov edx,65536
+    cmp rbx,65536
+    cmovb edx,ebx
+    mov edi,r14d
+    lea rsi,[r15+RAW]
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .source_loop
+    test rax,rax
+    jle fail
+    sub rbx,rax
+    mov rdx,rax
+    mov edi,1
+    lea rsi,[r15+RAW]
+    call write_all
+    jmp .source_loop
+.source_eof:
+    mov edi,r14d
+    lea rsi,[r15+RAW]
+    mov edx,1
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .source_eof
+    test rax,rax
+    jne fail
+    mov edi,r14d
+    mov eax,3
+    syscall
+    test rax,rax
+    jne fail
+    jmp done
+sha_length_fail:
+    lea rsi,[rip+sha_length_msg]
+    mov edx,sha_length_end-sha_length_msg
+    mov edi,2
+    mov eax,1
+    syscall
+    mov edi,1
+    jmp exit_now
 object_identity:
     cmp qword ptr [r12],4
     jne fail
@@ -378,6 +432,8 @@ exit_now:
     mov eax,60
     syscall
 marker: .byte 0xa8
+sha_length_msg: .ascii "cao-front-data: source exceeds u24 SHA snapshot length\n"
+sha_length_end:
 msg: .ascii "cao-front-data: invalid snapshot or binding receipt\n"
 msg_end:
 read_bounded:

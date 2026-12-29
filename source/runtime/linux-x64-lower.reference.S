@@ -19,12 +19,16 @@
 .equ SPANFD,100
 .equ EXPECT,104
 .equ ROWS,112
+.equ LIMIT,128
+.equ HEADER,144
 .equ STAT,256
 .equ STACK,4096
 .equ PATH,8192
 .equ BUF,65536
-.equ BUF2,0x900000
-.equ USED,0xb00000
+.equ BUF2,0x120000
+.equ USED,0x230000
+.equ MAPSIZE,0x270000
+.equ CHUNK,65536
 .equ SLOT,1048576
 _start:
     cld
@@ -32,7 +36,7 @@ _start:
     cmp qword ptr [r12],4
     jne usage
     xor edi,edi
-    mov esi,0xc00000
+    mov esi,MAPSIZE
     mov edx,3
     mov r10d,34
     mov r8,-1
@@ -65,36 +69,68 @@ _start:
     cmp word ptr [r15+BIND],512
     ja fail
 
+    // Frame a regular source snapshot in constant-size chunks. No
+    // source-length or primitive-expansion budget is imposed here.
     mov rdi,[r15+SRC]
     call open_regular
+    mov r13d,edi
+    mov rbx,[r15+STAT+48]
+    test rbx,rbx
+    js fail
+    mov byte ptr [r15+HEADER],3
+    mov ax,[r15+BIND]
+    mov [r15+HEADER+1],ax
+    call newfd
+    mov [r15+FD],eax
+    mov edi,eax
+    lea rsi,[r15+HEADER]
+    mov edx,3
+    call write_all
+.source_copy:
+    test rbx,rbx
+    jz .source_end
+    mov edx,CHUNK
+    cmp rbx,CHUNK
+    cmovb edx,ebx
+    mov edi,r13d
     lea rsi,[r15+BUF]
-    mov edx,4194305
-    call read_bounded
-    cmp rax,4194304
-    ja fail
-    mov rbx,rax
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .source_copy
     test rax,rax
-    jz .ready_source
+    jle fail
+    sub rbx,rax
+    mov r14,rax
     mov rcx,rax
     lea rdi,[r15+BUF]
     mov eax,255
     repne scasb
     je fail
-.ready_source:
-    mov byte ptr [r15+BUF+rbx],0xff
-    // Every legal opcode expands to fewer than 5 primitives per UTF-8 byte.
-    // Short source cannot exceed the historical 4 MiB primitive budget.
-    cmp rbx,838860
-    seta al
-    inc al
-    mov byte ptr [r15+BUF-3],al
-    mov ax,[r15+BIND]
-    mov [r15+BUF-2],ax
-    call newfd
-    mov [r15+FD],eax
-    mov edi,eax
-    lea rsi,[r15+BUF-3]
-    lea rdx,[rbx+4]
+    mov edi,[r15+FD]
+    lea rsi,[r15+BUF]
+    mov rdx,r14
+    call write_all
+    jmp .source_copy
+.source_end:
+    mov edi,r13d
+    lea rsi,[r15+BUF]
+    mov edx,1
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .source_end
+    test rax,rax
+    jne fail
+    mov edi,r13d
+    mov eax,3
+    syscall
+    test rax,rax
+    jne fail
+    mov byte ptr [r15+HEADER],0xff
+    mov edi,[r15+FD]
+    lea rsi,[r15+HEADER]
+    mov edx,1
     call write_all
 
     // Decode, fold and validate the binding-aware skeleton in one pure Cao stage.
@@ -102,12 +138,8 @@ _start:
     mov esi,[r15+FD]
     call filter
     mov [r15+PLANFD],eax
-    lea rdi,[rip+layout]
-    mov esi,eax
-    call filter
-    mov [r15+SPANFD],eax
-
     mov edi,[r15+PLANFD]
+    call check_stage_size
     lea rsi,[r15+BUF]
     mov edx,SLOT+1
     call read_rewind
@@ -128,7 +160,49 @@ _start:
     jnz fail
     mov [r15+ROWS],eax
 
-    mov edi,[r15+SPANFD]
+    // Check the exact encoded length before the 20-bit layout counter
+    // consumes the IR. The second pass later verifies span pairing and
+    // the actual same length; this pass prevents overflow in the layout
+    // stage and gives the target-slot error for oversized valid code.
+    mov ecx,eax
+    lea rsi,[r15+BUF+1]
+    mov ebx,13
+.pre_size:
+    test ecx,ecx
+    jz .pre_done
+    movzx eax,byte ptr [rsi]
+    cmp al,9
+    je .pre_open
+    cmp al,10
+    je .pre_close
+    cmp al,1
+    jb fail
+    cmp al,7
+    ja fail
+    cmp al,3
+    je fail
+    add ebx,25
+    jmp .pre_advance
+.pre_open:
+    add ebx,21
+    jmp .pre_advance
+.pre_close:
+    add ebx,5
+.pre_advance:
+    cmp ebx,SLOT-32
+    ja resource_fail
+    add rsi,5
+    dec ecx
+    jmp .pre_size
+.pre_done:
+
+    // Validate the plan frame and its actual extent before layout.
+    lea rdi,[rip+layout]
+    mov esi,[r15+PLANFD]
+    call filter
+    mov [r15+SPANFD],eax
+    mov edi,eax
+    call check_stage_size
     lea rsi,[r15+BUF2]
     mov edx,SLOT+1
     call read_rewind
@@ -232,7 +306,7 @@ _start:
     add ebx,5
 .advance:
     cmp ebx,SLOT-32
-    ja fail
+    ja resource_fail
     inc ecx
     add rsi,5
     jmp .row
@@ -251,6 +325,7 @@ _start:
     mov esi,[r15+FD]
     call filter
     mov edi,eax
+    call check_stage_size
     lea rsi,[r15+BUF]
     mov edx,SLOT+1
     call read_rewind
@@ -265,6 +340,16 @@ _start:
     xor edi,edi
     jmp exit_now
 
+// Enforce the actual IR/layout/image slot before consuming a frame.
+check_stage_size:
+    lea rsi,[r15+STAT]
+    mov eax,5
+    syscall
+    test rax,rax
+    jne fail
+    cmp qword ptr [r15+STAT+48],SLOT
+    ja resource_fail
+    ret
 newfd:
     lea rdi,[rip+memname]
     mov esi,1
@@ -405,10 +490,36 @@ filter:
     cmp eax,[r15+PID]
     jne fail
     cmp dword ptr [r15+STATUS],0
-    jne fail
+    je .child_ok
+    mov eax,[r15+STATUS]
+    and eax,127
+    cmp eax,25                  # SIGXFSZ
+    je resource_fail
+    jmp fail
+.child_ok:
     mov eax,[r15+OUT]
     ret
 .child:
+    // Limit writes by each stage to the actual frame slot, without
+    // raising a stricter inherited process limit. The parent checks
+    // the real size and all receipts independently even if a writer
+    // ignores a failed write.
+    mov edi,1                   # RLIMIT_FSIZE
+    lea rsi,[r15+LIMIT]
+    mov eax,97                  # getrlimit
+    syscall
+    test rax,rax
+    jne .child_fail
+    cmp qword ptr [r15+LIMIT],SLOT+1
+    jbe .child_limited
+    mov qword ptr [r15+LIMIT],SLOT+1
+    mov edi,1
+    lea rsi,[r15+LIMIT]
+    mov eax,160                 # setrlimit
+    syscall
+    test rax,rax
+    jne .child_fail
+.child_limited:
     mov edi,[r15+IN]
     xor esi,esi
     mov eax,33
@@ -437,6 +548,14 @@ usage:
     syscall
     mov edi,2
     jmp exit_now
+resource_fail:
+    lea rsi,[rip+resource_msg]
+    mov edx,resource_end-resource_msg
+    mov edi,2
+    mov eax,1
+    syscall
+    mov edi,1
+    jmp exit_now
 fail:
     lea rsi,[rip+fail_msg]
     mov edx,fail_end-fail_msg
@@ -452,6 +571,8 @@ memname: .asciz "cao-lower"
 source_plan: .asciz "/native-source-plan"
 layout: .asciz "/native-loop-layout"
 machine: .asciz "/native-x64-app-code"
+resource_msg: .ascii "cao-lower-x64: actual IR or machine frame exceeds native image capacity\n"
+resource_end:
 fail_msg: .ascii "cao-lower-x64: incomplete or invalid lowering stage\n"
 fail_end:
 usage_msg: .ascii "usage: cao-lower-x64 TOOLS_DIR SOURCE BINDING_COUNT > MACHINE_FRAME\n"

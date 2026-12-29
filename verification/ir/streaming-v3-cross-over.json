@@ -1,0 +1,26 @@
+{
+  "linux-x64": {
+    "source_bytes": 1572960,
+    "expanded_primitives": 4194560,
+    "frame_hex": "a4a7",
+    "seconds": 2.262853193999945
+  },
+  "linux-arm64": {
+    "source_bytes": 1572960,
+    "expanded_primitives": 4194560,
+    "frame_hex": "a4a7",
+    "seconds": 170.16223384699992
+  },
+  "linux-riscv64": {
+    "source_bytes": 1572960,
+    "expanded_primitives": 4194560,
+    "frame_hex": "a4a7",
+    "seconds": 100.58100963099992
+  },
+  "win64-abi": {
+    "source_bytes": 1572960,
+    "expanded_primitives": 4194560,
+    "frame_hex": "a4a7",
+    "seconds": 1.5478061410001374
+  }
+}

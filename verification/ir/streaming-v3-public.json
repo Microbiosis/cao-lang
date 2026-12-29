@@ -1,0 +1,43 @@
+{
+  "over_cap": {
+    "source_bytes": 1573383,
+    "source_sha256": "442700f7c402232bb7136b938bbf3feb07c211c77437cb0a8e0d071753824008",
+    "tokens": 262224,
+    "expanded_primitives": 4194716,
+    "prefix_expanded_primitives": 4194560,
+    "accepted": true,
+    "path_empty": true,
+    "formal_entry": "cao-bound-schedule --native-bound --provider-object",
+    "driver_sha256": "68fbfb927d3e72df4b10f3bf9908f911c43f228c666d8917a01f7a4695f0a015",
+    "plan_sha256": "072aba786743f8dbb3717717974cf71150eed147a82b39c9cb7d8002fa3a7de7",
+    "elf_bytes": 1069024,
+    "elf_sha256": "3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175",
+    "output_bytes": 4,
+    "output_sha256": "d43c7e07b3c5e14d34f00485bb68843251fc1c87038b66655c34c394bb56c856",
+    "build_timing": "real\t14m14.591s\nuser\t12m28.317s\nsys\t0m21.240s\nover-cap 4 d43c7e07b3c5e14d34f00485bb68843251fc1c87038b66655c34c394bb56c856"
+  },
+  "large_code": {
+    "source_bytes": 195423,
+    "source_sha256": "0520d560c559bcbabd929a01c3c03bf2ab83d45e385e49d7d47518c2d6786969",
+    "prefix_expanded_primitives": 39000,
+    "accepted": true,
+    "seconds": 398.60654268200005,
+    "driver_sha256": "68fbfb927d3e72df4b10f3bf9908f911c43f228c666d8917a01f7a4695f0a015",
+    "plan_sha256": "072aba786743f8dbb3717717974cf71150eed147a82b39c9cb7d8002fa3a7de7",
+    "diagnostic": "",
+    "elf_bytes": 1069024,
+    "elf_sha256": "ceb4285db885cc44c6bb68eabe66a671f61ca069fdcfb4841cfe3097cacda997",
+    "output_bytes": 39004,
+    "output_sha256": "2ce7f238c4556f8373ffbd1b7ae75ddcbf8736ea5106be5dcf668661bd3821a3"
+  },
+  "too_large": {
+    "source_bytes": 210423,
+    "source_sha256": "691c2dd4d6a12191a3d52ae79a73bbcc70689aa454cf09f81aa497593a38a50a",
+    "prefix_expanded_primitives": 42000,
+    "accepted": false,
+    "seconds": 510.16726670599996,
+    "driver_sha256": "68fbfb927d3e72df4b10f3bf9908f911c43f228c666d8917a01f7a4695f0a015",
+    "plan_sha256": "072aba786743f8dbb3717717974cf71150eed147a82b39c9cb7d8002fa3a7de7",
+    "diagnostic": "cao-lower-x64: actual IR or machine frame exceeds native image capacity\ncao-bound-schedule: failed job  1\ncao-bound-schedule: failed job  9\ncao-bound-schedule: native public build failed"
+  }
+}

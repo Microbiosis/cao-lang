@@ -12,37 +12,26 @@ assert sys.argv[3:] in ([],["--plan"])
 out=[];p=0
 weights=sorted(set(len(row.split("\t")[-1]) for row in table.read_text().splitlines()[1:])|{1})
 stride=4 if plan else 3
-# Source-plan tape allocation. Each logical four-cell block has an accumulator,
-# two temporary cells for copy/compare, and a reserved adjacent constant cell.
-# Place frequently adjacent generator operations closer in Cao's 16/8/1 move
-# encoding. This changes layout only, not the protocol or runtime state count.
-# The diagnostic (non-plan) layout remains unchanged.
-# In the plan path flag, pending and mflag no longer occupy tape blocks.
-# They survive only in the independent diagnostic generator.
-layout=(0,4,None,None,20,10,14,18,16,None,22,9,7,6,2,3,
-        11,5,1,17,13,8,15,29,31,19,23,27,21,12,26,24,30,28,25) if plan else tuple(range(16+len(weights)+6))
+# Formal source-plan v3 has no primitive-expansion budget state. Keep
+# only the active accumulator blocks; the independent diagnostic generator
+# retains its original tape allocation and historical budget semantics.
+if plan:
+ # run,x,flag,pending,byte,clear,delta,plus,minus,mflag,count,mode,length,c0,c1,c2
+ layout=(0,1,None,None,6,2,4,7,5,None,8,None,None,None,None,None) + (None,)*len(weights) + (3,11,9,13,12,10)
+else:layout=tuple(range(16+len(weights)+6))
 active=[v for v in layout if v is not None]
 assert len(layout)==16+len(weights)+6 and sorted(active)==list(range(len(active)))
-if plan:assert len(active)==len(layout)-3 and layout[0]==0
+if plan:assert len(active)==14 and layout[0]==0
 def slot(i):return None if layout[i] is None else stride*layout[i]
 buckets={n:slot(16+i) for i,n in enumerate(weights)}
 base=16+len(weights)
 depth,remain_lo,remain_hi,slot_lo,slot_hi,guard=map(slot,range(base,base+6))
 run,x,flag,pending,byte,clear,delta,plus,minus,mflag,count,mode,length,c0,c1,c2=map(slot,range(16))
 if plan:
- # Copy touches +1,+2. Left constants are disjoint from every accumulator
- # and scratch; the minus sign extension must not overlap a left constant.
  used={j+k for j in map(slot,range(len(layout))) if j is not None for k in (0,1,2)}
  constants=(clear-1,delta-1,plus-1,minus-1,minus+3)
  assert min(constants)>=0 and len(set(constants))==len(constants)
  assert not used.intersection(constants)
- # A checked-mode bucket uses two countdown digits (radix 16).
- # Keep the second digit in a spare fourth cell. Three bucket blocks
- # have fixed output constants there, so use three otherwise free cells.
- free_high=iter(j+3 for j in (run,x,byte) if j+3 not in constants)
- high_digits={n:(b+3 if b+3 not in constants else next(free_high)) for n,b in buckets.items()}
- assert len(set(high_digits.values()))==len(weights)
- assert not set(high_digits.values()).intersection(used|set(constants))
 steps={"草·":1,"草艹":-1,"曹·":10,"操·":-10,"曹草":16,"操草":-16}
 deltas={0:[]};q=deque([0])
 while q:
@@ -182,13 +171,13 @@ def fold_known(data):
  # Track only facts established within the emitted body of this leaf.
  if plan:dirty.clear();dirty.update((clear,delta,plus,minus))
  if data==b"\xa8":
-  mv(mode);emit("草曹");once(mode+1,finalize_budget)
+  if not plan:mv(mode);emit("草曹");once(mode+1,finalize_budget)
   if plan:
-   # Even if source budget rejected, no complete frame is emitted.
+   # Only a fully validated stream can produce a success marker.
    mv(run);emit("草曹");once(run+1,lambda:(flush(),finish_plan()))
   else:once(run,lambda:(flush(),write(0xA9)))
   return
- if data:
+ if data and not plan:
   n=len(data);mv(mode);emit("草曹");once(mode+1,lambda:account_bucket(n))
  internal=False
  if plan and len(data)>1 and b"[" in data:
@@ -285,34 +274,11 @@ def upper_add(n):
  def step():
   add(c1,1);eq(c1,0,lambda:add(c2,1));add(length,-1)
  loop(length,step);check_cap()
-def reverse_eq_zero(h,cb):
- # h is a fourth cell; the two preceding cells are that block's
- # private temporaries. Reverse copy retains h without touching the
- # neighbouring block or the accumulator at h-3.
- zero(h-1);zero(h-2)
- loop(h,lambda:(add(h,-1),add(h-1,1),add(h-2,1)))
- loop(h-2,lambda:(add(h-2,-1),add(h,1)))
- add(h-2,1)
- once(h-1,lambda:zero(h-2));once(h-2,cb)
 def account_bucket(n):
- b=buckets[n]
- if not plan:
-  add(b,1);eq(b,0,lambda:upper_add(n));return
- h=high_digits[n]
- add(b,-1)
- def carry():
-  setv(b,16);add(h,-1)
-  def wrap():setv(h,16);upper_add(n)
-  reverse_eq_zero(h,wrap)
- eq(b,0,carry)
+ assert not plan
+ b=buckets[n];add(b,1);eq(b,0,lambda:upper_add(n))
 def finalize_budget():
  for n,b in buckets.items():
-  if plan:
-   # Convert countdown digits to the old unsigned residue:
-   # (16 - low) + 16*(16 - high), modulo 256.
-   mv(b);emit("糙·");add(b,16)
-   h=high_digits[n]
-   loop(h,lambda:(add(h,-1),add(b,-16)))
   def one(n=n,b=b):
    setv(length,n)
    def step():
@@ -324,14 +290,16 @@ def finalize_budget():
   loop(b,one)
  check_cap()
 def iteration():traverse(trie)
-mv(x);emit("·曹");eq(x,1,lambda:setv(run,1))
-def checked():
- setv(run,1);setv(mode,1)
- if plan:
-  for n,b in buckets.items():setv(b,16);setv(high_digits[n],16)
-eq(x,2,checked)
+mv(x);emit("·曹")
 if plan:
- # Read and validate declared call count (0..512). Mode is already checked.
+ # Version 03 is deliberately distinct from budget modes 01/02.
+ eq(x,3,lambda:setv(run,1))
+else:
+ eq(x,1,lambda:setv(run,1))
+ def checked():setv(run,1);setv(mode,1)
+ eq(x,2,checked)
+if plan:
+ # Read and validate declared call count (0..512). Version is already checked.
  def header():
   mv(remain_lo);emit("·曹");mv(remain_hi);emit("·曹")
   setv(guard,1)

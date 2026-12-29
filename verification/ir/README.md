@@ -148,5 +148,13 @@ python3 -B verification/ir/benchmark-plan-dispatch.py PRIOR --receipt /tmp/bench
 四目标 [源码一致性与边界](plan-dispatch-cost-acceptance.json)、[完整叶与移动边界](plan-dispatch-cost-boundary.json)、[UTF-8 前缀拒绝穷举](plan-dispatch-cost-prefix-oracle.json)；[原生规划器双代](plan-dispatch-cost-target-native.json)、[x86-64 SDK 双代](plan-dispatch-cost-dual-rebuild.json)、[正式带库入口](plan-dispatch-cost-official-bound.json)、[SDK 回归](plan-dispatch-cost-sdk-regression.json)。ARM64/RISC-V64 使用目标架构 QEMU，Windows 使用 Linux Win64 ABI harness，而非相应实体机器/Windows OS。
 
 ### 精确预算的十六进制倒计数
-`verify-plan-budget-digits.py` independently exhausts the 256-state transition for every expansion weight, compares real checked-mode IR across all four generated binaries with the preceding release, and includes mixed and ABI-bound cases. `verify-source-plan.py --budget-edge` separately checks exact 4 MiB acceptance and one-over refusal.
+`verify-plan-budget-digits.py` (run on the historical release 84a2e4f) independently exhausts the 256-state transition for every expansion weight, compares real checked-mode IR across all four generated binaries with the preceding release, and includes mixed and ABI-bound cases. `verify-source-plan.py --legacy-frame --budget-edge` in historical mode separately checks exact 4 MiB acceptance and one-over refusal.
 `benchmark-plan-budget-digits.py` measures paired mode-02 and mode-01 stage output and resource usage; `benchmark-plan-budget-ingress.py` measures actual lowering of a source beyond the small-input threshold. CPU timings are local measurements, not estimates of whole-toolchain performance.
+
+### 流式源码协议 03
+
+现行完整带库规划改为版本 03，不再附带固定基础操作展开预算。开发及部署请参见 [新协议和实际资源边界](../../source/tools/NATIVE-SOURCE-PLAN.md)。
+
+verify-streaming-lower.py 检验真实降低入口、旧边界及超过旧边界的合法输入、4 MiB 以上原始文件、绑定、混合指令、实际代码和资源拒绝。现行 verify-source-plan.py、verify-plan-dispatch.py 及 verify-plan-local-dispatch.py 默认验证版本 03，历史模式用 --legacy-frame；历史性能脚本和回执应在对应历史版本使用。
+
+五对固定 CPU 交替测量，1,080,000 字节相同合法源码的规划 CPU 时间 10.825→9.267 秒，完整降级 10.723→8.940 秒；旧精确展开边界完整降级 14.907→13.292 秒，IR/机器帧及实测峰值 RSS 不变。混合样例降级只改善 0.3%，不能推断全链提速。超过旧上限的正式带库应用实跑、近满应用槽、超槽原子拒绝及汇编参考开发复现分别见 streaming-v3-public.json、streaming-v3-lowering.json 和 build-streaming-drivers.py。

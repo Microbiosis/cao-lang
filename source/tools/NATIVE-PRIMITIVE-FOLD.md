@@ -13,6 +13,6 @@
 | `[ ] , . N Z C` | 控制流、I/O、清零、ABI 调用 |
 | A9 | 成功回执 |
 
-正式带库入口由 [native-source-plan](NATIVE-SOURCE-PLAN.md) 完成同一归约与结构检查。相邻清零与算术的归约不改变规范操作流格式。循环配对、绑定计数和指令布局由[结构校验阶段](NATIVE-STRUCTURE-LAYOUT.md)处理，机器码由[应用后端](NATIVE-X64-APP-CODE.md)生成。宿主检查 4 MiB 展开预算及回执。
+正式带库入口由 [native-source-plan](NATIVE-SOURCE-PLAN.md) 完成同一归约与结构检查。相邻清零与算术的归约不改变规范操作流格式。循环配对、绑定计数和指令布局由[结构校验阶段](NATIVE-STRUCTURE-LAYOUT.md)处理，机器码由[应用后端](NATIVE-X64-APP-CODE.md)生成。现行正式宿主按实际 IR／机器码容量和回执校验，不再检查固定基础操作展开预算。诊断路径保留历史预算，仅用于独立对照。
 
 可读开发生成器位于 `verification/ir/build-fold.py`；SDK 重建直接使用 `source/tools/native-primitive-fold.cao`。独立规范化对照、跨目标测试见 `verification/ir/verify-fold.py`，不改变普通单体编译器的语法或其内部 IR。
