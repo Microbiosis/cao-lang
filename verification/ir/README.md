@@ -208,3 +208,26 @@ python3 -B verification/ir/benchmark-plan-output-layout.py PRIOR --receipt /tmp/
 ```
 
 [全新 x86-64 双代源重建](plan-output-layout-dual.json) 每代 85 个链接和 24 个工作区产物与安装于验收环境的产物逐字节相同。[四目标双代规划器](plan-output-layout-native.json)、[超历史容量实际带库 ELF](plan-output-layout-large-public.json) 与 [完整 SDK 回归](plan-output-layout-sdk-regression.json) 同时通过；此前 4 MiB 展开与 1 MiB 槽限制未恢复，全部三类大应用的新旧 ELF 和输出字节一致。
+
+
+## 协议03原位残值分派
+
+原来的每个 UTF-8 兄弟比较需要把残值复制到临时格。新的分派使用原位残值：非零分支直接交给下一个兄弟，末端不匹配时清零残值及运行标志；匹配时残值已为零，先消费相邻标志再读取下一个字节。对子树和剩余兄弟归纳，所有返回路径残值及标志均为零，因此非零分支循环最多执行一次。无新增指令、ABI、IR、协议或纸带容量，诊断生成器与历史版本保持字节一致；兄弟顺序仍沿用上一版，以隔离本轮变化。
+
+生成源码 54,863 → 50,353 字节（−8.2%），8,429 → 7,773 条指令（−7.8%）；固定大小发行镜像不变。[真实生成分派片段的全状态验证](plan-destructive-dispatch-invariant.json) 89 个前缀节点、22,784 次字节状态转换，68,352 次零值核验；[完整规划器非法转移](plan-destructive-dispatch-prefix.json) 22,654 项及 255 个非法协议版本拒绝。[独立 IR 对照](plan-destructive-dispatch-semantic.json) 四目标各 6,440 组输入、117,924 条骨架记录，565 个非法输入；超历史展开预算和[正式降低边界](plan-destructive-dispatch-lower.json)均保持。[公开构建路径](plan-destructive-dispatch-bound.json)在移除旧四个拆分阶段后仍能运行。
+
+[固定 CPU 五对交替基准](plan-destructive-dispatch-benchmark.json)：七类规划阶段 CPU 时间减少 17.2–75.3%，其中输出压力 −66.6%、清零压力 −75.3%、位移 −62.1%。较长样例实际降级 −15.0–74.1%，但复合指令例 +0.5%；完整带库构建清零压力 −11.1%，两个小例 +1.7%/+3.9%。IR 记录数、机器帧、ELF、程序输出及测得峰值 RSS 在比较中保持一致；不宣称全链普遍提速。[四目标 G1/G2](plan-destructive-dispatch-dual.json) 仅从实际此前已源码重建的各目标曹编译器重建修改后的规划器，其他原生 SDK 产物按原双代精确哈希复用；ARM64/RISC-V64 为匹配 QEMU-user，Windows 为 Linux Win64 ABI harness。完整编译器本体 `source/compiler.cao` 不变。
+
+复现：
+```sh
+python3 -B verification/ir/build-source-ir.py examples/vm/opcodes.tsv /tmp/plan.cao --plan
+cmp /tmp/plan.cao source/tools/native-source-plan.cao
+python3 -B verification/ir/verify-plan-destructive-dispatch.py --receipt /tmp/invariant.json
+python3 -B verification/ir/verify-plan-local-dispatch.py --receipt /tmp/prefix.json
+python3 -B verification/ir/verify-plan-dispatch.py --baseline PRIOR --qemu-dir QEMU_BIN_DIR --pe-runner PE_RUNNER --receipt /tmp/semantic.json --budget-edge --leaf-liveness
+python3 -B verification/ir/benchmark-plan-output-layout.py PRIOR --receipt /tmp/bench.json --pairs 5 --compound-heavy --skip-budget-edge --schema cao-plan-v3-destructive-dispatch-benchmark
+```
+
+[原生 SDK 回归](plan-destructive-dispatch-sdk-regression.json)：25 个直接链接配置、37 个工作区配置及三项额外矩阵乘向量/窄 COPY 检查全部通过；Linux x86-64 数值对照至少 26,784 次，Win64 ABI 矩阵乘向量 424 次。三种大应用的原源码、ELF 和输出均与上一已验收版本逐字节一致。
+
+ARM64/RISC-V64 的正式 SDK 与标准库未改动，复用上一已验收版本的完整管理构建、升级与回放记录（各 1,962 次数值对照），本轮另实跑各 966 次新构建数值对照及直接三对象链接回归；额外的重复升级/回放运行尚未列为本轮通过。

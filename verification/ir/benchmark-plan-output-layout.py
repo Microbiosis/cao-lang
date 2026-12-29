@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Paired mode-03 output-scratch and tape-layout measurements."""
+"""Paired mode-03 planner, lowerer and public bound-build measurements."""
 import argparse,hashlib,json,os,struct,subprocess,tempfile,time,statistics
 from pathlib import Path
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('baseline',type=Path)
 p.add_argument('--receipt',type=Path,required=True);p.add_argument('--pairs',type=int,default=5);p.add_argument('--compound-heavy',action='store_true');p.add_argument('--skip-budget-edge',action='store_true',help='bound behavior is checked independently by verify-source-plan.py')
+p.add_argument('--schema',default='cao-plan-v3-output-layout-benchmark')
 a=p.parse_args();assert a.pairs>=5
 candidate=Path(__file__).resolve().parents[2];prior=a.baseline.resolve();roots={'prior':prior,'plan':candidate}
 ENV={'PATH':'/nonexistent'}
@@ -17,7 +18,7 @@ def measured(cmd,source,tmp):
  data=(tmp/'stdout').read_bytes();return {'wall_seconds':wall,'cpu_seconds':u.ru_utime+u.ru_stime,'maxrss_kib':u.ru_maxrss,'output_bytes':len(data),'sha256':h(data)},data
 def run(cmd,data=b''):return subprocess.run([str(x) for x in cmd],input=data,env=ENV,stdout=subprocess.PIPE,check=True,timeout=180).stdout
 def med(rows):return {m:statistics.median(r[m] for r in rows) for m in ('wall_seconds','cpu_seconds','maxrss_kib')}
-report={'schema':'cao-plan-v3-output-layout-benchmark','cpu_affinity':sorted(os.sched_getaffinity(0)),'baseline':subprocess.check_output(['git','rev-parse','HEAD'],cwd=prior,text=True).strip(),'pairs':a.pairs,'profiles':{}}
+report={'schema':a.schema,'cpu_affinity':sorted(os.sched_getaffinity(0)),'baseline':subprocess.check_output(['git','rev-parse','HEAD'],cwd=prior,text=True).strip(),'pairs':a.pairs,'profiles':{}}
 with tempfile.TemporaryDirectory(prefix='cao-source-plan-') as td:
  tmp=Path(td);e=candidate/'examples/native'
  ops=[r.split('\t')[1] for r in (candidate/'examples/vm/opcodes.tsv').read_text().splitlines()[1:] if r.split('\t')[2] not in ('[',']')]

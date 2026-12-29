@@ -1,0 +1,814 @@
+{
+  "schema": "cao-destructive-dispatch-sdk-regression-v1",
+  "base": "dd3c43ad6bc52ad8a84d1feb28ca25f8db23f500",
+  "link_suite": {
+    "passed": 25,
+    "exit": 0,
+    "previous_wake_exact_candidate": true,
+    "log_sha256": "cc9b53f20fbabe191b576c06614ee2c8cee4cdcbc25b7985d01cab6653a5f4ce"
+  },
+  "workspace_suite": {
+    "passed": 37,
+    "extra_matvec": 1,
+    "extra_narrow_copy": 2,
+    "profiles": [
+      {
+        "name": "copy-narrow-direct",
+        "command": "python3 -B verification/dynamic-versioned/verify-copy-narrow-writer.py \"$a/native-toolchain/dynamic/linux-x64/cao-dyn-bound\"",
+        "exit": 0,
+        "seconds": 0.069,
+        "log_sha256": "b91f79a603bbde73577f180bc45ac5d5ddaa7e5a17ffbddc57a8ae39c4cf5d7f"
+      },
+      {
+        "name": "copy-narrow-managed",
+        "command": "bash verification/dynamic-versioned/verify-copy-narrow.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.222,
+        "log_sha256": "9b648d39eca6f821b28e3fbd7f2048912d647cfa64b008c8837ca286e6f28c97"
+      },
+      {
+        "name": "workspace-01",
+        "command": "bash verification/workspace-replay/verify-x64-locked-bound-multi.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.378,
+        "log_sha256": "d11587bfb83ba3351be3f07571ba7e641b0b3a9b42511afa197bd08fec03d190"
+      },
+      {
+        "name": "workspace-02",
+        "command": "CAO_TEST_WEAK_GOT=1 bash verification/workspace-replay/verify-x64-cohort.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 14.666,
+        "log_sha256": "61c21d84c2793aed26009eeaf564bccf0a971ee91cf4ac6efb6f52b1bacde7e6"
+      },
+      {
+        "name": "workspace-03",
+        "command": "bash verification/workspace-replay/verify-x64-many-cohort.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.574,
+        "log_sha256": "8b45987b4e2975b5aba3f71ba07d2f2fc4f4df9d71a8480d993247bca94e5626"
+      },
+      {
+        "name": "workspace-04",
+        "command": "CAO_TEST_DSO_PIN=1 bash verification/dynamic-versioned/verify-many.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 4.098,
+        "log_sha256": "b83a0ba23a11a4d2e4ed0bd66ced3bb4d139798aed1b9cce7489f0b7b58f2576"
+      },
+      {
+        "name": "workspace-05",
+        "command": "bash verification/dynamic-versioned/verify-weak-imports.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.321,
+        "log_sha256": "8e0f9b26557bd97da8c858b7df070009d841c6743705863a063d30c6c30e4d2e"
+      },
+      {
+        "name": "workspace-06",
+        "command": "bash verification/dynamic-versioned/verify-versioned-weak.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.425,
+        "log_sha256": "12cfe19efdb458b5ad8c1a8ce60fa627605b69aa40a7a7e973b4d00f940c4761"
+      },
+      {
+        "name": "workspace-07",
+        "command": "bash verification/dynamic-versioned/verify-weak-calls.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.378,
+        "log_sha256": "213d69c564806762ccf8be0d6b7b73a73e85c52bfe3ab24c7787465dbdee07a4"
+      },
+      {
+        "name": "workspace-08",
+        "command": "CAO_WEAK_CALL_VERSIONED=1 bash verification/dynamic-versioned/verify-weak-calls.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.381,
+        "log_sha256": "8f35546600119caf42695de13a31cbb32b9889fbc9a6cbb59ea0fbb5e74ee9a6"
+      },
+      {
+        "name": "workspace-09",
+        "command": "bash verification/dynamic-versioned/verify-copy-imports.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.431,
+        "log_sha256": "4c7a8a2e32027cd58ba4755b4cc1b3abe349989019c98f8d8ad42133851d47e6"
+      },
+      {
+        "name": "workspace-10",
+        "command": "bash verification/dynamic-versioned/verify-function-pointers.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.222,
+        "log_sha256": "5bb434b136743b6b4dc938bc58cc001bcea07686e740156d64da554909ef3ad7"
+      },
+      {
+        "name": "workspace-11",
+        "command": "bash verification/dynamic-versioned/verify-initialized-pointers.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 2.907,
+        "log_sha256": "4a2ef7cea43408c10a0dce181dc88aabc2298425696ea06ee37d78cd9d1521c5"
+      },
+      {
+        "name": "workspace-12",
+        "command": "bash verification/dynamic-versioned/verify-weak-initialized.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.425,
+        "log_sha256": "09feb126ce7fa9032993772027d8540522936ae4e1adf1251d6578ba5f488c4d"
+      },
+      {
+        "name": "workspace-13",
+        "command": "CAO_WEAK_POINTER_VERSIONED=1 bash verification/dynamic-versioned/verify-weak-initialized.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.321,
+        "log_sha256": "5dbdd322d0b7aeaaac277e048a389d42b4070f383c6db96c4aae4b42184035e8"
+      },
+      {
+        "name": "workspace-14",
+        "command": "bash verification/dynamic-versioned/verify-tls-imports.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 0.922,
+        "log_sha256": "c1bab2ed22cac6db76737525011c61cd72ba315f16f2f9deea2d4a12d5b46b39"
+      },
+      {
+        "name": "workspace-15",
+        "command": "CAO_TEST_ABS_NARROW=1 python3 verification/workspace-replay/verify-x64-managed-objects.py \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 46.417,
+        "log_sha256": "42e77f6f76ae9eaf5fc828e0241e8dbce35174aa8182866137a99194e51533ee"
+      },
+      {
+        "name": "workspace-16",
+        "command": "python3 verification/workspace-replay/verify-x64-managed-archive.py \"$a\" \"$b\" --receipt \"$result/managed-archive.json\"",
+        "exit": 0,
+        "seconds": 60.178,
+        "log_sha256": "a256cae26f70d04df4232ff325394132753c68c5d6134fe8717077f9eb3448d7"
+      },
+      {
+        "name": "workspace-17",
+        "command": "python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 39.163,
+        "log_sha256": "1f4be8b8ff81dc4713d6ea98c8fb38c891428dd20c181afee3c79bb39d2b51fd"
+      },
+      {
+        "name": "workspace-18",
+        "command": "CAO_TEST_INTERIOR_POINTERS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 39.954,
+        "log_sha256": "2a3afd0216a797d7406bb859a85d972ed677b15244cb5e73a5bd488d54edf08a"
+      },
+      {
+        "name": "workspace-19",
+        "command": "CAO_TEST_TLS_IMPORTS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 40.069,
+        "log_sha256": "543caeb90be73c813b9e6b00236f2d0c8daf7bb5b1dadafb8490492e742ce7b9"
+      },
+      {
+        "name": "workspace-20",
+        "command": "CAO_TEST_VERSIONED_WEAK=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 40.593,
+        "log_sha256": "256d16b62d7d74d91746129a4c8507c904a98d686e677ff023e95c3bf3e45b29"
+      },
+      {
+        "name": "workspace-21",
+        "command": "CAO_TEST_WEAK_CALLS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 40.821,
+        "log_sha256": "f0fe04ad867dde927e43878ca613a78f2d3bd149df8eafebe15b834f57cc1ce0"
+      },
+      {
+        "name": "workspace-22",
+        "command": "CAO_TEST_WEAK_INITIALIZED=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 41.239,
+        "log_sha256": "f2d41f8fbd52ce31d287c4ac17a5509a874527f275e958a7bd6611e67c1688a4"
+      },
+      {
+        "name": "workspace-23",
+        "command": "CAO_TEST_COPY_IMPORTS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 40.345,
+        "log_sha256": "c54de2bed5f5cef2342e0893fb3b145dd127994aee8c58379d67477be2187b50"
+      },
+      {
+        "name": "workspace-24",
+        "command": "python3 verification/workspace-replay/verify-x64-sdk-entry.py \"$b\"",
+        "exit": 0,
+        "seconds": 1.073,
+        "log_sha256": "e1e7730a837370d58494e5389a7ca22dabe2e092005db4318d1ea3b771ad4e50"
+      },
+      {
+        "name": "workspace-25",
+        "command": "python3 verification/workspace-replay/verify-source-lock-graph.py --target x64 --sdk \"$b\"",
+        "exit": 0,
+        "seconds": 1.874,
+        "log_sha256": "b2104f742b88bf8376b5407bf6f1a0da7682bbdd3a0a0832312d31e81a06eae3"
+      },
+      {
+        "name": "workspace-26",
+        "command": "python3 verification/workspace-replay/verify-x64-native-pack.py \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.417,
+        "log_sha256": "8ca65f605b0eb19526c59e752d14a6d763dc4fff7c380bfcab9d8aa9e816f96d"
+      },
+      {
+        "name": "workspace-27",
+        "command": "python3 verification/workspace-replay/verify-x64-native-install.py \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 1.025,
+        "log_sha256": "9e1048053da963a7567946bf73247ba62b170cda6ebab600e33ec41376772ad4"
+      },
+      {
+        "name": "workspace-28",
+        "command": "python3 verification/workspace-replay/verify-x64-native-registry.py \"$a\" \"$b\"",
+        "exit": 0,
+        "seconds": 2.025,
+        "log_sha256": "ef8e2c3110519d27068102308cf5a48282afb492ca04a0ff2e9e153aedb27507"
+      },
+      {
+        "name": "workspace-29",
+        "command": "python3 -B verification/linux-x64-integer/verify.py \"$a\" \"$b\" --receipt \"$result/integer.json\"",
+        "exit": 0,
+        "seconds": 218.644,
+        "log_sha256": "8edfb53bd2a1b812066062ea5d748381a99f094433925e10d7903ecc9c65989e"
+      },
+      {
+        "name": "workspace-30",
+        "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite legacy --receipt \"$result/linalg-legacy.json\"",
+        "exit": 0,
+        "seconds": 121.859,
+        "log_sha256": "8b1c73f52ee228d4c0a662c1ab789f8088d0bf3280badf1f5f63b7eea2be70e8"
+      },
+      {
+        "name": "workspace-31",
+        "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite geometry --receipt \"$result/linalg-geometry.json\"",
+        "exit": 0,
+        "seconds": 106.132,
+        "log_sha256": "7d10a86b2361f4602b475470cde1bfc5ac1f2738a8f9f83dc743c4c39fd765ea"
+      },
+      {
+        "name": "workspace-32",
+        "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite composition --receipt \"$result/linalg-composition.json\"",
+        "exit": 0,
+        "seconds": 84.046,
+        "log_sha256": "7671e02e31e35ca6aa4ab5019b6705703fd3db1d12dcd06b4ba9b5aec06696eb"
+      },
+      {
+        "name": "workspace-33",
+        "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite elementwise --receipt \"$result/linalg-elementwise.json\"",
+        "exit": 0,
+        "seconds": 94.712,
+        "log_sha256": "8f5f06ac5feff0cd16e7bd304adb5ea1018277ba8434a1b2dc2f8c40dc3f9269"
+      },
+      {
+        "name": "workspace-34",
+        "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite hadamard --receipt \"$result/linalg-hadamard.json\"",
+        "exit": 0,
+        "seconds": 80.373,
+        "log_sha256": "49046c51a6b083fe4ac19f6fa7d8e6ccfcb05991f8a4a140cc1bc7e072073156"
+      },
+      {
+        "name": "workspace-35",
+        "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite trace --receipt \"$result/linalg-trace.json\"",
+        "exit": 0,
+        "seconds": 145.145,
+        "log_sha256": "ac24f73fb65427feb1956f61a08e166dded6231b2389ec6869ef360758c9ea64"
+      },
+      {
+        "name": "workspace-36",
+        "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite matinner --receipt \"$result/linalg-matinner.json\"",
+        "exit": 0,
+        "seconds": 125.496,
+        "log_sha256": "6475b990cff4304e737431b3e07e4454a834fd59ff7608cba8e1781dda974840"
+      },
+      {
+        "name": "workspace-37",
+        "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite u16-vector --receipt \"$result/linalg-u16-vector.json\"",
+        "exit": 0,
+        "seconds": 93.97,
+        "log_sha256": "a5d0ea38d052568a68c7a662a553d2885556abbbd4a8038109f61d7448b1fdb8"
+      },
+      {
+        "name": "workspace-matvec",
+        "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite matvec --receipt \"$result/linalg-matvec.json\"",
+        "exit": 0,
+        "seconds": 90.705,
+        "log_sha256": "9de1b123a11c1d337b9f5c02ad85849ba231d10e8bb142dd686b1b61cb236ebd"
+      }
+    ]
+  },
+  "x64_rebuilt_pair_link_files": 85,
+  "x64_rebuilt_pair_workspace_files": 24,
+  "x64_numeric_comparisons_lower_bound": 26784,
+  "workspace_receipts": {
+    "integer": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "54bd9604f8e2714645d42ebbd83ea3fd776940a39683acd2da83b50ea3986817",
+      "methods": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount",
+        "uclz",
+        "uctz",
+        "urotl",
+        "urotr",
+        "umin",
+        "umax",
+        "smin",
+        "smax"
+      ],
+      "packed_result_status_remainder_checked": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "number_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff",
+      "case_count": 191,
+      "application_runs": 8,
+      "method_comparisons_lower_bound": 22920,
+      "case_parts": [
+        {
+          "runtime": "linux-x86-64",
+          "path_empty": true,
+          "compiler_generations_identical": true,
+          "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+          "workspace_tools_unchanged": true,
+          "object_generations_identical": true,
+          "object_sha256": "54bd9604f8e2714645d42ebbd83ea3fd776940a39683acd2da83b50ea3986817",
+          "methods": [
+            "uadd",
+            "usub",
+            "umul",
+            "sadd",
+            "ssub",
+            "smul",
+            "sneg",
+            "sabs",
+            "ucmp",
+            "scmp",
+            "udivmod",
+            "sdivmod",
+            "ugcd",
+            "uisqrt",
+            "uand",
+            "uor",
+            "uxor",
+            "unot",
+            "ushiftl",
+            "ushiftr",
+            "sshiftr",
+            "upopcount",
+            "uclz",
+            "uctz",
+            "urotl",
+            "urotr",
+            "umin",
+            "umax",
+            "smin",
+            "smax"
+          ],
+          "case_count": 96,
+          "case_part": 0,
+          "application_runs": 4,
+          "method_comparisons_lower_bound": 11520,
+          "packed_result_status_remainder_checked": true,
+          "managed_workspace_verified": true,
+          "wrong_oracle_rejected": true,
+          "negative_build_cases": 2,
+          "provider_upgrade_and_old_lock": true,
+          "number_upgrade_and_old_lock": false,
+          "old_stdout_hex": "1d06ffff",
+          "new_stdout_hex": "1a06ffff"
+        },
+        {
+          "runtime": "linux-x86-64",
+          "path_empty": true,
+          "compiler_generations_identical": true,
+          "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+          "workspace_tools_unchanged": true,
+          "object_generations_identical": true,
+          "object_sha256": "54bd9604f8e2714645d42ebbd83ea3fd776940a39683acd2da83b50ea3986817",
+          "methods": [
+            "uadd",
+            "usub",
+            "umul",
+            "sadd",
+            "ssub",
+            "smul",
+            "sneg",
+            "sabs",
+            "ucmp",
+            "scmp",
+            "udivmod",
+            "sdivmod",
+            "ugcd",
+            "uisqrt",
+            "uand",
+            "uor",
+            "uxor",
+            "unot",
+            "ushiftl",
+            "ushiftr",
+            "sshiftr",
+            "upopcount",
+            "uclz",
+            "uctz",
+            "urotl",
+            "urotr",
+            "umin",
+            "umax",
+            "smin",
+            "smax"
+          ],
+          "case_count": 95,
+          "case_part": 1,
+          "application_runs": 4,
+          "method_comparisons_lower_bound": 11400,
+          "packed_result_status_remainder_checked": true,
+          "managed_workspace_verified": true,
+          "wrong_oracle_rejected": true,
+          "negative_build_cases": 2,
+          "provider_upgrade_and_old_lock": true,
+          "number_upgrade_and_old_lock": false,
+          "old_stdout_hex": "1d06ffff",
+          "new_stdout_hex": "1a06ffff"
+        }
+      ]
+    },
+    "linalg-composition": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "59876fab8c0e6e6258b909cca44ad5cea6ce260cd49ac93a84ae8790e79ddb48",
+      "methods": [
+        "matmul u16"
+      ],
+      "suite": "composition",
+      "case_count": 39,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 156,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-elementwise": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "59876fab8c0e6e6258b909cca44ad5cea6ce260cd49ac93a84ae8790e79ddb48",
+      "methods": [
+        "matadd",
+        "matsub"
+      ],
+      "suite": "elementwise",
+      "case_count": 78,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 312,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-geometry": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "59876fab8c0e6e6258b909cca44ad5cea6ce260cd49ac93a84ae8790e79ddb48",
+      "methods": [
+        "transpose",
+        "det"
+      ],
+      "suite": "geometry",
+      "case_count": 100,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 400,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-hadamard": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "59876fab8c0e6e6258b909cca44ad5cea6ce260cd49ac93a84ae8790e79ddb48",
+      "methods": [
+        "hadamard"
+      ],
+      "suite": "hadamard",
+      "case_count": 60,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 240,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-legacy": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "59876fab8c0e6e6258b909cca44ad5cea6ce260cd49ac93a84ae8790e79ddb48",
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub"
+      ],
+      "suite": "legacy",
+      "case_count": 172,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 688,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-matinner": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "59876fab8c0e6e6258b909cca44ad5cea6ce260cd49ac93a84ae8790e79ddb48",
+      "methods": [
+        "matinner"
+      ],
+      "suite": "matinner",
+      "case_count": 116,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 464,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-matvec": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "59876fab8c0e6e6258b909cca44ad5cea6ce260cd49ac93a84ae8790e79ddb48",
+      "methods": [
+        "matvec"
+      ],
+      "suite": "matvec",
+      "case_count": 106,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 424,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-trace": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "59876fab8c0e6e6258b909cca44ad5cea6ce260cd49ac93a84ae8790e79ddb48",
+      "methods": [
+        "trace"
+      ],
+      "suite": "trace",
+      "case_count": 122,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 488,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "linalg-u16-vector": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "compiler_generations_identical": true,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "workspace_tools_unchanged": true,
+      "object_generations_identical": true,
+      "object_sha256": "59876fab8c0e6e6258b909cca44ad5cea6ce260cd49ac93a84ae8790e79ddb48",
+      "methods": [
+        "u16 cross3/vadd/vdot/vsub"
+      ],
+      "suite": "u16-vector",
+      "case_count": 173,
+      "application_runs": 4,
+      "method_comparisons_lower_bound": 692,
+      "error_output_unchanged": true,
+      "managed_workspace_verified": true,
+      "wrong_oracle_rejected": true,
+      "negative_build_cases": 2,
+      "provider_upgrade_and_old_lock": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "old_stdout_hex": "1d06ffff",
+      "new_stdout_hex": "1a06ffff"
+    },
+    "managed-archive": {
+      "runtime": "linux-x86-64",
+      "path_empty": true,
+      "managed_archive_source_packages": 2,
+      "members_selected": [
+        4,
+        5
+      ],
+      "members_unused": 1,
+      "fresh_and_replay_two_generations": true,
+      "explicit_object_image_identical": true,
+      "original_stdout_hex": "0c06ffff",
+      "upgrade_stdout_hex": "e506ffff",
+      "full_archive_hash_pinned": true,
+      "unused_member_change_rejected_old_cohort": true,
+      "negative_cases": 9,
+      "old_lock_replayed": true,
+      "mixed_object_archive_profile": true,
+      "mixed_objects_selected": 6,
+      "explicit_transitive_demand": true
+    }
+  },
+  "win64_matvec": {
+    "runtime": "linux-win64-abi-harness",
+    "native_windows_os_acceptance": false,
+    "compiler_dual_generation_identical": true,
+    "object_dual_generation_reference_sha256": "66e07147197909fb8e898a4fae21d3bf343e3170e9af1e5c2540ba68031e95cb",
+    "methods": [
+      "matvec"
+    ],
+    "suite": "matvec",
+    "cases_per_application": 106,
+    "applications_checked": 4,
+    "method_comparisons": 424,
+    "negative_link_or_build_cases": 4,
+    "deliberately_wrong_oracle_rejected": true,
+    "error_output_unchanged": true,
+    "provider_upgrade_and_old_lock": true,
+    "linalg_version_upgrade_and_old_lock": false,
+    "managed_source_package_verified": true,
+    "path_empty": true
+  },
+  "armrv_trio_smoke": {
+    "exit": 0,
+    "log_sha256": "1e4cd88f222ac1eca31b06bfeb433cd73379c883cf177830f5c5b30897e29a1a",
+    "runtime": "matching QEMU-user"
+  },
+  "armrv_linalg": {
+    "unchanged_formal_native_sdk_and_stdlib": true,
+    "prior_complete_managed_regression_exact_unchanged_inputs": {
+      "arm64": {
+        "target": "arm64",
+        "runtime": "qemu-user",
+        "compiler_rebuild_host": "linux-x64",
+        "compiler_generations_identical": true,
+        "object_generations_match_reference": true,
+        "object_sha256": "9fdc36aa93a91f18d54aa4aef8e1ee1a87b306d1df42173884a750c511797d61",
+        "methods": [
+          "cross3",
+          "matmul",
+          "vadd",
+          "vdot",
+          "vsub",
+          "transpose",
+          "det",
+          "matadd",
+          "matsub",
+          "hadamard",
+          "trace",
+          "matinner",
+          "matvec"
+        ],
+        "application_comparisons": 1962,
+        "u16_vector_composition": true,
+        "case_count": 966,
+        "error_output_unchanged": true,
+        "provider_upgrade_and_old_lock": true,
+        "linalg_version_upgrade_and_old_lock": true,
+        "actual_u16_chain": true,
+        "actual_add_matmul_chain": true,
+        "actual_add_trace_transpose_chain": true,
+        "actual_add_inner_chain": true,
+        "negative_build_or_process_cases": 2,
+        "path_empty": true,
+        "managed_workspace_verified": true
+      },
+      "riscv64": {
+        "target": "riscv64",
+        "runtime": "qemu-user",
+        "compiler_rebuild_host": "linux-x64",
+        "compiler_generations_identical": true,
+        "object_generations_match_reference": true,
+        "object_sha256": "a575b20f1bc429a3ecd728a7efcd1f257e1e6d53fa50029788239787f4722045",
+        "methods": [
+          "cross3",
+          "matmul",
+          "vadd",
+          "vdot",
+          "vsub",
+          "transpose",
+          "det",
+          "matadd",
+          "matsub",
+          "hadamard",
+          "trace",
+          "matinner",
+          "matvec"
+        ],
+        "application_comparisons": 1962,
+        "u16_vector_composition": true,
+        "case_count": 966,
+        "error_output_unchanged": true,
+        "provider_upgrade_and_old_lock": true,
+        "linalg_version_upgrade_and_old_lock": true,
+        "actual_u16_chain": true,
+        "actual_add_matmul_chain": true,
+        "actual_add_trace_transpose_chain": true,
+        "actual_add_inner_chain": true,
+        "negative_build_or_process_cases": 2,
+        "path_empty": true,
+        "managed_workspace_verified": true
+      }
+    },
+    "prior_receipt_sha256": "7d80d40aed3eaa0a3030ded591c5ee20b6209be5b50925fdde0454fd5927a422",
+    "current_fresh_recheck": {
+      "arm64": 966,
+      "riscv64": 966
+    },
+    "additional_current_upgrade_replay": "running; prior exact unchanged artifacts already verified for upgrade/replay",
+    "runtime": "matching QEMU-user, not hardware"
+  }
+}

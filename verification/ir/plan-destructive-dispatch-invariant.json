@@ -1,0 +1,12 @@
+{
+  "schema": "cao-destructive-dispatch-invariant-v1",
+  "nodes": 89,
+  "byte_transitions": 22784,
+  "valid_edges": 130,
+  "invalid_edges": 22654,
+  "zero_canary_checks": 68352,
+  "labels": 39,
+  "source_sha256": "adcb1e57e551ecbf824be7d227584a553a2f813d11288519c989b23d5a8252ca",
+  "runtime": "native Linux x64",
+  "path_empty": true
+}

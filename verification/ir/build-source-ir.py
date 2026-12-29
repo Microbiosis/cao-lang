@@ -223,12 +223,11 @@ for row in table.read_text().splitlines()[1:]:
 insert("曹操".encode(),b"C")
 for ws in b" \t\n\r":insert(bytes([ws]),b"")
 insert(b"\xff",b"\xa8")
-# Compare residuals modulo 256. The copy primitive has work proportional
-# to the residual, so sorting byte values numerically can be very expensive
-# (e.g. a common UTF-8 lead byte compared against ASCII tab first).
-# Use a deterministic minimum-cost sibling ordering based only on legal
-# leaf counts and an explicit ordinary-whitespace prior. No runtime profiling
-# or data-dependent acceptance rule is introduced.
+# Retain the preceding deterministic sibling order to isolate the
+# destructive-residual dispatch change. Its historical cost model assumed
+# copying unsigned residuals; the new dispatch no longer pays that cost.
+# Legal paths, the whitespace prior and declaration order remain stable.
+# A different ordering can be evaluated independently in a future revision.
 def leaf_weight(node):
  if "leaf" in node:return 1
  return sum(leaf_weight(child) for child in node.values())
@@ -242,8 +241,7 @@ def dispatch_order(node):
   options=[]
   for i,n in enumerate(values):
    if not mask>>i&1:continue
-   # One copy and its restoration traverse the unsigned residue twice.
-   # Include a small base comparison cost and the adjustment instructions.
+   # Historical copy-based ordering objective (kept for this revision).
    cost=sum(weights[j]*(2*((v-n)%256)+4+len(deltas[(prev-n)%256])) for j,v in enumerate(values) if mask>>j&1)
    tail,order=best(mask^(1<<i),n)
    options.append((cost+tail,(i,)+order))
@@ -254,19 +252,23 @@ def traverse(node):
  if "leaf" in node:fold_known(node["leaf"]);return
  mv(x);emit("·曹");cases=dispatch_order(node) if plan else sorted(node.items())
  def dispatch(i,prev=0):
-  if i==len(cases):zero(run);return
-  n,child=cases[i];add(x,prev-n);mv(x);emit("草曹")
+  if i==len(cases):
+   if plan:zero(x)
+   zero(run);return
+  n,child=cases[i];add(x,prev-n)
   if plan:
-   # 草曹 clears x+2 while copying the byte into x+1.
-   # Use that local flag instead of the remote flag block. The miss
-   # branch consumes it before recursively trying the next sibling;
-   # the match branch consumes it before reading the next UTF-8 byte.
-   # Every recursive branch returns with both scratch cells zero.
-   local=x+2
+   # A match has residual zero. A miss passes the nonzero residual
+   # directly to the next sibling without copying it. By induction
+   # every sibling dispatch returns with x and x+1 zero: the terminal
+   # failure clears both, and a recursive match reads a fresh byte.
+   # Therefore the miss loop executes at most once. The flag is
+   # consumed before any recursive dispatch reuses it.
+   local=x+1
    add(local,1)
    def miss():zero(local);dispatch(i+1,n)
-   once(x+1,miss);once(local,lambda:traverse(child))
+   loop(x,miss);once(local,lambda:traverse(child))
   else:
+   mv(x);emit("草曹")
    setv(flag,1);once(x+1,lambda:zero(flag));setv(pending,1)
    def yes():zero(pending);traverse(child)
    once(flag,yes);once(pending,lambda:dispatch(i+1,n))
