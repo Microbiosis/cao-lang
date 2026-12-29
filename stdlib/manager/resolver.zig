@@ -1184,13 +1184,13 @@ fn runWinStep(c: *Ctx, env: *const std.process.Environ.Map, runner: ?B, tool: B,
     defer out.close(c.io);
     try runSdk(c, env, runner, tool, &.{}, .{ .file = in }, .{ .file = out });
 }
-const win_frame_limit = 24 + 5 * 4096 + 65536;
+const win_frame_limit = 1024 * 1024; // native CWB3 aggregate frame buffer, not a source-field quota
 fn checkWinFrame(frame: B, source: B) !void {
     if (frame.len < 24 or frame.len > win_frame_limit or !eq(frame[0..4], "CWB3")) return error.BadNativeInput;
     var end: usize = 24;
     for (0..5) |i| {
         const n = std.mem.readInt(u32, frame[4 + 4 * i ..][0..4], .little);
-        if (n == 0 or n > 4096 or n > frame.len - end) return error.BadNativeInput;
+        if (n == 0 or (i != 0 and n > 4096) or n > frame.len - end) return error.BadNativeInput;
         if (i == 0 and !eq(source, frame[end..][0..n])) return error.LockedSourceMismatch;
         end += n;
     }
@@ -1282,8 +1282,8 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8, bundle_lock: 
     defer cwd.deleteTree(c.io, temp) catch {};
     const package_src = try std.fs.path.join(c.a, &.{ temp, "app.cao" });
     try build(s, ws, package_src);
-    const source = try c.read(package_src, 4096);
-    if (source.len == 0 or source.len > 4096) return error.BadNativeInput;
+    const source = try c.read(package_src, win_frame_limit);
+    if (source.len == 0 or source.len >= win_frame_limit - 12) return error.BadNativeInput;
     const locked = try std.fs.path.join(c.a, &.{ temp, "locked" });
     const output = try std.fs.path.join(c.a, &.{ temp, "app.exe" });
     var env = std.process.Environ.Map.init(c.a);
@@ -1311,6 +1311,7 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8, bundle_lock: 
         @memcpy(header[0..4], "CWA1");
         std.mem.writeInt(u32, header[4..8], @intCast(source.len), .little);
         std.mem.writeInt(u32, header[8..12], @intCast(abi.len), .little);
+        if (source.len > win_frame_limit - header.len - abi.len - obj.len) return error.BadNativeInput;
         const request = try std.mem.concat(c.a, u8, &.{ &header, source, abi, obj });
         const input = try std.fs.path.join(c.a, &.{ temp, "request" });
         try c.save(input, request);

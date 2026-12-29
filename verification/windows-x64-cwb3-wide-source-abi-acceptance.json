@@ -1,0 +1,581 @@
+{
+  "armrv_dual_helpers": {
+    "empty_path": true,
+    "physical_hardware_verified": false,
+    "targets": {
+      "arm64": {
+        "generations": {
+          "g1": {
+            "cao-package-pack": "ca7c713531446ccab2a0c55b21fa33a33c7a8d3a1b001079c1cf49b47a3e6af5",
+            "cao-prel-link-trio": "838bc7d23b0335ab6941a33c6f38607c6dd8761155ab22d4a5280bc8fd099e57",
+            "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+            "cao-workspace-build": "ccc7cbd42b6fb324c44bb5220ab7caf472dc7ccbbcf7f860f7981bb4db9dc9c2",
+            "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+            "cao-workspace-range": "bd660677fa2ed1fc17ea60c94987391df7bd821528607c8080bcd1f20dff6228",
+            "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+            "cao-workspace-replay": "7f20f06819ee21a5e5c086e8d811b6283b84f76c6085359ce11ed9ffa2e433b9",
+            "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+            "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+            "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+          },
+          "g2": {
+            "cao-package-pack": "ca7c713531446ccab2a0c55b21fa33a33c7a8d3a1b001079c1cf49b47a3e6af5",
+            "cao-prel-link-trio": "838bc7d23b0335ab6941a33c6f38607c6dd8761155ab22d4a5280bc8fd099e57",
+            "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+            "cao-workspace-build": "ccc7cbd42b6fb324c44bb5220ab7caf472dc7ccbbcf7f860f7981bb4db9dc9c2",
+            "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+            "cao-workspace-range": "bd660677fa2ed1fc17ea60c94987391df7bd821528607c8080bcd1f20dff6228",
+            "cao-workspace-registry": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d",
+            "cao-workspace-replay": "7f20f06819ee21a5e5c086e8d811b6283b84f76c6085359ce11ed9ffa2e433b9",
+            "cao-workspace-sdk": "c398e02905250a6d8fc38d46f1703df3b30174f8e3026f6b001d7d4a8d1efb66",
+            "cao-workspace-solve": "86dfb14a93a4ba42e9f207442e38e2f14ec00c5cb11bbc8dbedfa1b70dbb1ec1",
+            "compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+          }
+        },
+        "rebuild": "target native decoder under QEMU-user, compiler inherited unchanged",
+        "unchanged_compiler": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8"
+      },
+      "riscv64": {
+        "generations": {
+          "g1": {
+            "cao-package-pack": "fd4999562ac337083b667d2b6fcdb918772f3c2a368ce408834683fe2bebdf54",
+            "cao-prel-link-trio": "4ad17ba60a9c0b40e37a7f32d0b461911e222828fb103035e06b5e4ffb932f81",
+            "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+            "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+            "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+            "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+            "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+            "cao-workspace-replay": "605a5a3d743d97a1bda50c5416d1c5fdb0e7e4a4c56d13c3088a1bc2615881d5",
+            "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+            "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+            "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+          },
+          "g2": {
+            "cao-package-pack": "fd4999562ac337083b667d2b6fcdb918772f3c2a368ce408834683fe2bebdf54",
+            "cao-prel-link-trio": "4ad17ba60a9c0b40e37a7f32d0b461911e222828fb103035e06b5e4ffb932f81",
+            "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+            "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+            "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+            "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+            "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+            "cao-workspace-replay": "605a5a3d743d97a1bda50c5416d1c5fdb0e7e4a4c56d13c3088a1bc2615881d5",
+            "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+            "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+            "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+          }
+        },
+        "rebuild": "target native decoder under QEMU-user, compiler inherited unchanged",
+        "unchanged_compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      }
+    }
+  },
+  "legacy_checks": {
+    "verify-author": "d13bad019ec2a1c590e8d5f22ccfaef9339618497f654829262ce14bcd6e8e0d",
+    "verify-locks": "92e91dcccc2d0bc5831b667522f9b9dac05cd52c768d3967730d1c0903898adc",
+    "verify-stdlib": "bc00a41f2740d233779dccc1105bf1e38c2711f70f4b960c11d78c070dea70a6"
+  },
+  "manager": {
+    "linux-arm64": {
+      "reproducible_zig_0_17_1": true,
+      "sha256": "56249b1f12b59549f4459309c0ec509001b756f4105b384fdb314f49de191751"
+    },
+    "linux-riscv64": {
+      "reproducible_zig_0_17_1": true,
+      "sha256": "074f81f023a7632fe8d6cd7e3d2ef3b186896251434e96fd632d6c0b53d301b0"
+    },
+    "linux-x64": {
+      "reproducible_zig_0_17_1": true,
+      "sha256": "296a64ad270a9d8a2f037237544500a89c3a8093e9ee0ea924b59e249abdc5f7"
+    },
+    "win64": {
+      "reproducible_zig_0_17_1": true,
+      "sha256": "2aaa09e022b62f669f3399bda7e9fb5d990db31f3b5a0e7dd17157af995cc016"
+    }
+  },
+  "parent": "ffdf93efb890948cb0533ea3cd0155dd1870247d",
+  "portable_manager_regressions": {
+    "arm64": {
+      "cases": {
+        "conversion": {
+          "compact_bytes": 360000,
+          "expanded_bytes": 4800000,
+          "formatted_bytes": 5760000,
+          "round_trip": true
+        },
+        "fragment_262144": {
+          "bytes": 262144,
+          "sha256": "0067c0c0da0e06bd2e327028a05c313b0e891f026c58f3dd5488378446bb645d"
+        },
+        "fragment_262145": {
+          "bytes": 262145,
+          "sha256": "a3e108d7fc64878768a8684561c440ee9f011519ae98e07d0085eb57ed8bb8b0"
+        },
+        "negative_cases": {
+          "invalid_tail_rejected": true,
+          "no_partial_publish": true,
+          "stale_same_length_rejected": true
+        },
+        "wide_package": {
+          "bytes": 5269738,
+          "existing_output_preserved": true,
+          "license_bytes": 1100000,
+          "pack_verify_install_lock_check_build_replay_vendor": true,
+          "sha256": "35bc0a8f4a94ee610c610520e080ca223d4baecdfd0a00acde2836d9b15c97f0"
+        }
+      },
+      "manager_sha256": "56249b1f12b59549f4459309c0ec509001b756f4105b384fdb314f49de191751"
+    },
+    "riscv64": {
+      "cases": {
+        "conversion": {
+          "compact_bytes": 360000,
+          "expanded_bytes": 4800000,
+          "formatted_bytes": 5760000,
+          "round_trip": true
+        },
+        "fragment_262144": {
+          "bytes": 262144,
+          "sha256": "0067c0c0da0e06bd2e327028a05c313b0e891f026c58f3dd5488378446bb645d"
+        },
+        "fragment_262145": {
+          "bytes": 262145,
+          "sha256": "a3e108d7fc64878768a8684561c440ee9f011519ae98e07d0085eb57ed8bb8b0"
+        },
+        "negative_cases": {
+          "invalid_tail_rejected": true,
+          "no_partial_publish": true,
+          "stale_same_length_rejected": true
+        },
+        "wide_package": {
+          "bytes": 5269738,
+          "existing_output_preserved": true,
+          "license_bytes": 1100000,
+          "pack_verify_install_lock_check_build_replay_vendor": true,
+          "sha256": "35bc0a8f4a94ee610c610520e080ca223d4baecdfd0a00acde2836d9b15c97f0"
+        }
+      },
+      "manager_sha256": "074f81f023a7632fe8d6cd7e3d2ef3b186896251434e96fd632d6c0b53d301b0"
+    },
+    "x64": {
+      "cases": {
+        "conversion": {
+          "compact_bytes": 360000,
+          "expanded_bytes": 4800000,
+          "formatted_bytes": 5760000,
+          "round_trip": true
+        },
+        "fragment_262144": {
+          "bytes": 262144,
+          "sha256": "0067c0c0da0e06bd2e327028a05c313b0e891f026c58f3dd5488378446bb645d"
+        },
+        "fragment_262145": {
+          "bytes": 262145,
+          "sha256": "a3e108d7fc64878768a8684561c440ee9f011519ae98e07d0085eb57ed8bb8b0"
+        },
+        "native_compose": {
+          "bytes": 5269738,
+          "identical": true,
+          "same_length_bad_receipt_refused": true,
+          "sha256": "35bc0a8f4a94ee610c610520e080ca223d4baecdfd0a00acde2836d9b15c97f0"
+        },
+        "negative_cases": {
+          "invalid_tail_rejected": true,
+          "no_partial_publish": true,
+          "stale_same_length_rejected": true
+        },
+        "wide_application": {
+          "elf_bytes": 5397904,
+          "output_hex": "4406ffff",
+          "sha256": "8038328df1e9bfa5703a636b0d4a632375f4c29ffe581161351859f54b993d2c"
+        },
+        "wide_package": {
+          "bytes": 5269738,
+          "existing_output_preserved": true,
+          "license_bytes": 1100000,
+          "pack_verify_install_lock_check_build_replay_vendor": true,
+          "sha256": "35bc0a8f4a94ee610c610520e080ca223d4baecdfd0a00acde2836d9b15c97f0"
+        }
+      },
+      "manager_sha256": "296a64ad270a9d8a2f037237544500a89c3a8093e9ee0ea924b59e249abdc5f7"
+    }
+  },
+  "previous_author_comparison": [
+    {
+      "elapsed_ms": 1.295,
+      "exit": 0,
+      "frame_bytes": 4848,
+      "source_bytes": 4096,
+      "version": "previous"
+    },
+    {
+      "elapsed_ms": 1.105,
+      "exit": 0,
+      "frame_bytes": 4848,
+      "source_bytes": 4096,
+      "version": "new"
+    },
+    {
+      "elapsed_ms": 0.891,
+      "exit": 1,
+      "frame_bytes": 0,
+      "source_bytes": 4097,
+      "version": "previous"
+    },
+    {
+      "elapsed_ms": 0.961,
+      "exit": 0,
+      "frame_bytes": 4849,
+      "source_bytes": 4097,
+      "version": "new"
+    },
+    {
+      "elapsed_ms": 2.286,
+      "exit": 1,
+      "frame_bytes": 0,
+      "source_bytes": 1047824,
+      "version": "previous"
+    },
+    {
+      "elapsed_ms": 23.279,
+      "exit": 0,
+      "frame_bytes": 1048576,
+      "source_bytes": 1047824,
+      "version": "new"
+    }
+  ],
+  "remaining": [
+    "1 MiB aggregate native CWB3 frame and buffer",
+    "fixed scalar-pair caller profile",
+    "metadata and COFF/object/section constraints"
+  ],
+  "schema": "cao-win64-cwb3-wide-source-v1",
+  "scope": "Win64 bounded CWB3 source-field limit, not general Win64 compilation or whole frame quota removal",
+  "single_provider": {
+    "exit": 32,
+    "frame_bytes": 1048576,
+    "log_sha256": "92e91dcccc2d0bc5831b667522f9b9dac05cd52c768d3967730d1c0903898adc",
+    "oversize_refused": true,
+    "source_bytes": 1047868
+  },
+  "wide": {
+    "aggregate_frame_limit": 1048576,
+    "cases": [
+      {
+        "application_sha256": "06188e1d43fe673c99fbb576d60e488bd0d1ebd8d3960dfad150deebbefb577c",
+        "exit": 32,
+        "frame_bytes": 4848,
+        "frame_sha256": "3c2dd28afa6fa41116a34978753dad1437826f6fb9a98f680b62caf79db1e65b",
+        "neutral_token_pairs": 256,
+        "paths": 9,
+        "source_bytes": 4096,
+        "source_sha256": "12eafeff498b7054ef9c8604237f4b1e6763e63cb970fb99ee0a9b2dbb8583e4"
+      },
+      {
+        "application_sha256": "06188e1d43fe673c99fbb576d60e488bd0d1ebd8d3960dfad150deebbefb577c",
+        "exit": 32,
+        "frame_bytes": 4849,
+        "frame_sha256": "c78ff7530118def612998519390a2d40127e4ce8e777ba9594e340ff8c400530",
+        "neutral_token_pairs": 256,
+        "paths": 9,
+        "source_bytes": 4097,
+        "source_sha256": "3b5553a42d6997ecfac0858c91eb610acae1f1c5b27b7937f2722b78c88c5f5d"
+      },
+      {
+        "application_sha256": "06188e1d43fe673c99fbb576d60e488bd0d1ebd8d3960dfad150deebbefb577c",
+        "exit": 32,
+        "frame_bytes": 100752,
+        "frame_sha256": "82a58c38ade05b91b5cb57820081069c1728b047daa8f8fc01ac87ef5c894d4d",
+        "neutral_token_pairs": 8960,
+        "paths": 9,
+        "source_bytes": 100000,
+        "source_sha256": "38724dfe1440a10ce3c8af61194d82defb3fbacbfee88ac2552c0904b0b1432e"
+      },
+      {
+        "application_sha256": "06188e1d43fe673c99fbb576d60e488bd0d1ebd8d3960dfad150deebbefb577c",
+        "exit": 32,
+        "frame_bytes": 1048576,
+        "frame_sha256": "5a4baa54a6e5604dfea76058904def589efce10b4223d48fd201ca806010ae4d",
+        "neutral_token_pairs": 95232,
+        "paths": 9,
+        "source_bytes": 1047824,
+        "source_sha256": "d0f8b4e6fd675bbbc7bdff978811984fc54845c23ab37613c828500a4300c484"
+      }
+    ],
+    "managed_cohort": {
+      "application_sha256": "264b2a8d265763f227df6402c4d2d721703a1e5131d56f40eae38832cb1be234",
+      "exit": 46,
+      "frame_bytes": 91989,
+      "objects": 3,
+      "reviewed_exact": true,
+      "source_bytes": 90206
+    },
+    "native_windows_os_acceptance": false,
+    "negative_count": 10,
+    "overhead": 752
+  },
+  "win64_dual_log_sha256": "ee1fd032b51bfc07172b8eac4871a1a5d0e5616d483f1a73ed38b576a1e43c0b",
+  "win64_dual_sdk": {
+    "archive_comdat_managed_upgrade": [
+      32,
+      33
+    ],
+    "archive_comdat_negative_entry_checks": 18,
+    "archive_comdat_old_lock_reproduced": true,
+    "archive_comdat_selection_modes": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "caolib_rebuilt": false,
+    "child_path_empty": true,
+    "full_sdk_self_hosted": false,
+    "g2_application_stdout": "20",
+    "g2_workspace_verified": true,
+    "generations": {
+      "G1": {
+        "cao-coff-build-locked.exe": "78159661962709eed830ff92ffc56a7845938aa8b2148182b4d5b560dacf1704",
+        "cao-coff-build-stdlib.exe": "b23188d7e1c91b3a6153113745de6832c601d4c2f74a827656d531c0133fbe33",
+        "cao-coff-build.exe": "13db5e82e008b3db3a676d89b469eb2b0ac62934844caa73ab2d400cfeb62849",
+        "cao-coff-lock-author.exe": "3e7ed9606d11a0b8466fd9d15db8be7425b27b113e7304b061882ab8ac905e6a",
+        "cao-coff-multi-link.exe": "bca42a57cfc9f20af1089f59c721c5fa5fed19c3961ca34553c831bbf4979c69",
+        "cao-coff-pe-link.exe": "3d5b6e857e3d08cff59800c91c52e904d6e48e747945229b183dbbf4d7d56609",
+        "cao-coff-provider.exe": "6dcfab9c73f2ab37b1bba56f2ded6afae058f4cefa54a1c7d0967770b517f966",
+        "cao-coff-workspace.exe": "dd2d28983552cec516e0077bf1bda69264a0e56180583fa91ef4b4f7ac4568af",
+        "cao-sdk-rebuild.exe": "69ec5f9099d6345d6fa513c31192a60dfc22c178e038cb59776b0d6d19d12e8d",
+        "cao-workspace-build.exe": "0acd715de5f80eaf048536d509599768e6319eaaee5200ebe208465df52bc53a",
+        "cao-workspace-resolve.exe": "b5a64d93d6283b2f93285784ddea4b70e4d7f9dfd0e7eb3b73ac444769145b58",
+        "cao.exe": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07"
+      },
+      "G2": {
+        "cao-coff-build-locked.exe": "78159661962709eed830ff92ffc56a7845938aa8b2148182b4d5b560dacf1704",
+        "cao-coff-build-stdlib.exe": "b23188d7e1c91b3a6153113745de6832c601d4c2f74a827656d531c0133fbe33",
+        "cao-coff-build.exe": "13db5e82e008b3db3a676d89b469eb2b0ac62934844caa73ab2d400cfeb62849",
+        "cao-coff-lock-author.exe": "3e7ed9606d11a0b8466fd9d15db8be7425b27b113e7304b061882ab8ac905e6a",
+        "cao-coff-multi-link.exe": "bca42a57cfc9f20af1089f59c721c5fa5fed19c3961ca34553c831bbf4979c69",
+        "cao-coff-pe-link.exe": "3d5b6e857e3d08cff59800c91c52e904d6e48e747945229b183dbbf4d7d56609",
+        "cao-coff-provider.exe": "6dcfab9c73f2ab37b1bba56f2ded6afae058f4cefa54a1c7d0967770b517f966",
+        "cao-coff-workspace.exe": "dd2d28983552cec516e0077bf1bda69264a0e56180583fa91ef4b4f7ac4568af",
+        "cao-sdk-rebuild.exe": "69ec5f9099d6345d6fa513c31192a60dfc22c178e038cb59776b0d6d19d12e8d",
+        "cao-workspace-build.exe": "0acd715de5f80eaf048536d509599768e6319eaaee5200ebe208465df52bc53a",
+        "cao-workspace-resolve.exe": "b5a64d93d6283b2f93285784ddea4b70e4d7f9dfd0e7eb3b73ac444769145b58",
+        "cao.exe": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07"
+      }
+    },
+    "machine": "x86_64",
+    "native_coff_16_expanded_overflow_checks": 6,
+    "native_coff_16_invalid_entry_checks": 9,
+    "native_coff_16_live_entries_verified": true,
+    "native_coff_16_managed_refusals": 2,
+    "native_coff_16_managed_upgrade": [
+      40,
+      41
+    ],
+    "native_coff_16_mixed_imports_verified": true,
+    "native_coff_16_old_locks_reproduced": true,
+    "native_coff_absolute_rva_relocations_verified": true,
+    "native_coff_addrsig": {
+      "addrsig_inert": true,
+      "aslr": true,
+      "canonical_two_byte_indices": true,
+      "empty_path": true,
+      "first_sha256": "ea5eb85b168a9c05115dfe197433632341f009e1ab11c2746c891ca124713eef",
+      "genuine_objects": 8,
+      "inert_file_aux": true,
+      "interleaved_raw_and_relocation_tables": true,
+      "managed_upgrade": [
+        29,
+        30,
+        33,
+        29
+      ],
+      "metadata_not_mapped": true,
+      "multirow_file_aux": true,
+      "native_windows_os_acceptance": false,
+      "old_lock_exact": true,
+      "raw_and_managed_exact": true,
+      "real_compiler_comdat": true,
+      "recursive_archive": true,
+      "refusals": 64,
+      "runtime": "Linux Win64 ABI harness",
+      "runtime_checks": 23,
+      "toolchain_object_generator": "LLVM clang 19.1.7 x86_64-pc-windows-msvc",
+      "zero_length_sections": true
+    },
+    "native_coff_archive_comdat_verified": true,
+    "native_coff_associative_comdat_verified": true,
+    "native_coff_common_storage": {
+      "alignment": 16,
+      "aslr": true,
+      "bounded_common_addends": true,
+      "common_only_archive": true,
+      "common_size_merge_largest": true,
+      "empty_path": true,
+      "explicit_common_does_not_extract": true,
+      "first_sha256": "1385f89f3251b0d1ced5e02fa3b093de4d33326b9a3f2ff5a6ab97bb85db0c7d",
+      "genuine_objects": 9,
+      "managed_upgrade": [
+        46,
+        54,
+        46
+      ],
+      "native_windows_os_acceptance": false,
+      "old_lock_exact": true,
+      "raw_and_managed_exact": true,
+      "recursive_archive": true,
+      "refusals": 34,
+      "runtime": "Linux Win64 ABI harness",
+      "runtime_checks": 18,
+      "strong_writable_precedence": true,
+      "toolchain_object_generator": "LLVM clang 19.1.7 x86_64-pc-windows-msvc -fcommon",
+      "zero_fill": true
+    },
+    "native_coff_grouped_sections_verified": true,
+    "native_coff_immediate_absolute_symbols_verified": true,
+    "native_coff_import_archives_verified": true,
+    "native_coff_named_data_imports_verified": true,
+    "native_coff_named_import_aslr_verified": true,
+    "native_coff_named_imports_verified": true,
+    "native_coff_newest_section_secrel_verified": true,
+    "native_coff_nonassociative_comdat_verified": true,
+    "native_coff_opt_in_dir64_aslr_verified": true,
+    "native_coff_ordinal_imports_verified": true,
+    "native_coff_recursive_static_archives_verified": true,
+    "native_coff_semantic_exact_largest_verified": true,
+    "native_coff_version1_unwind": {
+      "discarded_associative_unwind": true,
+      "empty_path": true,
+      "exception_directory": true,
+      "first_sha256": "f263ed9b4bc1ac8d900988e3a05d578e41294646b982c52e4cc687f9e634938a",
+      "fixed_address_profile": true,
+      "genuine_objects": 15,
+      "handler_and_chain_flags_rejected": true,
+      "inert_file_aux": true,
+      "interleaved_raw_and_relocation_tables": true,
+      "managed_upgrade": [
+        30,
+        31,
+        30
+      ],
+      "multirow_file_aux": true,
+      "native_windows_os_acceptance": false,
+      "old_lock_exact": true,
+      "raw_and_managed_exact": true,
+      "real_compiler_comdat": true,
+      "recursive_archive": true,
+      "refusals": 78,
+      "runtime": "Linux Win64 ABI harness",
+      "runtime_checks": 24,
+      "sorted_readonly_pdata": true,
+      "toolchain_object_generator": "LLVM clang 19.1.7 x86_64-pc-windows-msvc",
+      "version1_unwind": true,
+      "zero_length_sections": true
+    },
+    "native_coff_weak_search_alias_verified": true,
+    "native_coff_wide_imports_verified": true,
+    "native_emitter_rebuild_verified": true,
+    "native_file_workspace_verified": true,
+    "native_integer_source_package": {
+      "applications_checked": 4,
+      "cases_per_application": 191,
+      "compiler_dual_generation_identical": true,
+      "deliberately_wrong_oracle_rejected": true,
+      "managed_source_package_verified": true,
+      "method_comparisons": 22920,
+      "methods": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount",
+        "uclz",
+        "uctz",
+        "urotl",
+        "urotr",
+        "umin",
+        "umax",
+        "smin",
+        "smax"
+      ],
+      "native_windows_os_acceptance": false,
+      "negative_link_or_build_cases": 4,
+      "number_upgrade_and_old_lock": false,
+      "object_dual_generation_reference_sha256": "ce660ade56d3b7baf52fb64eeae3f80eeafe31a25b3856dc8734727fe6be5951",
+      "packed_result_status_and_remainder_checked": true,
+      "path_empty": true,
+      "provider_upgrade_and_old_lock": true,
+      "runtime": "linux-win64-abi-harness"
+    },
+    "native_linalg_source_package": {
+      "applications_checked": 4,
+      "cases_per_application": 311,
+      "compiler_dual_generation_identical": true,
+      "deliberately_wrong_oracle_rejected": true,
+      "error_output_unchanged": true,
+      "linalg_version_upgrade_and_old_lock": false,
+      "managed_source_package_verified": true,
+      "method_comparisons": 1244,
+      "methods": [
+        "cross3",
+        "matmul",
+        "vadd",
+        "vdot",
+        "vsub",
+        "transpose",
+        "det"
+      ],
+      "native_windows_os_acceptance": false,
+      "negative_link_or_build_cases": 4,
+      "object_dual_generation_reference_sha256": "ecf5176dfc4313497fa0b4d50a654aa6619ec28c395ceb54e61c13d026757307",
+      "path_empty": true,
+      "provider_upgrade_and_old_lock": true,
+      "runtime": "linux-win64-abi-harness",
+      "suite": "legacy"
+    },
+    "native_long_symbol_names_verified": true,
+    "native_managed_coff_emitter_sources_verified": true,
+    "native_managed_object_packages_verified": true,
+    "native_multi_object_workspace_verified": true,
+    "native_named_mixed_symbols_verified": true,
+    "native_registry_resolution_verified": true,
+    "native_rel32_family_verified": true,
+    "native_section_alignment_verified": true,
+    "native_section_aux_records_verified": true,
+    "native_unified_workspace_verified": true,
+    "native_unmodified_llvm_coff_verified": true,
+    "native_windows": false,
+    "native_writable_pe_verified": true,
+    "os_release": "#1 SMP Fri Nov 20 00:21:14 UTC 2026",
+    "runtime": "linux-win64-abi-harness",
+    "schema": "cao-win64-coff-acceptance-v1",
+    "unified_rebuild_route": "previous-native-rebuilder",
+    "wide_import_counts": [
+      4,
+      5,
+      6
+    ],
+    "wide_import_linux_load_bases": 3,
+    "wide_import_negative_checks": 14
+  },
+  "win64_manager_os_execution": false
+}

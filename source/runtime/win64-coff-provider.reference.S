@@ -9,7 +9,9 @@
 _start:
 #ifdef WIN64
     and rsp,-16
-#if defined(CAO_WIN_UNIFIED)
+#if defined(CWB3_REQUIRED)
+    sub rsp,176
+#elif defined(CAO_WIN_UNIFIED)
     sub rsp,160
 #elif defined(CAO_WIN_WORKSPACE)
     sub rsp,128
@@ -53,6 +55,10 @@ _start:
     sub rsp,16
 #endif
     mov r12,rax
+#ifdef CWB3_REQUIRED
+    /* r12 later advances to the provider within the locked frame. */
+    mov [rsp+160],rax
+#endif
 #ifdef CAO_WIN_WORKSPACE
     mov rdi,r12
     lea rsi,[rsp+80]

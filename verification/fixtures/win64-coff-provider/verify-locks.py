@@ -13,8 +13,8 @@ obj=(f/'provider-multi-ro.obj').read_bytes()
 with tempfile.TemporaryDirectory() as tmp:
     p=P.Path(tmp); h=p/'h'; e=p/'e'
     S.run(['cc','-O2','-fPIE','-pie',str(f/'pe-abi-harness.c'),'-o',str(h)],check=True)
-    S.run([r/'bootstrap/linux-x64/cao',r/'source/runtime/win64-coff-build-locked.cao',e],check=True,env=env)
-    assert S.check_output([e],env=env)==tool.read_bytes()
+    S.run([h,tool.with_name('cao-sdk-rebuild.exe'),'--emit-native',r/'source/runtime/win64-coff-build-locked.cao',e],check=True,env=env)
+    assert e.read_bytes()==tool.read_bytes()
     def run(exe,data=b''):return S.run([h,exe],input=data,stdout=S.PIPE,env=env)
     for stem,want in [('source-small',32),('source-wide',51)]:
         good=records((f/(stem+'.cao')).read_bytes(),obj)
@@ -23,6 +23,16 @@ with tempfile.TemporaryDirectory() as tmp:
         app=p/(stem+'.exe');app.write_bytes(out.stdout)
         assert run(app).returncode==want
         print(stem,want,sha(out.stdout).decode())
+    # Single-provider path also uses the source length validated by CWB3.
+    src=(f/'source-small.cao').read_bytes()
+    overhead=len(frame(records(src,obj)))-len(src);neutral=('草·草艹'*128).encode()
+    padding=1048576-overhead-len(src)-1
+    wide=neutral*(padding//len(neutral))+b' '*(padding%len(neutral))+b'\n'+src
+    packet=frame(records(wide,obj));assert len(packet)==1048576
+    out=run(tool,packet);assert out.returncode==0 and out.stdout==run(tool,frame(records(src,obj))).stdout
+    app=p/'max-frame.exe';app.write_bytes(out.stdout);assert run(app).returncode==32
+    out=run(tool,frame(records(b' '+wide,obj)));assert out.returncode==1 and not out.stdout
+    print('single-provider aggregate boundary exact: ',len(wide),len(packet),flush=True)
     changed=[good[0]+b'\n',good[1].replace(b'.sum',b'.bad'),good[2].replace(b'u32',b'u16'),good[3].replace(b'1.0.0',b'1.0.1'),good[4].replace(b'1.0.0',b'1.0.1'),(f/'provider-ro.obj').read_bytes()]
     for i, val in enumerate(changed):
         bad=good.copy();bad[i]=val

@@ -142,6 +142,11 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         check=True, timeout=900,
     )
     subprocess.run(
+        [sys.executable, here / "verify-wide-cwb3.py"],
+        env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
+        check=True, timeout=900,
+    )
+    subprocess.run(
         [sys.executable, here / "verify-rel32.py"],
         env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
         check=True, timeout=900,

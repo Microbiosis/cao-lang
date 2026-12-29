@@ -14,9 +14,9 @@ U author_cwa1(const B *p,U n,B *dst) {
  static const char obj_lock[]="CAO-STATIC-OBJECT\t1\tcao-winpair\t1.0.0\t";
  enum { A=sizeof(abi)-1, D=sizeof(bind)-1+64+sizeof(routes)-1,
         L=sizeof(abi_lock)-1+65, O=sizeof(obj_lock)-1+130 };
- if(n<13||n>1048576||le(p)!=0x31415743u||le(p+8)!=A)return 0;
+ if(n<=12+A||n>1048576||le(p)!=0x31415743u||le(p+8)!=A)return 0;
  U s=le(p+4);
- if(!s||s>4096||s+A>=n-12)return 0;
+ if(!s||s>=n-12-A)return 0;
  U objn=n-12-s-A, total=24+s+D+A+L+O+objn;
  if(total>1048576)return 0;
  const B *q=p+12+s;U m=A;if(!token(&q,&m,abi,A))return 0;

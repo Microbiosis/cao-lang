@@ -428,7 +428,7 @@ int resolver_prepare(const W *root,const W *ws,const W *approved,
   int n=read_file(approved,s->data,ROW);
   if(n!=(int)s->outn||!eqn(s->out,(char*)s->data,s->outn))return 0;
  }
- if((s->aslr&&!objects)||!compose(s,4096)||(objects&&!compose_objects(s)))return 0;
+ if((s->aslr&&!objects)||!compose(s,1048576)||(objects&&!compose_objects(s)))return 0;
  if(objects){*objects=s->objects;*objectn=s->objectn;}
  *src=s->composed;*srcn=(U)s->composedn;*lock=(B*)s->out;*lockn=s->outn;
  return 1;

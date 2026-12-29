@@ -121,7 +121,12 @@ make_pe:
     /* Writable output metadata and caller prefix. The incoming file and
      * copied executable template never overlap, including maximum input.
      */
+#ifdef CWB3_REQUIRED
+    mov rdi,[rsp+160]
+    add rdi,LIMIT+4096
+#else
     lea rdi,[r12+LIMIT+4096]
+#endif
     lea rsi,[rip+pe_header]
     mov ecx,0x600
     cld
@@ -129,7 +134,12 @@ make_pe:
     lea rsi,[rip+app_stub]
     mov ecx,app_provider-app_stub
     rep movsb
+#ifdef CWB3_REQUIRED
+    mov r13,[rsp+160]
+    add r13,LIMIT+4096
+#else
     lea r13,[r12+LIMIT+4096]
+#endif
     mov [r13+0x600+app_entry-app_stub],r11d
 #ifdef DIRECT_COFF_PE
 #ifdef CAO_WIN_STDLIB
@@ -199,10 +209,19 @@ make_pe:
 #endif
     mov edx,ebp
     call write_all
+#ifdef CWB3_REQUIRED
+    mov r13,[rsp+160]
+    add r13,LIMIT+4096
+    mov edx,[r13+0x900]
+    test edx,edx
+    jz .done
+    add r13,0xa00
+#else
     mov edx,[r12+LIMIT+4096+0x900]
     test edx,edx
     jz .done
     lea r13,[r12+LIMIT+4096+0xa00]
+#endif
     call write_all
 .done:
     xor ecx,ecx

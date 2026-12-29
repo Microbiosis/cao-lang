@@ -17,8 +17,8 @@ obj=(f/'provider-multi-ro.obj').read_bytes()
 with tempfile.TemporaryDirectory() as tmp:
     p=P.Path(tmp); h=p/'h'; e=p/'e'
     S.run(['cc','-O2','-fPIE','-pie',str(f/'pe-abi-harness.c'),'-o',str(h)],check=True)
-    S.run([r/'bootstrap/linux-x64/cao',r/'source/runtime/win64-coff-lock-author.cao',e],check=True,env=env)
-    assert S.check_output([e],env=env)==author.read_bytes()
+    S.run([h,tool.with_name('cao-sdk-rebuild.exe'),'--emit-native',r/'source/runtime/win64-coff-lock-author.cao',e],check=True,env=env)
+    assert e.read_bytes()==author.read_bytes()
     def run(exe,data=b''):return S.run([h,exe],input=data,stdout=S.PIPE,env=env)
     for stem,want in [('stdlib-small',32),('stdlib-carry',19),('stdlib-overflow',6)]:
         good=records((f/(stem+'.cao')).read_bytes(),obj)

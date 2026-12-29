@@ -40,10 +40,11 @@ U workspace_prepare(B *mem,Work *w){
  if(managed||(argc==9&&(word(argv[1],"--fresh")||word(argv[1],"--reviewed")))){
   int fresh=word(argv[1],managed?"--fresh-managed":"--fresh"),di=managed?5:6;
   const B *source=0,*objects=0;U s=0,o=0;
-  if(!resolver_prepare(argv[2],argv[3],fresh?0:argv[di],&source,&s,&w->depsbytes,&w->depsn,managed?&objects:0,managed?&o:0)||!s||s>4096)return 0;
+  if(!resolver_prepare(argv[2],argv[3],fresh?0:argv[di],&source,&s,&w->depsbytes,&w->depsn,managed?&objects:0,managed?&o:0)||!s||s>=CAP-12)return 0;
   copy_bytes(raw+12,source,s);
-  U a=read_file(argv[4],raw+12+s,4096);
-  if(!a)return 0;
+  U remain=CAP-12-s;
+  U a=read_file(argv[4],raw+12+s,remain<4096?remain:4096);
+  if(!a||a>=remain)return 0;
   if(managed){if(!o||o>CAP-12-s-a)return 0;copy_bytes(raw+12+s+a,objects,o);}
   else o=read_file(argv[5],raw+12+s+a,CAP-12-s-a);
   if(!o)return 0;
@@ -65,10 +66,11 @@ U workspace_prepare(B *mem,Work *w){
  }
 #ifndef CAO_WIN_UNIFIED
  else if(argc==7&&(word(argv[1],"--fresh")||word(argv[1],"--reviewed"))){
-  U s=read_file(argv[2],raw+12,4096);
-  if(!s)return 0;
-  U a=read_file(argv[3],raw+12+s,4096);
-  if(!a)return 0;
+  U s=read_file(argv[2],raw+12,CAP-12);
+  if(!s||s>=CAP-12)return 0;
+  U remain=CAP-12-s;
+  U a=read_file(argv[3],raw+12+s,remain<4096?remain:4096);
+  if(!a||a>=remain)return 0;
   U o=read_file(argv[4],raw+12+s+a,CAP-12-s-a);
   if(!o)return 0;
   put(raw,0x31415743);put(raw+4,s);put(raw+8,a);

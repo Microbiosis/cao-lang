@@ -31,7 +31,7 @@ static U le(const B *p){return (U)p[0]|(U)p[1]<<8|(U)p[2]<<16|(U)p[3]<<24;}
 U check_cwb3(const B *p,U n){
  if(n<25||n>1048576)return 0;
  const B *a[6]; U z[6],off=24;
- for(U i=0;i<5;++i){U k=le(p+4+4*i);if(!k||k>4096||k>n-off)return 0;a[i]=p+off;z[i]=k;off+=k;}
+ for(U i=0;i<5;++i){U k=le(p+4+4*i);if(!k||(i&&k>4096)||k>n-off)return 0;a[i]=p+off;z[i]=k;off+=k;}
  if(off==n)return 0;
  a[5]=p+off;z[5]=n-off;
  const B *q=a[2];U m=z[2];
