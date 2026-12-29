@@ -1,0 +1,9 @@
+{
+  "deterministic_seed": 3232,
+  "exhaustive_lengths": "0..1024",
+  "random_larger": 64,
+  "largest_bytes": 67108864,
+  "largest_sha256": "7d5bfbeb1cb5f87c772e2600848a703851725dfc584f01442407301b222dfcd2",
+  "matched": 1090,
+  "elapsed_seconds": 3.504277672000171
+}

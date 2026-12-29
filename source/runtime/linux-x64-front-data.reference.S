@@ -46,9 +46,8 @@ _start:
     je .snapshot
     cmp ebp,'s'
     jne fail
-    // The SHA padding frame carries a u24 byte length. Stream the
-    // exact source snapshot up to that representable byte length;
-    // do not impose the former primitive expansion or 4 MiB file cap.
+    // Stream the source snapshot subject only to the downstream
+    // SHA-256 bit count.
     jmp source_snapshot
 .snapshot:
     mov rdi,[r12+24]
@@ -90,8 +89,9 @@ source_snapshot:
     call open_regular
     mov r14d,edi
     mov rbx,[r15+48]
-    cmp rbx,0xffffff
-    ja sha_length_fail
+    mov rax,rbx
+    shr rax,61
+    jnz sha_length_fail
 .source_loop:
     test rbx,rbx
     jz .source_eof
@@ -432,7 +432,7 @@ exit_now:
     mov eax,60
     syscall
 marker: .byte 0xa8
-sha_length_msg: .ascii "cao-front-data: source exceeds u24 SHA snapshot length\n"
+sha_length_msg: .ascii "cao-front-data: source exceeds SHA bit count representation\n"
 sha_length_end:
 msg: .ascii "cao-front-data: invalid snapshot or binding receipt\n"
 msg_end:

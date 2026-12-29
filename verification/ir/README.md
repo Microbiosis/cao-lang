@@ -158,3 +158,19 @@ python3 -B verification/ir/benchmark-plan-dispatch.py PRIOR --receipt /tmp/bench
 verify-streaming-lower.py 检验真实降低入口、旧边界及超过旧边界的合法输入、4 MiB 以上原始文件、绑定、混合指令、实际代码和资源拒绝。现行 verify-source-plan.py、verify-plan-dispatch.py 及 verify-plan-local-dispatch.py 默认验证版本 03，历史模式用 --legacy-frame；历史性能脚本和回执应在对应历史版本使用。
 
 五对固定 CPU 交替测量，1,080,000 字节相同合法源码的规划 CPU 时间 10.825→9.267 秒，完整降级 10.723→8.940 秒；旧精确展开边界完整降级 14.907→13.292 秒，IR/机器帧及实测峰值 RSS 不变。混合样例降级只改善 0.3%，不能推断全链提速。超过旧上限的正式带库应用实跑、近满应用槽、超槽原子拒绝及汇编参考开发复现分别见 streaming-v3-public.json、streaming-v3-lowering.json 和 build-streaming-drivers.py。
+
+## Wide source snapshot / fused native SHA-256
+
+The Linux x86-64 public snapshot route no longer accepts a u24-sized
+snapshot header. It checks the actual 64-bit SHA bit count, uses exact
+regular-file reads and EOF confirmation, and does standard SHA-256
+compression directly with 32-bit native words in a fixed-size buffer.
+The standalone portable Cao bit-frame SHA tools remain unchanged;
+the emitted native SHA driver does not execute those processes.
+No external SHA implementation is needed at runtime or rebuild time.
+The checked developer assembly reference is not a rebuild input.
+
+- `verify-wide-sha.py --receipt FILE --random`: byte-exact snapshots and independent hashlib digests (including 64 MiB), padding boundaries, file/stdin, invalid input.
+- `verify-wide-sha-public.py --output DIR`: 16,777,639 source bytes through the actual bound provider build under empty PATH; modified same-size source with the old lock refuses publication.
+- `wide-sha-compare.json`: same-input elapsed time and digest checks against the unmodified portable-stage-based public driver.
+- `wide-sha-dual.json`: changed native emitters independently built with both verified generations; unchanged SDK components are reused only after exact hash comparison. Not a fresh full cross-platform rebuild.

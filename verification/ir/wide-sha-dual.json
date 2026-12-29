@@ -1,0 +1,26 @@
+{
+  "g1": {
+    "native-toolchain/experimental/linux-x64/cao-front-data": {
+      "binary": "1920ea856c41e13620af8ebd6cf5cb67858c3240fc8fc158ffa4094177c08096",
+      "emitter": "e073b2d15150ebc6431c836d87c105d3bf3c0094f95506f090b614055c0d03ac",
+      "compiler": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990"
+    },
+    "native-toolchain/experimental/linux-x64/cao-sha256": {
+      "binary": "4b431c812a8bf3bf5bd9ad670e2dae7023caee0022443bee026e8aeb84462ec5",
+      "emitter": "ee6a068e5b3bbf2165b93efdf4866c2984c5f06f40170709054385371d09628d",
+      "compiler": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990"
+    }
+  },
+  "g2": {
+    "native-toolchain/experimental/linux-x64/cao-front-data": {
+      "binary": "1920ea856c41e13620af8ebd6cf5cb67858c3240fc8fc158ffa4094177c08096",
+      "emitter": "e073b2d15150ebc6431c836d87c105d3bf3c0094f95506f090b614055c0d03ac",
+      "compiler": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990"
+    },
+    "native-toolchain/experimental/linux-x64/cao-sha256": {
+      "binary": "4b431c812a8bf3bf5bd9ad670e2dae7023caee0022443bee026e8aeb84462ec5",
+      "emitter": "ee6a068e5b3bbf2165b93efdf4866c2984c5f06f40170709054385371d09628d",
+      "compiler": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "source_bytes": 16777639,
+  "source_sha256": "3270d3290cb2cbeb7bd567d6e56cfa3f63cf5439155b7aa6806cb70c6c6135ff",
+  "elapsed_seconds": 8.92788362300007,
+  "elf_sha256": "3555abda40c8c7328bf7451852d38366e9adb3b9ccafd2fd5926fbd4bd8e0175",
+  "output_hex": "4406ffff",
+  "large_snapshot_tamper_refused": true,
+  "tamper_stderr": "cao-sha256: invalid file or incomplete digest stage\ncao-bound-schedule: failed job  6\ncao-bound-schedule: failed job  2\ncao-bound-schedule: native public build failed\n"
+}

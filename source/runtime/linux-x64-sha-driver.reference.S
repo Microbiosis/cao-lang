@@ -19,6 +19,11 @@
 .equ HEAD,512
 .equ TAIL,520
 .equ HASH_RESULT,640
+.equ SHA_STATE,704
+.equ SHA_W,736
+.equ SHA_WORK,992
+.equ SHA_T1,1024
+.equ SHA_T2,1028
 .equ LOCKLINE,2048
 .equ IDENTITY,2336
 .equ EXPECTED,2496
@@ -93,38 +98,52 @@ _start:
 .input:
     mov r13d,edi
     mov rbx,[r15+STAT+48]
-    cmp rbx,0xffffff
-    ja fail
-    lea r14,[rbx+72]
-    shr r14,6
-    // Exact snapshot contents become [u24 length][data][A5].
-    call newfd
-    mov r12d,eax
-    mov [r15+HEAD],ebx
-    mov edi,r12d
-    lea rsi,[r15+HEAD]
-    mov edx,3
-    call write_all
-.copy:
-    test rbx,rbx
-    jz .raw_done
-    mov edx,CAP
-    cmp rbx,CAP
-    cmovb edx,ebx
-    mov edi,r13d
-    lea rsi,[r15+BUF]
+    // SHA-256 length is a 64-bit bit count (not a u24 byte count).
+    mov rax,rbx
+    shr rax,61
+    jnz fail
+    lea rsi,[rip+sha_iv]
+    lea rdi,[r15+SHA_STATE]
+    mov ecx,8
+    rep movsd
+    mov rax,rbx
+    shl rax,3
+    bswap rax
+    mov [r15+HEAD],rax
+    // Compress each canonical padded block directly. No intermediate
+    // bit-frame files or external SHA library/process is needed.
+.full_block:
+    cmp rbx,64
+    jb .partial
+    lea rsi,[r15+BUF+1]
+    mov edx,64
+    call read_exact_raw
+    sub rbx,64
+    call sha_block
+    jmp .full_block
+.partial:
+    lea rdi,[r15+BUF+1]
     xor eax,eax
-    syscall
-    cmp rax,-4
-    je .copy
-    test rax,rax
-    jle fail
-    sub rbx,rax
-    mov rdx,rax
-    mov edi,r12d
-    lea rsi,[r15+BUF]
-    call write_all
-    jmp .copy
+    mov ecx,8
+    rep stosq
+    test rbx,rbx
+    jz .pad
+    lea rsi,[r15+BUF+1]
+    mov rdx,rbx
+    call read_exact_raw
+.pad:
+    mov byte ptr [r15+BUF+1+rbx],0x80
+    cmp rbx,56
+    jb .bit_length
+    call sha_block
+    lea rdi,[r15+BUF+1]
+    xor eax,eax
+    mov ecx,8
+    rep stosq
+.bit_length:
+    mov rax,[r15+HEAD]
+    mov [r15+BUF+57],rax
+    call sha_block
 .raw_done:
     mov edi,r13d
     lea rsi,[r15+TAIL]
@@ -138,56 +157,17 @@ _start:
     mov edi,r13d
     mov eax,3
     syscall
-    mov byte ptr [r15+TAIL],0xa5
-    mov edi,r12d
-    lea rsi,[r15+TAIL]
-    mov edx,1
-    call write_all
-
-    lea rdi,[rip+pad]
-    mov esi,r12d
-    call filter
-    mov edi,eax
-    imul rsi,r14,65
-    add rsi,2
-    mov edx,0xe0
-    mov ecx,0xa3
-    call check_frame
-
-    lea rdi,[rip+words]
-    mov esi,[r15+OUT]
-    call filter
-    mov edi,eax
-    imul rsi,r14,513
-    add rsi,2
-    mov edx,0xe0
-    mov ecx,0xa3
-    call check_frame
-
-    lea rdi,[rip+compress]
-    mov esi,[r15+OUT]
-    call filter
-    mov edi,eax
-    mov esi,257
-    mov edx,0xa6
-    mov ecx,-1
-    call check_frame
-
-    lea rdi,[rip+digest]
-    mov esi,[r15+OUT]
-    call filter
-    mov edi,eax
-    lea rsi,[r15+BUF]
-    mov edx,34
-    call read_rewind
-    cmp rax,33
+    test rax,rax
     jne fail
-    cmp byte ptr [r15+BUF+32],0xa6
-    jne fail
-    lea rsi,[r15+BUF]
-    lea rdi,[r15+HASH_RESULT]
-    mov ecx,33
-    rep movsb
+    xor ecx,ecx
+.digest_word:
+    mov eax,[r15+SHA_STATE+rcx*4]
+    bswap eax
+    mov [r15+HASH_RESULT+rcx*4],eax
+    inc ecx
+    cmp ecx,8
+    jb .digest_word
+    mov byte ptr [r15+HASH_RESULT+32],0xa6
     cmp byte ptr [r15+WRITELOCK],1
     je write_lock
     cmp qword ptr [r15+LOCKPATH],0
@@ -489,43 +469,149 @@ identity_field:
     stosb
     ret
 
-// Independently verify exact record stream length and boundary markers.
-// Trusted Cao stages establish semantics; never trust a success byte alone.
-check_frame:
-    mov r8,rsi
-    mov r9d,edx
-    mov r10d,ecx
-    lea rsi,[r15+STAT]
-    mov eax,5
+// Read the remaining bytes of a single known-size file block.
+read_exact_raw:
+    mov edi,r13d
+    xor eax,eax
     syscall
+    cmp rax,-4
+    je read_exact_raw
     test rax,rax
-    jne fail
-    cmp [r15+STAT+48],r8
-    jne fail
-    cmp r10d,-1
-    je .last
-    lea rsi,[r15+TAIL]
-    mov edx,1
-    push r10
-    xor r10d,r10d
-    mov eax,17
-    syscall
-    pop rcx
-    cmp rax,1
-    jne fail
-    cmp [r15+TAIL],cl
-    jne fail
-.last:
-    lea rsi,[r15+TAIL]
-    mov edx,1
-    lea r10,[r8-1]
-    mov eax,17
-    syscall
-    cmp rax,1
-    jne fail
-    cmp [r15+TAIL],r9b
-    jne fail
+    jle fail
+    add rsi,rax
+    sub rdx,rax
+    jnz read_exact_raw
     ret
+// FIPS 180-4 SHA-256: W[0..63] schedule and eight 32-bit state
+// words. All arithmetic wraps modulo 2^32, shifts are logical.
+// Inputs BUF+1..64; preserves snapshot fd/length and driver base.
+sha_block:
+    xor r10d,r10d
+.sha_parse:
+    mov eax,[r15+BUF+1+r10*4]
+    bswap eax
+    mov [r15+SHA_W+r10*4],eax
+    inc r10d
+    cmp r10d,16
+    jb .sha_parse
+.sha_schedule:
+    mov eax,[r15+SHA_W+r10*4-60]
+    mov ecx,eax
+    mov edx,eax
+    ror eax,7
+    ror ecx,18
+    shr edx,3
+    xor eax,ecx
+    xor eax,edx
+    add eax,[r15+SHA_W+r10*4-64]
+    add eax,[r15+SHA_W+r10*4-28]
+    mov esi,[r15+SHA_W+r10*4-8]
+    mov ecx,esi
+    mov edx,esi
+    ror esi,17
+    ror ecx,19
+    shr edx,10
+    xor esi,ecx
+    xor esi,edx
+    add eax,esi
+    mov [r15+SHA_W+r10*4],eax
+    inc r10d
+    cmp r10d,64
+    jb .sha_schedule
+    lea rsi,[r15+SHA_STATE]
+    lea rdi,[r15+SHA_WORK]
+    mov ecx,8
+    rep movsd
+    lea r11,[rip+sha_k]
+    xor r10d,r10d
+.sha_round:
+    // T1 = h + Sigma1(e) + Ch(e,f,g) + K[t] + W[t]
+    mov eax,[r15+SHA_WORK+16]
+    mov ecx,eax
+    mov edx,eax
+    ror eax,6
+    ror ecx,11
+    ror edx,25
+    xor eax,ecx
+    xor eax,edx
+    mov ecx,[r15+SHA_WORK+16]
+    mov edx,[r15+SHA_WORK+20]
+    xor edx,[r15+SHA_WORK+24]
+    and edx,ecx
+    xor edx,[r15+SHA_WORK+24]
+    add eax,edx
+    add eax,[r15+SHA_WORK+28]
+    add eax,[r11+r10*4]
+    add eax,[r15+SHA_W+r10*4]
+    mov [r15+SHA_T1],eax
+    // T2 = Sigma0(a) + Maj(a,b,c)
+    mov eax,[r15+SHA_WORK]
+    mov ecx,eax
+    mov edx,eax
+    ror eax,2
+    ror ecx,13
+    ror edx,22
+    xor eax,ecx
+    xor eax,edx
+    mov ecx,[r15+SHA_WORK]
+    mov edx,[r15+SHA_WORK+4]
+    mov esi,ecx
+    and esi,edx
+    xor ecx,edx
+    and ecx,[r15+SHA_WORK+8]
+    xor ecx,esi
+    add eax,ecx
+    mov [r15+SHA_T2],eax
+    mov eax,[r15+SHA_WORK+24]
+    mov [r15+SHA_WORK+28],eax
+    mov eax,[r15+SHA_WORK+20]
+    mov [r15+SHA_WORK+24],eax
+    mov eax,[r15+SHA_WORK+16]
+    mov [r15+SHA_WORK+20],eax
+    mov eax,[r15+SHA_WORK+12]
+    add eax,[r15+SHA_T1]
+    mov [r15+SHA_WORK+16],eax
+    mov eax,[r15+SHA_WORK+8]
+    mov [r15+SHA_WORK+12],eax
+    mov eax,[r15+SHA_WORK+4]
+    mov [r15+SHA_WORK+8],eax
+    mov eax,[r15+SHA_WORK]
+    mov [r15+SHA_WORK+4],eax
+    mov eax,[r15+SHA_T1]
+    add eax,[r15+SHA_T2]
+    mov [r15+SHA_WORK],eax
+    inc r10d
+    cmp r10d,64
+    jb .sha_round
+    xor ecx,ecx
+.sha_accumulate:
+    mov eax,[r15+SHA_WORK+rcx*4]
+    add [r15+SHA_STATE+rcx*4],eax
+    inc ecx
+    cmp ecx,8
+    jb .sha_accumulate
+    ret
+.balign 4
+sha_iv:
+    .long 0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a
+    .long 0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
+sha_k:
+    .long 0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5
+    .long 0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5
+    .long 0xd807aa98,0x12835b01,0x243185be,0x550c7dc3
+    .long 0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174
+    .long 0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc
+    .long 0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da
+    .long 0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7
+    .long 0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967
+    .long 0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13
+    .long 0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85
+    .long 0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3
+    .long 0xd192e819,0xd6990624,0xf40e3585,0x106aa070
+    .long 0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5
+    .long 0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3
+    .long 0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208
+    .long 0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
 newfd:
     lea rdi,[rip+memname]
     mov esi,1
@@ -711,10 +797,6 @@ exit_now:
     syscall
 env_path: .asciz "PATH=/nonexistent"
 memname: .asciz "cao-sha-driver"
-pad: .asciz "/sha256-framepad-u24"
-words: .asciz "/sha256-wordframe"
-compress: .asciz "/sha256-block-driver-matrix"
-digest: .asciz "/sha256-digestbytes"
 lock_compare: .asciz "/native-lock-compare"
 object_verify: .asciz "/static-object-lock-verify"
 emit_option: .asciz "--emit-lock"

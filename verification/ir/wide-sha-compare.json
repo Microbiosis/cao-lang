@@ -1,0 +1,62 @@
+[
+  {
+    "bytes": 0,
+    "prior_seconds": 0.03395029900002555,
+    "fused_seconds": 0.0007240610002554604
+  },
+  {
+    "bytes": 1,
+    "prior_seconds": 0.030821731999822077,
+    "fused_seconds": 0.0005489339996529452
+  },
+  {
+    "bytes": 31,
+    "prior_seconds": 0.03270602600014172,
+    "fused_seconds": 0.004714849000265531
+  },
+  {
+    "bytes": 55,
+    "prior_seconds": 0.04079832000024908,
+    "fused_seconds": 0.0004836349999095546
+  },
+  {
+    "bytes": 56,
+    "prior_seconds": 0.048487469000065175,
+    "fused_seconds": 0.0004254790001141373
+  },
+  {
+    "bytes": 63,
+    "prior_seconds": 0.061006812999949034,
+    "fused_seconds": 0.0004404419996717479
+  },
+  {
+    "bytes": 64,
+    "prior_seconds": 0.05610957699991559,
+    "fused_seconds": 0.000437486999999237
+  },
+  {
+    "bytes": 65,
+    "prior_seconds": 0.06039322700007688,
+    "fused_seconds": 0.0005230850001680665
+  },
+  {
+    "bytes": 128,
+    "prior_seconds": 0.07605401700038783,
+    "fused_seconds": 0.0008966709997366706
+  },
+  {
+    "bytes": 1024,
+    "prior_seconds": 0.5195800280002913,
+    "fused_seconds": 0.000750744000015402
+  },
+  {
+    "bytes": 4096,
+    "prior_seconds": 2.0071900689999893,
+    "fused_seconds": 0.0015362849999291939
+  },
+  {
+    "bytes": 65536,
+    "prior_seconds": 43.91105823199996,
+    "fused_seconds": 0.0028631489999497717
+  }
+]
