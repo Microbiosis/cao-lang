@@ -1,0 +1,57 @@
+{
+  "schema": "cao-linalg-flat-inner-target-native-v1",
+  "targets": {
+    "linux-x64": {
+      "source_sha256": "a87d8d749f04e552ff884a264485a75305ef5535f1fd42d34aa0c77d7a8d0d1c",
+      "source_bytes": 66952,
+      "compiler_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+      "object_sha256": "01a327424aff32119cd79bed08263e19de9fcb5c5d5cf3cf67316ba444567d3e",
+      "object_bytes": 3360,
+      "g1_emitter_sha256": "c3ccb09a569cf315fb99185f919e1c4cd04346ce267643077ecf5bb3c3639f7b",
+      "g2_emitter_sha256": "c3ccb09a569cf315fb99185f919e1c4cd04346ce267643077ecf5bb3c3639f7b",
+      "g1_g2_object_identical": true,
+      "reference_identical": true,
+      "path_empty": true,
+      "runtime": "Linux x64 native"
+    },
+    "linux-arm64": {
+      "source_sha256": "869f4abee555a10c9e79855d820c525f98bf1bb224786350e9327758b506ffb0",
+      "source_bytes": 69086,
+      "compiler_sha256": "ee749e1a4df4927826e3f3c81253c16752d9c518687e228bed282522997a74e8",
+      "object_sha256": "24c5814259d83db83ede6367e8b2c9762f49bb5b2ba40dd01fcf50c717dc5cdb",
+      "object_bytes": 3232,
+      "g1_emitter_sha256": "e6d177ac57cea2a6d3fe0440efe46c479cf1f93bf77f90bac461ec0ae20d4d02",
+      "g2_emitter_sha256": "e6d177ac57cea2a6d3fe0440efe46c479cf1f93bf77f90bac461ec0ae20d4d02",
+      "g1_g2_object_identical": true,
+      "reference_identical": true,
+      "path_empty": true,
+      "runtime": "QEMU-user AArch64"
+    },
+    "linux-riscv64": {
+      "source_sha256": "eff686e5764a8297094013cd7116ee01443e3bddd907b898d69a07e6b73113d8",
+      "source_bytes": 78391,
+      "compiler_sha256": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9",
+      "object_sha256": "4d957e71706ca9a75d496412e2f40d6f6ff3e2b869bda960f084409c2ac7fcf6",
+      "object_bytes": 3640,
+      "g1_emitter_sha256": "4163b94777af7a1802c351413ec10f857d6544c066994be701506482218fa71e",
+      "g2_emitter_sha256": "4163b94777af7a1802c351413ec10f857d6544c066994be701506482218fa71e",
+      "g1_g2_object_identical": true,
+      "reference_identical": true,
+      "path_empty": true,
+      "runtime": "QEMU-user RV64"
+    },
+    "win64": {
+      "source_sha256": "dda8c08cd105aa9d1b6aebf023cd158ca21f8aed3faf784e7a1b346d7a896c5d",
+      "source_bytes": 164210,
+      "compiler_sha256": "95109c5a783d522b97528a7adc9ceb5c358b1b8e389a0165d6f28b9f4c75bb07",
+      "object_sha256": "9d7055cb346fe30aa089cdd8ddbc7942d35139e1e4c55fed72a6a2029f7b6ad2",
+      "object_bytes": 3516,
+      "g1_emitter_sha256": "8ea0922e1930246120042a90a6cb5b3bc412e748f24b706316072185c4d726c4",
+      "g2_emitter_sha256": "8ea0922e1930246120042a90a6cb5b3bc412e748f24b706316072185c4d726c4",
+      "g1_g2_object_identical": true,
+      "reference_identical": true,
+      "path_empty": true,
+      "runtime": "Linux Win64 ABI harness"
+    }
+  }
+}

@@ -7,7 +7,7 @@ from linalg_coff import obj,frame,emitter
 here=Path(__file__).resolve().parent;repo=here.parents[2]
 sys.path.insert(0,str(repo/'verification'))
 from linalg_cases import cases,elementwise_cases,hadamard_cases,trace_cases,matrix_inner_cases, u16_vector_cases, matrix_vector_cases
-p=argparse.ArgumentParser();p.add_argument('--receipt',type=Path,required=True);p.add_argument('--previous-package',type=Path);p.add_argument('--suite',choices=('legacy','elementwise','hadamard','trace','matinner','u16-vector','matvec'),default='legacy');p.add_argument('--reference-sha',default='66e07147197909fb8e898a4fae21d3bf343e3170e9af1e5c2540ba68031e95cb');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--receipt',type=Path,required=True);p.add_argument('--previous-package',type=Path);p.add_argument('--suite',choices=('legacy','elementwise','hadamard','trace','matinner','u16-vector','matvec'),default='legacy');p.add_argument('--reference-sha',default='9d7055cb346fe30aa089cdd8ddbc7942d35139e1e4c55fed72a6a2029f7b6ad2');a=p.parse_args()
 if not __debug__:p.error('assertions required')
 native=os.name=='nt'
 env={'PATH':''}
@@ -74,9 +74,9 @@ with tempfile.TemporaryDirectory(prefix='cao-win-linalg-') as tmp:
     version_replay=False
     if a.previous_package:
         shutil.copytree(a.previous_package,reg/'linalg-old')
-        assert b'cao-linalg\t1.10.0' in (reg/'linalg-old/cao.package').read_bytes()
-    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.11.0\tlinalg\n'
-    registry+=package('app','1.0.0',[('app',app),('vectors',vectors)],stdlib,[('cao-linalg','1.11.0'),('provider','^1.0.0')])
+        old_version=(reg/'linalg-old/cao.package').read_text().splitlines()[1].split('\t')[2];assert old_version in ('1.10.0','1.11.0')
+    registry='CAO-REGISTRY\t1\npackage\tcao-linalg\t1.12.0\tlinalg\n'
+    registry+=package('app','1.0.0',[('app',app),('vectors',vectors)],stdlib,[('cao-linalg','1.12.0'),('provider','^1.0.0')])
     registry+=package('provider','1.0.0',[('bias',provider(42))],emit=True)
     db=reg/'cao.registry';db.write_bytes(registry.encode())
     ws=d/'workspace';ws.write_bytes(b'CAO-WORKSPACE\t1\nrequire\tapp\t1.0.0\nuse\tapp\tfragment\tmain\n')
@@ -89,20 +89,20 @@ with tempfile.TemporaryDirectory(prefix='cao-win-linalg-') as tmp:
     old=d/'old.exe';run(build,'--replay',lock,old);assert old.read_bytes()==out.read_bytes();run(old,rc=42)
     if a.previous_package:
         prev_table=bytearray()
-        for method,cap,req,status,out0 in matrix_vector_cases():
+        for method,cap,req,status,out0 in (matrix_inner_cases() if old_version=='1.11.0' else matrix_vector_cases()):
             prev_table+=struct.pack('<5I',method,cap,len(req),status,len(out0))+req+out0
         prev_table+=b'\xff'*4
         oldvec=obj(b'.rdata',prev_table,[(b'test_vectors',0,1,0)])
         registry+=package('legacy-app','1.0.0',[('app',app),('vectors',oldvec)],stdlib,[('cao-linalg','^1.0.0'),('provider','1.0.0')])
-        prior=registry.replace('package\tcao-linalg\t1.11.0\tlinalg','package\tcao-linalg\t1.10.0\tlinalg-old')
+        prior=registry.replace('package\tcao-linalg\t1.12.0\tlinalg',f'package\tcao-linalg\t{old_version}\tlinalg-old')
         oldws=d/'old-workspace';oldws.write_bytes(ws.read_bytes().replace(b'\tapp\t',b'\tlegacy-app\t'))
         db.write_bytes(prior.encode());pd,pl,pe=[d/x for x in ('prior-dep','prior-lock','prior.exe')]
         run(build,'--fresh-managed',reg,oldws,contract,pd,pl,pe);run(pe,rc=42)
-        registry+='package\tcao-linalg\t1.10.0\tlinalg-old\n';db.write_bytes(registry.encode())
+        registry+=f'package\tcao-linalg\t{old_version}\tlinalg-old\n';db.write_bytes(registry.encode())
         nd,nl,ne=[d/x for x in ('new-dep','new-lock','new.exe')]
         run(build,'--fresh-managed',reg,oldws,contract,nd,nl,ne);run(ne,rc=42)
         assert pe.read_bytes()!=ne.read_bytes()
-        assert b'1.10.0' in pd.read_bytes() and b'1.11.0' in nd.read_bytes()
+        assert old_version.encode() in pd.read_bytes() and b'1.12.0' in nd.read_bytes()
         replay=d/'prior-replay.exe';run(build,'--replay',pl,replay);assert replay.read_bytes()==pe.read_bytes();run(replay,rc=42)
         version_replay=True
     stale=d/'stale.exe';run(build,'--reviewed-managed',reg,ws,contract,dep,lock2,stale,rc=1);assert not stale.exists()

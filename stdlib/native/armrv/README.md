@@ -43,7 +43,7 @@
 
 ## 向量与矩阵
 
-[linux-arm64-linalg](linux-arm64-linalg/) 和 [linux-riscv64-linalg](linux-riscv64-linalg/) 提供 `cao-linalg 1.11.0`（[Linux x86-64 同版本](../linux-x64/linalg/)），与 `cao-number` 及第三方对象组合链接。使用 [既有数值标签和方法号](../SPEC.md)，通过单个原生符号 `cao_number_linalg` 执行：
+[linux-arm64-linalg](linux-arm64-linalg/) 和 [linux-riscv64-linalg](linux-riscv64-linalg/) 提供 `cao-linalg 1.12.0`（[Linux x86-64 同版本](../linux-x64/linalg/)），与 `cao-number` 及第三方对象组合链接。使用 [既有数值标签和方法号](../SPEC.md)，通过单个原生符号 `cao_number_linalg` 执行：
 
 | 方法号 | 运算 | 结果 |
 |---|---|---|
@@ -75,9 +75,11 @@ llvm-objcopy --strip-unneeded --remove-section=.comment --remove-section=.note.G
   --remove-section=.llvm_addrsig linalg.o linalg-stripped.o
 python3 verification/armrv-pair/emit.py --packed linalg-stripped.o stdlib/native/armrv/linux-arm64-linalg/fragments/obj-linalg.cao
 python3 verification/armrv-trio/verify-linalg-library.py QEMU_BIN_DIR \
-  --target arm64 --compiler-pair G1_G2_DIR --reference-object linalg-stripped.o --receipt receipt.json --previous-package OLD_1_10_0_PACKAGE
+  --target arm64 --compiler-pair G1_G2_DIR --reference-object linalg-stripped.o --receipt receipt.json --previous-package OLD_1_11_0_PACKAGE
 ```
 
 `G1_G2_DIR` 中的 `g1`、`g2` 是相继重建且字节一致的 x86-64 编译器。RISC-V64 将目标三元组改为 `riscv64-linux-gnu`，剥离时另移除 `.riscv.attributes`，验证参数改为 `--target riscv64`。这些非装载元数据剥离是开发步骤；对象发射和正式构建使用草语言工具。
 
 1.11.0 优化矩阵乘法和矩阵乘向量的内部归约：较大形状共享解码后的右矩阵列与左矩阵行，小形状不预解码。保持原有带类型记录、精确 i64 累加、溢出检查和原子输出。见[独立形状检验与性能对照](../../../verification/linalg-row-staging/README.md)。
+
+1.12.0 将方法 46（Frobenius 矩阵内积）改为连续、按输入类型一次分派的精确 i64 归约，去除逐元素重复解码判断和无效矩阵结果准备；ABI、状态优先级、输出原子性及其余方法不变。见[独立测试与性能对照](../../../verification/linalg-flat-inner/README.md)。

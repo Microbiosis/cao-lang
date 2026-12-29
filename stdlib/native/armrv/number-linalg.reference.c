@@ -9,10 +9,12 @@ typedef unsigned long long Q;
 typedef long long I64;
 static inline void put16(B *p,U v){p[0]=(B)v;p[1]=(B)(v>>8);}
 static inline void put32(B *p,U v){put16(p,v);put16(p+2,v>>16);}
+static inline U get16(const B *p){return (U)p[0]|((U)p[1]<<8);}
+static inline int signed16(U v){return (int)(v&32767)-(int)(v&32768);}
 static inline I64 matrix_element(const B *p,U tag,U i){
     if(tag==0x15)return p[i];
-    U v=(U)p[2*i]|((U)p[2*i+1]<<8);
-    return tag==0x18?(int)(v&32767)-(int)(v&32768):(int)v;
+    U v=get16(p+2*i);
+    return tag==0x18?signed16(v):(int)v;
 }
 Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
     B result[131];
@@ -55,38 +57,49 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
             if(!n||n>8||((method==10||vector)?r!=k:(r!=m||n!=k)))return 3;
             if(len!=off+header+w*r*n)return 2;
             const B *a=in+3,*b=in+off+header;
-            I64 dot=0;
-            U ot=tag==0x18||(tag==0x15&&method==43)?0x18:0x16;
-            result[0]=(B)(vector?(ot==0x18?0x13:0x12):ot);result[1]=(B)m;result[2]=(B)n;size=header+2*m*n;
-            /* Reuse decoded right-hand columns and each decoded left row
-               when a product has enough work to amortize the staging cost.
-               Keep the small-product path and all wire/error semantics. */
-            U product=method==10||vector, staged=product&&m*n*k>=32;
-            int columns[64], row[8];
-            if(staged)for(U j=0;j<n;j++)for(U l=0;l<k;l++)
-                columns[j*k+l]=(int)matrix_element(b,tag,l*n+j);
-            for(U i=0;i<m;i++){
-              if(staged)for(U l=0;l<k;l++)row[l]=(int)matrix_element(a,tag,i*k+l);
-              for(U j=0;j<n;j++){
-                I64 v=0;
-                if(product){
-                    if(staged){
-                        for(U l=0;l<k;l++)v+=(I64)row[l]*columns[j*k+l];
-                    }else{
-                        for(U l=0;l<k;l++)v+=matrix_element(a,tag,i*k+l)*matrix_element(b,tag,l*n+j);
-                    }
-                }else{
-                    v=matrix_element(a,tag,i*n+j);
-                    I64 y=matrix_element(b,tag,i*n+j);
-                    v=method==42?v+y:method==43?v-y:v*y;
-                }
-                if(method==46){dot+=v;continue;}
-                if(ot==0x18?(v<-32768||v>32767):(v<0||v>65535))return 6;
-                put16(result+header+2*(i*n+j),(U)v);
-              }
-            }
             if(method==46){
+                /* Frobenius inner product is a single flat exact reduction.
+                   The common validated tag selects decoding once, not once
+                   per operand/element; no intermediate matrix or range test. */
+                I64 dot=0;
+                U count=m*k;
+                if(tag==0x15){
+                    for(U i=0;i<count;i++)dot+=(I64)a[i]*b[i];
+                }else if(tag==0x16){
+                    for(U i=0;i<count;i++,a+=2,b+=2)dot+=(I64)get16(a)*get16(b);
+                }else{
+                    for(U i=0;i<count;i++,a+=2,b+=2)dot+=(I64)signed16(get16(a))*signed16(get16(b));
+                }
                 result[0]=0x0a;put32(result+1,(U)(Q)dot);put32(result+5,(U)((Q)dot>>32));size=9;
+            }else{
+                U ot=tag==0x18||(tag==0x15&&method==43)?0x18:0x16;
+                result[0]=(B)(vector?(ot==0x18?0x13:0x12):ot);result[1]=(B)m;result[2]=(B)n;size=header+2*m*n;
+                /* Reuse decoded right-hand columns and each decoded left row
+                   when a product has enough work to amortize the staging cost.
+                   Keep the small-product path and all wire/error semantics. */
+                U product=method==10||vector, staged=product&&m*n*k>=32;
+                int columns[64], row[8];
+                if(staged)for(U j=0;j<n;j++)for(U l=0;l<k;l++)
+                    columns[j*k+l]=(int)matrix_element(b,tag,l*n+j);
+                for(U i=0;i<m;i++){
+                  if(staged)for(U l=0;l<k;l++)row[l]=(int)matrix_element(a,tag,i*k+l);
+                  for(U j=0;j<n;j++){
+                    I64 v=0;
+                    if(product){
+                        if(staged){
+                            for(U l=0;l<k;l++)v+=(I64)row[l]*columns[j*k+l];
+                        }else{
+                            for(U l=0;l<k;l++)v+=matrix_element(a,tag,i*k+l)*matrix_element(b,tag,l*n+j);
+                        }
+                    }else{
+                        v=matrix_element(a,tag,i*n+j);
+                        I64 y=matrix_element(b,tag,i*n+j);
+                        v=method==42?v+y:method==43?v-y:v*y;
+                    }
+                    if(ot==0x18?(v<-32768||v>32767):(v<0||v>65535))return 6;
+                    put16(result+header+2*(i*n+j),(U)v);
+                  }
+                }
             }
         }
     }else{

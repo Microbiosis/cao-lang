@@ -1,0 +1,91 @@
+{
+  "schema": "cao-linalg-row-staging-exhaustive-v1",
+  "targets": {
+    "linux-x64": {
+      "object_sha256": "01a327424aff32119cd79bed08263e19de9fcb5c5d5cf3cf67316ba444567d3e",
+      "dual_generation_identical": true,
+      "types": [
+        "u8",
+        "u16",
+        "i16"
+      ],
+      "matrix_shapes": 512,
+      "matrix_vector_shapes": 64,
+      "patterns_per_shape": 13,
+      "modes": [
+        "exact capacity",
+        "insufficient capacity",
+        "input/output alias"
+      ],
+      "method_comparisons": 67392,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-arm64": {
+      "object_sha256": "24c5814259d83db83ede6367e8b2c9762f49bb5b2ba40dd01fcf50c717dc5cdb",
+      "dual_generation_identical": true,
+      "types": [
+        "u8",
+        "u16",
+        "i16"
+      ],
+      "matrix_shapes": 512,
+      "matrix_vector_shapes": 64,
+      "patterns_per_shape": 13,
+      "modes": [
+        "exact capacity",
+        "insufficient capacity",
+        "input/output alias"
+      ],
+      "method_comparisons": 67392,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-riscv64": {
+      "object_sha256": "4d957e71706ca9a75d496412e2f40d6f6ff3e2b869bda960f084409c2ac7fcf6",
+      "dual_generation_identical": true,
+      "types": [
+        "u8",
+        "u16",
+        "i16"
+      ],
+      "matrix_shapes": 512,
+      "matrix_vector_shapes": 64,
+      "patterns_per_shape": 13,
+      "modes": [
+        "exact capacity",
+        "insufficient capacity",
+        "input/output alias"
+      ],
+      "method_comparisons": 67392,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "win64": {
+      "object_sha256": "9d7055cb346fe30aa089cdd8ddbc7942d35139e1e4c55fed72a6a2029f7b6ad2",
+      "dual_generation_identical": true,
+      "types": [
+        "u8",
+        "u16",
+        "i16"
+      ],
+      "matrix_shapes": 512,
+      "matrix_vector_shapes": 64,
+      "patterns_per_shape": 13,
+      "modes": [
+        "exact capacity",
+        "insufficient capacity",
+        "input/output alias"
+      ],
+      "method_comparisons": 67392,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "native COFF builder"
+    }
+  },
+  "comparisons": 269568,
+  "runtime": "Linux x64 native; ARM64/RISC-V64 QEMU; Windows Linux Win64 ABI"
+}
