@@ -29,7 +29,7 @@ def cases(include_signed=True,include_matrix=True,include_geometry=True,include_
     # Explicit typed/capacity/shape and forbidden method cases.
     yield 255,131,b'',1,b''
     yield 34,131,b'\x11',2,b''
-    yield 34,131,b'\x12\x01\x00',5,b''
+    yield 34,131,b'\x14\x01\x00',5,b''
     yield 34,131,body([],[]),3,b''
     yield 34,131,body([1],[1,2]),3,b''
     yield 34,131,body([1],[2])+b'X',2,b''
@@ -319,3 +319,40 @@ def matrix_inner_cases():
     yield 46,9,b'\x14\x01\x01',5,b''
     # Summed positive and negative products cancel without 32-bit truncation.
     yield 46,9,matrix(0x18,2,8,[-32768]*16)+matrix(0x18,2,8,[32767]*8+[-32767]*8),0,b'\x0a'+struct.pack('<q',0)
+
+def u16_vector_cases():
+    """Exact widened vector results, checked scalar and signed cross product."""
+    rng=random.Random(1948)
+    def v(x):return bytes([0x12,len(x)])+words(x)
+    def row(method,x,y,cap=131):
+        if method==34:values=[a+b for a,b in zip(x,y)]
+        elif method==36:values=[a-b for a,b in zip(x,y)]
+        elif method==35:
+            n=sum(a*b for a,b in zip(x,y))
+            out=b'\x02'+words([n]) if n<=65535 else b''
+            return method,cap,v(x)+v(y),6 if not out else 8 if len(out)>cap else 0,out if len(out)<=cap else b''
+        else:values=[x[(i+1)%3]*y[(i+2)%3]-x[(i+2)%3]*y[(i+1)%3] for i in range(3)]
+        out=bytes([0x14,len(values)])+struct.pack('<'+'i'*len(values),*values) if all(-2**31<=z<2**31 for z in values) else b''
+        return method,cap,v(x)+v(y),6 if not out else 8 if len(out)>cap else 0,out if len(out)<=cap else b''
+    for n in range(1,9):
+        for x,y in [([0]*n,[65535]*n),([65535]*n,[65535]*n),([65535]*n,[0]*n),
+                    ([rng.randrange(65536) for _ in range(n)],[rng.randrange(65536) for _ in range(n)]),
+                    ([1]*n,[65535//n]*n),([0]*n,[0]*n)]:
+            for method in (34,35,36):
+                yield row(method,x,y)
+            if n==3:yield row(4,x,y)
+    for x,y in [([0,65535,0],[0,0,65535]),([0,0,65535],[0,65535,0]),([65535,65535,0],[65535,65535,0]),
+                ([0,32768,0],[0,0,65535]),([0,32769,0],[0,0,65535]),
+                ([0,0,32768],[0,65535,0]),([0,0,32769],[0,65535,0]),([510,3,7],[4,5,6])]:
+        yield row(4,x,y)
+    for method,x,y,cap in [(34,[65535],[65535],5),(36,[0],[65535],5),(35,[255],[257],2),(35,[256],[256],0),(4,[0,32768,0],[0,0,65535],13),(4,[0,65535,0],[0,0,65535],0)]:
+        yield row(method,x,y,cap)
+    yield 34,131,v([1])+bytes([0x13,1,2,0]),5,b''
+    yield 34,131,v([1])+bytes([0x11,1,2]),5,b''
+    yield 34,131,v([])+v([]),3,b''
+    yield 34,131,v([1]*9)+v([2]*9),3,b''
+    yield 36,131,v([1])+v([2,3]),3,b''
+    yield 4,131,v([1,2])+v([3,4]),3,b''
+    yield 35,131,(v([65535])+v([1]))[:-1],2,b''
+    yield 35,131,v([1])+v([2])+b'X',2,b''
+    yield 34,131,b'\x12\x01\x00',2,b''

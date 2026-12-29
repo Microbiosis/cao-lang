@@ -1,0 +1,63 @@
+{
+  "schema": "cao-vector-legacy-regression-v1",
+  "targets": {
+    "linux-x64": {
+      "object_sha256": "aa886743474bb1ded0545259fa80f4fad3dd2af1632517a8a5a7c7d444d02c70",
+      "dual_generation_identical": true,
+      "domains": {
+        "u8": 256,
+        "i16": 65536
+      },
+      "vector_lengths": 8,
+      "composition_checks": 0,
+      "method_comparisons": 3289600,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-arm64": {
+      "object_sha256": "2fba7f6f008c0b4b96c60d06ab1521ea5f7e8084df2051c60c873f0817de2d5e",
+      "dual_generation_identical": true,
+      "domains": {
+        "u8": 256,
+        "i16": 65536
+      },
+      "vector_lengths": 8,
+      "composition_checks": 0,
+      "method_comparisons": 3289600,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "linux-riscv64": {
+      "object_sha256": "b9cb822fec8d583d066eb0965ee3d322bbdb9ec2835241d99ad265841c5232dc",
+      "dual_generation_identical": true,
+      "domains": {
+        "u8": 256,
+        "i16": 65536
+      },
+      "vector_lengths": 8,
+      "composition_checks": 0,
+      "method_comparisons": 3289600,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "independent ELF developer linker"
+    },
+    "win64": {
+      "object_sha256": "ecf5176dfc4313497fa0b4d50a654aa6619ec28c395ceb54e61c13d026757307",
+      "dual_generation_identical": true,
+      "domains": {
+        "u8": 256,
+        "i16": 65536
+      },
+      "vector_lengths": 8,
+      "composition_checks": 0,
+      "method_comparisons": 3289600,
+      "atomic_error_and_capacity_canary": true,
+      "path_empty": true,
+      "link_test": "native COFF builder"
+    }
+  },
+  "comparisons": 13158400,
+  "runtime": "Linux x64 native; ARM64/RISC-V64 QEMU; Windows Linux Win64 ABI"
+}

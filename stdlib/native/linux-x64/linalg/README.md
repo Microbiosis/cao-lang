@@ -1,6 +1,6 @@
 # Linux x86-64 原生线性代数标准库
 
-`cao-linalg 1.8.0` 与 [ARM64/RISC-V64](../../armrv/README.md#向量与矩阵)、[Windows x64](../../win64/linalg/) 共用十二项方法：叉积、矩阵乘法、向量加法、点积、减法、矩阵转置、行列式、矩阵逐元素加减乘、矩阵迹及矩阵内积。沿用 [数值标签与状态码](../../SPEC.md)。
+`cao-linalg 1.9.0` 与 [ARM64/RISC-V64](../../armrv/README.md#向量与矩阵)、[Windows x64](../../win64/linalg/) 共用十二项方法：叉积、矩阵乘法、向量加法、点积、减法、矩阵转置、行列式、矩阵逐元素加减乘、矩阵迹及矩阵内积。沿用 [数值标签与状态码](../../SPEC.md)。
 
 System V AMD64 ABI：`cao_number_linalg(method, input, length, output, capacity)` 参数依次使用 EDI、RSI、EDX、RCX、R8D；RAX 低 32 位为状态，高 32 位为结果长度。失败时长度为零且输出缓冲区不变。输入输出采用小端带标签记录；向量和矩阵各维度为 1–8。
 
@@ -26,7 +26,7 @@ python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite matinne
 
 [验收回执](../../../../verification/linux-x64-linalg/matrix-inner-acceptance.json) 对两代发射、同一跨平台 687 组算例、依赖升级、旧锁复建及错误输入进行原生实跑验证。
 
-如需复验从已发布 1.0.0、1.1.0、1.2.0、1.3.0、1.4.0、1.5.0、1.6.0 或 1.7.0 到 1.8.0 的升级与旧锁重放，将原版包目录一并传给验收脚本：`--suite legacy --previous-package PATH_TO_PREVIOUS_PACKAGE`。旧版保留其原始内容和版本，不用新源码覆盖旧锁。
+如需复验从已发布 1.0.0、1.1.0、1.2.0、1.3.0、1.4.0、1.5.0、1.6.0、1.7.0 或 1.8.0 到 1.9.0 的升级与旧锁重放，将原版包目录一并传给验收脚本：`--suite legacy --previous-package PATH_TO_PREVIOUS_PACKAGE`。旧版保留其原始内容和版本，不用新源码覆盖旧锁。
 
 方法 37 接受 u8/u16/i16 矩阵并返回同类型转置；方法 38 接受 1–3 阶同类方阵并返回精确 i64 行列式（标签 0A）。
 
@@ -37,3 +37,5 @@ python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite matinne
 方法 45（trace）接收 1–8 阶 u8/u16/i16 方阵，精确求主对角线之和，返回标签 0A 的 i64 标量。非方阵、非法标签、长度、容量错误仍遵守统一状态和原子输出契约。
 
 方法 46（matinner）精确计算同类型、同形状的 1–8 × 1–8 矩阵 Frobenius 内积，返回 i64（标签 0A）。可将相同矩阵作为两个输入计算平方范数；可与前一运算得到的 u16 或 i16 矩阵直接组合。
+
+1.9.0 同时支持 12 标签 u16 向量的叉积、加法、点积、减法。加减精确提升至 i32；叉积检查 i32 范围，点积检查 u16 范围。可直接将 u8 向量加法返回的 u16 结果用于这四种方法，不需重新编码。

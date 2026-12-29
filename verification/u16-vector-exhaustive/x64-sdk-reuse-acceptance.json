@@ -1,0 +1,15 @@
+{
+  "prior_full_dual_archive_sha256": "595790bfd9d10e8b5f1dd9a116041a8e337909d1a9539d6caf868534ee80ce3d",
+  "exact_installed_products": {
+    "g1": 70,
+    "g2": 70
+  },
+  "fresh_core": {
+    "g1": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990",
+    "g2": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990"
+  },
+  "fresh_source_plan": {
+    "g1": "57e5131e533f7537b3fb64573fd2d42ae49eb18df0dec278a1785be902a13ada",
+    "g2": "57e5131e533f7537b3fb64573fd2d42ae49eb18df0dec278a1785be902a13ada"
+  }
+}
