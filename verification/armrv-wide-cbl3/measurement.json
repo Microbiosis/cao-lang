@@ -1,0 +1,169 @@
+{
+  "runtime": "matching QEMU-user; host CPU time includes emulator, not target hardware benchmark",
+  "targets": {
+    "arm64": {
+      "same_record_sha256": "9e8a96f83053e60a1ee2f4117b5477301bb7f7ea12135c7971975e95b27a93cf",
+      "source_bytes": 65536,
+      "trials": {
+        "previous": [
+          {
+            "qemu_host_cpu_seconds": 0.017494,
+            "wall_seconds": 0.03910423800004992
+          },
+          {
+            "qemu_host_cpu_seconds": 0.017877000000000004,
+            "wall_seconds": 0.04199517000006381
+          },
+          {
+            "qemu_host_cpu_seconds": 0.018327999999999997,
+            "wall_seconds": 0.03780028599999241
+          },
+          {
+            "qemu_host_cpu_seconds": 0.008066000000000004,
+            "wall_seconds": 0.01985233999994307
+          },
+          {
+            "qemu_host_cpu_seconds": 0.011830999999999994,
+            "wall_seconds": 0.024272732999975233
+          },
+          {
+            "qemu_host_cpu_seconds": 0.015352999999999978,
+            "wall_seconds": 0.03401927400000204
+          },
+          {
+            "qemu_host_cpu_seconds": 0.007439000000000001,
+            "wall_seconds": 0.015783808999913163
+          }
+        ],
+        "current": [
+          {
+            "qemu_host_cpu_seconds": 0.009096,
+            "wall_seconds": 0.02096251000000393
+          },
+          {
+            "qemu_host_cpu_seconds": 0.008322,
+            "wall_seconds": 0.03312600700007806
+          },
+          {
+            "qemu_host_cpu_seconds": 0.008657999999999999,
+            "wall_seconds": 0.03411970100000872
+          },
+          {
+            "qemu_host_cpu_seconds": 0.007779999999999995,
+            "wall_seconds": 0.01540022400001817
+          },
+          {
+            "qemu_host_cpu_seconds": 0.007817999999999992,
+            "wall_seconds": 0.03200800199999776
+          },
+          {
+            "qemu_host_cpu_seconds": 0.009320000000000023,
+            "wall_seconds": 0.02156340999999884
+          },
+          {
+            "qemu_host_cpu_seconds": 0.017268000000000033,
+            "wall_seconds": 0.05253205500002878
+          }
+        ]
+      },
+      "median_host_cpu_seconds": {
+        "previous": 0.015352999999999978,
+        "current": 0.008657999999999999
+      },
+      "native_workspace_builder_elf": {
+        "previous": {
+          "file_bytes": 11136,
+          "rw_static_zero_bytes": 1598190,
+          "load_bytes": 1608674
+        },
+        "current": {
+          "file_bytes": 11656,
+          "rw_static_zero_bytes": 1433606,
+          "load_bytes": 1444610
+        }
+      }
+    },
+    "riscv64": {
+      "same_record_sha256": "bd8d1a73f046e6442a61c7395b9184943353f524481cbc14ba1b5bccfabeff2f",
+      "source_bytes": 65536,
+      "trials": {
+        "previous": [
+          {
+            "qemu_host_cpu_seconds": 0.006080999999999975,
+            "wall_seconds": 0.01492931600000702
+          },
+          {
+            "qemu_host_cpu_seconds": 0.006133999999999973,
+            "wall_seconds": 0.01626115999999911
+          },
+          {
+            "qemu_host_cpu_seconds": 0.007361000000000006,
+            "wall_seconds": 0.016136469000002762
+          },
+          {
+            "qemu_host_cpu_seconds": 0.006959999999999966,
+            "wall_seconds": 0.0355738340000471
+          },
+          {
+            "qemu_host_cpu_seconds": 0.0067050000000000165,
+            "wall_seconds": 0.014785231999894677
+          },
+          {
+            "qemu_host_cpu_seconds": 0.006630999999999998,
+            "wall_seconds": 0.01600418099997114
+          },
+          {
+            "qemu_host_cpu_seconds": 0.0061129999999999796,
+            "wall_seconds": 0.02578700900005515
+          }
+        ],
+        "current": [
+          {
+            "qemu_host_cpu_seconds": 0.006443000000000004,
+            "wall_seconds": 0.0139992809999967
+          },
+          {
+            "qemu_host_cpu_seconds": 0.011801000000000006,
+            "wall_seconds": 0.04544701800000439
+          },
+          {
+            "qemu_host_cpu_seconds": 0.006657000000000024,
+            "wall_seconds": 0.015101317000016934
+          },
+          {
+            "qemu_host_cpu_seconds": 0.006406999999999996,
+            "wall_seconds": 0.016638895000028242
+          },
+          {
+            "qemu_host_cpu_seconds": 0.007211999999999996,
+            "wall_seconds": 0.020654123999975127
+          },
+          {
+            "qemu_host_cpu_seconds": 0.006778000000000006,
+            "wall_seconds": 0.016871530000003077
+          },
+          {
+            "qemu_host_cpu_seconds": 0.005920000000000036,
+            "wall_seconds": 0.017940102000011393
+          }
+        ]
+      },
+      "median_host_cpu_seconds": {
+        "previous": 0.006630999999999998,
+        "current": 0.006657000000000024
+      },
+      "native_workspace_builder_elf": {
+        "previous": {
+          "file_bytes": 9688,
+          "rw_static_zero_bytes": 1599337,
+          "load_bytes": 1608075
+        },
+        "current": {
+          "file_bytes": 10200,
+          "rw_static_zero_bytes": 1434767,
+          "load_bytes": 1444021
+        }
+      }
+    }
+  }
+}

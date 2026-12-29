@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /* Development reference. The distributed executable is reconstructed by Cao. */
+#define CAO_WIDE_CBL3_SHA
 #include "linux-armrv-bound-lock.reference.c"
 #include "linux-armrv-object-limits.reference.h"
 
-enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, LIMIT_SRC=65536, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
+enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
        REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096, MAX_CALLS=48 };
 #if defined(__aarch64__)
 enum { MACHINE=183, RELOC=261, ABS64=257, ABS32=258, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
@@ -815,10 +816,13 @@ static int packet(U role,int mint,Piece *piece,U *count,ArchiveState *archives){
  if(read32(h)!=(mint?REQUEST:RECORD))return 0;
  if(!mint&&(read32(h+4)!=MACHINE||read32(h+8)!=role))return 0;
  U o=mint?4:12, a=read32(h+o), b=read32(h+o+4), c=read32(h+o+8);
- if(!a||a>LIMIT_SRC||b!=sizeof trio_contract-1||c<64||c>LIMIT_OBJ)return 0;
- U n=a+b+c;long m=sc(222,0,n,3,0x22,-1,0);if(m<0)return 0;
+ if(!a||b!=sizeof trio_contract-1||c<64||c>LIMIT_OBJ)return 0;
+ /* Source, ABI and object lengths are separate U32 fields; their sum
+    and SHA padded indices must not wrap at 4 GiB. Preserve a single
+    private snapshot without imposing a fixed source budget. */
+ Q n=(Q)a+b+c;long m=sc(222,0,n,3,0x22,-1,0);if(m<0)return 0;
  B *buf=(B*)m,*abi=buf+a,*elf=abi+b; B tail;
- if(read_exact(buf,n)||!same(abi,trio_contract,b))return 0;
+ if(read_exact(buf,a)||read_exact(abi,b)||read_exact(elf,c)||!same(abi,trio_contract,b))return 0;
  if(mint&&io(63,0,&tail,1)!=0)return 0;
  hexsha(buf,a,dig);hexsha(abi,b,dig+64);hexsha(elf,c,dig+128);
  if(!mint&&!same(h+24,dig,sizeof dig))return 0;
@@ -826,7 +830,7 @@ static int packet(U role,int mint,Piece *piece,U *count,ArchiveState *archives){
  if(!mint)return 1;
  write32(h,RECORD);write32(h+4,MACHINE);write32(h+8,role);
  write32(h+12,a);write32(h+16,b);write32(h+20,c);
- return write_exact(h,24)||write_exact(dig,sizeof dig)||write_exact(buf,n)?-1:1;
+ return write_exact(h,24)||write_exact(dig,sizeof dig)||write_exact(buf,a)||write_exact(abi,b)||write_exact(elf,c)?-1:1;
 }
 static void put(B *p,Q x,U n){for(U i=0;i<n;i++)p[i]=(B)(x>>(8*i));}
 static int howto(U type,long delta,U *word){

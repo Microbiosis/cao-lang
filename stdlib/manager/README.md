@@ -72,6 +72,8 @@ caolib deps-exe REGISTRY WORKSPACE RESOLVED SDK NEW_EXE --armrv-objects TARGET A
 
 `TARGET` 只接受 `linux-arm64` 或 `linux-riscv64`。工作区须按应用、标准库、第三方库的顺序列出三个来自不同包的 `use` 项。每项是一个可由草语言编译、运行并输出 ELF 目标文件的草语言源码。用目标 SDK 的 `cao-prel-link-trio --author-app`、`--author-stdlib`、`--author-provider` 分别为**实际工作区源码**、ABI 和它吐出的对象生成 CBL3 锁；不能拿原始汇编快照替代源码包内的 Cao 源码。见 [CBL3 格式和验收](../../verification/armrv-trio/README.md)。
 
+CBL3 的源码长度为非零 U32，管理器按普通文件实际长度分配并校验精确锁帧，不再使用固定 64 KiB 源码上限。ABI 与 ELF/CMR1 对象容量仍独立；见[宽源锁验收](../../verification/armrv-wide-cbl3/README.md)。
+
 构建先验证工作区锁和包源，再调用 SDK 的草语言编译器及源码生成的对象写入器，核对生成的对象与锁一致，最后由目标链接器校验整份 CBL3 并生成 ELF。不自动重锁、不覆盖现有文件，也不调用外部汇编器或链接器。这条入口仍受三对象链接器的已知 ABI 和重定位限制，不是通用 ARM/RV SDK。
 
 匹配平台可直接执行命令；从 x86-64 交叉验收可显式追加 `--runner /可信的绝对路径/qemu-aarch64` 或 `--runner /可信的绝对路径/qemu-riscv64`。SDK 与执行器都必须可信。交叉模式使用发行包的 x86-64 草语言编译器生成目标对象写入器；其余目标程序经显式执行器运行。管理器自身仍由 Zig 构建，但运行时无需安装 Zig。

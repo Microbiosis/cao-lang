@@ -1043,6 +1043,9 @@ fn runSdk(c: *Ctx, env: *const std.process.Environ.Map, runner: ?B, exe: B, argv
         else => return error.NativeBuildFailed,
     }
 }
+const cbl3_source_limit: usize = std.math.maxInt(u32);
+const cbl3_record_limit: usize = cbl3_source_limit + 216 + 4096 + 65536;
+
 fn cbl3Match(record: B, machine: u32, role: u32, source: B, object: B) !void {
     const header = 216;
     if (record.len < header or !eq(record[0..4], "CBL3")) return error.BadObjectLock;
@@ -1052,7 +1055,7 @@ fn cbl3Match(record: B, machine: u32, role: u32, source: B, object: B) !void {
     const sl: usize = read(u32, record[12..16], .little);
     const al: usize = read(u32, record[16..20], .little);
     const ol: usize = read(u32, record[20..24], .little);
-    if (sl == 0 or al == 0 or sl > 65536 or al > 4096 or ol < 64 or ol > 65536 or
+    if (sl == 0 or al == 0 or al > 4096 or ol < 64 or ol > 65536 or
         record.len != header + sl + al + ol) return error.BadObjectLock;
     if (!eq(source, record[header..][0..sl])) return error.LockedEmitterMismatch;
     if (!eq(object, record[header + sl + al ..])) return error.LockedObjectMismatch;
@@ -1108,15 +1111,16 @@ fn buildTrio(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
         const pkg = s.resolved(u.name).?;
         const entry = M.find(pkg.pkg.?, u.kind, u.item).?;
         const source = try M.load(c, try M.entryPath(c.*, pkg.root, entry), entry.hash);
+        if (source.len == 0 or source.len > cbl3_source_limit) return error.BadObjectLock;
         sources[i] = source;
         if (author) continue;
-        const record = try c.read(args[9 + i], 216 + 2 * 65536 + 4096);
+        const record = try c.readPayloadWithin(args[9 + i], cbl3_record_limit);
         // Check source and sizes before any executable is built.
         if (record.len < 216 or !eq(record[0..4], "CBL3")) return error.BadObjectLock;
         const sl: usize = std.mem.readInt(u32, record[12..16], .little);
         const al: usize = std.mem.readInt(u32, record[16..20], .little);
         const ol: usize = std.mem.readInt(u32, record[20..24], .little);
-        if (sl > 65536 or al > 4096 or ol > 65536 or record.len != 216 + sl + al + ol) return error.BadObjectLock;
+        if (al > 4096 or ol > 65536 or record.len != 216 + sl + al + ol) return error.BadObjectLock;
         try cbl3Match(record, machine, @intCast(i + 1), source, record[216 + sl + al ..]);
         records[i] = record;
     }
@@ -1133,7 +1137,7 @@ fn buildTrio(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
         }
         const bytes = try c.read(obj, 65536);
         if (author) {
-            if (source.len == 0 or source.len > 65536 or bytes.len < 64) return error.BadObjectLock;
+            if (source.len == 0 or source.len > cbl3_source_limit or bytes.len < 64) return error.BadObjectLock;
             var header: [16]u8 = undefined;
             @memcpy(header[0..4], "CBI3");
             std.mem.writeInt(u32, header[4..8], @intCast(source.len), .little);
@@ -1154,7 +1158,7 @@ fn buildTrio(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
                 defer out.close(c.io);
                 try runSdk(c, &env, runner, linker, &.{author_options[i]}, .{ .file = in }, .{ .file = out });
             }
-            records[i] = try c.read(lock, 216 + 2 * 65536 + 4096);
+            records[i] = try c.readPayloadWithin(lock, cbl3_record_limit);
         } else {
             c.where = args[9 + i];
         }

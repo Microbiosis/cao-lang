@@ -23,6 +23,7 @@ p.add_argument('--without-manager',action='store_true',help='test fresh builds o
 p.add_argument('--rebuilt',type=Path)
 p.add_argument('--compiler-set',type=Path,help='only use the reconstructed static workspace SDK and generation compilers')
 p.add_argument('--fresh-only',action='store_true')
+p.add_argument('--wide-raw-source',action='store_true',help='three raw CBL3 source sizes straddle 64 KiB; upgrade provider to 131073; verify exact source locks and caolib fresh authoring')
 p.add_argument('--target',choices=['arm64','riscv64'],help='run only one target')
 fixtures=p.add_mutually_exclusive_group()
 fixtures.add_argument('--fp-address',action='store_true',help='RV64 F/D PCREL floating-point load/store relocations with integer ABI')
@@ -58,6 +59,7 @@ fixtures.add_argument('--repeat-provider',action='store_true',help='provider cal
 fixtures.add_argument('--multi-call-fixture',action='store_true',help='exercise repeated provider calls with a target-specific assembler object')
 p.add_argument('--sdk-entry',type=Path,help='directory with source-rebuilt cao-workspace-sdk-TARGET')
 a=p.parse_args()
+if a.wide_raw_source and not a.fresh_only:p.error('--wide-raw-source requires --fresh-only')
 if not __debug__:
     p.error("acceptance requires Python assertions (do not use -O)")
 if a.rvc:
@@ -174,6 +176,8 @@ def verify(t,isa,tag,other):
             (pkg/'LICENSE').write_bytes(lic)
             src=pkg/'fragments/emit.cao';sources.append(src)
             src.write_bytes((FIX/f'{tag}-{k}-object.cao').read_bytes())
+            if a.wide_raw_source:
+                n=(65535,65536,65537)[i];b=src.read_bytes();assert len(b)<n;src.write_bytes(b+b' '*(n-len(b)))
             suffix='cmr' if a.provider_bundle and role=='provider' else 'o'
             obj=(FIX/f'{tag}-{k}.{suffix}').read_bytes();objects.append(obj)
             manifest(pkg,src.read_bytes())
@@ -225,6 +229,13 @@ def verify(t,isa,tag,other):
                 approved=out/'cao.resolved'
                 assert b'package\ttrio-provider\t'+version+b'\t' in approved.read_bytes()
                 records=[out/f'{r}.cbl3' for r in roles]
+                if a.wide_raw_source:
+                    selected=[*sources[:2],sources[2] if version==b'1.0.0' else new_source]
+                    for i,(record,source) in enumerate(zip(records,selected)):
+                        raw=record.read_bytes();magic,arch,role,sl,al,ol=struct.unpack_from('<4sIIIII',raw)
+                        b=source.read_bytes();assert (magic,arch,role,sl,al)==(b'CBL3',183 if t=='arm64' else 243,i+1,len(b),len(ABI))
+                        assert len(raw)==216+sl+al+ol and raw[216:216+sl]==b and raw[216+sl:216+sl+al]==ABI
+                        assert raw[24:216]==b''.join(h(x).encode() for x in (b,ABI,raw[216+sl+al:]))
                 if not a.without_manager:
                     control=d/(label+'.resolved')
                     run(manager,'deps-lock',reg,ws,control)
@@ -232,6 +243,10 @@ def verify(t,isa,tag,other):
                     legacy=d/(label+'-legacy')
                     run(manager,'deps-exe',reg,ws,control,ROOT,legacy,'--armrv-objects',f'linux-{t}',*records,'--runner',q)
                     assert (out/'app').read_bytes()==legacy.read_bytes()
+                    if a.wide_raw_source:
+                        minted=d/(label+'-manager-author')
+                        run(manager,'deps-exe',reg,ws,control,ROOT,minted,'--armrv-author',f'linux-{t}',abi,'--runner',q)
+                        assert minted.read_bytes()==legacy.read_bytes()
                 assert run(*target(out/'app'),inp=struct.pack('<HH',9,10)).stdout==struct.pack('<H',want)
                 overflow=run(*target(out/'app'),inp=struct.pack('<HH',65535,1),ok=False)
                 assert overflow.returncode==6 and not overflow.stdout
@@ -285,6 +300,8 @@ def verify(t,isa,tag,other):
                 at=ro[0][4]+(12 if a.ro_named else 8 if a.ro_pool else 0);struct.pack_into('<I',data,at,struct.unpack_from('<I',data,at)[0]+1)
             obj=d/'next.o';obj.write_bytes(data)
             run(sys.executable,EMIT,*(('--bundle',) if a.provider_bundle else ()),obj,new_source)
+            if a.wide_raw_source:
+                n=131073;b=new_source.read_bytes();assert len(b)<n;new_source.write_bytes(b+b' '*(n-len(b)))
             manifest(higher,new_source.read_bytes())
             mf=higher/'cao.package';mf.write_text(mf.read_text().replace('provider-next\t1.0.0','trio-provider\t1.1.0'))
             (reg/'cao.registry').write_text(registry+'package\ttrio-provider\t1.1.0\tprovider-next\n')
@@ -293,6 +310,15 @@ def verify(t,isa,tag,other):
             assert (start/'cao.resolved').read_bytes()==initial_lock and tree(start)==before
             replayed=d/'fresh-replay';build(replayed,lock=approved,records=records)
             assert tree(replayed)=={k:v for k,v in tree(next_out).items() if not k.endswith('.cbl3')}
+            if a.wide_raw_source:
+                old=d/'old-wide';build(old,lock=start/'cao.resolved',records=[start/f'{r}.cbl3' for r in roles])
+                assert (old/'app').read_bytes()==(start/'app').read_bytes()
+                before_src=new_source.read_bytes();new_source.write_bytes(before_src[:-1]+b'\n')
+                build(bad,lock=approved,records=records,ok=False);new_source.write_bytes(before_src)
+                # Corrupt the source byte of a CBL3 without changing its size.
+                changed=d/'changed.cbl3';b=bytearray(records[-1].read_bytes());b[216+131072]^=1;changed.write_bytes(b)
+                build(bad,lock=approved,records=[*records[:2],changed],ok=False)
+                print(t,'exact raw CBL3 source sizes 65535/65536/65537/131073; author, reviewed and old lock; same-size source/record tamper rejected',flush=True)
             if a.cross_symbol or a.cross_data or a.provider_bundle:
                 # Mint a legitimate new package manifest and source whose object
                 # contains no definition of the app's additional named import.

@@ -4,9 +4,9 @@
 
 #include "linux-armrv-object-limits.reference.h"
 static char object_workspace[4096],object_frame[4096],object_emitter[4096],object_bytes[4096],object_request[4096];
-enum { cbl3_header=216, source_max=65536, abi_max=4096, object_max=65536 };
-static char object_record[cbl3_header+source_max+abi_max+object_max+1];
-static char object_compare[65537],object_abi[abi_max+1],object_source[source_max+1];
+enum { cbl3_header=216, abi_max=4096, object_max=65536 };
+static char object_compare[65537],object_abi[abi_max+1],role_source_path[4096];
+static char source_chunk[16384],record_chunk[16384];
 static char bundle_bytes[object_max+1],bundle_source[8+(CAO_ARM_RV_MAX_OBJECTS-2)*(4+64)],bundle_plan[5+CAO_ARM_RV_MAX_OBJECTS*65+1];
 static unsigned ordered_count,emit_source_len,emit_object_len;
 static int automatic_roles;
@@ -124,14 +124,10 @@ static int classify_roles(char **a){
     }
     return role_order[1]&&role_order[2]&&extra==ordered_count;
 }
-// A bundled provider pins each exact private source via CSP1 and its
-// U32 byte length in CMS1. It does not embed that source in CBL3. Avoid
-// reading it into the unbundled raw-source buffer solely to obtain a length.
+// Raw sources and bundled descriptors both pin exact private snapshots.
+// Only the raw CBL3 source bytes need to be streamed into the record.
 static unsigned role_source_length(const char *path,int metadata_only) {
-    if(!metadata_only){
-        int n=read_fixed(path,object_source,sizeof object_source);
-        return n>0&&n<=source_max?(unsigned)n:0;
-    }
+    if(!metadata_only&&!append(role_source_path,0,path))return 0;
     int fd=regular(AT_FDCWD,path);
     if(fd<0)return 0;
     struct statx st;
@@ -184,9 +180,40 @@ static int prepare_role(char **a,unsigned role) {
         set32(bundle_bytes+objat,(unsigned)ol);objat+=4;
         for(unsigned j=0;j<ol;j++)bundle_bytes[objat++]=object_compare[j];
     }
-    for(unsigned j=0;j<srcat;j++)object_source[j]=bundle_source[j];
+    role_source_path[0]=0; // CMS1 descriptor, not a raw source file.
     for(unsigned j=0;j<objat;j++)object_compare[j]=bundle_bytes[j];
     emit_source_len=srcat;emit_object_len=objat;return 1;
+}
+// Exact-sized reads avoid the int-valued whole-file reader for wide
+// snapshots. The frame is private until the native linker accepts it.
+static int exact_fd(int fd,char *p,unsigned n) {
+    while(n){long z=S(read,fd,p,n);if(z==-4)continue;if(z<=0)return 0;p+=z;n-=(unsigned)z;}
+    return 1;
+}
+static int exact_eof(int fd) {
+    char x;long z;do{z=S(read,fd,&x,1);}while(z==-4);return z==0;
+}
+// If record >= 0, compare the pinned source and stream the exact checked
+// record bytes to the private frame. With record == -1, author the source.
+static int transfer_source(int record,int out) {
+    if(!*role_source_path){
+        if(emit_source_len>sizeof bundle_source)return 0;
+        if(record>=0&&(!exact_fd(record,record_chunk,emit_source_len)||
+           !same(bundle_source,record_chunk,emit_source_len)))return 0;
+        return write_full(out,record>=0?record_chunk:bundle_source,emit_source_len);
+    }
+    int fd=regular(AT_FDCWD,role_source_path);if(fd<0)return 0;
+    unsigned left=emit_source_len;int ok=1;
+    while(left){
+        unsigned n=left>sizeof source_chunk?sizeof source_chunk:left;
+        if(!exact_fd(fd,source_chunk,n)||(record>=0&&
+           (!exact_fd(record,record_chunk,n)||!same(source_chunk,record_chunk,n)))||
+           !write_full(out,record>=0?record_chunk:source_chunk,n)){ok=0;break;}
+        left-=n;
+    }
+    if(ok)ok=exact_eof(fd);
+    if(S(close,fd,0,0)<0)ok=0;
+    return ok;
 }
 static int author_object(char **a,unsigned role,unsigned al) {
     static const char *names[]={"/app.cbl3","/stdlib.cbl3","/provider.cbl3"};
@@ -196,7 +223,7 @@ static int author_object(char **a,unsigned role,unsigned al) {
     set32(h+4,emit_source_len);set32(h+8,al);set32(h+12,emit_object_len);
     int fd=create(object_request);
     if(fd<0)return 0;
-    int ok=write_full(fd,h,sizeof h)&&write_full(fd,object_source,emit_source_len)&&
+    int ok=write_full(fd,h,sizeof h)&&transfer_source(-1,fd)&&
         write_full(fd,object_abi,al)&&write_full(fd,object_compare,emit_object_len);
     if(S(close,fd,0,0)<0||!ok||!input_from(regular(AT_FDCWD,object_request)))return 0;
     fd=create(res_record[role-1]);
@@ -212,17 +239,27 @@ static int author_object(char **a,unsigned role,unsigned al) {
 static int append_object(char **a,unsigned role,int frame,unsigned al_author) {
     if(!prepare_role(a,role)||(al_author&&!author_object(a,role,al_author)))return 0;
     const char *lock=al_author?res_record[role-1]:a[8+role];
-    int n=read_fixed(lock,object_record,sizeof object_record);
-    if(n<cbl3_header||!same(object_record,"CBL3",4)||
-       le32(object_record+4)!=CAO_ELF_MACHINE||le32(object_record+8)!=role)return 0;
-    unsigned sl=le32(object_record+12),al=le32(object_record+16),ol=le32(object_record+20);
-    if(!sl||sl>source_max||!al||al>abi_max||ol<64||ol>object_max||
-       (unsigned)n!=cbl3_header+sl+al+ol||
-       (al_author&&(al!=al_author||!same(object_abi,object_record+cbl3_header+sl,al))))return 0;
-    if(emit_source_len!=sl||emit_object_len!=ol||
-       !same(object_source,object_record+cbl3_header,sl)||
-       !same(object_compare,object_record+cbl3_header+sl+al,ol))return 0;
-    return write_full(frame,object_record,n);
+    int fd=regular(AT_FDCWD,lock);if(fd<0)return 0;
+    char h[cbl3_header],abi[abi_max];
+    int ok=0;
+    if(!exact_fd(fd,h,sizeof h)||!same(h,"CBL3",4)||
+       le32(h+4)!=CAO_ELF_MACHINE||le32(h+8)!=role)goto done;
+    unsigned sl=le32(h+12),al=le32(h+16),ol=le32(h+20);
+    if(!sl||sl!=emit_source_len||!al||al>abi_max||ol<64||ol>object_max||
+       ol!=emit_object_len||(al_author&&al!=al_author))goto done;
+    if(!write_full(frame,h,sizeof h)||!transfer_source(fd,frame)||
+       !exact_fd(fd,abi,al)||(al_author&&!same(abi,object_abi,al))||
+       !write_full(frame,abi,al))goto done;
+    for(unsigned at=0;at<ol;){
+        unsigned n=ol-at>sizeof record_chunk?sizeof record_chunk:ol-at;
+        if(!exact_fd(fd,record_chunk,n)||!same(record_chunk,object_compare+at,n)||
+           !write_full(frame,record_chunk,n))goto done;
+        at+=n;
+    }
+    ok=exact_eof(fd);
+done:
+    if(S(close,fd,0,0)<0)ok=0;
+    return ok;
 }
 static int link_objects(char **a,int author,int fresh) {
     unsigned long total=0;

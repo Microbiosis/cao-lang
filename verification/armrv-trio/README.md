@@ -641,7 +641,8 @@ category (with a 96-row aggregate export bound and up to 96 raw code
 relocation rows per original section for paired relocations). The import
 coverage bitmap is 64-bit, so references above slot 31 are independently
 tracked. Existing 4096-byte merged code and each data pool limit, 65536-byte
-object/source boundary, fixed ABI roles, and 16 selected-object bound remain.
+object boundary, fixed ABI roles, and 16 selected-object bound remain.
+The historical source boundary is superseded by the wide raw CBL3 change.
 
 The independent fixtures execute 48 distinct cross-object named calls and
 48 initialized ABS64 data pointer relocations. A 49th slot is rejected;
@@ -796,3 +797,5 @@ integer ABI as existing SDK objects. Run
 or the compact `verify-fp-address-sdk.py QEMU_DIR --sdk REBUILT_G2 --receipt FILE`.
 See [acceptance](fp-address-acceptance.json). Runtime evidence is matching
 QEMU-user, not physical board testing.
+
+CBL3 原始源码动态容量与管理构建证据见[宽源锁验收](../armrv-wide-cbl3/README.md)。旧锁格式不变；源码、ABI 和 ELF 的各自表示边界仍有效。

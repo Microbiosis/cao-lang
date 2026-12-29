@@ -387,8 +387,8 @@ packages, upgrades just helper2, replays the new lock, and rebuilds the
 old one. It intentionally rejects modified packets, missing exports,
 duplicate selection and altered use order. The selected use order is
 explicit; unrestricted ELF and automatic archive extraction are not yet
-provided. The object packet limit remains 64 KiB; each emitted fragment
-is limited to 64 KiB.
+provided. The object packet limit remains 64 KiB. The historical 64 KiB source
+fragment limit is superseded by the raw and bundled CBL3 source changes below.
 
 
 ### Native manager: independently locked data-only packages
@@ -726,7 +726,7 @@ workspace builder previously copied each fragment into its 64 KiB raw
 CBL3 source buffer merely to read its length. It now reads the size of
 the already verified private regular-file snapshot, checks nonzero U32
 representation, and keeps the unchanged source hash and emitted object
-lock. This does not change the CMS1 or CBL3 formats or the direct raw CBL3
+lock. This does not change the CMS1 or CBL3 formats or the then-current direct raw CBL3
 source limit for unbundled objects, ABI bounds, or the aggregate CMR1 object
 packet limit. The ordinary compiler's independent resource limits still apply.
 
@@ -734,3 +734,12 @@ packet limit. The ordinary compiler's independent resource limits still apply.
 python3 -B verification/workspace-replay/verify-managed-provider.py QEMU_BIN_DIR \
   --suite SDK_TWO_GENERATIONS --wide-source 65536 131073
 ```
+
+### Raw CBL3 source capacity
+
+The native workspace builder now transfers an already verified raw source
+from its private snapshot in bounded chunks instead of copying the whole
+file or CBL3 into fixed arrays. The consumer compares the actual bytes as
+it streams the private frame, then the linker independently verifies the
+SHA-256 and ELF. Each CBL3 source has a nonzero U32 length. The raw ABI and
+64 KiB object packet bounds are independent. See [wide CBL3 tests](../armrv-wide-cbl3/README.md).
