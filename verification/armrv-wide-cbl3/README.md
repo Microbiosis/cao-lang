@@ -18,9 +18,9 @@ actual regular-file length within the representable fields.
 
 No new lock version, language opcode or ABI was introduced. Source length
 is nonzero U32; the actual ordinary compiler, available memory/disk,
-ABI capacity, 64 KiB ELF/CMR1 payload and other relocation/image constraints
+ABI capacity, 64 KiB individual ELF/member/then-current aggregate CMR1 payload and other relocation/image constraints
 remain independent. Legacy CPL1/CBL1/CBL2 lock profiles retain their existing
-bounds. This is not an unlimited-size SDK.
+bounds. The aggregate CMR1 quota is subsequently superseded by [wide CMR1](../armrv-wide-cmr1/README.md); individual object limits remain. This is not an unlimited-size SDK.
 
 ```sh
 python3 -B verification/armrv-wide-cbl3/verify.py QEMU_BIN_DIR --receipt direct.json

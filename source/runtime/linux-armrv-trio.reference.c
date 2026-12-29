@@ -4,7 +4,7 @@
 #include "linux-armrv-bound-lock.reference.c"
 #include "linux-armrv-object-limits.reference.h"
 
-enum { LIMIT_OBJ=65536, LIMIT_TEXT=4096, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
+enum { LIMIT_OBJ=CAO_ARM_RV_OBJECT_MAX, LIMIT_TEXT=4096, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
        REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096, MAX_CALLS=48 };
 #if defined(__aarch64__)
 enum { MACHINE=183, RELOC=261, ABS64=257, ABS32=258, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
@@ -796,13 +796,13 @@ static int archive_select(Piece *pieces,U *count,ArchiveState *a){
  }
 }
 static int provider_bundle(const B *p,U n,Piece *pieces,U *count,ArchiveState *a){
- if(read32(p)!=BUNDLE){*count=1;return parse(p,n,PROVIDER,pieces);}
+ if(read32(p)!=BUNDLE){*count=1;return n<=LIMIT_OBJ&&parse(p,n,PROVIDER,pieces); }
  U members=read32(p+4),at=8,used=0;
  if(members<2||members>MAX_PIECES-2)return 0;
  for(U i=0;i<members;i++){
   if(!within(at,4,n))return 0;
   U len=read32(p+at);at+=4;
-  if(len<64||!within(at,len,n))return 0;
+  if(len<64||len>LIMIT_OBJ||!within(at,len,n))return 0;
   if(i&&archive_magic(p+at,len)){if(!archive_scan(p+at,len,a))return 0;}
   else{if(!parse(p+at,len,i?EXTRA:PROVIDER,pieces+used))return 0;used++;}
   at+=len;
@@ -816,7 +816,7 @@ static int packet(U role,int mint,Piece *piece,U *count,ArchiveState *archives){
  if(read32(h)!=(mint?REQUEST:RECORD))return 0;
  if(!mint&&(read32(h+4)!=MACHINE||read32(h+8)!=role))return 0;
  U o=mint?4:12, a=read32(h+o), b=read32(h+o+4), c=read32(h+o+8);
- if(!a||b!=sizeof trio_contract-1||c<64||c>LIMIT_OBJ)return 0;
+ if(!a||b!=sizeof trio_contract-1||c<64||c>(role==PROVIDER?CAO_ARM_RV_BUNDLE_MAX:LIMIT_OBJ))return 0;
  /* Source, ABI and object lengths are separate U32 fields; their sum
     and SHA padded indices must not wrap at 4 GiB. Preserve a single
     private snapshot without imposing a fixed source budget. */

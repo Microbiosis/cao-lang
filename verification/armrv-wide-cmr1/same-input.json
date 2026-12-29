@@ -1,0 +1,52 @@
+{
+  "arm64": {
+    "input_bytes": 1612,
+    "exact_record_sha256": "ebe16fac33922a8b71705e8b57228b407f64caf375d58a3d20b7b68d89c800c0",
+    "wall_ms_prior": [
+      29.57997,
+      24.114486,
+      21.155497,
+      42.579615,
+      35.8591,
+      13.60788,
+      25.996485
+    ],
+    "wall_ms_candidate": [
+      18.453438,
+      40.051109,
+      39.521992,
+      24.56223,
+      27.543382,
+      33.546697,
+      31.5585
+    ],
+    "median_prior_ms": 25.996485,
+    "median_candidate_ms": 31.5585,
+    "runtime": "QEMU host wall; not benchmark of physical target or whole compile"
+  },
+  "riscv64": {
+    "input_bytes": 2076,
+    "exact_record_sha256": "f5a3783c8103b3b7f6ced815751886dcd066a291553ea9864a411701ae11c970",
+    "wall_ms_prior": [
+      14.056527,
+      37.908483,
+      15.469041,
+      31.511291,
+      40.261291,
+      26.474417,
+      14.7397
+    ],
+    "wall_ms_candidate": [
+      9.55957,
+      15.036865,
+      15.700212,
+      28.068454,
+      20.464558,
+      14.452665,
+      13.785001
+    ],
+    "median_prior_ms": 26.474417,
+    "median_candidate_ms": 15.036865,
+    "runtime": "QEMU host wall; not benchmark of physical target or whole compile"
+  }
+}

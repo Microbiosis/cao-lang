@@ -3,12 +3,14 @@
 // intermediates outside the directory that can be published.
 
 #include "linux-armrv-object-limits.reference.h"
-static char object_workspace[4096],object_frame[4096],object_emitter[4096],object_bytes[4096],object_request[4096];
-enum { cbl3_header=216, abi_max=4096, object_max=65536 };
+static char object_workspace[4096],object_frame[4096],object_emitter[4096],object_bytes[4096],object_request[4096],object_bundle[4096];
+enum { cbl3_header=216, abi_max=4096, object_max=CAO_ARM_RV_OBJECT_MAX };
 static char object_compare[65537],object_abi[abi_max+1],role_source_path[4096];
 static char source_chunk[16384],record_chunk[16384];
-static char bundle_bytes[object_max+1],bundle_source[8+(CAO_ARM_RV_MAX_OBJECTS-2)*(4+64)],bundle_plan[5+CAO_ARM_RV_MAX_OBJECTS*65+1];
+static char bundle_source[8+(CAO_ARM_RV_MAX_OBJECTS-2)*(4+64)],bundle_plan[5+CAO_ARM_RV_MAX_OBJECTS*65+1];
 static unsigned ordered_count,emit_source_len,emit_object_len;
+// A private on-disk CMR1 spool avoids a second aggregate RAM copy.
+static const char *object_payload_path;
 static int automatic_roles;
 static unsigned role_order[CAO_ARM_RV_MAX_OBJECTS],cache_len[CAO_ARM_RV_MAX_OBJECTS];
 static char object_cache[CAO_ARM_RV_MAX_OBJECTS][object_max+1];
@@ -80,6 +82,7 @@ static void clean_object_stage(void) {
     if(*object_emitter)REMOVE_FILE(object_emitter);
     if(*object_bytes)REMOVE_FILE(object_bytes);
     if(*object_request)REMOVE_FILE(object_request);
+    if(*object_bundle)REMOVE_FILE(object_bundle);
 }
 
 static int emit_object(char **a,unsigned role) {
@@ -150,8 +153,18 @@ static int load_role_object(char **a,unsigned position,int metadata_only){
     if(!emit_object(a,role))return 0;
     unsigned sl=role_source_length(snap,metadata_only);
     int ol=read_fixed(object_bytes,object_compare,sizeof object_compare);
-    if(!sl||ol<64||ol>object_max)return 0;
-    emit_source_len=(unsigned)sl;emit_object_len=(unsigned)ol;
+    if(!sl||ol<64)return 0;
+    // An explicit third role may itself emit a CMR1 packet. Keep only
+    // that recognized wide container on disk; individual objects and
+    // discovered members retain their existing size bounds.
+    if(ol>object_max){
+        if(metadata_only||position!=3||ordered_count!=3||!same(object_compare,"CMR1",4))return 0;
+        unsigned wide=role_source_length(object_bytes,1);
+        if(wide<=object_max||wide>CAO_ARM_RV_BUNDLE_MAX)return 0;
+        object_payload_path=object_bytes;emit_source_len=sl;emit_object_len=wide;
+        return REMOVE_FILE(object_emitter)==0;
+    }
+    emit_source_len=sl;emit_object_len=(unsigned)ol;
     return REMOVE_FILE(object_emitter)==0&&REMOVE_FILE(object_bytes)==0;
 }
 static void set32(char *p,unsigned x) {
@@ -162,26 +175,31 @@ static void set32(char *p,unsigned x) {
    exact verified CSP1 SHA-256 rows, then generate CMR1 directly from the
    per-fragment compiler outputs. No synthetic emitter or external packer. */
 static int prepare_role(char **a,unsigned role) {
+    object_payload_path=0;
     if(role!=3||ordered_count==3)return load_role_object(a,role,0);
     int pn=read_fixed(res_csp,bundle_plan,sizeof bundle_plan);
     if(pn!=(int)(5+65*ordered_count)||!same(bundle_plan,"CSP1\n",5))return 0;
     unsigned count=ordered_count-2,srcat=8,objat=8;
-    for(unsigned j=0;j<4;j++){bundle_source[j]="CMS1"[j];bundle_bytes[j]="CMR1"[j];}
-    set32(bundle_source+4,count);set32(bundle_bytes+4,count);
-    for(unsigned r=3;r<=ordered_count;r++){
+    char header[8]={'C','M','R','1'};
+    for(unsigned j=0;j<4;j++)bundle_source[j]="CMS1"[j];
+    set32(bundle_source+4,count);set32(header+4,count);
+    int fd=create(object_bundle);if(fd<0)return 0;
+    int ok=write_full(fd,header,sizeof header);
+    for(unsigned r=3;r<=ordered_count&&ok;r++){
         char *rowhash=bundle_plan+5+65*(role_order[r-1]-1);
-        if(rowhash[64]!='\n')return 0;
-        for(unsigned j=0;j<64;j++)if(!((rowhash[j]>='0'&&rowhash[j]<='9')||(rowhash[j]>='a'&&rowhash[j]<='f')))return 0;
-        if(!load_role_object(a,r,1))return 0;
+        if(rowhash[64]!='\n'){ok=0;break;}
+        for(unsigned j=0;j<64;j++)if(!((rowhash[j]>='0'&&rowhash[j]<='9')||(rowhash[j]>='a'&&rowhash[j]<='f')))ok=0;
+        if(!ok||!load_role_object(a,r,1)){ok=0;break;}
         unsigned sl=emit_source_len,ol=emit_object_len;
-        if(objat>object_max-4||ol>object_max-objat-4||(!same(object_compare,"\177ELF\2\1\1",7)&&!(r>3&&ol>=8&&same(object_compare,"!<arch>\n",8))))return 0;
-        set32(bundle_source+srcat,(unsigned)sl);srcat+=4;
+        if(objat>CAO_ARM_RV_BUNDLE_MAX-4||ol>CAO_ARM_RV_BUNDLE_MAX-objat-4||(!same(object_compare,"\177ELF\2\1\1",7)&&!(r>3&&ol>=8&&same(object_compare,"!<arch>\n",8)))){ok=0;break;}
+        set32(bundle_source+srcat,sl);srcat+=4;
         for(unsigned j=0;j<64;j++)bundle_source[srcat++]=rowhash[j];
-        set32(bundle_bytes+objat,(unsigned)ol);objat+=4;
-        for(unsigned j=0;j<ol;j++)bundle_bytes[objat++]=object_compare[j];
+        set32(header,ol);
+        ok=write_full(fd,header,4)&&write_full(fd,object_compare,ol);objat+=4+ol;
     }
+    if(S(close,fd,0,0)<0||!ok)return 0;
     role_source_path[0]=0; // CMS1 descriptor, not a raw source file.
-    for(unsigned j=0;j<objat;j++)object_compare[j]=bundle_bytes[j];
+    object_payload_path=object_bundle;
     emit_source_len=srcat;emit_object_len=objat;return 1;
 }
 // Exact-sized reads avoid the int-valued whole-file reader for wide
@@ -215,6 +233,23 @@ static int transfer_source(int record,int out) {
     if(S(close,fd,0,0)<0)ok=0;
     return ok;
 }
+// Compare or author one private object payload without materializing the
+// aggregate bundle. Raw bounded objects use the existing exact buffer.
+static int transfer_object(int record,int out){
+    int fd=object_payload_path?regular(AT_FDCWD,object_payload_path):-1;
+    if(object_payload_path&&fd<0)return 0;
+    unsigned at=0;int ok=1;
+    while(at<emit_object_len){
+        unsigned n=emit_object_len-at>sizeof record_chunk?sizeof record_chunk:emit_object_len-at;
+        const char *p=fd>=0?source_chunk:object_compare+at;
+        if(fd>=0){if(!exact_fd(fd,source_chunk,n)){ok=0;break;}p=source_chunk;}
+        if((record>=0&&(!exact_fd(record,record_chunk,n)||!same(record_chunk,p,n)))||
+           !write_full(out,record>=0?record_chunk:p,n)){ok=0;break;}
+        at+=n;
+    }
+    if(fd>=0){if(ok)ok=exact_eof(fd);if(S(close,fd,0,0)<0)ok=0;}
+    return ok;
+}
 static int author_object(char **a,unsigned role,unsigned al) {
     static const char *names[]={"/app.cbl3","/stdlib.cbl3","/provider.cbl3"};
     static char *verbs[]={"--author-app","--author-stdlib","--author-provider"};
@@ -224,7 +259,7 @@ static int author_object(char **a,unsigned role,unsigned al) {
     int fd=create(object_request);
     if(fd<0)return 0;
     int ok=write_full(fd,h,sizeof h)&&transfer_source(-1,fd)&&
-        write_full(fd,object_abi,al)&&write_full(fd,object_compare,emit_object_len);
+        write_full(fd,object_abi,al)&&transfer_object(-1,fd);
     if(S(close,fd,0,0)<0||!ok||!input_from(regular(AT_FDCWD,object_request)))return 0;
     fd=create(res_record[role-1]);
     if(fd<0)return 0;
@@ -245,27 +280,24 @@ static int append_object(char **a,unsigned role,int frame,unsigned al_author) {
     if(!exact_fd(fd,h,sizeof h)||!same(h,"CBL3",4)||
        le32(h+4)!=CAO_ELF_MACHINE||le32(h+8)!=role)goto done;
     unsigned sl=le32(h+12),al=le32(h+16),ol=le32(h+20);
-    if(!sl||sl!=emit_source_len||!al||al>abi_max||ol<64||ol>object_max||
+    if(!sl||sl!=emit_source_len||!al||al>abi_max||ol<64||ol>(role==3?CAO_ARM_RV_BUNDLE_MAX:object_max)||
        ol!=emit_object_len||(al_author&&al!=al_author))goto done;
     if(!write_full(frame,h,sizeof h)||!transfer_source(fd,frame)||
        !exact_fd(fd,abi,al)||(al_author&&!same(abi,object_abi,al))||
        !write_full(frame,abi,al))goto done;
-    for(unsigned at=0;at<ol;){
-        unsigned n=ol-at>sizeof record_chunk?sizeof record_chunk:ol-at;
-        if(!exact_fd(fd,record_chunk,n)||!same(record_chunk,object_compare+at,n)||
-           !write_full(frame,record_chunk,n))goto done;
-        at+=n;
-    }
+    if(!transfer_object(fd,frame))goto done;
     ok=exact_eof(fd);
 done:
     if(S(close,fd,0,0)<0)ok=0;
+    if(object_payload_path&&REMOVE_FILE(object_payload_path))ok=0;
+    object_payload_path=0;
     return ok;
 }
 static int link_objects(char **a,int author,int fresh) {
     unsigned long total=0;
     if(!join(object_workspace,stage,"/workspace")||!join(object_frame,stage,"/trio")||
        !join(object_emitter,stage,"/emit")||!join(object_bytes,stage,"/object")||
-       !join(object_request,stage,"/request")||
+       !join(object_request,stage,"/request")||!join(object_bundle,stage,"/bundle")||
        !snapshot(regular(AT_FDCWD,a[6]),object_workspace,&total)||total>65536||
        !input_from(S(openat,AT_FDCWD,"/dev/null",O_RDONLY)))return 0;
     int al=author?read_fixed(a[9],object_abi,sizeof object_abi):0;

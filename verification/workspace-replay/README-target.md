@@ -387,7 +387,7 @@ packages, upgrades just helper2, replays the new lock, and rebuilds the
 old one. It intentionally rejects modified packets, missing exports,
 duplicate selection and altered use order. The selected use order is
 explicit; unrestricted ELF and automatic archive extraction are not yet
-provided. The object packet limit remains 64 KiB. The historical 64 KiB source
+provided. The former aggregate object-packet limit is superseded by the wide CMR1 change below. The historical 64 KiB source
 fragment limit is superseded by the raw and bundled CBL3 source changes below.
 
 
@@ -423,8 +423,7 @@ or unrestricted ELF linking.
 ### Native manager: expanded object bound (16)
 
 The shared bound covers app, standard library and up to 14 provider
-members, selected as distinct package/fragment pairs. The CMR1 payload
-still has a 64 KiB limit. `verify-managed-provider.py --large-chain`
+members, selected as distinct package/fragment pairs. The former CMR1 aggregate 64 KiB quota is superseded by the wide CMR1 change; individual members still have a 64 KiB limit. `verify-managed-provider.py --large-chain`
 uses 16 independently versioned packages. The provider invokes thirteen
 separate named helpers. ARM64 and RISC-V64 QEMU runs return 35; changing
 only the last helper returns 36, replay is byte-identical, and the old
@@ -742,4 +741,9 @@ from its private snapshot in bounded chunks instead of copying the whole
 file or CBL3 into fixed arrays. The consumer compares the actual bytes as
 it streams the private frame, then the linker independently verifies the
 SHA-256 and ELF. Each CBL3 source has a nonzero U32 length. The raw ABI and
-64 KiB object packet bounds are independent. See [wide CBL3 tests](../armrv-wide-cbl3/README.md).
+individual ELF member and CMR1 count bounds are independent. See [wide CBL3 tests](../armrv-wide-cbl3/README.md).
+
+
+### CMR1 composite capacity
+
+The aggregate provider packet is no longer copied into a 64 KiB buffer. The native builder writes each exact private object to a CMR1 spool with its U32 length; authoring and reviewed replay stream and compare the same spool bytes. The same path accepts a wide CMR1 packet emitted by the explicitly selected third source. The individual object/selected archive member and per-archive 64 KiB boundaries, 14 provider members, 4 KiB text/data pools, target relocation semantics, and ABI constraints remain. Thus the derived aggregate maximum is 917,568 bytes; no new format or compatibility layer. See [wide CMR1 acceptance](../armrv-wide-cmr1/README.md).

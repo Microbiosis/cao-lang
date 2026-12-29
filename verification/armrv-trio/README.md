@@ -492,7 +492,7 @@ fixed `provider` ABI entry; remaining members define named functions or data and
 may use named data and import other members' symbols or the standard
 library entry. The resulting executable links 4–16 objects (app, standard
 library, and 2–14 provider members). The provider CBL3 record hashes the
-entire composite payload, including member boundaries and order (64 KiB maximum). This
+entire composite payload, including member boundaries and order. The former 64 KiB aggregate quota is removed; each member retains its independent 64 KiB bound, and the 14-member maximum derives a packet ceiling of 917,568 bytes (8 + 14 × (4 + 65,536)). This
 does not independently attest each member's package provenance.
 The existing code/RO/RW/NOBITS layout and relative relocation constraints
 apply to each object. Additional members may contain named code or solely data. A data-only
@@ -641,7 +641,7 @@ category (with a 96-row aggregate export bound and up to 96 raw code
 relocation rows per original section for paired relocations). The import
 coverage bitmap is 64-bit, so references above slot 31 are independently
 tracked. Existing 4096-byte merged code and each data pool limit, 65536-byte
-object boundary, fixed ABI roles, and 16 selected-object bound remain.
+individual object/member boundary, fixed ABI roles, and 16 selected-object bound remain.
 The historical source boundary is superseded by the wide raw CBL3 change.
 
 The independent fixtures execute 48 distinct cross-object named calls and

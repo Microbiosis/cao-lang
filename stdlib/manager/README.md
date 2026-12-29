@@ -72,7 +72,7 @@ caolib deps-exe REGISTRY WORKSPACE RESOLVED SDK NEW_EXE --armrv-objects TARGET A
 
 `TARGET` 只接受 `linux-arm64` 或 `linux-riscv64`。工作区须按应用、标准库、第三方库的顺序列出三个来自不同包的 `use` 项。每项是一个可由草语言编译、运行并输出 ELF 目标文件的草语言源码。用目标 SDK 的 `cao-prel-link-trio --author-app`、`--author-stdlib`、`--author-provider` 分别为**实际工作区源码**、ABI 和它吐出的对象生成 CBL3 锁；不能拿原始汇编快照替代源码包内的 Cao 源码。见 [CBL3 格式和验收](../../verification/armrv-trio/README.md)。
 
-CBL3 的源码长度为非零 U32，管理器按普通文件实际长度分配并校验精确锁帧，不再使用固定 64 KiB 源码上限。ABI 与 ELF/CMR1 对象容量仍独立；见[宽源锁验收](../../verification/armrv-wide-cbl3/README.md)。
+CBL3 的源码长度为非零 U32，管理器按普通文件实际长度分配并校验精确锁帧，不再使用固定 64 KiB 源码上限。ABI、单个 ELF/归档成员 64 KiB、14 个提供者成员仍独立；CMR1 聚合额度按成员结构推导上限 917,568 字节，显式第三角色支持宽 CMR1。见[宽源锁](../../verification/armrv-wide-cbl3/README.md)及[宽对象集合验收](../../verification/armrv-wide-cmr1/README.md)。
 
 构建先验证工作区锁和包源，再调用 SDK 的草语言编译器及源码生成的对象写入器，核对生成的对象与锁一致，最后由目标链接器校验整份 CBL3 并生成 ELF。不自动重锁、不覆盖现有文件，也不调用外部汇编器或链接器。这条入口仍受三对象链接器的已知 ABI 和重定位限制，不是通用 ARM/RV SDK。
 
@@ -403,7 +403,7 @@ use    provider    fragment    emit
 `cao-workspace-sdk --fresh` 解析依赖后，从选中版本的
 `cao.package` 中发现所有声明为 `file	fragment	obj-...` 的片段，
 按 (包名, 片段名) 排序，排除前三个显式选择，再独立编译、签发组合锁。
-非声明文件、无关包和普通片段不参与；总对象数仍限 16，CMR1 限 64 KiB。
+非声明文件、无关包和普通片段不参与；总对象数仍限 16，CMR1 按最多 14 个单体 64 KiB 成员及头部派生上限 917,568 字节。
 `--replay` / `--build-locked` 重新核对锁内清单和片段次序与摘要；
 不重新选择依赖版本。并在重放时从已经验过哈希的依赖清单检查锁定图：精确版本（含标签）、^/~ 范围、全部根及其传递依赖、所有锁定包可达、无循环。即使提供一个合法但非依赖图成员的包或错误版本及其真实清单哈希，也拒绝。普通源码构建入口不接受对象工作区。
 这是声明式对象发现，不是自动扫描目录或任意 ABI 链接。

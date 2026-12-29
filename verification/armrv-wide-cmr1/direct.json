@@ -1,0 +1,167 @@
+{
+  "schema": "cao-wide-cmr1-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "matching QEMU-user",
+      "cases": [
+        {
+          "bytes": 65535,
+          "members": 3,
+          "member_lengths": [
+            64499,
+            576,
+            440
+          ],
+          "record_sha256": "e7a31cc7797fe8bdb67faaa9f81baa2b3c8239f12abd6ff3a5539e0bb6d5b0e8",
+          "image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+          "application_result": 24
+        },
+        {
+          "bytes": 65536,
+          "members": 3,
+          "member_lengths": [
+            64500,
+            576,
+            440
+          ],
+          "record_sha256": "53d5c72dc267ceb122cdf9f3cb5e5e9aa8ee5fa7d55e7c8efd658db1d6fea772",
+          "image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+          "application_result": 24
+        },
+        {
+          "bytes": 65537,
+          "members": 3,
+          "member_lengths": [
+            64501,
+            576,
+            440
+          ],
+          "record_sha256": "187e9c5f2e039f574a0e22732c3350efee751c38fb837bbe30b1a3a611419942",
+          "image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+          "application_result": 24
+        },
+        {
+          "bytes": 131073,
+          "members": 3,
+          "member_lengths": [
+            65536,
+            65077,
+            440
+          ],
+          "record_sha256": "218e4d9ac0445a354cf264407d6a5e9e634aa5d9a8389d053c3f560ba2cc95cc",
+          "image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+          "application_result": 24
+        },
+        {
+          "bytes": 917568,
+          "members": 14,
+          "member_lengths": [
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536
+          ],
+          "record_sha256": "1c84969ae9eec878008c5c4c5c4c1569b58fd46d46fe1d928dcfdc4469a689fb",
+          "image_sha256": "44f3f94d517634fc3d363890f1938378b24bd8c125fb98f17278da9cd7da89df",
+          "application_result": 35
+        }
+      ],
+      "negative_cases": 29,
+      "derived_bundle_max": 917568,
+      "member_max": 65536,
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "runtime": "matching QEMU-user",
+      "cases": [
+        {
+          "bytes": 65535,
+          "members": 3,
+          "member_lengths": [
+            64195,
+            736,
+            584
+          ],
+          "record_sha256": "317728a44d62904ee77836c81c1e72e8d4c9f3b21bc38b25e269698062f6e169",
+          "image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+          "application_result": 24
+        },
+        {
+          "bytes": 65536,
+          "members": 3,
+          "member_lengths": [
+            64196,
+            736,
+            584
+          ],
+          "record_sha256": "3a528d9cf2fcc4e19e2df243fde2585c48361a2bfadbac4ede1c3511c0c946b4",
+          "image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+          "application_result": 24
+        },
+        {
+          "bytes": 65537,
+          "members": 3,
+          "member_lengths": [
+            64197,
+            736,
+            584
+          ],
+          "record_sha256": "475b92b4ec834eac4896c070b568f006a4d3d30ed67b68f34e8a56187097966d",
+          "image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+          "application_result": 24
+        },
+        {
+          "bytes": 131073,
+          "members": 3,
+          "member_lengths": [
+            65536,
+            64933,
+            584
+          ],
+          "record_sha256": "445d8136a3a2620fdea514ae4a2f8fb2503ba5113fd4e24d7122182b0ae64783",
+          "image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+          "application_result": 24
+        },
+        {
+          "bytes": 917568,
+          "members": 14,
+          "member_lengths": [
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536,
+            65536
+          ],
+          "record_sha256": "82eef17408217e4a56f62a7e59cc50650cd2d3f736911a24e9495bf178291b31",
+          "image_sha256": "c294220bf1525851a6b07df595302a8f2302c120ad3f5ecab2da86ea13770140",
+          "application_result": 35
+        }
+      ],
+      "negative_cases": 29,
+      "derived_bundle_max": 917568,
+      "member_max": 65536,
+      "path_empty": true
+    }
+  ]
+}

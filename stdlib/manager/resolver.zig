@@ -1044,7 +1044,13 @@ fn runSdk(c: *Ctx, env: *const std.process.Environ.Map, runner: ?B, exe: B, argv
     }
 }
 const cbl3_source_limit: usize = std.math.maxInt(u32);
-const cbl3_record_limit: usize = cbl3_source_limit + 216 + 4096 + 65536;
+// Shared with the ARM/RV native ABI: 14 provider members, each at most 64 KiB.
+const cbl3_object_limit: usize = 65536;
+const cbl3_bundle_limit: usize = 8 + 14 * (4 + cbl3_object_limit);
+const cbl3_record_limit: usize = cbl3_source_limit + 216 + 4096 + cbl3_bundle_limit;
+fn cbl3ObjectLimit(role: u32) usize {
+    return if (role == 3) cbl3_bundle_limit else cbl3_object_limit;
+}
 
 fn cbl3Match(record: B, machine: u32, role: u32, source: B, object: B) !void {
     const header = 216;
@@ -1055,8 +1061,9 @@ fn cbl3Match(record: B, machine: u32, role: u32, source: B, object: B) !void {
     const sl: usize = read(u32, record[12..16], .little);
     const al: usize = read(u32, record[16..20], .little);
     const ol: usize = read(u32, record[20..24], .little);
-    if (sl == 0 or al == 0 or al > 4096 or ol < 64 or ol > 65536 or
+    if (sl == 0 or al == 0 or al > 4096 or ol < 64 or ol > cbl3ObjectLimit(role) or
         record.len != header + sl + al + ol) return error.BadObjectLock;
+    if (ol > cbl3_object_limit and !eq(record[header + sl + al ..][0..4], "CMR1")) return error.BadObjectLock;
     if (!eq(source, record[header..][0..sl])) return error.LockedEmitterMismatch;
     if (!eq(object, record[header + sl + al ..])) return error.LockedObjectMismatch;
 }
@@ -1120,7 +1127,7 @@ fn buildTrio(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
         const sl: usize = std.mem.readInt(u32, record[12..16], .little);
         const al: usize = std.mem.readInt(u32, record[16..20], .little);
         const ol: usize = std.mem.readInt(u32, record[20..24], .little);
-        if (al > 4096 or ol > 65536 or record.len != 216 + sl + al + ol) return error.BadObjectLock;
+        if (al > 4096 or ol > cbl3ObjectLimit(@intCast(i + 1)) or record.len != 216 + sl + al + ol) return error.BadObjectLock;
         try cbl3Match(record, machine, @intCast(i + 1), source, record[216 + sl + al ..]);
         records[i] = record;
     }
@@ -1135,7 +1142,8 @@ fn buildTrio(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void {
             defer fd.close(c.io);
             try runSdk(c, &env, runner, writer, &.{}, .ignore, .{ .file = fd });
         }
-        const bytes = try c.read(obj, 65536);
+        const bytes = try c.readPayloadWithin(obj, cbl3ObjectLimit(@intCast(i + 1)));
+        if (bytes.len > cbl3_object_limit and !eq(bytes[0..4], "CMR1")) return error.BadObjectLock;
         if (author) {
             if (source.len == 0 or source.len > cbl3_source_limit or bytes.len < 64) return error.BadObjectLock;
             var header: [16]u8 = undefined;
