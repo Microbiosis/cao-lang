@@ -146,6 +146,13 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
         check=True, timeout=900,
     )
+    cmx_receipt = root / "win64-wide-cmx.json"
+    subprocess.run(
+        [sys.executable, "-B", here / "verify-wide-cmx.py", "--receipt", cmx_receipt],
+        env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
+        check=True, timeout=900,
+    )
+    cmx_result = json.loads(cmx_receipt.read_text())
     subprocess.run(
         [sys.executable, here / "verify-rel32.py"],
         env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
@@ -232,6 +239,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_coff_16_live_entries_verified": True,
             "native_unmodified_llvm_coff_verified": True,
             "native_coff_common_storage": common_result,
+            "native_wide_cmx": cmx_result,
             "native_coff_16_managed_upgrade": [40, 41],
             "native_coff_16_old_locks_reproduced": True,
             "native_coff_16_mixed_imports_verified": True,

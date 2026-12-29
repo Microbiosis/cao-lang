@@ -3,7 +3,7 @@
 `cao-coff-multi-link.exe` reads a binary CMX1 packet on stdin:
 four bytes CMX1, little-endian u32 object count (2–16), then a
 little-endian u32 byte length and exact COFF bytes for each object.
-The entire input is at most 1 MiB. There is no trailing data.
+The aggregate input is bounded by the u32 packet representation and actual allocation/IO resources, not a fixed 1 MiB buffer. There is no trailing data.
 The native tool validates each object and resolves named definitions and
 references across the entire group, lays out code then read-only data with
 section alignment up to 64 bytes, applies REL32 through REL32_5 and the bounded initialized-data ADDR64/ADDR32/ADDR32NB family, and
@@ -85,8 +85,7 @@ No external linker, packer, or compiler is called in these build paths.
 This is a Windows native resolver profile for existing COFF binaries and
 canonical Cao byte-emitter sources; it does not compile arbitrary provider source, install binary packages via
 the Zig manager, or imply that Linux package readers accept this extension.
-The present 2–16 object / 1 MiB input and fixed scalar-pair ABI limits
-still apply. Four/eight independent objects, transitive package selection,
+The 2–16 object and fixed scalar-pair ABI limits still apply; the historical 1 MiB aggregate input limit has been removed. Four/eight independent objects, transitive package selection,
 version upgrade 28→29, old-lock reproduction, and malformed/damaged input
 refusals are tested with the Linux Win64 ABI fixture. The older Windows OS
 receipt does not cover these changed executables; repeat a real OS
@@ -265,8 +264,8 @@ The Linux Win64 ABI harness is not an actual Windows OS test.
 The packet entry cap and expanded link cohort cap are both sixteen,
 shared by the linker and native workspace resolver. Expanded ordinary
 COFF objects and selected short-import records count together; the
-separate six-import limit, 16 sections per object, and 1 MiB input cap
-remain. Archive selection still follows unresolved strong externals
+separate six-import limit and 16 sections per object remain; the historical
+1 MiB aggregate input cap has since been removed. Archive selection still follows unresolved strong externals
 recursively and recomputes COMDAT winners after each extraction.
 
 The acceptance fixture builds a live application + fifteen-function
@@ -395,3 +394,48 @@ checks, sorted table, discarded COMDAT, private RW data, raw/managed
 builds, malformed data/carriers and old lock replay.
 [Acceptance](../../windows-x64-coff-unwind-abi-acceptance.json)
 uses the Linux Win64 ABI harness, not Windows OS unwind execution.
+
+
+## Dynamic CMX1/CMX2 packet and managed object capacity
+
+Raw CMX1/CMX2 packets and the object suffix of CWB3 are exact private
+snapshots read in chunks with checked geometric allocation. The linker
+retains pointers into that immutable snapshot instead of copying the whole
+packet into a fixed array, and output PE template storage is independent
+of input length. Archive decimal sizes are validated against u32 and each
+member is checked against the actual packet range. The native managed entry
+re-opens each approved object/source, hashes the exact snapshot, counts
+and decodes canonical byte-emitter output without executing arbitrary source,
+then grows the packet based on the real encoded sizes. caolib's explicit
+raw packet and locked/bundle routes likewise use actual file length and
+u32 CWA1/CWB3 representation checks rather than a 64 KiB object quota.
+
+[Acceptance](../../windows-x64-coff-wide-cmx-abi-acceptance.json) exercises
+the old 1 MiB boundary on both sides and 2 MiB+1; a 5,303,782-byte CMX1
+archive cohort (three selected objects, 64 unused members, including a
+selected member above 1 MiB) constructs the same 44-byte carrier
+as its small equivalent. The 5,303,789-byte CMX2 profile additionally executes
+at preferred and alternate image bases in the Linux Win64 ABI harness.
+A managed source-emitter package of 6,606,341 bytes generates a 1,100,390-byte
+packet and upgrades actual execution 32→33 while retaining exact old lock
+replay. Direct/split, freshly locked, reviewed/replayed, managed and caolib
+raw/locked/bundle paths all execute; corrupt lengths, malformed archive
+members, tampered snapshots, stale locks and allocation failure are refused.
+
+This is **input and archive capacity**, not a larger mapped image: the
+existing 16 live input/expanded cohort count, section/symbol/relocation and
+archive-record counts, bounded 64 KiB CMX image, fixed scalar-pair ABI,
+legacy single-COFF profiles and separate compiled source-bundle
+constraints remain. The native linker is still not a general-purpose
+Windows loader/linker. Windows test results are Linux Win64 ABI, not Windows OS.
+
+[Full two-generation native COFF SDK](../../windows-x64-coff-wide-cmx-sdk-acceptance.json)
+rebuilds the compiler and all eleven native tools from the previous Cao
+generation in empty PATH, and exercises the large CMX1/CMX2 test from the
+rebuilt G2. [Zig manager builds](../../windows-x64-coff-wide-cmx-manager-rebuild.json)
+reproduce both the original build flags and two byte-identical new builds
+on four targets; the Linux managers run actual package/lock/build checks
+under native x64 or QEMU. The Windows manager remains a cross-built PE,
+not a native OS run. [Full x64/Win64 regression](../../workspace-replay/win-wide-cmx-sdk-regression.json)
+includes 53,568 integer and linalg comparisons, old package/lock paths
+and the separate narrow COPY checks.

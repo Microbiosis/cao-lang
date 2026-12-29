@@ -111,7 +111,7 @@ caolib.exe deps-exe REGISTRY WORKSPACE - SDK NEW_DIRECTORY --win64-bundle ABI CO
 `-` 明确表示新解析依赖，不读取或更新旧锁。也可以把这一参数替换为已审核的 `cao.resolved` 路径：
 只使用锁内版本，即使注册表出现更高的兼容版本，也不升级或改写原锁；
 缺失、损坏或与工作区不符的锁会使构建失败。源码提供者模式同样适用。
-这里仍会为显式提供的 ABI/COFF 编制新对象锁；如果两份锁都已审核，则用
+这里仍会为显式提供的 ABI/COFF 或 CMX1/CMX2 对象集合编制新对象锁；原来的 64 KiB 对象输入额度已改为实际 U32 帧长度检查。如果两份锁都已审核，则用
 `--win64-locked` 原样重放。成功后新目录包含 `app.exe`、
 `cao.resolved` 和 `provider.cwb3`；解析、验锁与链接任何一步失败都不发布目录。
 已有目录不覆盖。下次可用 `deps-exe ... --win64-locked` 和这两份锁复现，无需重新签锁。
@@ -129,7 +129,7 @@ cao-workspace-build.exe --reviewed-managed REGISTRY WORKSPACE ABI DEPS_LOCK CWB3
 `file object ENTRY SHA256`（四列以 Tab 分隔），对象位于 `objects/ENTRY.obj`。
 也可声明 `file object-source ENTRY SHA256`，对应 `objects/ENTRY.cao` 中的七指令 Cao 字节发射源码。管理器在进程内核验源码哈希、解码 COFF，并锁定实际生成的对象字节，不调用外部编译器或执行发射程序。只收集选中依赖包的声明对象，按包名和对象名排序，将实际字节和清单哈希绑定到两份锁。同包不得以预构建对象和源码重复声明同名入口。
 格式 2 还要求每个对象以对应类型 `effect object ENTRY MASK` 或 `effect object-source ENTRY MASK` 声明效果并符合允许集合，不推断机器码实际效果。
-当前支持预构建和源码发射的 AMD64 COFF 对象（2–16 个、总输入 1 MiB、固定标量对 ABI；展开后的对象与选取的短导入合计不超过 16 项），
+当前支持预构建和源码发射的 AMD64 COFF 对象与归档（2–16 个、整包 U32 长度及实际资源边界、固定标量对 ABI；展开后的对象与选取的短导入合计不超过 16 项）。历史 CMX1/CMX2 1 MiB 输入、对象发射源码的固定额度已从原生管理入口移除；
 不是任意源代码的 COFF 编译路径，也不是 Zig caolib 的跨平台包安装扩展。
 独立源码、预构建对象与静态归档的十六对象调用链、混合短导入、版本升级与旧锁复建已通过 Linux Win64 ABI 实跑，待新版真实 Windows OS 验收。
 

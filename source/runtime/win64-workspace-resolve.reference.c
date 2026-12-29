@@ -12,7 +12,7 @@
 typedef unsigned short W;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { ROW=65536, OBJECTCAP=1048576, PATHCAP=4096, MAXC=128, MAXP=48, MAXR=2048 };
+enum { ROW=65536, PATHCAP=4096, MAXC=128, MAXP=48, MAXR=2048 };
 typedef struct {char *name,*v,*path;struct parsed_version ver;} Candidate;
 typedef struct {char name[65],raw[66];struct parsed_version ver;U mode;int parent;} Req;
 typedef struct {Candidate *c;char manifest[65],deps[65];B edge[MAXP],state;} Pin;
@@ -22,7 +22,7 @@ typedef struct {
  const W *root; U nc,np,nr,nu,na,visits,loads;int exhausted,budget,reviewed,aslr;
  Candidate cs[MAXC];Req rs[MAXR];Pin ps[MAXP];Use use[MAXC];Approved approved[MAXP];
  char registry[ROW+1],workspace[ROW+1],manifest[ROW+1],deps[ROW+1],review[ROW+1],out[ROW+1],digest[65];
- B data[OBJECTCAP+1],objects[OBJECTCAP+1];W path[PATHCAP];U outn,objectn;
+ B data[ROW+1],*objects;W path[PATHCAP];U outn,objectn,objectcap;
  B *composed;Q composedn,compose_cap,compose_limit;
 } State;
 static int rank(const char *a,const char *b){while(*a&&*a==*b){a++;b++;}return (B)*a-(B)*b;}
@@ -215,9 +215,6 @@ static int workspace(State *s,const W *file){
  }return s->nr&&s->nu;
 }
 static int kind(const char *p){return eq(p,"fragment")?0:eq(p,"tool")?1:eq(p,"example")?2:eq(p,"object")?3:eq(p,"object-source")?4:-1;}
-static int digest_matches(State *s,int n,const char *hash){
- B h[64];if(n<0)return 0;hexsha(s->data,n,h);return eqn((char*)h,hash,64);
-}
 static int load_pin(State *s,Pin *b,int slot){
  Candidate *c=b->c;int n=pkg_file(s,c->path,0,"cao.package",0,(B*)s->manifest,ROW);
  if(!rows(s->manifest,n,b->manifest))return 0;
@@ -364,7 +361,7 @@ static void object_u32(B *p,U n){for(U i=0;i<4;i++)p[i]=(B)(n>>(8*i));}
 /* Canonical Cao byte-emitter subset, same byte semantics as native SDK
    rebuild. Never execute a package's arbitrary instructions. Source hash is
    checked before decoding; generated COFF bytes are pinned in CWB3. */
-static int emit_coff(const B *src,U n,B *out,U cap){
+static int emit_coff(const B *src,U n,B *out,U cap,U *length){
  static const char *const op[]={"草·","草艹","曹·","操·","曹草","操草","·艹"};
  static const U lengths[]={5,6,5,5,6,6,5};
  static const int delta[]={1,-1,10,-10,16,-16};
@@ -372,12 +369,31 @@ static int emit_coff(const B *src,U n,B *out,U cap){
  while(pos<n){
   B c=src[pos];if(c==' '||c=='\r'||c=='\n'||c=='\t'){pos++;continue;}
   U k=0;while(k<7&&(lengths[k]>n-pos||!eqn((const char*)src+pos,op[k],lengths[k])))k++;
-  if(k==7)return -1;
+  if(k==7)return 0;
   pos+=lengths[k];pending=k!=6;
   if(pending)current=(current+delta[k])&255;
-  else{if(used==cap)return -1;out[used++]=(B)current;}
+  else{if(used==cap)return 0;if(out)out[used]=(B)current;used++;}
  }
- return pending?-1:(int)used;
+ if(pending)return 0;*length=used;return 1;
+}
+/* Exact file snapshot; re-check the hash over the bytes being copied.
+ * The manifest was already validated during resolution. */
+static B *object_snapshot(State*s,const char*base,const char*entry,const char*ext,const char*hash,U*n){
+ if(!pkg_path(s,base,"objects",entry,ext))return 0;
+ U a=attr(s->path);if(a==~0u||(a&(0x10|0x400|0x40)))return 0;
+ Q fd=API(0x4010b8,Q,const W*,U,U,void*,U,U,void*)(s->path,0x80000000u,1,0,3,0x00200080u,0);
+ if(fd==~0ull)return 0;
+ B *p=frame_read(fd,FRAME_MAX,n);
+ if(!API(0x4010c0,int,Q)(fd)||!p)return 0;
+ B h[64];hexsha(p,*n,h);return eqn((char*)h,hash,64)?p:0;
+}
+static int object_reserve(State*s,U used,U need){
+ if(need<=s->objectcap)return 1;
+ U cap=s->objectcap?s->objectcap:65536;
+ while(cap<need){if(cap>FRAME_MAX-cap){cap=need;break;}cap*=2;}
+ B *p=frame_alloc(cap);if(!p)return 0;
+ if(s->objects)frame_copy(p,s->objects,used);
+ s->objects=p;s->objectcap=cap;return 1;
 }
 static int compose_objects(State *s){
  B done[MAXP]={0};U at=8,count=0;
@@ -397,19 +413,23 @@ static int compose_objects(State *s){
   }
   for(U t=0;t<k;t++){
    int j=-1;for(U u=0;u<k;u++)if(entry[u]&&(j<0||rank(entry[u],entry[j])<0))j=u;
-   n=pkg_file(s,b->c->path,"objects",entry[j],source[j]?".cao":".obj",s->data,OBJECTCAP);
-   if(!digest_matches(s,n,hash[j])||at>OBJECTCAP-4)return 0;
-   B *out=s->objects+at+4;U cap=OBJECTCAP-at-4;
-   if(source[j])n=emit_coff(s->data,(U)n,out,cap);
-   else{if((U)n>cap)return 0;for(int u=0;u<n;u++)out[u]=s->data[u];}
-   if(n<20)return 0;
+   U raw_n=0,obj_n=0;
+   B *raw=object_snapshot(s,b->c->path,entry[j],source[j]?".cao":".obj",hash[j],&raw_n);
+   if(!raw||at>FRAME_MAX-4)return 0;
+   U cap=FRAME_MAX-at-4;
+   if(source[j]){if(!emit_coff(raw,raw_n,0,cap,&obj_n))return 0;}
+   else obj_n=raw_n;
+   if(obj_n<20||obj_n>cap||!object_reserve(s,at,at+4+obj_n))return 0;
+   B *out=s->objects+at+4;
+   if(source[j]){U got;if(!emit_coff(raw,raw_n,out,obj_n,&got)||got!=obj_n)return 0;}
+   else frame_copy(out,raw,obj_n);
    if(out[0]!=0x64||out[1]!=0x86){
-    if(n>=8&&eqn((const char*)out,"!<arch>\n",8)){}else{
+    if(obj_n>=8&&eqn((const char*)out,"!<arch>\n",8)){}else{
     if(out[0]||out[1]||out[2]!=255||out[3]!=255||out[6]!=0x64||out[7]!=0x86)return 0;
     }
     /* Full short-import and archive validation is delegated to the locked native linker. */
    }
-   object_u32(s->objects+at,(U)n);at+=4+(U)n;
+   object_u32(s->objects+at,obj_n);at+=4+obj_n;
    entry[j]=0;count++;
   }
  }

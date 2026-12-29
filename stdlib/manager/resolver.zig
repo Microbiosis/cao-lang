@@ -1194,7 +1194,7 @@ fn checkWinFrame(frame: B, source: B) !void {
         if (i == 0 and !eq(source, frame[end..][0..n])) return error.LockedSourceMismatch;
         end += n;
     }
-    if (frame.len - end < 20 or frame.len - end > 65536) return error.BadNativeInput;
+    if (frame.len - end < 20) return error.BadNativeInput; // native linker validates the exact object packet
 }
 // Accept only the bounded additive emitter dialect: no arbitrary execution
 // while assembling COFF. The expected bytes are an oracle, not the build.
@@ -1305,8 +1305,8 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8, bundle_lock: 
             const archive = try c.read(which.path, StaticArchive.limit);
             c.where = args[9];
             break :blk try StaticArchive.member(archive, which.name, .coff);
-        } else try c.read(args[9], 65536);
-        if (abi.len == 0 or abi.len > 4096 or obj.len < 20 or obj.len > 65536) return error.BadNativeInput;
+        } else try c.readPayloadWithin(args[9], win_frame_limit - 12);
+        if (abi.len == 0 or abi.len > 4096 or obj.len < 20 or obj.len > win_frame_limit - 12 - abi.len) return error.BadNativeInput;
         var header: [12]u8 = undefined;
         @memcpy(header[0..4], "CWA1");
         std.mem.writeInt(u32, header[4..8], @intCast(source.len), .little);

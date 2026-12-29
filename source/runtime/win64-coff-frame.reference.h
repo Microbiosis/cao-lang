@@ -7,7 +7,7 @@
  * allocation failure is a clean refusal and earlier buffers are bounded by
  * the growth series. Tail room is for the bounded in-place COFF packing. */
 #define FRAME_MAX (~0u)
-#define FRAME_OBJECT_MAX 1048576u
+#define FRAME_OBJECT_MAX FRAME_MAX /* object packet length is representable u32 */
 #define FRAME_MS __attribute__((ms_abi))
 #define FRAME_API(addr,ret,...) (*(ret (FRAME_MS **)(__VA_ARGS__))(addr))
 static B *frame_alloc(U n){

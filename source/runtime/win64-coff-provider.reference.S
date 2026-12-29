@@ -9,17 +9,7 @@
 _start:
 #ifdef WIN64
     and rsp,-16
-#if defined(CWB3_REQUIRED)
     sub rsp,176
-#elif defined(CAO_WIN_UNIFIED)
-    sub rsp,160
-#elif defined(CAO_WIN_WORKSPACE)
-    sub rsp,128
-#elif defined(CAO_WIN_AUTHOR)
-    sub rsp,96
-#else
-    sub rsp,80
-#endif
     mov ecx,-10
     call qword ptr [0x401080]
     mov r14,rax
@@ -27,17 +17,7 @@ _start:
     call qword ptr [0x401080]
     mov r15,rax
     xor ecx,ecx
-#if defined(CWB3_REQUIRED)
-    mov edx,16384 /* independent output prefix and PE metadata */
-#elif defined(CAO_WIN_WORKSPACE)
-    mov edx,4*LIMIT+65537
-#elif defined(CAO_WIN_AUTHOR)
-    mov edx,2*LIMIT+16384
-#elif defined(DIRECT_COFF_PE)
-    mov edx,LIMIT+16384
-#else
-    mov edx,LIMIT+1
-#endif
+    mov edx,16384 /* output prefix independent of input snapshot */
     mov r8d,0x3000
     mov r9d,4
     call qword ptr [0x401098]
@@ -57,8 +37,7 @@ _start:
     sub rsp,16
 #endif
     mov r12,rax
-#ifdef CWB3_REQUIRED
-    /* r12 is a separately allocated frame, scratch remains independent. */
+#ifdef WIN64
     mov [rsp+160],rax
 #ifdef CAO_WIN_WORKSPACE
     lea rdi,[rsp+80]
@@ -66,18 +45,21 @@ _start:
     test eax,eax
     jz fail
     mov ebx,eax
-    mov r12,[rsp+112] /* Work.input */
-    jmp parse
+    mov r12,[rsp+112]
 #else
     mov rdi,r14
     lea rsi,[rsp+168]
+#ifdef CWB3_REQUIRED
     call frame_read_stdin
+#else
+    call win_coff_read_stdin
+#endif
     test rax,rax
     jz fail
     mov r12,rax
     mov ebx,[rsp+168]
-    jmp parse
 #endif
+    jmp parse
 #endif
     xor ebx,ebx
 .read:
@@ -205,6 +187,8 @@ parse_coff:
     lea r14,[rax+24]
     jmp .parsed
 .not_multi:
+    cmp ebx,LIMIT
+    ja fail
     cmp ebx,100
     jb .ordinary_coff
     movzx eax,word ptr [r12+2]
@@ -226,6 +210,8 @@ parse_coff:
     lea r14,[rax+24]
     jmp .parsed
 .ordinary_coff:
+    cmp ebx,LIMIT
+    ja fail
 #endif
     cmp ebx,100
     jb .legacy

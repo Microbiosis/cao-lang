@@ -4,7 +4,8 @@ typedef unsigned char B; typedef unsigned int U; typedef unsigned long long Q;
 typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(a,r,...) (*(r (MS **)(__VA_ARGS__))(a))
-#define LIM 1048576u
+#define CAO_WIN_FRAME_NO_ENTRY
+#include "win64-coff-frame.reference.h"
 #include "win64-coff-limits.reference.h"
 #define MAXOBJ CAO_WIN64_MAX_OBJECTS
 #define MAXSYM 256
@@ -24,7 +25,7 @@ typedef struct {B name[64]; U section,value,cls,type,aux,alias,common_off;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
 typedef struct {const B *raw; U len,used;} ArchiveObj;
-typedef struct {Obj scratch,objs[MAXOBJ]; B input[LIM+1], image[MAXIMG+24+4096]; U count,size,entry,nimp,narch,nstatic,arrecords; ArchiveObj statics[MAXARCHMEM]; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
+typedef struct {Obj scratch,objs[MAXOBJ]; B image[MAXIMG+24+4096]; U count,size,entry,nimp,narch,nstatic,arrecords; ArchiveObj statics[MAXARCHMEM]; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
 static U u16(const B*p){return p[0]|((U)p[1]<<8);}
 static U u32(const B*p){return u16(p)|(u16(p+2)<<16);}
 static Q u64(const B*p){return u32(p)|((Q)u32(p+4)<<32);}
@@ -439,7 +440,7 @@ static int archive_meta(const B*p,U n){
 }
 static int ar_dec(const B*p,U n,U*out){
  U x=0;if(!n)return 0;
- for(U i=0;i<n;i++){if(p[i]<'0'||p[i]>'9'||x>(LIM-(p[i]-'0'))/10)return 0;x=x*10+p[i]-'0';}
+ for(U i=0;i<n;i++){if(p[i]<'0'||p[i]>'9'||x>(FRAME_MAX-(p[i]-'0'))/10)return 0;x=x*10+p[i]-'0';}
  *out=x;return 1;
 }
 static int archive_read(State*m,const B*p,U n){
@@ -545,8 +546,7 @@ static int unwind_rows(Obj*o,Sec*q,B*dest){
  }
  return 1;
 }
-static int link(State*m,U n){
- B*p=m->input;if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x32584d43))return 0;
+static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x32584d43))return 0;
  U aslr=u32(p)==0x32584d43,sites[256],nsite=0;
  U total=u32(p+4);if(total<2||total>MAXOBJ)return 0;
  U at=8;
@@ -760,20 +760,18 @@ static int link(State*m,U n){
  return 1;
 }
 #ifdef CAO_MULTI_LIBRARY
+B *win_coff_read_stdin(Q fd,U *n){return frame_read(fd,FRAME_MAX,n);}
 B *win_multi_parse(const B *p,U n){
- if(n>LIM)return 0;
  State*m=API(0x401098,State*,void*,Q,U,U)(0,sizeof(State),0x3000,4);if(!m)return 0;
- for(U i=0;i<n;i++)m->input[i]=p[i];
- return link(m,n)?m->image:0;
+ /* Caller owns the exact private input snapshot; linking is read-only. */
+ return link(m,p,n)?m->image:0;
 }
 #else
 __attribute__((used,noinline)) static int entry(void){
  Q in=API(0x401080,Q,int)(-10),out=API(0x401080,Q,int)(-11);
  State*m=API(0x401098,State*,void*,Q,U,U)(0,sizeof(State),0x3000,4);if(!m)return 1;
- U n=0;
- for(;;){U got=0;if(!API(0x401088,int,Q,void*,U,U*,void*)(in,m->input+n,LIM+1-n,&got,0)||got>LIM+1-n)return 1;
- if(!got)break;n+=got;if(n>LIM)return 1;}
- if(!link(m,n))return 1;
+ U n=0;B *input=frame_read(in,FRAME_MAX,&n);
+ if(!input||!link(m,input,n))return 1;
  U at=0;while(at<m->size){U got=0;if(!API(0x401090,int,Q,const void*,U,U*,void*)(out,m->image+at,m->size-at,&got,0)||!got||got>m->size-at)return 1;at+=got;}return 0;
 }
 __asm__(".section .text.entry,\"ax\"\n.globl _start\n_start:\nand $-16,%rsp\ncall entry\nsub $32,%rsp\nmov %eax,%ecx\ncall *0x4010a8\nud2\n");
