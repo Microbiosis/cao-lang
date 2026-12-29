@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Native-bound integration: actual provider calls beyond old budget,
-large code inside target slot, and atomic refusal of oversized output."""
+large code on both sides of the former fixed slot."""
 import argparse,hashlib,json,subprocess,time
 from pathlib import Path
-p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,required=True);p.add_argument('--case',choices=('over-cap','large-code','too-large'),action='append');a=p.parse_args()
+p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,required=True);p.add_argument('--case',choices=('over-cap','large-code','past-old-slot'),action='append');a=p.parse_args()
 root=Path(__file__).resolve().parents[2];d=a.output.resolve();d.mkdir(parents=True,exist_ok=True)
 e=root/'examples/native';provider=e/'provider';env={'PATH':'/nonexistent'}
 def sha(b):return hashlib.sha256(b).hexdigest()
-cases={'over-cap':('曹草'*262160,bytes.fromhex('4406ffff'),True),'large-code':('·艹'*39000,bytes(39000)+bytes.fromhex('4406ffff'),True),'too-large':('·艹'*42000,b'',False)}
+cases={'over-cap':('曹草'*262160,bytes.fromhex('4406ffff'),True),'large-code':('·艹'*39000,bytes(39000)+bytes.fromhex('4406ffff'),True),'past-old-slot':('·艹'*42000,bytes(42000)+bytes.fromhex('4406ffff'),True)}
 for n in a.case or cases:
  prefix,want,ok=cases[n];src=d/(n+'.cao');binding=d/(n+'.caobind');app=d/(n+'-app')
  raw=prefix.encode()+b'\n'+(e/'static-provider.cao').read_bytes();src.write_bytes(raw)

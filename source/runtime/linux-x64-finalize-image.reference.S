@@ -9,7 +9,9 @@
 .equ FDN,512
 .equ DIGITS,560
 .equ RAW,4096
-.equ TABLE,0x204000
+.equ TABLE,0x12000
+.equ RAWFD,640
+.equ CHUNK,65536
 .equ SLOT,1048576
 .equ TABLE_MAX,110000
 _start:
@@ -21,7 +23,7 @@ _start:
     cmp byte ptr [rax],'/'
     jne usage
     xor edi,edi
-    mov esi,0x224000
+    mov esi,0x2e000
     mov edx,3
     mov r10d,34
     mov r8,-1
@@ -33,22 +35,19 @@ _start:
     mov r15,rax
     mov rdi,[r12+24]
     call open_regular
-    lea rsi,[r15+RAW]
-    mov edx,2*SLOT+25
-    call read_bounded
-    mov r13,rax
-    cmp r13,25
+    mov [r15+RAWFD],edi
+    mov r13,[r15+STAT+48]
+    cmp r13,37
     jb fail
-    cmp r13,2*SLOT+24
-    ja fail
+    lea rsi,[r15+RAW]
+    mov edx,24
+    call read_exact
     movabs rax,0x0031444c424f4143 # CAOBLD1 + NUL
     cmp [r15+RAW],rax
     jne fail
     mov eax,[r15+RAW+8]
-    test eax,eax
-    jz fail
-    cmp eax,SLOT
-    ja fail
+    cmp eax,13
+    jb fail
     mov ecx,[r15+RAW+12]
     cmp ecx,SLOT
     ja fail
@@ -104,8 +103,35 @@ _start:
     mov ebp,eax
     mov edi,eax
     lea rsi,[r15+RAW]
-    mov rdx,r13
+    mov edx,24
     call write_all
+    sub r13,24
+.copy_raw:
+    test r13,r13
+    jz .raw_eof
+    mov r14d,CHUNK
+    cmp r13,CHUNK
+    cmovb r14d,r13d
+    mov edi,[r15+RAWFD]
+    lea rsi,[r15+RAW]
+    mov edx,r14d
+    call read_exact
+    mov edi,ebp
+    lea rsi,[r15+RAW]
+    mov edx,r14d
+    call write_all
+    sub r13,r14
+    jmp .copy_raw
+.raw_eof:
+    mov edi,[r15+RAWFD]
+    lea rsi,[r15+RAW]
+    mov edx,1
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .raw_eof
+    test rax,rax
+    jne fail
     mov edi,ebp
     lea rsi,[r15+TABLE]
     lea rdx,[rbx+1]
@@ -181,6 +207,17 @@ open_regular:
     and eax,0xf000
     cmp eax,0x8000
     jne fail
+    ret
+read_exact:
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je read_exact
+    test rax,rax
+    jle fail
+    add rsi,rax
+    sub rdx,rax
+    jnz read_exact
     ret
 read_rewind:
     push rsi

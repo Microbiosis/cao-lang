@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Development reference. The distributed executable is emitted by Cao.
+#include <sys/stat.h>
 typedef unsigned long U;
 typedef unsigned int W;
 typedef unsigned short H;
@@ -42,8 +43,8 @@ static W copy_claim(const B *b,U f,W size){
  if((prefix&0xf0)==0x40)return 0;
  return 2;
 }
+static int rel32(B*p,U target,U next){long delta=(long)target-(long)next;if(delta<(-2147483647L-1)||delta>2147483647L)return 1;*(W*)p=(W)delta;return 0;}
 static int emit(const char*src,I*imp,W ni){
- const U lim=0x400000;
  const char*libs[8];W libcount=0,liboff[8],stri=1,versioned=0,tls=0;
  for(W i=0;i<ni;i++){
   if(!name(imp[i].lib)||!name(imp[i].sym)||(imp[i].ver&&!name(imp[i].ver)))return 1;
@@ -52,16 +53,24 @@ static int emit(const char*src,I*imp,W ni){
   imp[i].d=j;
   versioned+=(imp[i].ver!=0);tls+=(imp[i].data==7);
  }
- long p=call(9,0,lim+0x4000,3,34,-1,0);if(p<0)return 1;
- B*b=(B*)p;long fd=call(2,(long)src,0x80800,0,0,0,0);if(fd<0)return 1;
- U size=0;while(size<lim){long n=call(0,fd,(long)(b+size),lim-size,0,0,0);if(n==-4)continue;if(n<0)return 1;if(!n)break;size+=(U)n;}
- call(3,fd,0,0,0,0,0);
- if(size<4096||size==lim||!match(b,(const B*)"\177ELF\002\001\001",7)||*(W*)(b+16)!=0x003e0002||*(U*)(b+32)!=64||*(U*)(b+40)||*(H*)(b+52)!=64||*(H*)(b+54)!=56)return 1;
+ long fd=call(2,(long)src,0xa0800,0,0,0,0);if(fd<0)return 1;
+ struct stat st={0};if(call(5,fd,(long)&st,0,0,0,0)||!S_ISREG(st.st_mode)||st.st_size<4096)return 1;
+ U size=(U)st.st_size;
+ // Alignment + maximal 264 Rela records and one RW metadata page.
+ const U extra=4096+3*4096+4096;
+ if(size>0x00007fffffffffffUL-extra)return 1;
+ U limit=size+extra;
+ long p=call(9,0,limit,3,34,-1,0);if(p<0)return 1;
+ B*b=(B*)p;U got=0;
+ while(got<size){long n=call(0,fd,(long)(b+got),size-got,0,0,0);if(n==-4)continue;if(n<=0)return 1;got+=(U)n;}
+ B end;long eof;do{eof=call(0,fd,(long)&end,1,0,0,0);}while(eof==-4);
+ if(eof||call(3,fd,0,0,0,0,0))return 1;
+ if(!match(b,(const B*)"\177ELF\002\001\001",7)||*(W*)(b+16)!=0x003e0002||*(U*)(b+32)!=64||*(U*)(b+40)||*(H*)(b+52)!=64||*(H*)(b+54)!=56)return 1;
  H count=*(H*)(b+56);if(count<2||count>5)return 1;
  P*tab=(P*)(b+64);U rx=0,maxva=0;
  for(U i=0;i<count;i++){
   P k=tab[i];if(k.type==0x6474e551){if(k.flags!=6)return 1;continue;}
-  if(k.type!=1||k.flags<4||k.flags>6||k.align!=4096||k.off>size||k.fs>size-k.off||k.ms<k.fs||k.va<0x400000||k.va>=0x400000+lim||k.ms>lim||k.va>0x400000+lim-k.ms||(k.va&4095)!=(k.off&4095))return 1;
+  if(k.type!=1||k.flags<4||k.flags>6||k.align!=4096||k.off>size||k.fs>size-k.off||k.ms<k.fs||k.va<0x400000||k.va>0x00007fffffffffffUL-extra||k.ms>0x00007fffffffffffUL-extra-k.va||(k.va&4095)!=(k.off&4095))return 1;
   if(k.flags==5){if(i||k.va!=0x400000||k.off||k.fs<4096)return 1;rx=k.fs;}
   if(k.va+k.ms>maxva)maxva=k.va+k.ms;
  }
@@ -117,7 +126,7 @@ static int emit(const char*src,I*imp,W ni){
  // Keep old metadata layout when no extra dynamic relocation is needed.
  U rel_off=absolute?0x1000:0x950,ro_size=absolute?rel_off+24*(ni+absolute):0xb40;
  U ro=page(size),rw=ro+page(ro_size),rva=page(maxva),wva=rva+page(ro_size);
- if(rw+4096>lim+0x4000)return 1;
+ if(rw+4096>limit||wva+4096>0x00007fffffffffffUL)return 1;
  B*r=b+ro;B*str=r+0x100;U*dyn=(U*)(b+rw);W nt=0;
  bytes(r,(const B*)interp,sizeof interp);
  for(W i=0;i<libcount;i++){liboff[i]=addstr(str,&stri,libs[i]);tag(dyn,&nt,1,liboff[i]);}
@@ -143,15 +152,15 @@ static int emit(const char*src,I*imp,W ni){
      if(copy)*(U*)(b+f)=slot+*(U*)(b+f);
      else{rela[3*nr]=0x400000+f;rela[3*nr+1]=((U)(i+1)<<32)|1;rela[3*nr+2]=*(U*)(b+f);*(U*)(b+f)=0;nr++;}
     }else{
-     U f=(U)((long)at+(int)encoded);*(W*)(b+f)=(W)(slot-(0x400000+f+4));
+     U f=(U)((long)at+(int)encoded);if(rel32(b+f,slot,0x400000+f+4))return 1;
     }
    }
    for(W j=0;j<148;j++)b[at+j]=0;
    // Direct transfers and address-taking loads share one loader GOT slot.
-   if(a->data==6||a->data==10){b[at]=0xff;b[at+1]=0x25;*(W*)(b+at+2)=(W)(slot-(0x400000+at+6));}
+   if(a->data==6||a->data==10){b[at]=0xff;b[at+1]=0x25;if(rel32(b+at+2,slot,0x400000+at+6))return 1;}
   }
-  else if(a->data){b[at]=0x48;b[at+1]=0x8b;b[at+2]=0x05;*(W*)(b+at+3)=(W)(slot-(0x400000+at+7));b[at+7]=0xc3;}
-  else{b[at]=0xff;b[at+1]=0x25;*(W*)(b+at+2)=(W)(slot-(0x400000+at+6));}
+  else if(a->data){b[at]=0x48;b[at+1]=0x8b;b[at+2]=0x05;if(rel32(b+at+3,slot,0x400000+at+7))return 1;b[at+7]=0xc3;}
+  else{b[at]=0xff;b[at+1]=0x25;if(rel32(b+at+2,slot,0x400000+at+6))return 1;}
  }
  tag(dyn,&nt,5,rva+0x100);tag(dyn,&nt,10,stri);tag(dyn,&nt,6,rva+0x800);
  tag(dyn,&nt,11,24);tag(dyn,&nt,4,rva+0x900);tag(dyn,&nt,7,rva+rel_off);

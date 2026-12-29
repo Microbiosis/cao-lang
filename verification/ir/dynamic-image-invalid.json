@@ -1,0 +1,70 @@
+{
+  "schema": "cao-dynamic-image-negative-v1",
+  "cases": [
+    {
+      "name": "valid",
+      "accepted": true,
+      "published": true
+    },
+    {
+      "name": "truncated",
+      "accepted": false,
+      "published": false
+    },
+    {
+      "name": "trailing",
+      "accepted": false,
+      "published": false
+    },
+    {
+      "name": "u32_code",
+      "accepted": false,
+      "published": false
+    },
+    {
+      "name": "u32_provider",
+      "accepted": false,
+      "published": false
+    },
+    {
+      "name": "entry_past_provider",
+      "accepted": false,
+      "published": false
+    },
+    {
+      "name": "zero_binding",
+      "accepted": false,
+      "published": false
+    },
+    {
+      "name": "binding_513",
+      "accepted": false,
+      "published": false
+    },
+    {
+      "name": "provider_index",
+      "accepted": false,
+      "published": false
+    },
+    {
+      "name": "truncated_table",
+      "accepted": false,
+      "published": false
+    },
+    {
+      "name": "invalid_table_seal",
+      "accepted": false,
+      "published": false
+    },
+    {
+      "name": "provider_position_unsealed",
+      "accepted": false,
+      "published": false
+    },
+    {
+      "name": "invalid_machine_entry",
+      "accepted": false,
+      "published": false
+    }
+  ]
+}

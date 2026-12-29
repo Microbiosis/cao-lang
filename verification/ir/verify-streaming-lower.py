@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise new source framing, actual output bounds, and snapshot ingress."""
+"""Exercise source framing and current dynamic output/snapshot limits."""
 import argparse,hashlib,json,os,resource,struct,subprocess,tempfile,time
 from pathlib import Path
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('--baseline',type=Path,required=True);p.add_argument('--receipt',type=Path,required=True)
@@ -46,22 +46,19 @@ with tempfile.TemporaryDirectory() as td:
  src.write_bytes(raw)
  q,_=run([cli/'cao-front-data','s',src]);assert q.returncode==0 and q.stdout==raw
  report['source_snapshot']={'source_bytes':len(raw),'sha256':sha(raw),'copy_exact':True}
- # In the public route the SHA frame uses a 24-bit input length. Reject
- # 2^24 bytes before reading; a sparse test does not allocate source data.
- with src.open('wb') as f:f.truncate(1<<24)
- q,_=run([cli/'cao-front-data','s',src]);assert q.returncode!=0 and not q.stdout and b'u24 SHA' in q.stderr
- report['source_snapshot']['u24_one_over_refused']=True
- with src.open('wb') as f:f.truncate((1<<24)-1)
- q,_=run([cli/'cao-front-data','s',src]);assert q.returncode==0 and len(q.stdout)==(1<<24)-1 and q.stdout.count(0)==len(q.stdout)
- report['source_snapshot']['u24_exact_accepted']=True
+ # The modern snapshot path admits both sides of the old u24 boundary.
+ for n in ((1<<24)-1,1<<24):
+  with src.open('wb') as f:f.truncate(n)
+  q,_=run([cli/'cao-front-data','s',src]);assert q.returncode==0 and len(q.stdout)==n and q.stdout.count(0)==n
+ report['source_snapshot']['former_u24_boundaries_accepted']=True
  # Output is measured by actual emitted records/code, not source bytes.
  frame=lower('large_code',('·艹'*40000).encode(),old_ok=True)
  assert len(frame)==1000014
  edge=(1048576-32-13)//25
  assert len(lower('machine_edge',('·艹'*edge).encode()))==14+25*edge
- lower('machine_one_over',('·艹'*(edge+1)).encode(),ok=False,err=b'actual IR or machine frame')
- lower('machine_capacity',('·艹'*42000).encode(),ok=False,err=b'actual IR or machine frame')
- lower('plan_capacity',('·艹'*210000).encode(),ok=False,err=b'actual IR or machine frame')
+ assert len(lower('machine_one_over',('·艹'*(edge+1)).encode()))==14+25*(edge+1)
+ assert len(lower('machine_capacity',('·艹'*42000).encode()))==14+25*42000
+ assert len(lower('plan_capacity',('·艹'*210000).encode()))==14+25*210000
  lower('raw_sentinel',b' '*(65535)+b'\xff',ok=False)
  lower('incomplete_utf8',b' '*(65535)+'草'.encode()+b'\xe8',ok=False)
  lower('call_mismatch','曹操'.encode(),ok=False)

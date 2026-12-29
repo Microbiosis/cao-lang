@@ -16,20 +16,19 @@
 .equ BIND,80
 .equ LEN,88
 .equ PLANFD,96
-.equ SPANFD,100
+.equ MACHFD,100
 .equ EXPECT,104
 .equ ROWS,112
-.equ LIMIT,128
+.equ PLANPTR,120
+.equ MACHPTR,128
 .equ HEADER,144
 .equ STAT,256
 .equ STACK,4096
 .equ PATH,8192
 .equ BUF,65536
-.equ BUF2,0x120000
-.equ USED,0x230000
-.equ MAPSIZE,0x270000
+.equ MAPSIZE,BUF+65536
 .equ CHUNK,65536
-.equ SLOT,1048576
+.equ MAX_APP,0xffffffdf # u32 image extent minus 32-byte header
 _start:
     cld
     mov r12,rsp
@@ -139,36 +138,33 @@ _start:
     call filter
     mov [r15+PLANFD],eax
     mov edi,[r15+PLANFD]
-    call check_stage_size
-    lea rsi,[r15+BUF]
-    mov edx,SLOT+1
-    call read_rewind
-    cmp rax,2
+    call map_stage
+    cmp rdx,2
     jb fail
-    cmp rax,SLOT
-    ja fail
-    cmp byte ptr [r15+BUF],0xa4
+    cmp byte ptr [rax],0xa4
     jne fail
-    cmp byte ptr [r15+BUF+rax-1],0xa7
+    cmp byte ptr [rax+rdx-1],0xa7
     jne fail
-    mov [r15+LEN],rax
-    sub eax,2
+    mov [r15+PLANPTR],rax
+    mov [r15+LEN],rdx
+    lea rax,[rdx-2]
     xor edx,edx
     mov ecx,5
-    div ecx
+    div rcx
     test edx,edx
     jnz fail
-    mov [r15+ROWS],eax
+    mov [r15+ROWS],rax
 
-    // Check the exact encoded length before the 20-bit layout counter
-    // consumes the IR. The second pass later verifies span pairing and
-    // the actual same length; this pass prevents overflow in the layout
-    // stage and gives the target-slot error for oversized valid code.
-    mov ecx,eax
-    lea rsi,[r15+BUF+1]
+    // Size and validate the zero-span skeleton before machine generation.
+    // Keep counters full width; only actual target representation limits apply.
+    mov rsi,[r15+PLANPTR]
+    inc rsi
+    mov rcx,[r15+ROWS]
+    xor r10d,r10d
+    xor r8d,r8d
     mov ebx,13
 .pre_size:
-    test ecx,ecx
+    test rcx,rcx
     jz .pre_done
     movzx eax,byte ptr [rsi]
     cmp al,9
@@ -181,174 +177,143 @@ _start:
     ja fail
     cmp al,3
     je fail
-    add ebx,25
+    cmp al,7
+    jne .ordinary
+    cmp [rsi+1],r8d
+    jne fail
+    inc r8d
+.ordinary:
+    add rbx,25
     jmp .pre_advance
 .pre_open:
-    add ebx,21
-    jmp .pre_advance
-.pre_close:
-    add ebx,5
-.pre_advance:
-    cmp ebx,SLOT-32
-    ja resource_fail
-    add rsi,5
-    dec ecx
-    jmp .pre_size
-.pre_done:
-
-    // Validate the plan frame and its actual extent before layout.
-    lea rdi,[rip+layout]
-    mov esi,[r15+PLANFD]
-    call filter
-    mov [r15+SPANFD],eax
-    mov edi,eax
-    call check_stage_size
-    lea rsi,[r15+BUF2]
-    mov edx,SLOT+1
-    call read_rewind
-    cmp rax,1
-    jb fail
-    cmp rax,SLOT
-    ja fail
-    cmp byte ptr [r15+BUF2+rax-1],0xa2
-    jne fail
-    dec eax
-    xor edx,edx
-    mov ecx,9
-    div ecx
-    test edx,edx
-    jnz fail
-    mov ecx,[r15+ROWS]
-    shr ecx,1
-    cmp eax,ecx
-    ja fail
-    mov ecx,eax
-    lea rsi,[r15+BUF2]
-.patch_next:
-    test ecx,ecx
-    jz .verify_plan
-    mov eax,[rsi]
-    and eax,0xffffff
-    mov edx,[rsi+3]
-    and edx,0xffffff
-    cmp eax,edx
-    jae fail
-    cmp edx,[r15+ROWS]
-    jae fail
-    cmp byte ptr [r15+USED+rax],0
-    jne fail
-    cmp byte ptr [r15+USED+rdx],0
-    jne fail
-    mov byte ptr [r15+USED+rax],1
-    mov byte ptr [r15+USED+rdx],1
-    lea r8,[rax+rax*4]
-    lea r9,[rdx+rdx*4]
-    cmp byte ptr [r15+BUF+r8+1],9
-    jne fail
-    cmp byte ptr [r15+BUF+r9+1],10
-    jne fail
-    cmp dword ptr [r15+BUF+r8+2],0
-    jne fail
-    cmp dword ptr [r15+BUF+r9+2],0
-    jne fail
-    mov edx,[rsi+6]
-    and edx,0xffffff
-    mov [r15+BUF+r8+2],edx
-    mov [r15+BUF+r9+2],edx
-    add rsi,9
-    dec ecx
-    jmp .patch_next
-.verify_plan:
-    xor ecx,ecx
-    xor r10d,r10d
-    mov ebx,13
-    lea rsi,[r15+BUF+1]
-.row:
-    cmp ecx,[r15+ROWS]
-    je .rows_done
-    movzx eax,byte ptr [rsi]
-    cmp al,9
-    je .loop_open
-    cmp al,10
-    je .loop_close
-    cmp al,1
-    jb fail
-    cmp al,7
-    ja fail
-    cmp al,3
-    je fail
-    add ebx,25
-    jmp .advance
-.loop_open:
-    cmp byte ptr [r15+USED+rcx],1
+    cmp dword ptr [rsi+1],0
     jne fail
     cmp r10d,120
     jae fail
-    add ebx,21
-    mov [r15+STACK+r10*8],ebx
-    mov eax,[rsi+1]
-    mov [r15+STACK+r10*8+4],eax
+    add rbx,21
+    mov [r15+STACK+r10*8],rbx
     inc r10d
-    jmp .advance
-.loop_close:
-    cmp byte ptr [r15+USED+rcx],1
+    jmp .pre_advance
+.pre_close:
+    cmp dword ptr [rsi+1],0
     jne fail
     test r10d,r10d
     jz fail
     dec r10d
-    mov eax,[rsi+1]
-    cmp eax,[r15+STACK+r10*8+4]
-    jne fail
-    mov edx,ebx
-    sub edx,[r15+STACK+r10*8]
-    cmp edx,eax
-    jne fail
-    add ebx,5
-.advance:
-    cmp ebx,SLOT-32
+    mov rax,rbx
+    sub rax,[r15+STACK+r10*8]
+    // The backwards JMP displacement is -(body+26), signed rel32.
+    cmp rax,0x7fffffe6
     ja resource_fail
-    inc ecx
+    add rbx,5
+.pre_advance:
+    mov eax,MAX_APP
+    cmp rbx,rax
+    ja resource_fail
     add rsi,5
-    jmp .row
-.rows_done:
+    dec rcx
+    jmp .pre_size
+.pre_done:
     test r10d,r10d
     jnz fail
-    inc ebx
-    mov [r15+EXPECT],rbx
-    call newfd
-    mov [r15+FD],eax
-    mov edi,eax
-    lea rsi,[r15+BUF]
-    mov rdx,[r15+LEN]
-    call write_all
-    lea rdi,[rip+machine]
-    mov esi,[r15+FD]
-    call filter
-    mov edi,eax
-    call check_stage_size
-    lea rsi,[r15+BUF]
-    mov edx,SLOT+1
-    call read_rewind
-    cmp rax,[r15+EXPECT]
+    movzx eax,word ptr [r15+BIND]
+    cmp r8d,eax
     jne fail
-    cmp byte ptr [r15+BUF+rax-1],0xa8
+    inc rbx
+    mov [r15+EXPECT],rbx
+
+    // Existing pure Cao machine stage emits zero-span branch templates.
+    // Patch their signed rel32 displacements with actual checked offsets.
+    lea rdi,[rip+machine]
+    mov esi,[r15+PLANFD]
+    call filter
+    mov [r15+MACHFD],eax
+    mov edi,eax
+    call map_stage
+    cmp rdx,[r15+EXPECT]
+    jne fail
+    cmp byte ptr [rax+rdx-1],0xa8
+    jne fail
+    mov [r15+MACHPTR],rax
+    mov rsi,[r15+PLANPTR]
+    inc rsi
+    mov rcx,[r15+ROWS]
+    mov rdi,rax
+    add rdi,5
+    xor r10d,r10d
+.patch:
+    test rcx,rcx
+    jz .patch_done
+    cmp byte ptr [rsi],9
+    je .patch_open
+    cmp byte ptr [rsi],10
+    je .patch_close
+    add rdi,25
+    jmp .patch_advance
+.patch_open:
+    cmp word ptr [rdi+15],0x840f
+    jne fail
+    cmp dword ptr [rdi+17],5
+    jne fail
+    add rdi,21
+    mov [r15+STACK+r10*8],rdi
+    inc r10d
+    jmp .patch_advance
+.patch_close:
+    cmp byte ptr [rdi],0xe9
+    jne fail
+    cmp dword ptr [rdi+1],-26
+    jne fail
+    dec r10d
+    mov r8,[r15+STACK+r10*8]
+    mov rax,rdi
+    sub rax,r8
+    lea edx,[rax+5]
+    mov [r8-4],edx
+    add eax,26
+    neg eax
+    mov [rdi+1],eax
+    add rdi,5
+.patch_advance:
+    add rsi,5
+    dec rcx
+    jmp .patch
+.patch_done:
+    mov rax,[r15+MACHPTR]
+    add rax,[r15+EXPECT]
+    sub rax,9
+    cmp rdi,rax
     jne fail
     mov edi,1
-    lea rsi,[r15+BUF]
-    mov rdx,rax
+    mov rsi,[r15+MACHPTR]
+    mov rdx,[r15+EXPECT]
     call write_all
     xor edi,edi
     jmp exit_now
 
-// Enforce the actual IR/layout/image slot before consuming a frame.
-check_stage_size:
+// Map the actual anonymous stage extent, private writable for branch patching.
+// rax=address, rdx=length. The child has exited; no writer remains.
+map_stage:
+    push rdi
     lea rsi,[r15+STAT]
     mov eax,5
     syscall
     test rax,rax
     jne fail
-    cmp qword ptr [r15+STAT+48],SLOT
-    ja resource_fail
+    mov rsi,[r15+STAT+48]
+    test rsi,rsi
+    jle fail
+    pop r8
+    push rsi
+    xor edi,edi
+    mov edx,3
+    mov r10d,2
+    xor r9d,r9d
+    mov eax,9
+    syscall
+    cmp rax,-4095
+    jae resource_fail
+    pop rdx
     ret
 newfd:
     lea rdi,[rip+memname]
@@ -500,26 +465,6 @@ filter:
     mov eax,[r15+OUT]
     ret
 .child:
-    // Limit writes by each stage to the actual frame slot, without
-    // raising a stricter inherited process limit. The parent checks
-    // the real size and all receipts independently even if a writer
-    // ignores a failed write.
-    mov edi,1                   # RLIMIT_FSIZE
-    lea rsi,[r15+LIMIT]
-    mov eax,97                  # getrlimit
-    syscall
-    test rax,rax
-    jne .child_fail
-    cmp qword ptr [r15+LIMIT],SLOT+1
-    jbe .child_limited
-    mov qword ptr [r15+LIMIT],SLOT+1
-    mov edi,1
-    lea rsi,[r15+LIMIT]
-    mov eax,160                 # setrlimit
-    syscall
-    test rax,rax
-    jne .child_fail
-.child_limited:
     mov edi,[r15+IN]
     xor esi,esi
     mov eax,33
@@ -569,9 +514,8 @@ exit_now:
 env_path: .asciz "PATH=/nonexistent"
 memname: .asciz "cao-lower"
 source_plan: .asciz "/native-source-plan"
-layout: .asciz "/native-loop-layout"
 machine: .asciz "/native-x64-app-code"
-resource_msg: .ascii "cao-lower-x64: actual IR or machine frame exceeds native image capacity\n"
+resource_msg: .ascii "cao-lower-x64: actual machine frame exceeds target representation or available resources\n"
 resource_end:
 fail_msg: .ascii "cao-lower-x64: incomplete or invalid lowering stage\n"
 fail_end:

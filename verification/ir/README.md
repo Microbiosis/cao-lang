@@ -174,3 +174,15 @@ The checked developer assembly reference is not a rebuild input.
 - `verify-wide-sha-public.py --output DIR`: 16,777,639 source bytes through the actual bound provider build under empty PATH; modified same-size source with the old lock refuses publication.
 - `wide-sha-compare.json`: same-input elapsed time and digest checks against the unmodified portable-stage-based public driver.
 - `wide-sha-dual.json`: changed native emitters independently built with both verified generations; unchanged SDK components are reused only after exact hash comparison. Not a fresh full cross-platform rebuild.
+
+## 动态应用布局（Linux x86-64）
+
+正式带库编译按实际 IR、机器码、提供者以及绑定表的字节数进行布局。
+
+- `verify-dynamic-lower.py`：旧小程序逐字节对照、100 组随机嵌套循环、超过旧 20 位跨度及固定槽的机器码、错误输入和实际资源边界。直接发射器仍输出零跨度模板，驱动核验并修补实际 signed rel32。
+- `verify-dynamic-image-public.py`：独立锁定的真实提供者与标准库、长循环、旧锁篡改和覆盖拒绝。
+- `verify-dynamic-image-invalid.py`：直接最终镜像输入的长度、元数据、入口和回执负例。
+- `CAO_TEST_DYNAMIC_WRITABLE=1 CAO_TEST_WIDE_APP=1 bash verification/dynamic-bound/verify.sh`：多对象 RW、动态加载及 4 MiB 以上真实 ELF。再设置 `CAO_TEST_WIDE_COUNT=50000 CAO_TEST_WIDE_MANAGED=1` 可验证超过旧槽位的管理入口；215000 条的单源码片仍存在独立包打包容量约束；设置 `CAO_TEST_WIDE_SPLIT=1 CAO_TEST_WIDE_MANAGED=1` 使用六个各自循环平衡的源码片，管理入口生成并运行同样超过 5 MB 的 ELF。
+- `build-dynamic-image-seed.py`、`build-dynamic-consumers.py` 及 `build-streaming-drivers.py` 为可选的开发参考重建工具；发行 SDK 从 Cao 源码重建，不使用这些脚本及系统汇编/C 工具。
+
+历史 03 流式规划回执中旧 1 MiB 槽及 SHA u24 拒绝为当时的结果。现行 `verify-streaming-lower.py`、`verify-streaming-public.py` 按动态布局验证前述边界的新接受行为。应用槽不再固定填充；不保证历史 ELF 字节一致，程序语义、ABI 及源锁格式不变。编译器安装槽和独立对象格式、平台及工作区约束不在此升级中解除。

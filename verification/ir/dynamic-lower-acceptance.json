@@ -1,0 +1,903 @@
+{
+  "schema": "cao-dynamic-lower-v1",
+  "candidate_sha256": "35b5cc5ea0c8d896ec1382bd36919329ffe3a6c998786b8f1c422243c8f99f99",
+  "baseline_sha256": "68fbfb927d3e72df4b10f3bf9908f911c43f228c666d8917a01f7a4695f0a015",
+  "cases": [
+    {
+      "name": "empty",
+      "source_bytes": 0,
+      "accepted": true,
+      "machine_bytes": 14,
+      "sha256": "3396554134da4124b2cf5ceb7eb6c612e136e1c634cdb349328febffcd219267",
+      "baseline_accepted": true
+    },
+    {
+      "name": "mixed",
+      "source_bytes": 39,
+      "accepted": true,
+      "machine_bytes": 140,
+      "sha256": "87866a9439d015ebe870b9a5e7a6323c1dcd54f103a1c0cf83d399e1a3efbd68",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_0",
+      "source_bytes": 1099,
+      "accepted": true,
+      "machine_bytes": 2722,
+      "sha256": "d6ddd322f37306b9581bf552ea06aef3267ddbfc6f842fb636601a694dd3def2",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_1",
+      "source_bytes": 1457,
+      "accepted": true,
+      "machine_bytes": 3470,
+      "sha256": "5da1a4cbb4511978f6008fac70f1cfb8203d16dced1b1a2788c1b88c5be8055e",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_2",
+      "source_bytes": 143,
+      "accepted": true,
+      "machine_bytes": 420,
+      "sha256": "1d6e1e2c3af8403ddc696accfeb833678dea5b17286cafbbe26f058817fadf15",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_3",
+      "source_bytes": 125,
+      "accepted": true,
+      "machine_bytes": 345,
+      "sha256": "4129cc0cb144270255b1feb9e3a53ae061097f18614a834d93d27297a6bc363f",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_4",
+      "source_bytes": 1139,
+      "accepted": true,
+      "machine_bytes": 2921,
+      "sha256": "232c606185b3806126480c21caab774fbe6949d99b1684de80cee0bccf443fca",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_5",
+      "source_bytes": 1051,
+      "accepted": true,
+      "machine_bytes": 2813,
+      "sha256": "ddbdb4541e4d533dda6e03969ceb6c33a0aa7103f33c2ae771766afc0ee48a57",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_6",
+      "source_bytes": 745,
+      "accepted": true,
+      "machine_bytes": 1926,
+      "sha256": "2d97111f57ca823b4eaaf8d27ae6f4b7fdb44f19c755fa329d4c5199ca9523ac",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_7",
+      "source_bytes": 477,
+      "accepted": true,
+      "machine_bytes": 1359,
+      "sha256": "dad3aaed4dbb1aa65d062c8d0cdf6a48d954eb5f16030b02c0e2694e84a72b2d",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_8",
+      "source_bytes": 1057,
+      "accepted": true,
+      "machine_bytes": 2644,
+      "sha256": "ff9a4d7c9b2e08ae2482b54d67c85a19e03f908251889de5bcfa0236c434bf39",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_9",
+      "source_bytes": 805,
+      "accepted": true,
+      "machine_bytes": 2273,
+      "sha256": "e87b76075f9948c90c7861b2e36e30d8968144f69c7f3ab23851df733d140f9b",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_10",
+      "source_bytes": 587,
+      "accepted": true,
+      "machine_bytes": 1494,
+      "sha256": "b3bc6538d66e18dd10f8ef34de9b1477e842cdcc07f16da80dff3cd57f18ddf4",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_11",
+      "source_bytes": 781,
+      "accepted": true,
+      "machine_bytes": 2173,
+      "sha256": "683c7d23fd34564c9bb42598f2425b1208776ae95d3f9f40194f997d50ba2762",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_12",
+      "source_bytes": 199,
+      "accepted": true,
+      "machine_bytes": 524,
+      "sha256": "ecb548faa562de66bb8a03adef5dafda97d70bd8b4c9da5b45f457129cfe69b3",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_13",
+      "source_bytes": 735,
+      "accepted": true,
+      "machine_bytes": 1755,
+      "sha256": "c115f1ecaf31fb3379f44afc1ca1d715f7c1bbcdfe421aa06ba99e7b7b8c98af",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_14",
+      "source_bytes": 547,
+      "accepted": true,
+      "machine_bytes": 1489,
+      "sha256": "f94f1192a0226b37a7a98bef53003b66ee51a88fcdea6f9b1b2e1cbfb5e050f4",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_15",
+      "source_bytes": 1171,
+      "accepted": true,
+      "machine_bytes": 3022,
+      "sha256": "4552b9d2bf0db39e4470339094cb0e1c1a488b61282be6fb621cf20a413396c3",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_16",
+      "source_bytes": 539,
+      "accepted": true,
+      "machine_bytes": 1488,
+      "sha256": "9d7b5491d0a5ffcbd4427b058190ece854abe3540a7498bd41fc9ce09e3b4ba4",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_17",
+      "source_bytes": 1223,
+      "accepted": true,
+      "machine_bytes": 3077,
+      "sha256": "8e0c16817f6fad44701aa0076840cbc74cad7f1f8f94bfec7ff9ce172d5cd110",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_18",
+      "source_bytes": 989,
+      "accepted": true,
+      "machine_bytes": 2684,
+      "sha256": "033f57c7c6395fde2c4f7cf3490b044e287a51ffe16e7810acf25339379c5320",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_19",
+      "source_bytes": 647,
+      "accepted": true,
+      "machine_bytes": 1647,
+      "sha256": "2a5cb96c7066aa9b7235dc87fcba5ddd21d022e0ceb0a29a67ad7c21435804ae",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_20",
+      "source_bytes": 537,
+      "accepted": true,
+      "machine_bytes": 1415,
+      "sha256": "5e37cb5417162be2288de0828b7332a71d4705f7f61d60e52f335a0a590c5d0f",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_21",
+      "source_bytes": 771,
+      "accepted": true,
+      "machine_bytes": 2099,
+      "sha256": "0ebf284f83b09da4dc263533642f44384a133ca27304377ec8091f3a28bca16b",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_22",
+      "source_bytes": 1029,
+      "accepted": true,
+      "machine_bytes": 2689,
+      "sha256": "153ed4994ed08099ae616474b1f6c7b259d4dc8288f644e438b3f5abc0568c41",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_23",
+      "source_bytes": 183,
+      "accepted": true,
+      "machine_bytes": 522,
+      "sha256": "9d720645095764a800a8fc4045b41175df03ad4eb8ca69ad2b578564304107e0",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_24",
+      "source_bytes": 745,
+      "accepted": true,
+      "machine_bytes": 1926,
+      "sha256": "0d77ce0c0930e57b3dc16c8d26708e915dad7b2e62551768816d21e93677c14e",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_25",
+      "source_bytes": 123,
+      "accepted": true,
+      "machine_bytes": 369,
+      "sha256": "a2107b4a44411356500bb6237dd2f3ca69e00d4f7ef7a7927da32ff3ef3b16ff",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_26",
+      "source_bytes": 147,
+      "accepted": true,
+      "machine_bytes": 372,
+      "sha256": "828adc1914bf90c5bbbd26817c2c4a5c8c5f863a5f3bff7a3238fbe8c70a05a3",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_27",
+      "source_bytes": 437,
+      "accepted": true,
+      "machine_bytes": 1063,
+      "sha256": "7255c30ed271a2dbf4a57060afdba01861b27150894d5df993d1cf20a35e1e66",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_28",
+      "source_bytes": 1111,
+      "accepted": true,
+      "machine_bytes": 2869,
+      "sha256": "e40485d28d64913e168aa0d68388907027e35e1b24f8f376b609221c3fe93399",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_29",
+      "source_bytes": 517,
+      "accepted": true,
+      "machine_bytes": 1267,
+      "sha256": "5e053416151d6ec17f3852bd9b28abaf3efa96db314f4661c4ef3beb4ae4c996",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_30",
+      "source_bytes": 1297,
+      "accepted": true,
+      "machine_bytes": 3547,
+      "sha256": "730c9ea3eacc9b011e3c76e9acd82d2ae9f3e5c0ea43cedb413fe10209c5537a",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_31",
+      "source_bytes": 843,
+      "accepted": true,
+      "machine_bytes": 2205,
+      "sha256": "3452ff81c487702186fa0e7ae7a62c3a34fef734fb71bf9508444aaa71b37ed0",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_32",
+      "source_bytes": 683,
+      "accepted": true,
+      "machine_bytes": 1797,
+      "sha256": "e29ce6d7bbaf4e8c3be5c06370aeef3dd9ad746a04abce0a98740019221a29f9",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_33",
+      "source_bytes": 601,
+      "accepted": true,
+      "machine_bytes": 1617,
+      "sha256": "cceeecfeab41c225171c02d58f15d19f85f36c9dcc8eaf4580ce5b6aa49ce71b",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_34",
+      "source_bytes": 107,
+      "accepted": true,
+      "machine_bytes": 270,
+      "sha256": "4110b9aca05b5a7788681e97cee6fd8f806a1bd8f686927c8f16d592a4b091d7",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_35",
+      "source_bytes": 255,
+      "accepted": true,
+      "machine_bytes": 628,
+      "sha256": "28177e00549eb717da122f0f76079fd9b8061ad17225ad70a3df37b9a8a432b0",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_36",
+      "source_bytes": 25,
+      "accepted": true,
+      "machine_bytes": 90,
+      "sha256": "d9c06c2ebb4dffdf5561c470759f49a910923f5236d7316a85f1829b7dd4e7ba",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_37",
+      "source_bytes": 1215,
+      "accepted": true,
+      "machine_bytes": 2979,
+      "sha256": "2a3098159a059e640dffd456f981950ad379b5f5e6f9683a403363061f315fdf",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_38",
+      "source_bytes": 515,
+      "accepted": true,
+      "machine_bytes": 1291,
+      "sha256": "3f25333546aac89a111477d120ceaa0a131d652f9e75d3024354eedb81b13286",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_39",
+      "source_bytes": 591,
+      "accepted": true,
+      "machine_bytes": 1446,
+      "sha256": "9a46a0537cb903b9f222d8eb3e549b99a6e42998f42103c547bdd168ed65eeec",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_40",
+      "source_bytes": 897,
+      "accepted": true,
+      "machine_bytes": 2236,
+      "sha256": "901d82c62067989059411213db29a298f298d2170f165e4ab9fa4d2a4f448045",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_41",
+      "source_bytes": 1271,
+      "accepted": true,
+      "machine_bytes": 3180,
+      "sha256": "7309d8d035b5f07ec4d7e173f7d4f16426371cab734e786d468cbceb86c979f3",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_42",
+      "source_bytes": 561,
+      "accepted": true,
+      "machine_bytes": 1418,
+      "sha256": "5bd2c3d774ec9f79f4ff83580a442211e7b7c8986b9c3e72a918329e777e6fc3",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_43",
+      "source_bytes": 931,
+      "accepted": true,
+      "machine_bytes": 2507,
+      "sha256": "dd42b2394d796a9c95a79f986fce0417e9be3d24a1e26cb40ece6ba473f046c4",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_44",
+      "source_bytes": 1027,
+      "accepted": true,
+      "machine_bytes": 2713,
+      "sha256": "a13fe64229d5de07d3076ac4cfd0c8293c6999ba8f31566f97d7fbad1ecad5b9",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_45",
+      "source_bytes": 311,
+      "accepted": true,
+      "machine_bytes": 829,
+      "sha256": "13ec3bb5c69b9b4317c0f69debb40010466e3985324567f7c2ae64e4b476b9b2",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_46",
+      "source_bytes": 393,
+      "accepted": true,
+      "machine_bytes": 1009,
+      "sha256": "3bd3e0c7d6f43bb52665817a1750d1cb535319e15918449f022101b4e9f6d624",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_47",
+      "source_bytes": 543,
+      "accepted": true,
+      "machine_bytes": 1343,
+      "sha256": "4351951de0a4e0114f1f756b3a6200768a05c19aaf91358b45d2d2e214d855b8",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_48",
+      "source_bytes": 221,
+      "accepted": true,
+      "machine_bytes": 551,
+      "sha256": "1a2607be585e79a03cf4124817d4610fa810ca94cbc8dc0b9142bd6831ac5daa",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_49",
+      "source_bytes": 187,
+      "accepted": true,
+      "machine_bytes": 474,
+      "sha256": "d342992ad4e3e593721168f0470670e206c44bc74679a75b3400becd59a407bb",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_50",
+      "source_bytes": 1167,
+      "accepted": true,
+      "machine_bytes": 3070,
+      "sha256": "8b8b1dd2fe549ba7824fcbeade77e984bd124c12f1ce7a558042bef3faf3ed39",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_51",
+      "source_bytes": 337,
+      "accepted": true,
+      "machine_bytes": 905,
+      "sha256": "a76a49bf0fd33d4e98f8b9bf924e5c0593c606bb881f4757c1c9c6833440e8d3",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_52",
+      "source_bytes": 1213,
+      "accepted": true,
+      "machine_bytes": 3100,
+      "sha256": "3076dd66f2ee87c151683337cc2787078cead1d0ba798fe5a949223f155dbb09",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_53",
+      "source_bytes": 329,
+      "accepted": true,
+      "machine_bytes": 807,
+      "sha256": "a037ec0472044efbd2fbe103a18bcc0329e77f727122cfc7f6d5438d6fef04a7",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_54",
+      "source_bytes": 927,
+      "accepted": true,
+      "machine_bytes": 2361,
+      "sha256": "dec99f4954c4c466c8403aed2d8f1bd51dbc128ac6f79c748efc4eec60c8c545",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_55",
+      "source_bytes": 1289,
+      "accepted": true,
+      "machine_bytes": 3158,
+      "sha256": "ae211bef18e42394826bf420b6dd374fb6e67bd16588f32d415e906049949bed",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_56",
+      "source_bytes": 271,
+      "accepted": true,
+      "machine_bytes": 727,
+      "sha256": "a6ca27b49155c3ef00e95fa404eed9caa3d85be2f5bddaae4b98ca18a65a62eb",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_57",
+      "source_bytes": 335,
+      "accepted": true,
+      "machine_bytes": 929,
+      "sha256": "4606cb9129940cee2651e50d928c3858c5b5b90b9d7960ceee4f6e9bddc081e4",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_58",
+      "source_bytes": 597,
+      "accepted": true,
+      "machine_bytes": 1471,
+      "sha256": "a9276bafabf47828ed0be85a06e7a208c329e124256267d8a94ccfe0b0a03faa",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_59",
+      "source_bytes": 989,
+      "accepted": true,
+      "machine_bytes": 2684,
+      "sha256": "ef0fc9c148a1271c9cb7a17886f77e8929f7e3c3543b8b89ea5ffe6a130be921",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_60",
+      "source_bytes": 1049,
+      "accepted": true,
+      "machine_bytes": 2740,
+      "sha256": "d008c10de8f6f3e9de083a5ac745e68a37ed426cc122c84404c5ddf469630ade",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_61",
+      "source_bytes": 899,
+      "accepted": true,
+      "machine_bytes": 2406,
+      "sha256": "ebaf82b69501284c9dea58dccc6d398b925c4eadc7069171e24bd677d2f80e85",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_62",
+      "source_bytes": 947,
+      "accepted": true,
+      "machine_bytes": 2412,
+      "sha256": "d894588d79cc5322adbfaeeb6fc9d55f6ba3ed277fad62297fd59b2248f7cff4",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_63",
+      "source_bytes": 1255,
+      "accepted": true,
+      "machine_bytes": 3178,
+      "sha256": "9c9ed63e558d8b44801df3d150e74d11f998a9f40973cce11f574b8d76d7d849",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_64",
+      "source_bytes": 241,
+      "accepted": true,
+      "machine_bytes": 602,
+      "sha256": "5edb8cbe001149fbcfb1e45df0fdfb77339d1c28dd0721a9684941350bb12daa",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_65",
+      "source_bytes": 827,
+      "accepted": true,
+      "machine_bytes": 2106,
+      "sha256": "9aca3c4bc3b2daeedc7d66f1a196ceafc2b6462e8080991d8ea3e10bc31aec03",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_66",
+      "source_bytes": 177,
+      "accepted": true,
+      "machine_bytes": 497,
+      "sha256": "16abb984c84aa7bf53be865424e364d2f21b6d4e3b774147f758538f8cc4474c",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_67",
+      "source_bytes": 427,
+      "accepted": true,
+      "machine_bytes": 1086,
+      "sha256": "0909c4c4adade125177aa3c54e47b91281f507eb45c76e3326be87bf6686af1e",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_68",
+      "source_bytes": 769,
+      "accepted": true,
+      "machine_bytes": 1929,
+      "sha256": "aabc4843f66a1b050109202f993e115474e0ed1b2fcf0a03a9234e93ab82ec10",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_69",
+      "source_bytes": 745,
+      "accepted": true,
+      "machine_bytes": 1829,
+      "sha256": "8410e6e6ff4190aa7aae4f0647fdd0b344a8e1f229aa283b0eef22931dca1652",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_70",
+      "source_bytes": 729,
+      "accepted": true,
+      "machine_bytes": 1924,
+      "sha256": "7cccdd052b9a407fa85df5b4b451685f3a3f0f146553f5e9b19256c2a77121ec",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_71",
+      "source_bytes": 899,
+      "accepted": true,
+      "machine_bytes": 2309,
+      "sha256": "fa0f257520cf8c2b5cca814750f4cdbeb3af4515553ccef3f195a7130351ef45",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_72",
+      "source_bytes": 1227,
+      "accepted": true,
+      "machine_bytes": 3223,
+      "sha256": "4da3e55ce3040f18bae6314d43da41283ab8c112ba75beeffdb1c2e46447d562",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_73",
+      "source_bytes": 1225,
+      "accepted": true,
+      "machine_bytes": 3247,
+      "sha256": "bb934108566b856c1b8f1c8a98d7679ed3cf6964f44fce53f1a60aca6418c21f",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_74",
+      "source_bytes": 429,
+      "accepted": true,
+      "machine_bytes": 1159,
+      "sha256": "b89ce3921472e71d82a4786d32d8420d0918fe3aa04ed215fe3c03488cd54a66",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_75",
+      "source_bytes": 411,
+      "accepted": true,
+      "machine_bytes": 1084,
+      "sha256": "cd52734eb050ee0ee68839c249123c20193131d63aab64d759a1355dc7defc03",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_76",
+      "source_bytes": 179,
+      "accepted": true,
+      "machine_bytes": 473,
+      "sha256": "14027bd201ac687312bb807c3ed8537cf4ae2b102053516c486048b6421b4b05",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_77",
+      "source_bytes": 815,
+      "accepted": true,
+      "machine_bytes": 1959,
+      "sha256": "bfdd4cd65de99ee9cb83b5993ab69449c2784a5a6c8d6274fbeb5bcee769f929",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_78",
+      "source_bytes": 425,
+      "accepted": true,
+      "machine_bytes": 1013,
+      "sha256": "ab060aa59b269f1f4afb0afbb3ecb9317e965ca0fe87dd8614b5dc9565f176c5",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_79",
+      "source_bytes": 533,
+      "accepted": true,
+      "machine_bytes": 1269,
+      "sha256": "4a9d7e3914ee27178d95d2e20a08dbeda0f081768a33bcc526c3f21a90f18d0b",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_80",
+      "source_bytes": 655,
+      "accepted": true,
+      "machine_bytes": 1648,
+      "sha256": "b2777f4e82a83bc2333f1c0c562f69bb927f11875f99d0dff6a243c1eae6d906",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_81",
+      "source_bytes": 91,
+      "accepted": true,
+      "machine_bytes": 268,
+      "sha256": "a4f5e74446f97e32c24d05ffbfad12b6a8ff6f5481dc7fc0a3e04711fb2dd7ae",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_82",
+      "source_bytes": 153,
+      "accepted": true,
+      "machine_bytes": 397,
+      "sha256": "d3524ea7c912c1756becfaa64fd676773479621e59a18d0a084977bf310e868e",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_83",
+      "source_bytes": 843,
+      "accepted": true,
+      "machine_bytes": 2205,
+      "sha256": "31386c26a414230a2116d1afba4340fc36693760e16ceb50ddc4995a5201d155",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_84",
+      "source_bytes": 1131,
+      "accepted": true,
+      "machine_bytes": 3017,
+      "sha256": "3ba1441d7f95c73d536f7cf16494af6880e9b92c528bcf9519ecd8eba9d0128b",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_85",
+      "source_bytes": 11,
+      "accepted": true,
+      "machine_bytes": 64,
+      "sha256": "df382659f978ed5aaaa7e9ffcb30b100ae2950e97dd6af59330130caf18f8934",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_86",
+      "source_bytes": 719,
+      "accepted": true,
+      "machine_bytes": 1947,
+      "sha256": "08c1e47daf6eb5e849f478e1624be39288975480d33c8ebded1e04cc9c1c912a",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_87",
+      "source_bytes": 339,
+      "accepted": true,
+      "machine_bytes": 784,
+      "sha256": "44cb01beee0a1fc48c8f27aa37ed567bf288e373687749b87baa954e95157b03",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_88",
+      "source_bytes": 307,
+      "accepted": true,
+      "machine_bytes": 683,
+      "sha256": "fca2f5c2b07626883c7560ab4794cc7eb78b8796abd9f8157f90a21df641a909",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_89",
+      "source_bytes": 191,
+      "accepted": true,
+      "machine_bytes": 426,
+      "sha256": "6cab5ac3063bdd959b9c47d7d21c0ffa3f6afc7b21b843dcfb8fad23cdbc9e0c",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_90",
+      "source_bytes": 893,
+      "accepted": true,
+      "machine_bytes": 2381,
+      "sha256": "70c36fc250c5d766cc9872070471c83cf34175a69a5bb920d458f924c271cf5f",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_91",
+      "source_bytes": 799,
+      "accepted": true,
+      "machine_bytes": 2248,
+      "sha256": "e7742545324dac138ae66456f1f613f543eeb7e199950e8d6254442c0910e5e2",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_92",
+      "source_bytes": 1123,
+      "accepted": true,
+      "machine_bytes": 2919,
+      "sha256": "a0dd6eb16bf41f470441fc6e1126addd26f1c76c831394a8a4348b23c2812202",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_93",
+      "source_bytes": 465,
+      "accepted": true,
+      "machine_bytes": 1309,
+      "sha256": "1c114f0f774abb8008724975294ad22c36248de9d1413ecfff0587ffa38f4c99",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_94",
+      "source_bytes": 789,
+      "accepted": true,
+      "machine_bytes": 1980,
+      "sha256": "8d5f1f3e9fe09f45b766a580c8b9beac8948f2d87f8100bd9503e1ca2a712f17",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_95",
+      "source_bytes": 847,
+      "accepted": true,
+      "machine_bytes": 2254,
+      "sha256": "61abca0ca80e16c7517de1af2a3c6398dbe2e4f5551410e31f7757ae064d472d",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_96",
+      "source_bytes": 299,
+      "accepted": true,
+      "machine_bytes": 779,
+      "sha256": "f26c1afc2ad9d2ebaf62213e5b85ce271890dd2ca8676f6aae33bd87668a05e6",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_97",
+      "source_bytes": 381,
+      "accepted": true,
+      "machine_bytes": 1056,
+      "sha256": "9333beae6d2a817599d0fc3c8a35e73a9032979ec08e5cfc1eb9119b1ab6c3be",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_98",
+      "source_bytes": 795,
+      "accepted": true,
+      "machine_bytes": 2005,
+      "sha256": "e5f8aca7e843466c99f6efe2421e51684d0bf7928b8a0efda8bc797b5643c71a",
+      "baseline_accepted": true
+    },
+    {
+      "name": "random_99",
+      "source_bytes": 867,
+      "accepted": true,
+      "machine_bytes": 2305,
+      "sha256": "a687b67fd015300b72e8ee0a1f0f93c7148383641ffc4cb6bfeba39ad675f22f",
+      "baseline_accepted": true
+    },
+    {
+      "name": "wide_41942",
+      "source_bytes": 209710,
+      "accepted": true,
+      "machine_bytes": 1048564,
+      "sha256": "a66a838e9706becff361a184af98f576f77e9ef4dc119f0f86547544da61abf7",
+      "baseline_accepted": false
+    },
+    {
+      "name": "wide_50000",
+      "source_bytes": 250000,
+      "accepted": true,
+      "machine_bytes": 1250014,
+      "sha256": "1d8092e07b643c5c8efdaaf225cb5f465a88adf06710cfa775019c8ecf023d2e",
+      "baseline_accepted": false
+    },
+    {
+      "name": "wide_215000",
+      "source_bytes": 1075000,
+      "accepted": true,
+      "machine_bytes": 5375014,
+      "sha256": "10cfaa7361429f58133ff48e4343b68c94256ec39d8ee8937049ee4dedde317a",
+      "baseline_accepted": false
+    },
+    {
+      "name": "wide_nested",
+      "source_bytes": 300039,
+      "accepted": true,
+      "machine_bytes": 1250116,
+      "sha256": "bc3388d847c0f8e49cdd91b4778918d9f0df83c9f6c2b72e84a926ccfae054c1",
+      "baseline_accepted": false
+    },
+    {
+      "name": "depth120",
+      "source_bytes": 1440,
+      "accepted": true,
+      "machine_bytes": 3134,
+      "sha256": "e27781883355318969994af8886141129d0a3e2a98da5d413da8081bf8a2ab8c",
+      "baseline_accepted": true
+    },
+    {
+      "name": "depth121",
+      "source_bytes": 1452,
+      "accepted": false,
+      "machine_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "baseline_accepted": false
+    },
+    {
+      "name": "unbalanced",
+      "source_bytes": 6,
+      "accepted": false,
+      "machine_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "baseline_accepted": false
+    },
+    {
+      "name": "wrong_binding",
+      "source_bytes": 6,
+      "accepted": false,
+      "machine_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "baseline_accepted": false
+    },
+    {
+      "name": "invalid_utf8",
+      "source_bytes": 1,
+      "accepted": false,
+      "machine_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "baseline_accepted": false
+    },
+    {
+      "name": "inherited_file_limit",
+      "source_bytes": 1500,
+      "accepted": false,
+      "machine_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "baseline_accepted": false
+    }
+  ]
+}

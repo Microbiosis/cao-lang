@@ -90,7 +90,18 @@ static int trim_trailer(void) {
  }
  sc(3,f,0,0);return bad;
 }
-static unsigned char image[0x120001];
+static unsigned char *image;
+static U image_size;
+static long map_image(U n){
+ register long r10 asm("r10")=34,r8 asm("r8")=-1,r9 asm("r9")=0;
+ long ret;asm volatile("syscall":"=a"(ret):"a"(9L),"D"(0L),"S"(n),"d"(3L),"r"(r10),"r"(r8),"r"(r9):"rcx","r11","memory");return ret;
+}
+static int resize_image(U size){
+ long p=map_image(size);if(p<0)return 1;
+ unsigned char *next=(unsigned char*)p;
+ if(image){for(U i=0;i<image_size&&i<size;i++)next[i]=image[i];sc(11,(long)image,image_size,0);}
+ image=next;image_size=size;return 0;
+}
 static char publication[4096];
 static U page(U n){return (n+4095)&~4095UL;}
 static void load(unsigned char*p,U flags,U off,U f,U m){
@@ -100,11 +111,13 @@ static void load(unsigned char*p,U flags,U off,U f,U m){
 }
 static U read_image(const char*path){
  long f=sc(2,(long)path,0xa0800,0);if(f<0)return 0;
- U n=0;long k;
- do { k=sc(0,f,(long)image+n,sizeof image-n);if(k>0)n+=(U)k; }
- while((k>0||k==-4)&&n<sizeof image);
+ struct stat st={0};U n=0;long k=0;
+ if(sc(5,f,(long)&st,0)||!S_ISREG(st.st_mode)||st.st_size<4096||resize_image((U)st.st_size)){sc(3,f,0,0);return 0;}
+ while(n<image_size){k=sc(0,f,(long)image+n,image_size-n);if(k==-4)continue;if(k<=0)break;n+=(U)k;}
+ unsigned char extra;
+ if(n==image_size)do{k=sc(0,f,(long)&extra,1);}while(k==-4);
  sc(3,f,0,0);
- return k==0&&n<sizeof image?n:0;
+ return k==0&&n==image_size?n:0;
 }
 static int publish_bytes(const char*dest,U n){
  U base=0,len=0;
@@ -121,21 +134,21 @@ static int publish_bytes(const char*dest,U n){
 }
 static int publish_rw(const char*dest){
  U n=read_image(t[8]);
- if(n<0x100000||n>=sizeof image||g(image,8)!=0x00010102464c457fUL||
+ if(n<4096||g(image,8)!=0x00010102464c457fUL||
     g(image+16,4)!=0x003e0002||g(image+32,8)!=64||g(image+54,4)!=0x00020038||
     g(image+64,8)!=0x0000000500000001UL||g(image+72,8)!=0||
     g(image+80,8)!=0x400000||g(image+96,8)!=n||g(image+104,8)!=n||
     g(image+120,8)!=0x000000066474e551UL)return 1;
  U slot=0;
- for(U i=4096;i<65536;i+=16)if(g(image+i,8)==0x584c474d494f4143UL&&
-                               g(image+i+8,8)==0x3a3a3a3a34563436UL){
+ for(U i=4096;i+32<=n;i+=16)if(g(image+i,8)==0x584c474d494f4143UL&&
+                               g(image+i+8,8)==0x3a3a3a3a34563436UL&&g(image+i+16,4)==n-i){
   if(slot)return 1;slot=i;
  }
- if(!slot||n-slot!=1048576)return 1;
+ if(!slot)return 1;
  U used=g(image+slot+16,4),table=g(image+slot+20,4)+32;
  U bindings=g(image+slot+24,4),packages=g(image+slot+28,4);
- if(!bindings||bindings>512||!packages||packages>32||table>1048576||
-    used!=table+108*packages+202*bindings||used>1048576)return 1;
+ if(!bindings||bindings>512||!packages||packages>32||table>n-slot||
+    used!=table+108*packages+202*bindings||used!=n-slot)return 1;
  U row=0,old=0;
  for(U i=0;i<packages;i++){
   U p=slot+table+108*i,x=g(image+p+96,4),entry=g(image+p+100,4);
@@ -148,7 +161,9 @@ static int publish_rw(const char*dest){
  U start=page(slot+old);
  U after=page(start+split[3]); // BSS covers only its declared virtual extent.
  U tail=used-table,oldabs=slot+old;
- if(after+tail>n||start<oldabs||after<start+split[3])return 1;
+ if(start<oldabs||after<start+split[3]||after+tail<after||after+tail-slot>0xffffffffUL)return 1;
+ U final=after+tail;if(final>image_size&&resize_image(final))return 1;
+ n=final;
  U entry=g(image+row+100,4)-old;
  for(U i=tail;i;i--)image[after+i-1]=image[slot+table+i-1];
  for(U i=split[2];i;i--)image[start+i-1]=image[oldabs+i-1];
@@ -267,7 +282,7 @@ __attribute__((used)) void start(U* sp) {
  }
  if(count&&dynamic>=0&&v[2][0]=='/'){
   U need=dynamic?6:5;U i=0;for(;i<need;i++)if(join(exe[i],sizeof exe[i],v[2],tools[i]))break;
-  if(i==need&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(copy(v[i+4],t[i])){fail=1;break;}if(!fail){
+  if(i==need&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(i?copy(v[i+4],t[i]):snapshot(v[i+4],t[i],(1UL<<61)-1)){fail=1;break;}if(!fail){
       const char *inputs[34];
       for(U j=0;j<base;j++)inputs[j]=v[j];
       // Scope: ordinary static locked build. Archive selectors are rejected

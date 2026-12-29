@@ -6,7 +6,7 @@ import argparse,struct,subprocess,sys,tempfile
 from pathlib import Path
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,required=True)
 a=p.parse_args();root=Path(__file__).resolve().parents[2];out=a.output.resolve();out.mkdir(parents=True,exist_ok=True)
-for n in ('lower','front-data'):
+for n in ('lower','front-data','finalize-image','query-plan'):
  ref=root/f'source/runtime/linux-x64-{n}.reference.S'
  with tempfile.TemporaryDirectory() as td:
   d=Path(td)

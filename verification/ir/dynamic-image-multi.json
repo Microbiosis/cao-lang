@@ -1,0 +1,39 @@
+{
+  "schema": "cao-dynamic-multi-image-v1",
+  "large_multi_static_and_dynamic": {
+    "profile": "CAO_TEST_DYNAMIC_WRITABLE=1 CAO_TEST_WIDE_APP=1",
+    "minimum_bytes": 4194305,
+    "static_sha256": "e3a8a6375cb8c4ce6942aac85be025d0a207490479b591af085bfd9128e673b5",
+    "dynamic_sha256": "bbadd8207d319d89f6dea452111f9e826ab55f28c41c5edd62864608fb86e33e",
+    "real_execution": true,
+    "static_bytes": 5415936,
+    "dynamic_bytes": 5423880
+  },
+  "managed": {
+    "profile": "CAO_TEST_DYNAMIC_WRITABLE=1 CAO_TEST_WIDE_APP=1 CAO_TEST_WIDE_COUNT=50000 CAO_TEST_WIDE_MANAGED=1",
+    "static_bytes": 1291264,
+    "dynamic_bytes": 1299208,
+    "static_sha256": "74ef313129f3cffe0f1cef85664be26a673911c90d79f1aafcda63a5a213d603",
+    "dynamic_sha256": "237b92869c98f035a4474da00bc23b131fb0abbac2479ee750c728c9773a728f",
+    "direct_equals_managed": true,
+    "real_execution": true,
+    "wrong_dso_and_symbol_refused": true
+  },
+  "separate_workspace_package_boundary": {
+    "single_fragment_source_bytes": 1075434,
+    "result": "caolib pack StreamTooLong",
+    "native_direct_same_source_passed": true,
+    "does_not_limit_machine_image": true
+  },
+  "managed_split": {
+    "profile": "CAO_TEST_DYNAMIC_WRITABLE=1 CAO_TEST_WIDE_APP=1 CAO_TEST_WIDE_MANAGED=1 CAO_TEST_WIDE_SPLIT=1",
+    "balanced_source_fragments": 6,
+    "per_fragment_emit_max": 40000,
+    "static_bytes": 5415936,
+    "dynamic_bytes": 5423880,
+    "static_sha256": "ca4ee881a3332a27f80ccde4b144d6d26d1d41c801ba66eb6b21191ba1b6863c",
+    "dynamic_sha256": "b61678743ef08b864d959bcec0948681a47e3a4141c673bc3ea03fbde8425c75",
+    "direct_equals_managed": true,
+    "real_execution": true
+  }
+}

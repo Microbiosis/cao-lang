@@ -85,8 +85,6 @@ _start:
     xor edx,edx
     jmp .context
 .image_has_app:
-    cmp eax,1048544
-    ja fail
     mov ecx,[rbx+24]
     mov edx,[rbx+28]
     cmp ecx,512
@@ -96,12 +94,62 @@ _start:
     lea r8,[rbx+rax+32]
     imul ecx,ecx,202
     imul edx,edx,108
-    lea edi,[eax+ecx+32]
-    add edi,edx
-    cmp edi,1048576
+    lea rdi,[rax+rcx+32]
+    add rdi,rdx
+    mov esi,-1
+    cmp rdi,rsi
     ja fail
     cmp [rbx+16],edi
     jne fail
+    mov esi,0x400000
+    cmp qword ptr [rsi+32],64
+    jne fail
+    cmp word ptr [rsi+54],56
+    jne fail
+    movzx ecx,word ptr [rsi+56]
+    cmp ecx,2
+    jb fail
+    cmp ecx,72
+    ja fail
+    lea r10,[rbx+rdi]          # end of metadata
+    cmp ecx,2
+    jne .split_extent
+    mov rcx,[rsi+96]
+    cmp rcx,[rsi+104]
+    jne fail
+    mov rax,r10
+    sub rax,rsi
+    cmp rax,rcx
+    ja fail
+    # Unsplit bound applications occupy their exact extent; compiler
+    # installation retains the separate fixed bootstrap slot.
+    cmp qword ptr [rbx+24],0
+    je .extent_ok
+    cmp rax,rcx
+    jne fail
+    jmp .extent_ok
+.split_extent:
+    # RW/dynamic post-link images have multiple segments; require the
+    # entire metadata table to be inside a readable, file-backed PT_LOAD.
+    lea rax,[rsi+64]
+.check_load:
+    cmp dword ptr [rax],1
+    jne .next_load
+    test dword ptr [rax+4],4
+    jz .next_load
+    mov r9,[rax+16]
+    cmp r8,r9
+    jb .next_load
+    add r9,[rax+32]
+    jc fail
+    cmp r10,r9
+    jbe .extent_ok
+.next_load:
+    add rax,56
+    dec ecx
+    jnz .check_load
+    jmp fail
+.extent_ok:
     // File mode is compiler-only; normal bound applications only take zero arguments.
     test r15d,r15d
     jz .context
@@ -3828,9 +3876,7 @@ build_bound_image:
     mov eax,[rsp+8]
     cmp eax,13
     jb fail
-    cmp eax,1048544
-    ja fail
-    add eax,32
+    add rax,32
     mov dword ptr [rsp+24],0
     mov edx,[rsp+12]
     mov ecx,[rsp+16]
@@ -3857,29 +3903,72 @@ build_bound_image:
     ja fail
     cmp ecx,edx
     jae fail
-    add eax,15
-    and eax,-16
+    add rax,15
+    and rax,-16
+    mov r9d,-1
+    cmp rax,r9
+    ja fail
     mov [rsp+24],eax
-    add eax,edx
+    add rax,rdx
 .total_bound:
+    mov r9d,-1
+    cmp rax,r9
+    ja fail
     mov [rsp+28],eax
     imul edx,edi,202
     imul ecx,esi,108
     add edx,ecx
     mov [rsp+36],edx
-    add eax,edx
-    cmp eax,1048576
+    add rax,rdx
+    mov r9d,-1
+    cmp rax,r9
     ja fail
     mov [rsp+32],eax
-    # Copy the running source-built runtime's ELF prefix, not any application bytes.
-    lea rcx,[rip+slot]
-    mov esi,0x400000
-    sub rcx,rsi
-    mov [rsp+40],ecx
+    # Require exact frame extent before any image allocation.
+    mov eax,[rsp+8]
+    mov edx,[rsp+12]
+    lea rbx,[rax+rdx+25]
+    mov edx,[rsp+36]
+    add rbx,rdx
+    mov edi,[r12+112]
+    sub rsp,144
+    mov rsi,rsp
+    mov eax,5
+    syscall
+    test rax,rax
+    jne fail
+    cmp [rsp+48],rbx
+    jne fail
+    add rsp,144
+    # Copy the runtime prefix into an image sized to actual payload.
+    lea rbx,[rip+slot]
+    sub rbx,0x400000
+    mov [rsp+40],ebx
+    mov esi,[rsp+32]
+    add rsi,rbx
+    mov eax,-1
+    cmp rsi,rax
+    ja fail
+    mov [rsp+68],esi
+    xor edi,edi
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    mov eax,9
+    syscall
+    cmp rax,-4095
+    jae fail
+    mov r13,rax
     mov rdi,r13
+    mov esi,0x400000
+    mov ecx,[rsp+40]
     rep movsb
     mov rbp,rdi
-    mov ecx,1048576
+    mov eax,[rsp+68]
+    mov [r13+96],rax
+    mov [r13+104],rax
+    mov ecx,[rsp+32]
     mov al,0xcc
     rep stosb
     lea rsi,[rip+slot]
@@ -4053,8 +4142,7 @@ build_bound_image:
     mov [rbp+24],eax
     movzx eax,byte ptr [rsp+22]
     mov [rbp+28],eax
-    mov r15d,[rsp+40]
-    add r15d,1048576
+    mov r15d,[rsp+68]
     call publish_image
     test eax,eax
     jnz fail

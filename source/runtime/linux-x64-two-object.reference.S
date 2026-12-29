@@ -2127,8 +2127,7 @@ locked_init:
     lea rdx,[rip+tools_suffix]
     call sdk_path
     mov rdi,[r12+32]
-    call read_work
-    call hash_work
+    call hash_source
     mov rdi,[r12+40]
     call read_work
     cmp eax,83
@@ -2301,7 +2300,7 @@ cmp_hash:
     jne fail
     loop .h
     ret
-// Shared scratch at +0x8000 (8 KiB). Source is bounded by this milestone.
+// Shared scratch at +0x8000 (8 KiB), for bounded metadata only.
 read_work:
     mov esi,0xa0800
     xor edx,edx
@@ -2319,6 +2318,31 @@ read_work:
     pop rax
     mov [r15+0xd78],eax
     ret
+// The prelinker consumes only the source digest, not source contents.
+// Pass the opened ordinary-file descriptor to the exact streaming SHA driver.
+hash_source:
+    mov esi,0xa0800
+    xor edx,edx
+    mov eax,2
+    syscall
+    test rax,rax
+    js fail
+    cmp eax,3
+    jae .source_fd
+    mov edi,eax
+    mov esi,1030
+    mov edx,3
+    mov eax,72
+    syscall
+    test rax,rax
+    js fail
+    mov r10,rax
+    mov eax,3
+    syscall
+    mov rax,r10
+.source_fd:
+    mov [r15+0xd80],eax
+    jmp sha_fd
 hash_work:
     lea rsi,[r15+0x8000]
     mov edx,[r15+0xd78]
@@ -2370,6 +2394,7 @@ sha_snapshot:
     syscall
     test rax,rax
     jne fail
+sha_fd:
     call memfd
     mov [r15+0xd84],eax
     mov eax,57

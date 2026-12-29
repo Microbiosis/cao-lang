@@ -11,6 +11,20 @@ t=$root/native-toolchain/linux-x64
 s=$root/examples/native/static-provider.cao
 cp examples/native/provider/spark.tsv "$w/abi"
 cp examples/native/static-provider.caobind "$w/bind"
+if [[ ${CAO_TEST_WIDE_APP:-0} == 1 ]]; then
+  python3 - "$s" "$w/source.cao" "$w/bind" "${CAO_TEST_WIDE_COUNT:-215000}" "${CAO_TEST_WIDE_SPLIT:-0}" <<'PYWIDE'
+import sys,hashlib
+from pathlib import Path
+src,dst,bind=map(Path,sys.argv[1:4])
+n=int(sys.argv[4]);split=sys.argv[5]=='1'
+blocks=([min(40000,n-i) for i in range(0,n,40000)] if split else [n])
+raw=''.join('？草'+'·艹'*k+'？？\n' for k in blocks).encode()+src.read_bytes() if split else ('？草'+'·艹'*n+'？？').encode()+src.read_bytes()
+dst.write_bytes(raw)
+lines=bind.read_text().splitlines();lines[0]='CAO-SOURCE-BIND 1 '+hashlib.sha256(raw).hexdigest()
+bind.write_text('\n'.join(lines)+'\n')
+PYWIDE
+  s=$w/source.cao
+fi
 run "$n/cao-abi-envelope" "$t" "$w/abi" "$w/id" >"$w/carrier"
 run "$n/cao-sha256" "$t" "$w/abi" >"$w/digest"
 run "$n/cao-sha256" "$t" "$w/abi" --emit-lock "$w/id" >"$w/abi.lock"
@@ -71,15 +85,53 @@ cmp "$w/app" "$w/combined"
 if combined "$w/combined" libcao_bound_demo.so; then exit 1; fi
 if combined "$w/not-created" ../invalid.so; then exit 1; fi
 test ! -e "$w/not-created"; cmp "$w/app" "$w/combined"
+if [[ ${CAO_TEST_WIDE_APP:-0} == 1 ]]; then
+  threshold=$((25 * ${CAO_TEST_WIDE_COUNT:-215000}))
+  test "$(stat -c %s "$w/static")" -gt "$threshold"
+  test "$(stat -c %s "$w/combined")" -gt "$threshold"
+  stat -c "%s %n" "$w/static" "$w/combined"
+  sha256sum "$w/static" "$w/combined"
+  echo 'wide application: native locked multi-object build and dynamic loader executed at the requested dynamic image size'
+  [[ ${CAO_TEST_WIDE_MANAGED:-0} == 1 ]] || exit 0
+fi
 m=$root/linux-x64/caolib
 mkdir -p "$w/pkg/fragments"
 cp stdlib/source/LICENSE "$w/pkg/"
-cp "$s" "$w/pkg/fragments/app.cao"
-printf 'CAO-INDEX\t1\npackage\tcao-check\t1.0.0\nfile\tfragment\tapp\n' >"$w/pkg/cao.index"
+if [[ ${CAO_TEST_WIDE_SPLIT:-0} == 1 ]]; then
+  python3 - "$s" "$w/pkg/fragments" "$w/pkg/cao.index" "$w/workspace" "${CAO_TEST_WIDE_COUNT:-215000}" <<'PYSPLIT'
+import sys
+from pathlib import Path
+src,folder,index,workspace=map(Path,sys.argv[1:5]);n=int(sys.argv[5])
+raw=src.read_bytes()
+cuts=[0]
+for i in range(0,n,40000):
+    cuts.append(cuts[-1]+len(('？草'+'·艹'*min(40000,n-i)+'？？\n').encode()))
+cuts[-1]=len(raw)
+names=[]
+for i,(lo,hi) in enumerate(zip(cuts,cuts[1:])):
+    name=f'part{i}';names.append(name)
+    (folder/(name+'.cao')).write_bytes(raw[lo:hi])
+index.write_text('CAO-INDEX\t1\npackage\tcao-check\t1.0.0\n'+''.join(f'file\tfragment\t{x}\n' for x in names))
+workspace.write_text('CAO-WORKSPACE\t1\nrequire\tcao-check\t1.0.0\n'+''.join(f'use\tcao-check\tfragment\t{x}\n' for x in names))
+PYSPLIT
+else
+  cp "$s" "$w/pkg/fragments/app.cao"
+  printf 'CAO-INDEX\t1\npackage\tcao-check\t1.0.0\nfile\tfragment\tapp\n' >"$w/pkg/cao.index"
+  printf 'CAO-WORKSPACE\t1\nrequire\tcao-check\t1.0.0\nuse\tcao-check\tfragment\tapp\n' >"$w/workspace"
+fi
 run "$m" pack "$w/pkg" "$w/pkg/cao.index" "$w/pkg/cao.package"
 printf 'CAO-REGISTRY\t1\npackage\tcao-check\t1.0.0\tpkg\n' >"$w/cao.registry"
-printf 'CAO-WORKSPACE\t1\nrequire\tcao-check\t1.0.0\nuse\tcao-check\tfragment\tapp\n' >"$w/workspace"
 run "$m" deps-lock "$w" "$w/workspace" "$w/workspace.lock"
+if [[ ${CAO_TEST_WIDE_SPLIT:-0} == 1 ]]; then
+  run "$m" deps-build "$w" "$w/workspace" "$w/workspace.lock" "$w/composed.cao"
+  python3 - "$w/composed.cao" "$w/bind" <<'PYBIND'
+import sys,hashlib
+from pathlib import Path
+src,binding=map(Path,sys.argv[1:])
+lines=binding.read_text().splitlines();lines[0]='CAO-SOURCE-BIND 1 '+hashlib.sha256(src.read_bytes()).hexdigest()
+binding.write_text('\n'.join(lines)+'\n')
+PYBIND
+fi
 managed(){
   run "$m" deps-exe "$w" "$w/workspace" "$w/workspace.lock" "$root" "$1" "$w/bind" --provider-objects      "$w/abi" "$w/abi.lock" "$w/spark.o" "$w/spark.lock" "$w/helper.o" "$w/helper.lock" cao_spark_provider --dynamic "$2" candidate_bias
 }
