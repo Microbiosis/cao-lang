@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Prove CWB3 source length follows aggregate frame capacity, not 4096.
+"""Prove dynamic CWB3 snapshot capacities beyond former 1 MiB and 4 MiB quotas.
 Linux maps Win64 PE/ABI fixtures; real Windows is tested only on Windows.
 """
 import hashlib, json, os, struct, subprocess as sp, tempfile
@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory(prefix='wide CWB3 ') as tmp:
             (frags/(name+'.cao')).write_bytes(raw);manifest+=f'file\tfragment\t{name}\t{sha(raw)}\n'
         (pkg/'cao.package').write_bytes(manifest.encode())
     # Real additive instructions, neutral modulo 256, rather than padding-only.
-    neutral=('草·草艹'*128).encode(); sizes=[4096,4097,100_000,cap-overhead];receipt=[]
+    neutral=('草·草艹'*128).encode(); sizes=[4096,4097,100_000,cap-overhead,cap+1-overhead,5*1024*1024+1,16*1024*1024+1];receipt=[]
     for k,size in enumerate(sizes):
         n=size-len(base)-1;src=neutral*(n//len(neutral))+b' '*(n%len(neutral))+b'\n'+base;assert len(src)==size
         p=d/f'{k}.cao';p.write_bytes(src);lock=d/f'{k}.cwb3';exe=d/f'{k}.exe';raw=frame(src);assert len(raw)==size+overhead and raw[24:24+size]==src
@@ -56,21 +56,38 @@ with tempfile.TemporaryDirectory(prefix='wide CWB3 ') as tmp:
             app=d/f'{k}-caolib-{mode}.exe';args=(abi_path,obj_path) if mode=='author' else (lock,)
             run(caolib,'deps-exe',reg,workspace,dep,sdk,app,'--win64-'+mode,*args,*extra,win=False);assert app.read_bytes()==expected;run(app,code=32)
         receipt.append({'source_bytes':size,'frame_bytes':len(raw),'source_sha256':sha(src),'frame_sha256':sha(raw),'application_sha256':sha(expected),'exit':32,'neutral_token_pairs':(n//len(neutral))*128,'paths':9});print(receipt[-1],flush=True)
-    # Exact aggregate-capacity success above, +1 refusal; malformed source-size
-    # fields and same-length stale source/lock cannot produce any output.
-    larger=b' '+src;assert len(larger)+overhead==cap+1
-    assert not run(author,data=request(larger),code=1)
+    # Corrupt declarations, oversized COFF, truncation, stale source or lock.
     for bad in (raw[:-1],raw+b'\0',raw[:4]+struct.pack('<I',0xffffffff)+raw[8:],raw[:30]+bytes([raw[30]^1])+raw[31:]):
         assert not run(linker,data=bad,code=1)
-    badsrc=d/'bad.cao';badsrc.write_bytes(larger);badlock=d/'bad.cwb3';badapp=d/'bad.exe';run(filebuild,'--fresh',badsrc,abi_path,obj_path,badlock,badapp,code=1);assert not badlock.exists() and not badapp.exists()
-    badsrc.write_bytes(src.replace(b' ',b'\t',1));assert badsrc.read_bytes()!=src
-    run(filebuild,'--reviewed',badsrc,abi_path,obj_path,lock,badapp,code=1);assert not badapp.exists()
-    setup(larger);run(unified,'--fresh',reg,workspace,abi_path,obj_path,d/'bad.deps',badlock,badapp,code=1);assert not (d/'bad.deps').exists() and not badlock.exists() and not badapp.exists()
-    large_dep=d/'large.deps';run(caolib,'deps-lock',reg,workspace,large_dep,win=False)
-    for mode,args in [('author',(abi_path,obj_path)),('locked',(lock,))]:
-        run(caolib,'deps-exe',reg,workspace,large_dep,sdk,badapp,'--win64-'+mode,*args,*extra,code=None,win=False);assert not badapp.exists()
+    for bad in (b'CWA1'+struct.pack('<II',0xffffffff,len(abi))+base+abi+obj,
+                b'CWA1'+struct.pack('<II',len(base),len(abi))+base+abi+obj+b' '*1048576):
+        assert not run(author,data=bad,code=1)
+    badsrc=d/'bad.cao';badsrc.write_bytes(b'x'+src[1:]);badlock=d/'bad.cwb3';badapp=d/'bad.exe';run(filebuild,'--fresh',badsrc,abi_path,obj_path,badlock,badapp,code=1);assert not badlock.exists() and not badapp.exists()
+    badsrc.write_bytes(b' '+src);run(filebuild,'--reviewed',badsrc,abi_path,obj_path,lock,badapp,code=1);assert not badapp.exists()
+    setup(b' '+src);large_dep=d/'large.deps';run(caolib,'deps-lock',reg,workspace,large_dep,win=False)
+    run(unified,'--reviewed',reg,workspace,abi_path,obj_path,large_dep,lock,badapp,code=1);assert not badapp.exists()
+    run(caolib,'deps-exe',reg,workspace,large_dep,sdk,badapp,'--win64-locked',lock,*extra,code=None,win=False);assert not badapp.exists()
+    # A sparse file just beyond the U32 packet representation must fail
+    # at fstat before reading or allocating the 4 GiB logical length.
+    sparse_refused=False
+    if not native:
+        sparse=d/'u32-overflow.cwb3'
+        with sparse.open('wb') as stream:stream.truncate(0x100000000)
+        over=sp.run([caolib,'deps-exe',reg,workspace,large_dep,sdk,badapp,'--win64-locked',sparse,*extra],env=env,capture_output=True,timeout=30)
+        assert over.returncode!=0 and b'PayloadSizeOverflow' in over.stderr and not badapp.exists(),over.stderr
+        sparse_refused=True;sparse.unlink()
+    # Simulate an actual VirtualAlloc refusal, not a fixed application quota.
+    failures=0
+    if not native:
+        env_fail={**env,'CAO_PE_ALLOC_FAIL_ABOVE':str(2*1024*1024)}
+        for exe,args,data in ((author,(),request(src)),(linker,(),raw),
+                             (filebuild,('--fresh',p,abi_path,obj_path,badlock,badapp),b''),
+                             (filebuild,('--replay',lock,badapp),b'')):
+            proc=sp.run([*runner,exe,*args],input=data,env=env_fail,capture_output=True,timeout=90)
+            assert proc.returncode==1 and not proc.stdout and not badlock.exists() and not badapp.exists(),(exe,proc.returncode)
+            failures+=1
     # Managed multi-object path uses the exact CMX1 cohort as the direct author.
-    managed_src=neutral*64+b'\n'+base;setup(managed_src);objects=pkg/'objects';objects.mkdir()
+    managed_src=neutral*4096+b'\n'+base;setup(managed_src);objects=pkg/'objects';objects.mkdir()
     common=here/'common-objects';items=[];manifest=(pkg/'cao.package').read_bytes()
     for name in ('app','large','small'):
         co=(common/(name+'.obj')).read_bytes();items.append(co);(objects/(name+'.obj')).write_bytes(co)
@@ -82,4 +99,4 @@ with tempfile.TemporaryDirectory(prefix='wide CWB3 ') as tmp:
     mg_dep=d/'managed.dep';mg_lock=d/'managed.cwb3';mg_app=d/'managed.exe'
     run(unified,'--fresh-managed',reg,workspace,abi_path,mg_dep,mg_lock,mg_app);assert mg_lock.read_bytes()==mg_frame and mg_app.read_bytes()==mg_expected;run(mg_app,code=46)
     mg_review=d/'managed-reviewed.exe';run(unified,'--reviewed-managed',reg,workspace,abi_path,mg_dep,mg_lock,mg_review);assert mg_review.read_bytes()==mg_expected;run(mg_review,code=46)
-    print(json.dumps({'native_windows_os_acceptance':native,'aggregate_frame_limit':cap,'overhead':overhead,'cases':receipt,'managed_cohort':{'source_bytes':len(managed_src),'frame_bytes':len(mg_frame),'objects':len(items),'exit':46,'reviewed_exact':True,'application_sha256':sha(mg_expected)},'negative_count':10},ensure_ascii=False),flush=True)
+    print(json.dumps({'native_windows_os_acceptance':native,'former_aggregate_frame_quota':cap,'packet_count_limit':0xffffffff,'overhead':overhead,'cases':receipt,'managed_cohort':{'source_bytes':len(managed_src),'frame_bytes':len(mg_frame),'objects':len(items),'exit':46,'reviewed_exact':True,'application_sha256':sha(mg_expected)},'negative_count':10,'allocation_failure_injections':failures,'sparse_u32_overflow_refused_before_read':sparse_refused},ensure_ascii=False),flush=True)

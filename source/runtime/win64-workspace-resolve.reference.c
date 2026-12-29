@@ -5,6 +5,7 @@
 #ifdef CAO_WIN_RESOLVER_LIBRARY
 #define check_cwb3 resolver_unused_check_cwb3
 #endif
+#define CAO_WIN_FRAME_NO_ENTRY
 #include "win64-coff-lock.reference.c"
 #include "linux-workspace-version.reference.h"
 #include "win64-coff-limits.reference.h"
@@ -428,7 +429,7 @@ int resolver_prepare(const W *root,const W *ws,const W *approved,
   int n=read_file(approved,s->data,ROW);
   if(n!=(int)s->outn||!eqn(s->out,(char*)s->data,s->outn))return 0;
  }
- if((s->aslr&&!objects)||!compose(s,1048576)||(objects&&!compose_objects(s)))return 0;
+ if((s->aslr&&!objects)||!compose(s,0xffffffffull)||(objects&&!compose_objects(s)))return 0;
  if(objects){*objects=s->objects;*objectn=s->objectn;}
  *src=s->composed;*srcn=(U)s->composedn;*lock=(B*)s->out;*lockn=s->outn;
  return 1;

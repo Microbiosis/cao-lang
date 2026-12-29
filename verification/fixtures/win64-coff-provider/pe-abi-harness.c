@@ -17,7 +17,12 @@
 static MS intptr_t handles(int32_t n){return n==-10?0:n==-12?2:1;}
 static MS int rd(intptr_t fd,void *p,uint32_t n,uint32_t *out,void *ov){(void)ov;ssize_t k=read((int)fd,p,n);*out=k<0?0:(uint32_t)k;return k>=0;}
 static MS int wr(intptr_t fd,void *p,uint32_t n,uint32_t *out,void *ov){(void)ov;ssize_t k=write((int)fd,p,n);*out=k<0?0:(uint32_t)k;return k>=0;}
-static MS void *alloc(void *p,size_t n,uint32_t type,uint32_t prot){(void)type;(void)prot;p=mmap(p,n,3,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);return p==MAP_FAILED?NULL:p;}
+/* Test-only fault injection for resource exhaustion in dynamic snapshots. */
+static MS void *alloc(void *p,size_t n,uint32_t type,uint32_t prot){
+ (void)type;(void)prot;const char *limit=getenv("CAO_PE_ALLOC_FAIL_ABOVE");
+ if(limit&&n>strtoull(limit,NULL,10))return NULL;
+ p=mmap(p,n,3,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);return p==MAP_FAILED?NULL:p;
+}
 static MS void done(unsigned code){_exit(code);}
 static MS uint32_t fixture_pid(void){return (uint32_t)getpid();}
 static MS int fixture_strlen(const char*p){return (int)strlen(p);}

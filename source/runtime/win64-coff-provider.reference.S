@@ -27,7 +27,9 @@ _start:
     call qword ptr [0x401080]
     mov r15,rax
     xor ecx,ecx
-#if defined(CAO_WIN_WORKSPACE)
+#if defined(CWB3_REQUIRED)
+    mov edx,16384 /* independent output prefix and PE metadata */
+#elif defined(CAO_WIN_WORKSPACE)
     mov edx,4*LIMIT+65537
 #elif defined(CAO_WIN_AUTHOR)
     mov edx,2*LIMIT+16384
@@ -56,17 +58,26 @@ _start:
 #endif
     mov r12,rax
 #ifdef CWB3_REQUIRED
-    /* r12 later advances to the provider within the locked frame. */
+    /* r12 is a separately allocated frame, scratch remains independent. */
     mov [rsp+160],rax
-#endif
 #ifdef CAO_WIN_WORKSPACE
-    mov rdi,r12
-    lea rsi,[rsp+80]
+    lea rdi,[rsp+80]
     call workspace_prepare
     test eax,eax
     jz fail
     mov ebx,eax
+    mov r12,[rsp+112] /* Work.input */
     jmp parse
+#else
+    mov rdi,r14
+    lea rsi,[rsp+168]
+    call frame_read_stdin
+    test rax,rax
+    jz fail
+    mov r12,rax
+    mov ebx,[rsp+168]
+    jmp parse
+#endif
 #endif
     xor ebx,ebx
 .read:
@@ -101,20 +112,22 @@ _start:
     jmp fail
 parse:
 #ifdef CAO_WIN_AUTHOR
-    lea rdx,[r12+LIMIT+16384]
-    mov [rsp+80],rdx
     mov rdi,r12
     mov esi,ebx
-    call author_cwa1
-    test eax,eax
+    lea rdx,[rsp+88]
+    call make_cwb3
+    test rax,rax
     jz fail
-    mov [rsp+88],eax
-    mov ebx,eax
-    mov ecx,eax
-    mov rsi,[rsp+80]
-    mov rdi,r12
-    cld
-    rep movsb
+    mov [rsp+80],rax
+    mov ebx,[rsp+88]
+    /* Keep immutable authored bytes for output, and a separately padded
+       copy for validation/relocation which can mutate the provider. */
+    mov rdi,rax
+    mov esi,ebx
+    call clone_cwb3
+    test rax,rax
+    jz fail
+    mov r12,rax
 #endif
 #ifdef DIRECT_COFF_PE
     mov dword ptr [rsp+68],0x1713   /* legacy bytes 19, 23 */
@@ -890,12 +903,23 @@ write_all:
     mov rcx,r15
     mov rdx,r13
     mov r8d,ebx
+#ifdef CWB3_REQUIRED
+    cmp r8d,65536
+    jbe .chunk_ready
+    mov r8d,65536
+.chunk_ready:
+    mov [rsp+44],r8d
+#endif
     lea r9,[rsp+40]
     mov qword ptr [rsp+32],0
     call qword ptr [0x401090]
     test eax,eax
     jz fail
     mov eax,[rsp+40]
+#ifdef CWB3_REQUIRED
+    cmp eax,[rsp+44]
+    ja fail
+#endif
     add rsp,56
 #else
     mov edi,1

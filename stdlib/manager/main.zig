@@ -71,6 +71,9 @@ pub const Context = struct {
     // opened ordinary file and verify EOF, rather than a fixed source budget.
     // The SNAPSHOT is the same immutable bytes used for validation and hashing.
     pub fn readPayload(c: *Context, path: Bytes) !Bytes {
+        return c.readPayloadWithin(path, std.math.maxInt(usize));
+    }
+    pub fn readPayloadWithin(c: *Context, path: Bytes, limit: usize) !Bytes {
         c.where = path;
         const cwd = Dir.cwd();
         if ((try cwd.statFile(c.io, path, .{ .follow_symlinks = false })).kind != .file)
@@ -81,6 +84,7 @@ pub const Context = struct {
         if (stat.kind != .file) return error.ExpectedRegularFile;
         if (stat.size > std.math.maxInt(u64) / 8) return error.ShaLengthOverflow;
         const n = std.math.cast(usize, stat.size) orelse return error.PayloadSizeOverflow;
+        if (n > limit) return error.PayloadSizeOverflow;
         const data = try c.a.alloc(u8, n);
         errdefer c.a.free(data);
         var buffer: [16384]u8 = undefined;

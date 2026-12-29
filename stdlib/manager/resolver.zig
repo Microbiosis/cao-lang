@@ -1184,7 +1184,7 @@ fn runWinStep(c: *Ctx, env: *const std.process.Environ.Map, runner: ?B, tool: B,
     defer out.close(c.io);
     try runSdk(c, env, runner, tool, &.{}, .{ .file = in }, .{ .file = out });
 }
-const win_frame_limit = 1024 * 1024; // native CWB3 aggregate frame buffer, not a source-field quota
+const win_frame_limit = std.math.maxInt(u32); // representable native packet count
 fn checkWinFrame(frame: B, source: B) !void {
     if (frame.len < 24 or frame.len > win_frame_limit or !eq(frame[0..4], "CWB3")) return error.BadNativeInput;
     var end: usize = 24;
@@ -1282,7 +1282,7 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8, bundle_lock: 
     defer cwd.deleteTree(c.io, temp) catch {};
     const package_src = try std.fs.path.join(c.a, &.{ temp, "app.cao" });
     try build(s, ws, package_src);
-    const source = try c.read(package_src, win_frame_limit);
+    const source = try c.readPayloadWithin(package_src, win_frame_limit - 12);
     if (source.len == 0 or source.len >= win_frame_limit - 12) return error.BadNativeInput;
     const locked = try std.fs.path.join(c.a, &.{ temp, "locked" });
     const output = try std.fs.path.join(c.a, &.{ temp, "app.exe" });
@@ -1317,7 +1317,7 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8, bundle_lock: 
         try c.save(input, request);
         try runWinStep(c, &env, runner, author, input, locked);
     } else {
-        const frame = try c.read(args[8], win_frame_limit);
+        const frame = try c.readPayloadWithin(args[8], win_frame_limit);
         try checkWinFrame(frame, source);
         try c.save(locked, frame);
     }
@@ -1329,7 +1329,7 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8, bundle_lock: 
         const resolved_path = try std.fs.path.join(c.a, &.{ stage, "cao.resolved" });
         const frame_path = try std.fs.path.join(c.a, &.{ stage, "provider.cwb3" });
         const app_path = try std.fs.path.join(c.a, &.{ stage, "app.exe" });
-        const frame = try c.read(locked, win_frame_limit);
+        const frame = try c.readPayloadWithin(locked, win_frame_limit);
         try checkWinFrame(frame, source);
         try c.save(resolved_path, dependency_lock);
         try cwd.renamePreserve(locked, cwd, frame_path, c.io);

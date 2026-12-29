@@ -123,7 +123,6 @@ make_pe:
      */
 #ifdef CWB3_REQUIRED
     mov rdi,[rsp+160]
-    add rdi,LIMIT+4096
 #else
     lea rdi,[r12+LIMIT+4096]
 #endif
@@ -136,7 +135,6 @@ make_pe:
     rep movsb
 #ifdef CWB3_REQUIRED
     mov r13,[rsp+160]
-    add r13,LIMIT+4096
 #else
     lea r13,[r12+LIMIT+4096]
 #endif
@@ -211,7 +209,6 @@ make_pe:
     call write_all
 #ifdef CWB3_REQUIRED
     mov r13,[rsp+160]
-    add r13,LIMIT+4096
     mov edx,[r13+0x900]
     test edx,edx
     jz .done
