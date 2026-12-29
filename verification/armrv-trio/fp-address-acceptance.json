@@ -1,0 +1,437 @@
+{
+  "accepted_parent": "65a4191a88b0364f705cc1bc9814242a57c5caf7",
+  "development_oracle": {
+    "arm64_reference_unchanged_sha256": "838bc7d23b0335ab6941a33c6f38607c6dd8761155ab22d4a5280bc8fd099e57",
+    "clang": "Debian 19.1.7",
+    "native_emitter_output_exact": true
+  },
+  "direct_prior_regression": {
+    "all_passed": true,
+    "profiles": 51,
+    "results": {
+      "verify-absolute-data.py-1": "70238e331226dd5d52e5624b2ecc454e16acdd1ff3f0af1a63cfdde14a8ae81b",
+      "verify-absolute32.py-2": "44cc0c2696f9d61294ed6fdd1cc63a55f28ddde7fb901a4622e3de1a1e6e1beb",
+      "verify-adr-address.py-46": "697ae2a94eefad102a64523f21e14b6f08c3c0154fb3d0238e563917d89a3083",
+      "verify-all-text.py-3": "7d53c99e2bcd227a41c2fb4ad11e8cbef11b4a7080277b4a3fab126b6beeeaa6",
+      "verify-archive-selection.py-25": "cf2d9c15b29ae05ab7b620f78d6d8bd72e4318d809e786be2ac83fd98288a332",
+      "verify-archive-selection.py-39": "e7e28ccd9073ed666254eaf16bfe96a16ca508636005486c81a790eea542ceb4",
+      "verify-common.py-26": "2de4327b7c01328165208c7f0171ee39398e431e2d69fd75b5c17e643fafc105",
+      "verify-common.py-40": "d1862201e20aff29f0dba0857bc5f838f72261ca6f5f82cbe75f83a90732833c",
+      "verify-conditional-branch.py-27": "23c4169a8cea23edc3fe1d7ca28ca2b6969a42abf9ae6d12fbf5b1a4fc97dd6c",
+      "verify-conditional-branch.py-41": "a7b3f040c5eedad9a51b47f08ad1c3f7cf8540021021303dbfd2c75a77e9cf12",
+      "verify-cross-data.py-4": "32f46a5b433195c9847153266fc5a7c4a55c14fd03eee62ad97d7285b03e8e25",
+      "verify-cross-symbol.py-5": "8b33513b31787996dcf2743c6132123fb054172711cf20a61e1c74b2765a7424",
+      "verify-data-origin.py-6": "8525946088e5d03c9a990c6100fcafe028c1bf42432e790d884d088e0f0b237e",
+      "verify-defined-weak.py-28": "73b86dc7eb213c32e2dd2cb8e866c66f32c6bdb1d201be3690b5deb5ba58474c",
+      "verify-defined-weak.py-42": "50738f0fffaa8aaf6d0b0265ae8f9ff13b4bf0d210d749872d19223af58263d0",
+      "verify-function-pointer.py-7": "9711b3b3ac975df1b54ae9b79175c24b07c56916efb7690cba49ba3f3b963a90",
+      "verify-got-address.py-22": "807be3459b810e5bc26a7fc53b69164ac35e31ff7dcdf179a75535af0865613f",
+      "verify-got-address.py-36": "7a0ce9206a74952de448ae8e7ff43ec150fe9d0cc54c893e27fa6301c8398e23",
+      "verify-interleaved-address.py-19": "73971989ff298ecd434726358223a4ac3e6a446d42b97c850cb0fc57d413a32d",
+      "verify-interleaved-address.py-33": "a83261f1509deaa103688174d7eb7c1ebeac5ae381ed25672289572487e9309b",
+      "verify-literal-address.py-48": "2a6ea6a5f1be3b3702216d4b85bf134c5b8b6c8772846ddbe9500583feb717ff",
+      "verify-multi-text.py-8": "ac1832d5d19cae1c91bafede25e728e630c908f9fd524bba470eede5dbb132f5",
+      "verify-narrow-address.py-21": "48e81d6f0f40218f7b7d9d3a9e5d7af48b383fb8dfbe9e0bf450c07fa8bd52a1",
+      "verify-narrow-address.py-24": "76a2b55318530017ecbb98dd17e629021f88c45dc56c9e64ec086caf2dd48a43",
+      "verify-narrow-address.py-35": "5f23f76c04c5c1e764ed3cf7a71eb0613ac2b42a22fc216f4c8f5e0094bcded2",
+      "verify-narrow-address.py-38": "a108eb29a259bccad14f1d2c957929bc16c04812b3c5cb6faf755c140eab7305",
+      "verify-optional-weak.py-29": "ae4d4e0c0720e2d797e64fd3aeeb7e257d7519f980f8115aa2444db64b2e5f1a",
+      "verify-optional-weak.py-43": "32ba1f117499f1824506044e6cf51e5c3ddfe727f9572c38f4fcb6aef30d38ec",
+      "verify-page-address.py-18": "1bb1c084f746aca1eab1b66861406e91cd930d09a26c444af9e9e940ff0ffcd9",
+      "verify-page-address.py-23": "4b9e5a9eff6fe715647014a3067aa2ee89d84942e04592c6fe1ddb6706e6e1ab",
+      "verify-page-address.py-32": "dc8232a95de9d16356adcd17a67dff1dcd3b78aeafb6380170fd693af780404d",
+      "verify-page-address.py-37": "b1d750e7328bcdd176cc8f6785e3a76b4472275ee05953e370d45a358a410ed1",
+      "verify-provider-bundle.py-9": "3dab8fabdf0d14f8cba52b1f664d511e960cb9b170439fed76fe958869e87a46",
+      "verify-relax-hints.py-49": "13a0075a959c08ebd71b68ee60ff982ba4ba2e9dbfc5abcdf4d2fb54e1b13480",
+      "verify-repeat.py-10": "c05a8c9700daf0e1fc3dba3a662c39f51dc518e2cafe2ea471d49d7bc4bb71af",
+      "verify-ro.py-12": "16952a89736297fa306e641fffbe141996f8ca21f4aef1ae8ba96cfbac60dd98",
+      "verify-ro.py-13": "050d961e008bc90ad120b5c0fc5c6ecf2a2dd93a9b74fe7f88f26967c19a5222",
+      "verify-ro.py-14": "9ba11c7f9be91054376b1f28312c82b7d9e299ec40be47dbbe6f1dfb02d50a3d",
+      "verify-ro.py-15": "e08450a8cb6aa26eb9b17259916925ad0eae56d23fab9abcb8664ad10f263f0d",
+      "verify-ro.py-16": "eb9c243acf184e79776eedda7be533ec133af9f352376889971799856f287bb1",
+      "verify-ro.py-17": "6aaf5d62648c807e9250b67fa1ebed3687b63103c9460820a251294c8bf25e42",
+      "verify-rvc.py-50": "b820efd2c8ff91fb68c047f2ed21d5b13775877966454f8efc03b281ddf2364d",
+      "verify-sections.py-11": "3ad2bb13e257e94d63138b07f4433c61d4deb56c28ffb4349d68e12aa42a2703",
+      "verify-shared-high.py-20": "c82832d0dacd8e06d1dc5ab32fd73065f8b5f3313ead232bf3da15f0e34d4392",
+      "verify-shared-high.py-34": "db18e795f6fb6309ab541d064bf0d4792dbf4c6b7d2b11a893f5a07b48a65591",
+      "verify-shn-abs.py-30": "3598e3a53f34385bb011c9dc5df5b033d84fb79e81c06c2ac0e20e2d1a0f095b",
+      "verify-shn-abs.py-44": "1db63250874a3e2fed4b6b93200076410ad4aee64a9ec48f8ffdb46a70859f6c",
+      "verify-simd-address.py-47": "f5bc65c672677e5f3cfe4b5ab5e1d8e798c817e6016dda5a4c82d636e5ffe26d",
+      "verify-tail-branch.py-31": "6c93d3bcc166d278e446886ec1fe6fb128ac28fce918badc99b512bb22c6d588",
+      "verify-tail-branch.py-45": "d31794e736a9ecb4a61eab2d953151a912ac825d65a21f43bcc94592d49f4b61",
+      "verify.py-0": "1e4cd88f222ac1eca31b06bfeb433cd73379c883cf177830f5c5b30897e29a1a"
+    }
+  },
+  "integer_regression": {
+    "arm64": {
+      "application_comparisons": 573,
+      "compiler_generations_identical": true,
+      "compiler_rebuild_host": "linux-x64",
+      "fixed_trio_abi": true,
+      "managed_workspace_verified": false,
+      "negative_cases": 3,
+      "number_object_sha256": "afe0b1bdf02e403d59539172dacbe488699b6ad1a8dbb30e9bd7158c2ff91604",
+      "object_generations_identical": true,
+      "operations": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount",
+        "uclz",
+        "uctz",
+        "urotl",
+        "urotr",
+        "umin",
+        "umax",
+        "smin",
+        "smax"
+      ],
+      "path_empty": true,
+      "provider_upgrade_and_old_lock": true,
+      "runtime": "qemu-user",
+      "scalar_comparisons": 17190,
+      "target": "arm64"
+    },
+    "riscv64": {
+      "application_comparisons": 573,
+      "compiler_generations_identical": true,
+      "compiler_rebuild_host": "linux-x64",
+      "fixed_trio_abi": true,
+      "managed_workspace_verified": false,
+      "negative_cases": 3,
+      "number_object_sha256": "fb733645a2626a0695f44935ab7b924ecbc5430fb3bdb36bb38e4893f5cb9db0",
+      "object_generations_identical": true,
+      "operations": [
+        "uadd",
+        "usub",
+        "umul",
+        "sadd",
+        "ssub",
+        "smul",
+        "sneg",
+        "sabs",
+        "ucmp",
+        "scmp",
+        "udivmod",
+        "sdivmod",
+        "ugcd",
+        "uisqrt",
+        "uand",
+        "uor",
+        "uxor",
+        "unot",
+        "ushiftl",
+        "ushiftr",
+        "sshiftr",
+        "upopcount",
+        "uclz",
+        "uctz",
+        "urotl",
+        "urotr",
+        "umin",
+        "umax",
+        "smin",
+        "smax"
+      ],
+      "path_empty": true,
+      "provider_upgrade_and_old_lock": true,
+      "runtime": "qemu-user",
+      "scalar_comparisons": 17190,
+      "target": "riscv64"
+    }
+  },
+  "linear_algebra_direct": {
+    "arm64": {
+      "application_comparisons": 1735,
+      "managed_workspace_verified": false,
+      "native_locked_object_cases": true,
+      "object_sha256": "2fba7f6f008c0b4b96c60d06ab1521ea5f7e8084df2051c60c873f0817de2d5e",
+      "prior_new_old": true,
+      "target": "arm64"
+    },
+    "riscv64": {
+      "application_comparisons": 1735,
+      "managed_workspace_verified": false,
+      "native_locked_object_cases": true,
+      "object_sha256": "b9cb822fec8d583d066eb0965ee3d322bbdb9ec2835241d99ad265841c5232dc",
+      "prior_new_old": true,
+      "target": "riscv64"
+    }
+  },
+  "linear_algebra_managed_riscv64": {
+    "actual_add_inner_chain": true,
+    "actual_add_matmul_chain": true,
+    "actual_add_trace_transpose_chain": true,
+    "actual_u16_chain": true,
+    "application_comparisons": 1575,
+    "case_count": 860,
+    "compiler_generations_identical": true,
+    "compiler_rebuild_host": "linux-x64",
+    "error_output_unchanged": true,
+    "linalg_version_upgrade_and_old_lock": true,
+    "managed_workspace_verified": true,
+    "methods": [
+      "cross3",
+      "matmul",
+      "vadd",
+      "vdot",
+      "vsub",
+      "transpose",
+      "det",
+      "matadd",
+      "matsub",
+      "hadamard",
+      "trace",
+      "matinner"
+    ],
+    "negative_build_or_process_cases": 2,
+    "object_generations_match_reference": true,
+    "object_sha256": "b9cb822fec8d583d066eb0965ee3d322bbdb9ec2835241d99ad265841c5232dc",
+    "path_empty": true,
+    "provider_upgrade_and_old_lock": true,
+    "runtime": "qemu-user",
+    "target": "riscv64",
+    "u16_vector_composition": true
+  },
+  "linker_generation_checks": {
+    "g1": {
+      "canonical_relax_output_identical": true,
+      "decoded_relocations": 52,
+      "empty_path": true,
+      "linker_sha256": "9ca3d9dc61b5919cce6057d2804549dd5e8b3edd3c453e52b898978ae6be1f81",
+      "nonzero_low_offsets": 52,
+      "old_linker_refusals": 4,
+      "opcodes": [
+        [
+          7,
+          2
+        ],
+        [
+          7,
+          3
+        ],
+        [
+          39,
+          2
+        ],
+        [
+          39,
+          3
+        ]
+      ],
+      "refusals": 173,
+      "runner": "QEMU-user",
+      "runtime_cases": 28,
+      "schema": "cao-riscv64-fp-memory-acceptance-v1",
+      "upgrade_and_old_lock": [
+        78,
+        79,
+        78
+      ]
+    },
+    "g2": {
+      "canonical_relax_output_identical": true,
+      "decoded_relocations": 52,
+      "empty_path": true,
+      "linker_sha256": "9ca3d9dc61b5919cce6057d2804549dd5e8b3edd3c453e52b898978ae6be1f81",
+      "nonzero_low_offsets": 52,
+      "old_linker_refusals": 4,
+      "opcodes": [
+        [
+          7,
+          2
+        ],
+        [
+          7,
+          3
+        ],
+        [
+          39,
+          2
+        ],
+        [
+          39,
+          3
+        ]
+      ],
+      "refusals": 173,
+      "runner": "QEMU-user",
+      "runtime_cases": 28,
+      "schema": "cao-riscv64-fp-memory-acceptance-v1",
+      "upgrade_and_old_lock": [
+        78,
+        79,
+        78
+      ]
+    },
+    "release": {
+      "canonical_relax_output_identical": true,
+      "decoded_relocations": 52,
+      "empty_path": true,
+      "linker_sha256": "9ca3d9dc61b5919cce6057d2804549dd5e8b3edd3c453e52b898978ae6be1f81",
+      "nonzero_low_offsets": 52,
+      "old_linker_refusals": 4,
+      "opcodes": [
+        [
+          7,
+          2
+        ],
+        [
+          7,
+          3
+        ],
+        [
+          39,
+          2
+        ],
+        [
+          39,
+          3
+        ]
+      ],
+      "refusals": 173,
+      "runner": "QEMU-user",
+      "runtime_cases": 28,
+      "schema": "cao-riscv64-fp-memory-acceptance-v1",
+      "upgrade_and_old_lock": [
+        78,
+        79,
+        78
+      ]
+    }
+  },
+  "native_fixture_generations": {
+    "g1": {
+      "app": "a2de521bea4e86d87c2a2658e883c17aa84ea2cf21472d9cc817962a59599a54",
+      "provider": "b0fc5d133b4fada31f9fc542d63bb17206c4ecdfe4e5dbb3abe9b7a78d6e3eb2",
+      "stdlib": "9f2f59f35172aecaf5200640ee9a029208960cf39ee1d867e2006850a10ffa94"
+    },
+    "g2": {
+      "app": "a2de521bea4e86d87c2a2658e883c17aa84ea2cf21472d9cc817962a59599a54",
+      "provider": "b0fc5d133b4fada31f9fc542d63bb17206c4ecdfe4e5dbb3abe9b7a78d6e3eb2",
+      "stdlib": "9f2f59f35172aecaf5200640ee9a029208960cf39ee1d867e2006850a10ffa94"
+    }
+  },
+  "native_sdk_incremental": {
+    "baseline_receipt_sha256": "e6859c4b73822ab5f030b9118a1877a5471fc2bf7185238bce958045475abf67",
+    "compiler_reused_from_prior_full_native_dual_rebuild": true,
+    "compiler_source_sha256": "fb57570147ef19320dcdeab583a6355d1f886495d77d3f587a8df61e48825031",
+    "generations": {
+      "g1": {
+        "cao-package-pack": "fd4999562ac337083b667d2b6fcdb918772f3c2a368ce408834683fe2bebdf54",
+        "cao-prel-link-trio": "9ca3d9dc61b5919cce6057d2804549dd5e8b3edd3c453e52b898978ae6be1f81",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "605a5a3d743d97a1bda50c5416d1c5fdb0e7e4a4c56d13c3088a1bc2615881d5",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      },
+      "g2": {
+        "cao-package-pack": "fd4999562ac337083b667d2b6fcdb918772f3c2a368ce408834683fe2bebdf54",
+        "cao-prel-link-trio": "9ca3d9dc61b5919cce6057d2804549dd5e8b3edd3c453e52b898978ae6be1f81",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+        "cao-workspace-registry": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f",
+        "cao-workspace-replay": "605a5a3d743d97a1bda50c5416d1c5fdb0e7e4a4c56d13c3088a1bc2615881d5",
+        "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+        "cao-workspace-solve": "095409697f3d66ff3f7c69114b640ea05c633b918fc901b29701ad1a7ac0cb88",
+        "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+      }
+    },
+    "helper_generations_rebuilt": 20,
+    "immediate_parent_manifest_sha256": "fa74fbb534590bc9da13393a16fb196dde0ae82ad988c7ebdf268192768c92cc",
+    "path_empty": true,
+    "physical_hardware_verified": false,
+    "release_products_match": true,
+    "runtime": "QEMU-user",
+    "schema": "cao-riscv64-fp-address-incremental-v1"
+  },
+  "physical_hardware_verified": false,
+  "profile": "fixed-address static ELF, RV64 F/D memory relocations with integer ABI",
+  "public_sdk": {
+    "empty_path": true,
+    "first_upgrade_old": [
+      78,
+      79,
+      78
+    ],
+    "new_object_lock_replay_exact": true,
+    "old_dependency_lock_exact": true,
+    "physical_hardware_verified": false,
+    "records": {
+      "1.0.0": {
+        "app": "bae42399158f10edbdb90463eae8350423f780830f413f80309780605d5ebe09",
+        "locks": {
+          "app": "58ccab0ba4289977aec7b70815e41a8aeed891cc5a38fb9c53de08d53c12d044",
+          "provider": "627436677179f227d117e5033216408086e5910aa0f748950fdc42dfa40aa8a4",
+          "stdlib": "65fa448e650f8659d21b31ea85a69672dd4b12849ebe1425a8c40724d5044985"
+        },
+        "source_sizes": {
+          "app": 23710,
+          "provider": 21617,
+          "stdlib": 17560
+        }
+      },
+      "1.1.0": {
+        "app": "33f8837c762104245c17d3a7294118c86d11736d7602962ec62aee596eaac573",
+        "locks": {
+          "app": "58ccab0ba4289977aec7b70815e41a8aeed891cc5a38fb9c53de08d53c12d044",
+          "provider": "c8a711234d8760f4d3d795538f8160d9b00edaa49d4fcba6942cf52e331e5b0a",
+          "stdlib": "65fa448e650f8659d21b31ea85a69672dd4b12849ebe1425a8c40724d5044985"
+        },
+        "source_sizes": {
+          "app": 23710,
+          "provider": 21618,
+          "stdlib": 17560
+        }
+      }
+    },
+    "runtime": "QEMU-user",
+    "schema": "cao-riscv64-fp-address-public-sdk-v1",
+    "sdk_products": {
+      "cao-prel-link-trio": "9ca3d9dc61b5919cce6057d2804549dd5e8b3edd3c453e52b898978ae6be1f81",
+      "cao-workspace-build": "9dbba2263892bcfb3157cc241a4c01d73700f1b921bf68766d84ea1a94fa3138",
+      "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+      "cao-workspace-range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+      "cao-workspace-replay": "605a5a3d743d97a1bda50c5416d1c5fdb0e7e4a4c56d13c3088a1bc2615881d5",
+      "cao-workspace-sdk": "2b211b0b1e2d2a4c67ff8ee79ae8704e3c48435b0dae0bfd06c875f39ba5b74b",
+      "compiler": "544be8acb7a560b0a4c7d01451455ac9a88d235548bd905d5d23d80020e9f1d9"
+    },
+    "stale_approval_refused": true
+  },
+  "release_sdk_generic": {
+    "command": "verify-target-objects.py QEMU_DIR --target riscv64 --fp-address --without-manager",
+    "exit_code": 0,
+    "log": [
+      "riscv64 valid newly locked package with absent cross-object symbol refused without output",
+      "riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 78 -> 79; five refusals"
+    ],
+    "runtime": "QEMU-user"
+  },
+  "schema": "cao-riscv64-fp-address-acceptance-v1",
+  "x86_64_native_compiler_pair_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990"
+}

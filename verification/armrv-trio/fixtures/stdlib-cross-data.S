@@ -208,6 +208,25 @@ std_extra:
 2:  auipc t0,%pcrel_hi(provider_zero)
     sb t1,%pcrel_lo(2b)(t0)
     ret
+#elif defined(CAO_RV_FP_ADDRESS)
+1:  auipc t0,%pcrel_hi(std_counter)
+    fld f5,%pcrel_lo(1b)(t0)
+    fmv.x.d t1,f5
+    addi t1,t1,1
+    li t2,1
+    slli t2,t2,32
+    add t1,t1,t2
+    fmv.d.x f5,t1
+    fsd f5,%pcrel_lo(1b)(t0)
+    flw f5,%pcrel_lo(1b)(t0)
+    fmv.x.w t1,f5
+    fsw f5,%pcrel_lo(1b)(t0)
+    add a0,a0,t1
+    li t1,1
+    fmv.w.x f5,t1
+2:  auipc t0,%pcrel_hi(provider_zero)
+    fsw f5,%pcrel_lo(2b)(t0)
+    ret
 #elif defined(CAO_MEMORY_ADDRESS)
 #ifdef CAO_RELAX_HINTS
     .option push

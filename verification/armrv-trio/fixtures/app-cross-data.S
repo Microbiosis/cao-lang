@@ -47,6 +47,11 @@
     add w0,w0,w9
     b 2f
 1:  .reloc 1b,R_AARCH64_PREL32,\sym+\offset
+#elif defined(CAO_RV_FP_ADDRESS)
+1:  auipc t0,%pcrel_hi(\sym+\offset)
+    flw f5,%pcrel_lo(1b)(t0)
+    fmv.x.w t1,f5
+    add a0,a0,t1
 #elif defined(CAO_MEMORY_ADDRESS)
 1:  auipc t0,%pcrel_hi(\sym+\offset)
     lwu t1,%pcrel_lo(1b)(t0)
@@ -364,7 +369,19 @@ app_data:
     add w0,w0,w9
 #elif defined(CAO_MEMORY_ADDRESS)
 1:  auipc t0,%pcrel_hi(app_const)
+#ifdef CAO_RV_FP_ADDRESS
+    fld f5,%pcrel_lo(1b)(t0)
+    flw f6,%pcrel_lo(1b)(t0)
+    fmv.x.d t1,f5
+    fmv.x.w t2,f6
+    slli t1,t1,32
+    srli t1,t1,32
+    sub t2,t2,t1
+    add a0,a0,t2
+    fmv.x.d t1,f5
+#else
     ld t1,%pcrel_lo(1b)(t0)
+#endif
     srli t2,t1,32
     slli t1,t1,32
     srli t1,t1,32
@@ -382,7 +399,19 @@ app_data:
     add w0,w0,#2
 #elif defined(CAO_MEMORY_ADDRESS)
 1:  auipc t0,%pcrel_hi(std_counter)
+#ifdef CAO_RV_FP_ADDRESS
+    fld f5,%pcrel_lo(1b)(t0)
+    flw f6,%pcrel_lo(1b)(t0)
+    fmv.x.d t1,f5
+    fmv.x.w t2,f6
+    slli t1,t1,32
+    srli t1,t1,32
+    sub t2,t2,t1
+    add a0,a0,t2
+    fmv.x.d t1,f5
+#else
     ld t1,%pcrel_lo(1b)(t0)
+#endif
     srli t2,t1,32
     slli t1,t1,32
     srli t1,t1,32

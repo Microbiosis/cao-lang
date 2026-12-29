@@ -138,6 +138,12 @@ static U address_mem_size(U word){
  if(opcode==0x3d800000u||opcode==0x3dc00000u)return 16;
 #else
  U op=word&127,funct=(word>>12)&7;
+ if((op==7&&!(word>>20))||(op==39&&!(word&0xfe000f80u))){
+  /* F/D registers are distinct from integer bases; F and D memory
+     operations retain the integer ABI and the same I/S relocations. */
+  if(funct==2)return 4;
+  if(funct==3)return 8;
+ }
  if((op==3&&!(word>>20))||(op==35&&!(word&0xfe000f80u))){
   if(funct==0||(op==3&&funct==4))return 1;
   if(funct==1||(op==3&&funct==5))return 2;
@@ -152,7 +158,7 @@ static int address_store(U word){
  if(word&0x04000000u)return !(word&0x00400000u); /* SIMD opc bit 0 distinguishes load/store even for Q. */
  return !(word&0x00c00000u); /* integer opc=00, sign extending loads have opc=10/11 */
 #else
- return (word&127)==35;
+ return (word&127)==35||(word&127)==39;
 #endif
 }
 static int reference_addend(const B *site,U type,Q addend){
@@ -293,7 +299,7 @@ static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q 
   U hi=read32(code+hiat),lo=read32(code+at),rd=(hi>>7)&31,access=address_mem_size(lo),op=lo&127;
   if(!rd||hi!=((rd<<7)|0x17)||
     !((low==24&&(lo&~0xf80u)==((rd<<15)|0x13)&&((lo>>7)&31))||
-      (access&&((lo>>15)&31)==rd&&((low==24&&op==3)||(low==25&&op==35)))))return 0;
+      (access&&((lo>>15)&31)==rd&&((low==24&&(op==3||op==7))||(low==25&&(op==35||op==39))))))return 0;
   U high_type=read32(rows+24*found+8);
   if(high_type==20&&(at-hiat!=4||low!=24||lo!=((rd<<15)|(3<<12)|(rd<<7)|3)||read64(rows+24*found+16)||!types[found]))return 0;
   types[found]=0;types[i]=high_type|((U)(at-hiat)<<16);bases[i]=found;
@@ -306,7 +312,7 @@ static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q 
    for(U j=0;j<count;j++)if(j!=i&&address_pair(types[j])&&bases[i]==bases[j])return 0;
    write32(code+at,(rd<<15)|(rd<<7)|0x13);
   }
-  if((word&127)==35||((word>>7)&31)!=rd)continue;
+  if(address_store(word)||(word&127)==7||((word>>7)&31)!=rd)continue;
   for(U j=0;j<count;j++)if(address_pair(types[j])&&bases[i]==bases[j]&&read64(rows+24*j)>at)return 0;
  }
  return 1;
@@ -905,7 +911,7 @@ static int apply_address(B *site,U type,U at,U target){
   U gap=low_offset(type),low=read32(site+gap),access=address_mem_size(low),imm=(U)lo&0xfff;
   if(access&&(target&(access-1)))return 0;
   write32(site,read32(site)|((U)hi<<12));
-  write32(site+gap,low|((low&127)==35?((imm&0xfe0)<<20)|((imm&31)<<7):(imm<<20)));
+  write32(site+gap,low|(address_store(low)?((imm&0xfe0)<<20)|((imm&31)<<7):(imm<<20)));
   return 1;
  }
 #endif

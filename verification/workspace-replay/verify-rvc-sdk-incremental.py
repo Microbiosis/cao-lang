@@ -12,8 +12,9 @@ from pathlib import Path
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("qemu_dir", type=Path)
 p.add_argument("output", type=Path)
-p.add_argument("--profile", choices=("rvc", "relax-hints"), default="rvc",
+p.add_argument("--profile", choices=("rvc", "relax-hints", "fp-address"), default="rvc",
                help="select the applicable fixed-layout RV64 relocation profile")
+p.add_argument("--prior-manifest",type=Path,help="exact manifest of the immediate accepted parent (for later SDK profiles)")
 p.add_argument("--helpers-only", action="store_true",
                help="only build and attest the two SDK helper generations")
 a = p.parse_args()
@@ -48,7 +49,12 @@ for gen in (1, 2):
         assert target.read_bytes() == (dist / name).read_bytes()
     gens[f"g{gen}"] = {f.name: h(f) for f in stage.iterdir()}
 assert gens["g1"] == gens["g2"]
-assert {k for k,v in gens["g2"].items() if v != baseline["g2"][k]} == {"cao-prel-link-trio"}
+prior=baseline["g2"]
+if a.prior_manifest:
+    entries={name.removeprefix("./"): digest for digest,name in (line.split(None,1) for line in a.prior_manifest.read_text().splitlines())}
+    prior={name:entries[f"native-toolchain/experimental/linux-riscv64/{name}"] for name in gens["g2"] if name!="compiler"}
+    prior["compiler"]=entries["bootstrap/linux-riscv64/cao"]
+assert {k for k,v in gens["g2"].items() if v != prior[k]} == {"cao-prel-link-trio"}
 receipt = {"schema": f"cao-riscv64-{a.profile}-incremental-v1", "runtime": "QEMU-user",
            "path_empty": True, "physical_hardware_verified": False,
            "compiler_reused_from_prior_full_native_dual_rebuild": True,
@@ -56,6 +62,7 @@ receipt = {"schema": f"cao-riscv64-{a.profile}-incremental-v1", "runtime": "QEMU
            "compiler_source_sha256": h(root / "source/compiler.cao"),
            "helper_generations_rebuilt": 20, "release_products_match": True,
            "generations": gens}
+if a.prior_manifest:receipt["immediate_parent_manifest_sha256"]=h(a.prior_manifest)
 if not a.helpers_only:
     (out / "riscv64").mkdir()
     (out / "riscv64/g2-cao").symlink_to(out / "g2/compiler")

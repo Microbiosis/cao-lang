@@ -774,3 +774,25 @@ tests the public native SDK fresh/upgrade/locked/replay path. The broader
 `verify-target-objects.py --target arm64 --literal-address --without-manager QEMU_DIR`
 profile checks the same fixtures and invalid workspace inputs. See
 [literal-load acceptance](literal-address-acceptance.json).
+
+### RV64 F/D floating-point memory relocations
+
+The fixed-image RV64 static linker validates canonical AUIPC paired with
+FLW/FLD (PCREL_LO12_I) or FSW/FSD (PCREL_LO12_S), alongside integer
+consumers. A previously relocated FP register with the same register number
+as the AUIPC integer base does not clobber that base. Every consumer must
+fit its named RO/RW/BSS object, use natural final alignment, and retain
+permission checks; FP stores cannot target RO memory. The low instruction
+immediate is encoded using the actual I or S layout. Nonzero initial
+immediates, wrong register or relocation class, unsupported widths and
+out-of-bounds resolved accesses are rejected. This is a static
+relocation extension, not floating-point argument ABI support, general
+instruction dataflow validation, or an ISA capability detector.
+
+The developer fixtures use `-march=rv64imafd -mabi=lp64` and the same
+integer ABI as existing SDK objects. Run
+`verify-fp-address.py QEMU_DIR --receipt FILE`,
+`verify-target-objects.py QEMU_DIR --target riscv64 --fp-address --without-manager`
+or the compact `verify-fp-address-sdk.py QEMU_DIR --sdk REBUILT_G2 --receipt FILE`.
+See [acceptance](fp-address-acceptance.json). Runtime evidence is matching
+QEMU-user, not physical board testing.

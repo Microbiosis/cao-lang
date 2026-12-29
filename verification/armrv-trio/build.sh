@@ -64,6 +64,8 @@ rebuild() {
             for role in app stdlib provider; do
                 "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_MEMORY_ADDRESS -DCAO_LONG_CALL -DCAO_RELAX_HINTS -c \
                     "verification/armrv-trio/fixtures/$role-cross-data.S" -o "verification/armrv-trio/fixtures/$tag-$role-relax-hints.o"
+                "$CLANG" --target="$isa-linux-gnu" -march=rv64imafd -mabi=lp64 -g0 -DCAO_MEMORY_ADDRESS -DCAO_RV_FP_ADDRESS -c \
+                    "verification/armrv-trio/fixtures/$role-cross-data.S" -o "verification/armrv-trio/fixtures/$tag-$role-fp-address.o"
             done
             "$CLANG" --target="$isa-linux-gnu" "${flags[@]}" -g0 -DCAO_LONG_CALL -c \
                 verification/armrv-trio/fixtures/provider-stdlib.S \
@@ -143,13 +145,13 @@ rebuild() {
     roles+=(app-interleaved-address stdlib-interleaved-address provider-interleaved-address)
     roles+=(app-shared-high stdlib-shared-high provider-shared-high)
     roles+=(app-narrow-address stdlib-narrow-address provider-narrow-address app-byte-pointer)
-    if [[ $arch == riscv64 ]]; then roles+=(provider-long app-relax-hints stdlib-relax-hints provider-relax-hints); else roles+=(app-adr-address stdlib-adr-address provider-adr-address app-simd-address stdlib-simd-address provider-simd-address app-literal-address stdlib-literal-address provider-literal-address); fi
+    if [[ $arch == riscv64 ]]; then roles+=(provider-long app-relax-hints stdlib-relax-hints provider-relax-hints app-fp-address stdlib-fp-address provider-fp-address); else roles+=(app-adr-address stdlib-adr-address provider-adr-address app-simd-address stdlib-simd-address provider-simd-address app-literal-address stdlib-literal-address provider-literal-address); fi
     for role in "${roles[@]}"; do
         local obj="verification/armrv-trio/fixtures/$tag-$role.o"
         local obj_src="verification/armrv-trio/fixtures/$tag-$role-object.cao"
         if [[ $mode == --reference ]]; then
             case "$role" in
-                *-simd-address) python3 verification/armrv-pair/emit.py --packed "$obj" "$obj_src" ;;
+                *-simd-address|*-fp-address) python3 verification/armrv-pair/emit.py --packed "$obj" "$obj_src" ;;
                 *-wide-*|provider-limit-48|provider-limit-49)
                     python3 verification/armrv-pair/emit.py --dense "$obj" "$obj_src" ;;
                 *) python3 verification/armrv-pair/emit.py "$obj" "$obj_src" ;;

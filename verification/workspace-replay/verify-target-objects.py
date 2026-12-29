@@ -25,6 +25,7 @@ p.add_argument('--compiler-set',type=Path,help='only use the reconstructed stati
 p.add_argument('--fresh-only',action='store_true')
 p.add_argument('--target',choices=['arm64','riscv64'],help='run only one target')
 fixtures=p.add_mutually_exclusive_group()
+fixtures.add_argument('--fp-address',action='store_true',help='RV64 F/D PCREL floating-point load/store relocations with integer ABI')
 fixtures.add_argument('--relax-hints',action='store_true',help='canonical RV64 RELAX companions, with original instruction layout preserved')
 fixtures.add_argument('--rvc',action='store_true',help='RISC-V64 compressed branches and jumps in mixed-linkable objects')
 fixtures.add_argument('--provider-bundle',action='store_true',help='exercise a locked provider with three independently linked ELF objects')
@@ -69,7 +70,8 @@ if a.interleaved_address:
     a.cross_data=True
 if a.memory_address:
     a.cross_data=True
-if a.page_address or a.adr_address or a.simd_address or a.literal_address or a.relax_hints:a.cross_data=True
+if a.page_address or a.adr_address or a.simd_address or a.literal_address or a.relax_hints or a.fp_address:a.cross_data=True
+if a.fp_address and a.target!="riscv64":p.error("--fp-address requires --target riscv64")
 if a.relax_hints and a.target!="riscv64":p.error("--relax-hints requires --target riscv64")
 if a.literal_address and a.target!="arm64":p.error("--literal-address requires --target arm64")
 if a.simd_address and a.target!="arm64":p.error("--simd-address requires --target arm64")
@@ -151,6 +153,7 @@ def verify(t,isa,tag,other):
         if a.got_address:kinds=tuple(k+'-got-address' for k in roles)
         if a.rvc:kinds=tuple(k+'-rvc' for k in roles)
         if a.relax_hints:kinds=tuple(k+'-relax-hints' for k in roles)
+        if a.fp_address:kinds=tuple(k+'-fp-address' for k in roles)
         if a.byte_pointer:kinds=('app-byte-pointer','stdlib-narrow-address','provider-narrow-address')
         ws=d/'trio.workspace'
         dep=d/'trio.resolved'

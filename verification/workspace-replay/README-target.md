@@ -694,6 +694,24 @@ the same ELF bytes as the no-hint form. See [linker acceptance](../armrv-trio/re
 The matching target runs under QEMU; no claim of physical hardware or
 general RISC-V instruction relaxation.
 
+### RV64 F/D memory relocation
+
+The native SDK accepts canonical soft-float ABI ELF objects containing
+F/D floating-point loads and stores addressed by AUIPC and PCREL_LO12_I/S.
+Both the application and the library/provider objects can refer to named
+RO/RW/BSS data, including multiple consumers of one high instruction.
+The `--fp-address` profile checks actual execution, exact lock authoring,
+upgrade and old-lock replay; the standalone validator additionally
+checks the final instruction fields and fresh malformed object locks.
+See [acceptance](../armrv-trio/fp-address-acceptance.json). This is an
+integer calling convention with FP instructions, not the floating-point
+argument/register ABI. Verify the unchanged compiler and rebuild exact SDK helper
+products from the accepted parent manifest with
+`verify-rvc-sdk-incremental.py QEMU_DIR OUTPUT --profile fp-address --prior-manifest PARENT_SHA256SUMS --helpers-only`,
+then use `verify-fp-address-sdk.py` on the resulting G2 directory. The
+compiler core is the previously validated identical binary, not freshly
+self-hosted by this incremental helper test.
+
 ### 动态源码包负载
 
 源文件和许可证通过分块校验与私有快照签发、安装、注册和重放，不再设置 256 KiB 单片、4 MiB 合计及 128 MiB 注册表固定容量。记录数量、元数据语法、各目标编译器/对象格式、SHA-256 位长和实际 I/O 资源独立检查。QEMU-user 不是物理板卡验证。
