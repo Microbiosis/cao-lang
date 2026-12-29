@@ -31,16 +31,33 @@ static W elfhash(const char*s){
 }
 static void tag(U*dyn,W*k,U t,U v){dyn[2*(*k)]=t;dyn[2*(*k)+1]=v;(*k)++;}
 static int weak(int kind){return (kind>=3&&kind<=5)||kind==10;}
-static W copy_width(int kind){return kind==8?4:kind==9?8:0;}
+static W copy_width(int kind){return kind==8?4:kind==9?8:kind==11?1:kind==12?2:0;}
 /* Match the prelinker's bounded direct RIP MOV/LEA claims independently.
  * Return the number of bytes before the displacement (0 rejects). */
 static W copy_claim(const B *b,U f,W size){
  if(f<4098||(b[f-1]&0xc7)!=5)return 0;
  B op=b[f-2],prefix=f>=4099?b[f-3]:0,masked=prefix&0xfb;
- if(masked==0x48)return op==0x8d||(size==8&&(op==0x8b||op==0x89))?3:0;
+ if(op==0x8d&&masked==0x48)return 3;
+ if(size==1||size==2){
+  if((size==1&&(op==0xb6||op==0xbe))||(size==2&&(op==0xb7||op==0xbf))){
+   if(prefix!=0x0f)return 0;
+   B rex=f>=4100?b[f-4]:0;
+   if((rex&0xf3)==0x40)return 4;
+   return ((rex&0xf0)==0x40||rex==0x66)?0:3;
+  }
+  if(size==1){
+   if(op!=0x8a&&op!=0x88)return 0;
+   if(masked==0x40)return 3;
+   return ((prefix&0xf0)==0x40||prefix==0x66)?0:2;
+  }
+  if(op!=0x8b&&op!=0x89)return 0;
+  if(prefix==0x66)return 3;
+  return masked==0x40&&f>=4100&&b[f-4]==0x66?4:0;
+ }
+ if(masked==0x48)return size==8&&(op==0x8b||op==0x89)?3:0;
  if(size!=4||(op!=0x8b&&op!=0x89))return 0;
- if(masked==0x40)return 3;
- if((prefix&0xf0)==0x40)return 0;
+ if(masked==0x40)return f>=4100&&b[f-4]==0x66?0:3;
+ if((prefix&0xf0)==0x40||prefix==0x66)return 0;
  return 2;
 }
 static int rel32(B*p,U target,U next){long delta=(long)target-(long)next;if(delta<(-2147483647L-1)||delta>2147483647L)return 1;*(W*)p=(W)delta;return 0;}
@@ -198,7 +215,7 @@ __attribute__((used)) void start(U*sp){
  }
  else if(argc>=7&&argc<=35&&(argc-3)%4==0&&eq(v[2],"--imports")){
   n=(W)(argc-3)/4;
-  for(W i=0;i<n;i++){const char*const*a=v+3+4*i;int data=eq(a[2],"weak-call")?10:eq(a[2],"copy4")?8:eq(a[2],"copy8")?9:eq(a[2],"tls")?7:eq(a[2],"func-pointer")?6:eq(a[2],"weak-object")?3:eq(a[2],"weak-func")?4:eq(a[2],"weak-notype")?5:eq(a[2],"object")?2:eq(a[2],"data");if(!data&&!eq(a[2],"func")){n=0;break;}imp[i]=(I){a[0],a[1],eq(a[3],"-")?0:a[3],0,0,0,data};}
+  for(W i=0;i<n;i++){const char*const*a=v+3+4*i;int data=eq(a[2],"weak-call")?10:eq(a[2],"copy1")?11:eq(a[2],"copy2")?12:eq(a[2],"copy4")?8:eq(a[2],"copy8")?9:eq(a[2],"tls")?7:eq(a[2],"func-pointer")?6:eq(a[2],"weak-object")?3:eq(a[2],"weak-func")?4:eq(a[2],"weak-notype")?5:eq(a[2],"object")?2:eq(a[2],"data");if(!data&&!eq(a[2],"func")){n=0;break;}imp[i]=(I){a[0],a[1],eq(a[3],"-")?0:a[3],0,0,0,data};}
  }
  call(60,n?emit(v[1],imp,n):1,0,0,0,0,0);__builtin_unreachable();
 }

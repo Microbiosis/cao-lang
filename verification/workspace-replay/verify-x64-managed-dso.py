@@ -38,7 +38,8 @@ cao_external_bias:
  ret
 .symver choice,choice_cao@CAO_1
 '''
-    copy_imports=os.environ.get('CAO_TEST_COPY_IMPORTS')=='1'
+    narrow_copy=os.environ.get('CAO_TEST_COPY_NARROW')=='1'
+    copy_imports=narrow_copy or os.environ.get('CAO_TEST_COPY_IMPORTS')=='1'
     weak_call=os.environ.get('CAO_TEST_WEAK_CALLS')=='1'
     weak_initialized=os.environ.get('CAO_TEST_WEAK_INITIALIZED')=='1'
     version_weak=weak_call or weak_initialized or os.environ.get('CAO_TEST_VERSIONED_WEAK')=='1'
@@ -62,6 +63,8 @@ cao_external_bias:
         helper_src=helper_src.replace(b'mov external_data@GOTPCREL(%rip),%rax\n add (%rax),%ebx',b'mov external_data(%rip),%eax\n add %eax,%ebx').replace(b'mov choice@GOTPCREL(%rip),%rax\n call *%rax',b'mov choice(%rip),%eax')
         helper_src=helper_src.replace(b' add %eax,%ebx\n mov choice(%rip),%eax',b' add %eax,%ebx\n mov external_data@GOTPCREL(%rip),%rax\n cmp data_ptr(%rip),%rax\n jne 9f\n mov choice@GOTPCREL(%rip),%rax\n cmp choice_ptr(%rip),%rax\n jne 9f\n mov choice(%rip),%eax')
         helper_src+=b'9: mov $1000,%eax; pop %rbx; ret\n.type external_data,@object\n.type choice,@object\n.data\n.p2align 3\ndata_ptr: .quad external_data\nchoice_ptr: .quad choice\n'
+    if narrow_copy:
+        helper_src=helper_src.replace(b'mov external_data(%rip),%eax',b'movzbl external_data(%rip),%eax').replace(b'mov choice(%rip),%eax',b'movzwl choice(%rip),%eax')
     helper=assemble('helper',helper_src)
     def dso(name,first,soname,version=False):
         p=w/(name+'.so');o=w/(name+'.o')
@@ -76,6 +79,9 @@ cao_external_bias:
         if interior and not version:text=text.replace('external_data: .long 3\n.size external_data,4','external_data: .long 99,3\n.size external_data,8')
         if copy_imports and version:
             text=f'.data\n.p2align 2\n.globl old_impl\n.type old_impl,@object\nold_impl: .long {first}\n.size old_impl,4\n.symver old_impl,choice_cao@CAO_1\n'
+        if narrow_copy:
+            if version:text=text.replace('.long ','.word ').replace('.size old_impl,4','.size old_impl,2')
+            else:text=text.replace('external_data: .long 3','external_data: .byte 3').replace('.size external_data,4','.size external_data,1')
         if version_weak and not version:
             text=text.replace('external_data','old_data')+'.symver old_data,external_data@CAO_DATA_1\n'
             ver=w/'data-version'
@@ -145,6 +151,10 @@ cao_external_bias:
         rels=subprocess.check_output(['readelf','-rWD',w/'first/app'],text=True)
         copy=[row for row in rels.splitlines() if 'R_X86_64_COPY' in row]
         assert len(copy)==2 and any('external_data' in row for row in copy) and any('choice_cao@CAO_1' in row for row in copy)
+        if narrow_copy:
+            symbols=subprocess.check_output(['readelf','-sDW',w/'first/app'],text=True)
+            assert any(' 1 OBJECT' in row and 'external_data' in row for row in symbols.splitlines())
+            assert any(' 2 OBJECT' in row and 'choice_cao@CAO_1' in row for row in symbols.splitlines())
         print('Explicit ordinary and GNU-version COPY objects: native managed workspace',flush=True)
     if version_weak:
         symbols=subprocess.check_output(['readelf','-sDW',w/'first/app'],text=True)

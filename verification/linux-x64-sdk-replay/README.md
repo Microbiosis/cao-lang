@@ -200,3 +200,5 @@ same rebuilt G1/G2 tools. See
 [acceptance](dynamic-weak-call-acceptance.json).
 
 The current SDK includes the source-to-IR fusion tool. The official bound lowerer calls it directly; the independently callable decoder/fold tools remain for diagnostics. The fixed-point catalogue includes the pure Cao fusion executable, lowerer, and rebuilder.
+
+The COPY profile supports 1/2-byte scalar exports in addition to 4/8 bytes, with matching byte/word MOV and MOVZX/MOVSX load encodings and bounded address-taking; see [narrow COPY acceptance](dynamic-copy-narrow-acceptance.json). The private import markers cannot be passed via the explicit public dynamic suffix.

@@ -174,3 +174,20 @@ Run `verify-weak-initialized.sh LINK_G1 LINK_G2 WORK_G1 WORK_G2` with
 `CAO_WEAK_POINTER_VERSIONED=0` and `=1`. The declared source package graph
 uses `CAO_TEST_WEAK_INITIALIZED=1` with `verify-x64-managed-dso.py`. See
 [acceptance](../linux-x64-sdk-replay/dynamic-weak-initialized-acceptance.json).
+
+### Byte and halfword COPY objects
+
+The fixed-address automatic/pinned COPY profile also accepts strong 1- and
+2-byte objects. The prelinker and dynamic writer independently match the
+canonical RIP-relative byte MOV, operand-size-prefixed word MOV, and
+MOVZX/MOVSX loads (including the bounded REX register forms) to the exact
+export width. REX.W LEA still takes the address of any supported size.
+The same sized executable dynamic symbol, loader COPY slot, GOT-to-LEA
+relaxation and checked initialized interior pointers preserve address identity.
+Word MOV cannot masquerade as a 4-byte access. This does not decode arbitrary
+x86 instructions, support aggregate COPY, or introduce PIE.
+
+Run `verify-copy-narrow.sh LINK_G1 LINK_G2 WORK_G1 WORK_G2`.
+The declared-source profile is
+`CAO_TEST_COPY_NARROW=1 python3 verification/workspace-replay/verify-x64-managed-dso.py WORK_G1 WORK_G2 LINK_G1 LINK_G2`.
+See [acceptance](../linux-x64-sdk-replay/dynamic-copy-narrow-acceptance.json).

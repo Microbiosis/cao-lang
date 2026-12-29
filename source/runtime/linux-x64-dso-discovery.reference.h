@@ -273,10 +273,10 @@ static int tls_export(U off,U size){
   (!tls->p_filesz||map_va(tls->p_vaddr,tls->p_filesz,0)==tls->p_offset);
 }
 // The narrow copy profile accepts a single default-visible, naturally
-// aligned 4/8-byte strong data export in one writable load segment,
+// aligned 1/2/4/8-byte strong data export in one writable load segment,
 // including zero-filled data. A protected or absolute export is invalid.
 static int copy_export(U addr,U size){
- if((size!=4&&size!=8)||(addr&(size-1)))return 0;
+ if((size!=1&&size!=2&&size!=4&&size!=8)||(addr&(size-1)))return 0;
  U found=0;for(U i=0;i<phnum;i++){
   const Elf64_Phdr *p=phdr+i;
   if(p->p_type!=PT_LOAD||(p->p_flags&PF_W)==0||addr<p->p_vaddr)continue;
@@ -364,7 +364,7 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
   const int func_pointer=!weak&&!object&&pointer_load[i];
   const int weak_call=weak&&branch_reference[i];
   if(weak_call&&types[i]!=STT_FUNC)return -1;
-  if(join(link_name[dyn],129,tls?"~":copy_size[i]==4?"^":copy_size[i]==8?"%":weak_call?"&":weak?"?":object?"+":func_pointer?"!":"",imports[i]))return -1;
+  if(join(link_name[dyn],129,tls?"~":copy_size[i]==1?":":copy_size[i]==2?";":copy_size[i]==4?"^":copy_size[i]==8?"%":weak_call?"&":weak?"?":object?"+":func_pointer?"!":"",imports[i]))return -1;
   U end=0;
   for(;imports[i][end]&&imports[i][end]!='@';end++)elf_name[dyn][end]=imports[i][end];
   elf_name[dyn][end]=0;
@@ -374,7 +374,7 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
   // Every supplied library still has to satisfy a real match below.
   dynamic[4*dyn]=soname[match[i]?match[i]-1:0];
   dynamic[4*dyn+1]=elf_name[dyn];
-  dynamic[4*dyn+2]=tls?"tls":copy_size[i]==4?"copy4":copy_size[i]==8?"copy8":weak_call?"weak-call":weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
+  dynamic[4*dyn+2]=tls?"tls":copy_size[i]==1?"copy1":copy_size[i]==2?"copy2":copy_size[i]==4?"copy4":copy_size[i]==8?"copy8":weak_call?"weak-call":weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
   dynamic[4*dyn+3]=match[i]?versions[i]:"-";
   dyn++;
  }

@@ -67,6 +67,10 @@ _start:
     je .import_pointer
     cmp byte ptr [rdx],'~'
     je .import_pointer
+    cmp byte ptr [rdx],':'
+    je .import_pointer
+    cmp byte ptr [rdx],';'
+    je .import_pointer
     cmp byte ptr [rdx],'^'
     je .import_pointer
     cmp byte ptr [rdx],'%'
@@ -1383,6 +1387,10 @@ patch:
     xor r8d,r8d
     cmp byte ptr [rdi],'&'
     je .dyn_weak_call_prefix
+    cmp byte ptr [rdi],':'
+    je .dyn_copy1_prefix
+    cmp byte ptr [rdi],';'
+    je .dyn_copy2_prefix
     cmp byte ptr [rdi],'^'
     je .dyn_copy4_prefix
     cmp byte ptr [rdi],'%'
@@ -1404,6 +1412,14 @@ patch:
     jmp .dyn_compare
 .dyn_weak_call_prefix:
     mov r8d,7
+    inc rdi
+    jmp .dyn_compare
+.dyn_copy1_prefix:
+    mov r8d,8
+    inc rdi
+    jmp .dyn_compare
+.dyn_copy2_prefix:
+    mov r8d,9
     inc rdi
     jmp .dyn_compare
 .dyn_copy4_prefix:
@@ -1471,6 +1487,10 @@ patch:
     and cl,0xc7
     cmp cl,5
     jne fail
+    // COPY1 uses 8a/88, COPY2 uses 66 8b/89. For narrow loads
+    // accept canonical MOVZX/MOVSX (0f b6/be or b7/bf) too.
+    cmp r8d,8
+    jae .copy_narrow
     cmp rdx,3
     jb .copy_no_rex
     mov cl,[rax-3]
@@ -1479,7 +1499,8 @@ patch:
     je .copy_rex64
     cmp cl,0x40
     je .copy_rex32
-    // Do not treat any other REX prefix as the end of a previous instruction.
+    cmp byte ptr [rax-3],0x66
+    je fail
     mov cl,[rax-3]
     and cl,0xf0
     cmp cl,0x40
@@ -1492,6 +1513,11 @@ patch:
 .copy_rex32:
     cmp r8d,5
     jne fail
+    cmp rdx,4
+    jb .copy_rex32_ok
+    cmp byte ptr [rax-4],0x66
+    je fail
+.copy_rex32_ok:
     mov byte ptr [r15+0xad1],43
     jmp .copy_mov
 .copy_rex64:
@@ -1505,6 +1531,93 @@ patch:
     je .dyn_record_pointer
     cmp byte ptr [rax-2],0x89
     jne fail
+    jmp .dyn_record_pointer
+.copy_narrow:
+    // LEA computes an address, independent of object size.
+    cmp byte ptr [rax-2],0x8d
+    jne .copy_narrow_mov
+    cmp rdx,3
+    jb fail
+    mov cl,[rax-3]
+    and cl,0xfb
+    cmp cl,0x48
+    jne fail
+    jmp .copy_claim3
+.copy_narrow_mov:
+    cmp r8d,8
+    jne .copy_word
+    cmp byte ptr [rax-2],0x8a
+    je .copy_byte_mov
+    cmp byte ptr [rax-2],0x88
+    je .copy_byte_mov
+    cmp byte ptr [rax-2],0xb6
+    je .copy_extend
+    cmp byte ptr [rax-2],0xbe
+    jne fail
+    jmp .copy_extend
+.copy_word:
+    cmp byte ptr [rax-2],0xb7
+    je .copy_extend
+    cmp byte ptr [rax-2],0xbf
+    je .copy_extend
+    cmp byte ptr [rax-2],0x8b
+    je .copy_word_mov
+    cmp byte ptr [rax-2],0x89
+    jne fail
+.copy_word_mov:
+    cmp rdx,3
+    jb fail
+    cmp byte ptr [rax-3],0x66
+    je .copy_claim3
+    cmp rdx,4
+    jb fail
+    cmp byte ptr [rax-4],0x66
+    jne fail
+    mov cl,[rax-3]
+    and cl,0xfb
+    cmp cl,0x40
+    jne fail
+    jmp .copy_claim4
+.copy_byte_mov:
+    cmp rdx,3
+    jb .copy_claim2
+    mov cl,[rax-3]
+    and cl,0xfb
+    cmp cl,0x40
+    je .copy_claim3
+    mov cl,[rax-3]
+    and cl,0xf0
+    cmp cl,0x40
+    je fail
+    cmp byte ptr [rax-3],0x66
+    je fail
+    jmp .copy_claim2
+.copy_extend:
+    cmp rdx,3
+    jb fail
+    cmp byte ptr [rax-3],0x0f
+    jne fail
+    cmp rdx,4
+    jb .copy_claim3
+    mov cl,[rax-4]
+    and cl,0xf3
+    cmp cl,0x40
+    je .copy_claim4
+    mov cl,[rax-4]
+    and cl,0xf0
+    cmp cl,0x40
+    je fail
+    cmp byte ptr [rax-4],0x66
+    je fail
+    jmp .copy_claim3
+.copy_claim2:
+    mov byte ptr [r15+0xad1],44
+    jmp .dyn_record_pointer
+.copy_claim3:
+    mov byte ptr [r15+0xad1],43
+    jmp .dyn_record_pointer
+.copy_claim4:
+    mov byte ptr [r15+0xad1],46
     jmp .dyn_record_pointer
 .dyn_tls:
     // Initial-exec TLS: a RIP-relative MOV of a loader TPOFF64 slot.
@@ -1814,6 +1927,8 @@ patch:
 .claim_patch:
     mov rcx,rbx
     lea rsi,[rbx+rdx]
+    cmp byte ptr [r15+0xad1],46
+    je .claim_four
     cmp byte ptr [r15+0xad1],42
     je .claim_rex
     cmp byte ptr [r15+0xad1],43
@@ -1827,6 +1942,8 @@ patch:
 .claim_two:
     sub rcx,2
     jmp .claim_byte
+.claim_four:
+    sub rcx,1
 .claim_rex:
     sub rcx,3
 .claim_byte:
