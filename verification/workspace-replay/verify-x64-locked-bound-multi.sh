@@ -17,6 +17,13 @@ empty() { env -i PATH=/nonexistent "$@"; }
 mkdir -p "$w/pkg/fragments"
 cp "$R/stdlib/source/LICENSE" "$w/pkg/"
 cp "$R/examples/native/static-provider.cao" "$w/pkg/fragments/"
+if [[ ${CAO_TEST_WIDE_PACKAGE:-0} == 1 ]]; then
+  python3 - "$w/pkg/fragments/static-provider.cao" <<'PYWIDE'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1]);p.write_bytes(b' '*(4*1024*1024)+('？草'+'·艹'*215000+'？？').encode()+p.read_bytes())
+PYWIDE
+fi
 printf 'CAO-INDEX\t1\npackage\tcao-check\t1.0.0\nfile\tfragment\tstatic-provider\n' >"$w/pkg/cao.index"
 empty "$m" pack "$w/pkg" "$w/pkg/cao.index" "$w/pkg/cao.package"
 printf 'CAO-REGISTRY\t1\npackage\tcao-check\t1.0.0\tpkg\n' >"$w/cao.registry"
@@ -28,6 +35,15 @@ for count in three four; do
   d="$w/$count"
   sed 's/1\.0\.0/1.0.13/g' "$R/examples/native/provider/spark.tsv" >"$d/abi"
   sed 's/cao-spark 1\.0\.0/cao-spark 1.0.13/' "$R/examples/native/static-provider.caobind" >"$d/bind"
+  if [[ ${CAO_TEST_WIDE_PACKAGE:-0} == 1 ]]; then
+    python3 - "$w/pkg/fragments/static-provider.cao" "$d/bind" <<'PYHASH'
+from pathlib import Path
+import sys,hashlib
+src,b=map(Path,sys.argv[1:]);lines=b.read_text().splitlines()
+lines[0]='CAO-SOURCE-BIND 1 '+hashlib.sha256(src.read_bytes()).hexdigest()
+b.write_text('\n'.join(lines)+'\n')
+PYHASH
+  fi
   empty "$n/cao-abi-envelope" "$t" "$d/abi" "$d/id" >"$d/carrier"
   empty "$n/cao-sha256" "$t" "$d/abi" >"$d/digest"
   empty "$n/cao-sha256" "$t" "$d/abi" --emit-lock "$d/id" >"$d/abi.lock"
@@ -54,6 +70,10 @@ for count in three four; do
   printf '\001' | empty "$d/G2/app" | cmp <(printf '\014\006\377\377') -
   empty "$m" deps-exe "$w" "$w/app.workspace" "$w/approved" "$R" "$d/oracle" "$d/bind" --provider-objects "$d/abi" "$d/abi.lock" "${pairs[@]}" cao_spark_provider
   cmp "$d/oracle" "$d/G2/app"
+  if [[ ${CAO_TEST_WIDE_PACKAGE:-0} == 1 ]]; then
+    test "$(stat -c %s "$d/G2/app")" -gt 5000000
+    stat -c 'wide bound image bytes %s' "$d/G2/app"
+  fi
   reject() {
     if cmd "$G2" "$d/absent" "$@"; then exit 1; fi
     test ! -e "$d/absent"

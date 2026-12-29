@@ -693,3 +693,9 @@ or repeated hints, including fresh forged lock records, and preserves exactly
 the same ELF bytes as the no-hint form. See [linker acceptance](../armrv-trio/relax-hints-acceptance.json).
 The matching target runs under QEMU; no claim of physical hardware or
 general RISC-V instruction relaxation.
+
+### 动态源码包负载
+
+源文件和许可证通过分块校验与私有快照签发、安装、注册和重放，不再设置 256 KiB 单片、4 MiB 合计及 128 MiB 注册表固定容量。记录数量、元数据语法、各目标编译器/对象格式、SHA-256 位长和实际 I/O 资源独立检查。QEMU-user 不是物理板卡验证。
+
+复验：`verify-native-payload-size.py` 在匹配架构的 SDK 目录上执行；QEMU 路径使用 `--runner`，指定 `--arch arm64` 或 `--arch riscv64`。开发参考生成器 `build-payload-reference.sh` 不参与正式 SDK 重建；`verify-manager-native-dual.py` 在原生目标解码器上重建两代工作区 helper。

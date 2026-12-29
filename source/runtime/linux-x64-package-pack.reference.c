@@ -3,9 +3,10 @@
 #define CAO_REPLAY_REFERENCE_LIBRARY
 #include "linux-x64-workspace-replay.reference.c"
 #include "linux-workspace-version.reference.h"
-enum { PKG_MAX=65536, SRC_MAX=262144, PKG_ROWS=128 };
-static char input[PKG_MAX+1], source[SRC_MAX+1], candidate[4096], helper[4096];
+enum { PKG_MAX=65536, PKG_ROWS=128 };
+static char input[PKG_MAX+1], source[PKG_MAX+1], candidate[4096], helper[4096];
 static char *entries[PKG_ROWS];static unsigned kinds[PKG_ROWS], source_len;
+static int snap_live;
 static char deps_input[PKG_MAX+1], target_file[4096], target_dir[4096];
 static const char *const labels[]={"fragment","tool","example"};
 static const char *const folders[]={"fragments","tools","examples"};
@@ -13,21 +14,37 @@ static const char *const tokens[]={"草·","草艹","艹草","艹艹","？草","
 "曹操","曹·","操·","曹草","操草","曹？","操？","曹曹","操操","草曹","草操","艹曹","艹操","·曹","·操","？曹","？操","屮·","槽·","䒑·","糙·","嘈·","襙·","曺·","漕·","艚·","螬·"};
 static unsigned length(const char *s){unsigned n=0;while(s[n])n++;return n;}
 static int layout(char c){return c==' '||c=='\t'||c=='\r'||c=='\n';}
-static int valid_source(const char *s,unsigned n){
-    unsigned i=0,depth=0,ops=0;
-    while(i<n){
-        if(layout(s[i])){i++;continue;}
-        unsigned j=0,k=0;
-        for(;j<sizeof tokens/sizeof *tokens;j++){
-            k=length(tokens[j]);
-            if(k<=n-i&&same(s+i,tokens[j],k))break;
+// Keep at most one incomplete six-byte token between chunks. A chunk
+// boundary is not a source boundary. Validate the exact bytes we snapshot.
+static int snapshot_source(int in,int out){
+    char chunk[16384+6];
+    unsigned carry=0,seen=0;
+    unsigned long depth=0,total=0;
+    for(;;){
+        int n=f_read(in,chunk+carry,16384);
+        if(n<0||(unsigned long)n>((~0UL)>>3)-total)return 0;
+        if(n&&!write_full(out,chunk+carry,(unsigned)n))return 0;
+        total+=(unsigned)n;
+        unsigned end=carry+(unsigned)n,i=0;
+        while(i<end){
+            if(layout(chunk[i])){i++;continue;}
+            unsigned j=0,k=0;
+            for(;j<sizeof tokens/sizeof *tokens;j++){
+                k=length(tokens[j]);
+                if(k<=end-i&&same(chunk+i,tokens[j],k))break;
+            }
+            if(j==sizeof tokens/sizeof *tokens){
+                if(n&&end-i<6)break;
+                return 0;
+            }
+            if(j==4){if(depth==~0UL)return 0;depth++;}
+            if(j==5){if(!depth)return 0;depth--;}
+            i+=k;seen=1;
         }
-        if(j==sizeof tokens/sizeof *tokens)return 0;
-        if(j==4)depth++;
-        if(j==5){if(!depth)return 0;depth--;}
-        i+=k;ops++;
+        carry=end-i;
+        for(unsigned j=0;j<carry;j++)chunk[j]=chunk[i+j];
+        if(!n)return seen&&!carry&&!depth;
     }
-    return ops&&!depth;
 }
 static int check_tool(const char *path){
 #ifdef CAO_TARGET_REPLAY
@@ -58,15 +75,27 @@ static int check_helper(const char *sdk){
 // Validation and hashing consume one exact read; the digest helper reads
 // only the immutable private copy, rather than the package's live file.
 static int read_hash(int root,const char *name,unsigned limit,int cao){
+    // Metadata still has its independent grammar/row limits, while source
+    // payloads are streamed and bounded only by the actual SHA length.
+    if(snap_live){if(REMOVE_FILE(snap)!=0)return 0;snap_live=0;}
     int fd=regular(root,name);
     if(fd<0)return 0;
-    int n=f_read(fd,source,limit+1);
-    S(close,fd,0,0);
-    if(n<=0||(unsigned)n>limit||(cao&&!valid_source(source,(unsigned)n)))return 0;
-    fd=create(snap);
-    if(fd<0)return 0;
-    int ok=write_full(fd,source,n);
-    if(S(close,fd,0,0)<0||!ok)return 0;
+    int out=create(snap);
+    if(out<0){S(close,fd,0,0);return 0;}
+    snap_live=1;
+    int ok;
+    if(cao){
+        unsigned long n=0;
+        ok=cao==1?snapshot_source(fd,out):copy(fd,out,&n)&&n&&n<=(~0UL>>3);
+        source_len=0;
+    }else{
+        if(limit>PKG_MAX){S(close,fd,0,0);S(close,out,0,0);return 0;}
+        int n=f_read(fd,source,limit+1);
+        ok=n>0&&(unsigned)n<=limit&&write_full(out,source,(unsigned)n);
+        source_len=ok?(unsigned)n:0;
+    }
+    if(S(close,fd,0,0)<0)ok=0;
+    if(S(close,out,0,0)<0||!ok)return 0;
     fd=create(digest);
     if(fd<0)return 0;
     char *args[]={helper,"sha256",snap,0};
@@ -76,13 +105,17 @@ static int read_hash(int root,const char *name,unsigned limit,int cao){
     if(fd<0)return 0;
     int m=f_read(fd,sum,sizeof sum);
     S(close,fd,0,0);
-    if(REMOVE_FILE(snap)!=0||REMOVE_FILE(digest)!=0||m!=65||sum[64]!='\n')return 0;
+    if(REMOVE_FILE(digest)!=0||m!=65||sum[64]!='\n')return 0;
     sum[64]=0;
-    source_len=(unsigned)n;
     return hex64(sum);
 }
-// Read and hash a pinned file once, then publish its exact bytes into staging.
+// Install exactly the private snapshot which validation and hashing consumed.
+// Metadata-only registry authoring can also write its ordinary bounded buffer.
 static int save_source(const char *path) {
+    if(snap_live){
+        if(sc(__NR_renameat2,AT_FDCWD,(long)snap,AT_FDCWD,(long)path,1)!=0)return 0;
+        snap_live=0;return 1;
+    }
     int fd=create(path);
     if(fd<0)return 0;
     int ok=write_full(fd,source,source_len);
@@ -171,7 +204,7 @@ static long install(long argc,char **a) {
        !columns(row(&p),r,2)||!eq(r[0],"license")||!hex64(r[1])||!*p)goto cleanup;
     const char *license=r[1];
     if(!join(candidate,stage,"/cao.package")||!save_source(candidate))goto cleanup;
-    if(!read_hash(root,"LICENSE",PKG_MAX,0)||!eq(sum,license)||
+    if(!read_hash(root,"LICENSE",0,2)||!eq(sum,license)||
        !join(candidate,stage,"/LICENSE")||!save_source(candidate))goto cleanup;
     for(;made<3;made++)
         if(!join(target_dir,stage,dirs[made])||!package_mkdir(target_dir))goto cleanup;
@@ -184,7 +217,7 @@ static long install(long argc,char **a) {
         int dir=S(openat,root,folders[k],DIRFLAGS);
         if(dir<0)goto cleanup;
         char name[70];child_name(name,r[2]);
-        int good=read_hash(dir,name+1,SRC_MAX,1);
+        int good=read_hash(dir,name+1,0,1);
         S(close,dir,0,0);
         if(!good||!eq(sum,r[3])||!install_path(k,r[2])||!save_source(target_file))goto cleanup;
     }
@@ -206,7 +239,7 @@ cleanup:
     }
     return !ok;
 }
-enum { REG_PACKAGES=48, REG_LIMIT=128*1024*1024 };
+enum { REG_PACKAGES=48 };
 static char pack_tool[4096], build_tool[4096], reg_index[4096], reg_package[4096], reg_build[4096], reg_workspace[4096];
 static char reg_names[REG_PACKAGES][65],reg_versions[REG_PACKAGES][65];
 // Walk only an already-open private stage or its installed package. Never
@@ -248,7 +281,7 @@ static int walk_private(int fd,unsigned depth,int remove,unsigned long *total){
             }else if(remove){
                 if(S(unlinkat,fd,name,0)!=0)return 0;
             }else{
-                if((mode&S_IFMT)!=S_IFREG||file_size>REG_LIMIT-*total)return 0;
+                if((mode&S_IFMT)!=S_IFREG||file_size>~0UL-*total)return 0;
                 *total+=file_size;
             }
         }
@@ -377,7 +410,7 @@ __attribute__((used,noinline)) static long pack_main(long argc,char **a){
     int out=-1,ok=0;
     if(!set_stage(a[4])){S(close,root,0,0);return 1;}
     if(!join(candidate,stage,"/candidate")||!join(snap,stage,"/source")||!join(digest,stage,"/digest"))goto done;
-    if(!read_hash(root,"LICENSE",PKG_MAX,0))goto done;
+    if(!read_hash(root,"LICENSE",0,2))goto done;
     out=create(candidate);
     if(out<0||!write_text(out,"CAO-PACKAGE\t1\n")||
         !record(out,(const char*[]){"package",r[1],r[2]},3)||
@@ -393,7 +426,7 @@ __attribute__((used,noinline)) static long pack_main(long argc,char **a){
         char name[69];unsigned l=length(r[2]);
         for(unsigned j=0;j<l;j++)name[j]=r[2][j];
         for(unsigned j=0;j<5;j++)name[l+j]=".cao"[j];
-        int good=read_hash(dir,name,SRC_MAX,1);
+        int good=read_hash(dir,name,0,1);
         S(close,dir,0,0);
         if(!good||!record(out,(const char*[]){"file",labels[k],r[2],sum},4))goto done;
     }

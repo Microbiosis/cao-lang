@@ -118,11 +118,17 @@ with tempfile.TemporaryDirectory(prefix='cao native pack ') as ts:
         (mixed/'cao.index').write_bytes(data);refuse()
     (mixed/'cao.index').write_bytes(good_index)
     for code in (b'',b' \t\r\n','草 ·'.encode(),'？草'.encode(),'？？'.encode(),
-                 b'\xef\xbb\xbf'+good_source,b'\x00'+good_source,good_source+b' '*(262145-len(good_source))):
+                 b'\xef\xbb\xbf'+good_source,b'\x00'+good_source):
         (mixed/'fragments/part.cao').write_bytes(code);refuse()
+    (mixed/'fragments/part.cao').write_bytes(good_source+b' '*(262145-len(good_source)))
+    wide=root/'past-old-fragment.package';pack(b,mixed,mixed/'cao.index',wide)
+    assert digest((mixed/'fragments/part.cao').read_bytes()).encode() in wide.read_bytes()
     (mixed/'fragments/part.cao').write_bytes(good_source)
-    for lic in (b'',b'A'*65537):
+    for lic in (b'',):
         (mixed/'LICENSE').write_bytes(lic);refuse()
+    (mixed/'LICENSE').write_bytes(b'A'*65537)
+    large_lic=root/'past-old-license.package';pack(b,mixed,mixed/'cao.index',large_lic)
+    assert digest((mixed/'LICENSE').read_bytes()).encode() in large_lic.read_bytes()
     (mixed/'LICENSE').write_bytes(good_license)
     # regular file and directory checks; a path alias must not be followed.
     frag=mixed/'fragments/part.cao';frag.unlink();frag.symlink_to(base/'fragments/part.cao');refuse()

@@ -774,7 +774,7 @@ fn packageBefore(_: void, a: *Candidate, b: *Candidate) bool {
     return std.mem.order(u8, a.name, b.name) == .lt;
 }
 fn append(c: *Ctx, out: *std.ArrayList(u8), text: B, max: usize) !void {
-    if (out.items.len + text.len > max) return error.OutputTooLarge;
+    if (out.items.len > max or text.len > max - out.items.len) return error.OutputTooLarge;
     try out.appendSlice(c.a, text);
 }
 fn lockBytes(s: *Solver, ws: Workspace) !B {
@@ -924,8 +924,8 @@ fn verifyAll(s: *Solver) !void {
     }
 }
 fn verifyPkg(tmp: *Ctx, p: *Candidate) !void {
-    _ = try M.licenseBytes(tmp, p.root, p.pkg.?.license_hash);
-    for (p.pkg.?.rows.items) |e| _ = try M.load(tmp, try M.entryPath(tmp.*, p.root, e), e.hash);
+    tmp.a.free(try M.licenseBytes(tmp, p.root, p.pkg.?.license_hash));
+    for (p.pkg.?.rows.items) |e| tmp.a.free(try M.load(tmp, try M.entryPath(tmp.*, p.root, e), e.hash));
 }
 fn show(s: *Solver, ws: Workspace) !void {
     const c = s.c;
@@ -943,36 +943,67 @@ fn composeNative(s: *Solver, ws: Workspace, dest: B) !void {
     const stage = try std.fs.path.join(c.a, &.{ std.fs.path.dirname(dest) orelse ".", try fmt(c.a, ".caolib-compose-{s}", .{&id}) });
     try cwd.createDir(c.io, stage, if (@import("builtin").os.tag == .windows) .default_dir else .fromMode(0o700));
     defer cwd.deleteTree(c.io, stage) catch {};
-    var frame: std.ArrayList(u8) = .empty;
-    defer frame.deinit(c.a);
-    try frame.appendSlice(c.a, "CCB1");
-    var total: usize = 0;
-    for (ws.uses) |u| {
-        const p = s.resolved(u.name).?;
-        const e = M.find(p.pkg.?, u.kind, u.item).?;
-        const data = try M.load(c, try M.entryPath(c.*, p.root, e), e.hash);
-        if (data.len > M.output_limit - total) return error.OutputTooLarge;
-        total += data.len;
-        var rest = data;
-        while (rest.len != 0) {
-            const n = @min(rest.len, 255);
-            try frame.append(c.a, @intCast(n));
-            try frame.appendSlice(c.a, rest[0..n]);
-            rest = rest[n..];
-        }
-    }
-    try frame.appendSlice(c.a, &.{ 0, 0xa5 });
     const input = try std.fs.path.join(c.a, &.{ stage, "chunks" });
     const receipt = try std.fs.path.join(c.a, &.{ stage, "receipt" });
-    try c.save(input, frame.items);
+    var total: usize = 0;
+    var expected = std.crypto.hash.sha2.Sha256.init(.{});
+    {
+        const frame = try cwd.createFile(c.io, input, .{ .exclusive = true });
+        defer frame.close(c.io);
+        try frame.writeStreamingAll(c.io, "CCB1");
+        for (ws.uses) |u| {
+            const p = s.resolved(u.name).?;
+            const e = M.find(p.pkg.?, u.kind, u.item).?;
+            const data = try M.load(c, try M.entryPath(c.*, p.root, e), e.hash);
+            defer c.a.free(data);
+            total = try std.math.add(usize, total, data.len);
+            if (total > std.math.maxInt(u64) / 8) return error.ShaLengthOverflow;
+            expected.update(data);
+            var rest = data;
+            while (rest.len != 0) {
+                const n = @min(rest.len, 255);
+                try frame.writeStreamingAll(c.io, &.{@intCast(n)});
+                try frame.writeStreamingAll(c.io, rest[0..n]);
+                rest = rest[n..];
+            }
+        }
+        try frame.writeStreamingAll(c.io, &.{ 0, 0xa5 });
+    }
     var env = std.process.Environ.Map.init(c.a);
     defer env.deinit();
     try env.put("PATH", if (@import("builtin").os.tag == .windows) "C:\\nonexistent" else "/nonexistent");
     try runWinStep(c, &env, tool.runner, tool.exe, input, receipt);
-    const raw = try c.read(receipt, total + 1);
+    // Verify the actual streamed receipt bytes as well as length/seal.
     c.where = tool.exe;
-    if (raw.len != total + 1 or raw[total] != 0xa7) return error.BadNativeComposeReceipt;
-    try c.save(dest, raw[0..total]);
+    const result = try cwd.openFile(c.io, receipt, .{ .allow_directory = false, .follow_symlinks = false });
+    defer result.close(c.io);
+    const stat = try result.stat(c.io);
+    if (stat.kind != .file or stat.size != try std.math.add(usize, total, 1))
+        return error.BadNativeComposeReceipt;
+    var tmp = try cwd.createFileAtomic(c.io, dest, .{});
+    defer tmp.deinit(c.io);
+    var io_buffer: [16384]u8 = undefined;
+    var reader = result.reader(c.io, &io_buffer);
+    var buffer: [65536]u8 = undefined;
+    var actual = std.crypto.hash.sha2.Sha256.init(.{});
+    var remaining = total;
+    while (remaining != 0) {
+        const chunk = buffer[0..@min(remaining, buffer.len)];
+        try reader.interface.readSliceAll(chunk);
+        actual.update(chunk);
+        try tmp.file.writeStreamingAll(c.io, chunk);
+        remaining -= chunk.len;
+    }
+    var seal: [2]u8 = undefined;
+    if (try reader.interface.readSliceShort(&seal) != 1 or seal[0] != 0xa7)
+        return error.BadNativeComposeReceipt;
+    var a_digest: [32]u8 = undefined;
+    var e_digest: [32]u8 = undefined;
+    actual.final(&a_digest);
+    expected.final(&e_digest);
+    if (!eq(&a_digest, &e_digest)) return error.BadNativeComposeReceipt;
+    c.where = dest;
+    try tmp.link(c.io);
 }
 fn build(s: *Solver, ws: Workspace, dest: B) !void {
     const c = s.c;
@@ -980,14 +1011,17 @@ fn build(s: *Solver, ws: Workspace, dest: B) !void {
     c.where = dest;
     if (!std.mem.endsWith(u8, dest, ".cao")) return error.OutputMustBeCao;
     if (s.compose_gate != null) return composeNative(s, ws, dest);
-    var out: std.ArrayList(u8) = .empty;
+    var tmp = try Dir.cwd().createFileAtomic(c.io, dest, .{});
+    defer tmp.deinit(c.io);
     for (ws.uses) |u| {
         const p = s.resolved(u.name).?;
         const e = M.find(p.pkg.?, u.kind, u.item).?;
         const data = try M.load(c, try M.entryPath(c.*, p.root, e), e.hash);
-        try append(c, &out, data, M.output_limit);
+        defer c.a.free(data);
+        try tmp.file.writeStreamingAll(c.io, data);
     }
-    try c.save(dest, out.items);
+    c.where = dest;
+    try tmp.link(c.io);
 }
 // The existing dependency resolver authenticates each selected emitter.
 // The CBL3 record must also agree byte for byte with both its source and
@@ -1287,8 +1321,6 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8, bundle_lock: 
         try c.save(locked, frame);
     }
     try runWinStep(c, &env, runner, linker, locked, output);
-    const pe = try c.read(output, M.output_limit);
-    if (pe.len < 64 or pe.len > M.output_limit or !eq(pe[0..2], "MZ")) return error.BadNativeOutput;
     try checkWinExecutable(c, output);
     if (bundle_lock) |dependency_lock| {
         const stage = try std.fs.path.join(c.a, &.{ temp, "bundle" });
@@ -1482,15 +1514,16 @@ fn exportReplay(s: *Solver, ws: Workspace, locked: B, dest: B) !void {
     var plan: std.ArrayList(u8) = .empty;
     defer plan.deinit(c.a);
     try plan.appendSlice(c.a, "CSP1\n");
-    var total: usize = 0;
     for (ws.uses, 0..) |u, i| {
         const p = s.resolved(u.name).?;
         const e = M.find(p.pkg.?, u.kind, u.item).?;
-        const data = try M.load(c, try M.entryPath(c.*, p.root, e), e.hash);
-        if (data.len > M.output_limit - total) return error.OutputTooLarge;
-        total += data.len;
         const filename = try fmt(c.a, "{d:0>3}.cao", .{i});
-        try c.save(try std.fs.path.join(c.a, &.{ stage, filename }), data);
+        const target = try std.fs.path.join(c.a, &.{ stage, filename });
+        {
+            const data = try M.load(c, try M.entryPath(c.*, p.root, e), e.hash);
+            defer c.a.free(data);
+            try c.save(target, data);
+        }
         try plan.appendSlice(c.a, e.hash);
         try plan.append(c.a, '\n');
     }

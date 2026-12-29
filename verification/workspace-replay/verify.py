@@ -87,7 +87,10 @@ with tempfile.TemporaryDirectory() as temp:
     over = runtime/'author-oversize'
     with over.open('wb') as f:
         f.truncate(4*1024*1024+1)
-    call(*native_author,failed,over,ok=False)
+    bigplan=runtime/'past-old-author-cap'
+    call(*native_author,bigplan,over)
+    assert (bigplan/'000.cao').read_bytes()==over.read_bytes()
+    assert (bigplan/'build.csp').read_text().splitlines()==['CSP1',hashlib.sha256(over.read_bytes()).hexdigest()]
     occupied = runtime/'author-dangling'
     occupied.symlink_to(failed)
     call(*native_author,occupied,*fragments,ok=False)

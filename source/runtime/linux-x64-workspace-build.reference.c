@@ -73,7 +73,7 @@ static int child(char *const argv[],int stdout_fd) {
 static int copy(int input,int a,unsigned long *total) {
     for(;;) {
         int n=f_read(input,bytes,sizeof bytes);
-        if(n<0 || (unsigned)n>4*1024*1024-*total) return 0;
+        if(n<0 || (unsigned long)n>~0UL-*total) return 0;
         if(!n) return 1;
         *total+=n;
         if(!write_full(a,bytes,n)) return 0;
@@ -143,7 +143,7 @@ static int cohort_snapshot(char **path,unsigned long *total,const char *link_roo
         if(fd<0)return 0;
         struct stat st;
         int ok=S(fstat,fd,&st,0)==0&&st.st_size>0&&
-            (unsigned long)st.st_size<=65536&&(unsigned long)st.st_size<=4*1024*1024-*total;
+            (unsigned long)st.st_size<=65536&&(unsigned long)st.st_size<=~0UL-*total;
         S(close,fd,0,0);
         if(!ok)return 0;
         *total+=(unsigned long)st.st_size;

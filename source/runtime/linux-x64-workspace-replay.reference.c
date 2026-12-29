@@ -145,7 +145,7 @@ static int child(char *const argv[],int stdout_fd) {
 static int copy(int input,int a,unsigned long *total) {
     for(;;) {
         int n=f_read(input,bytes,sizeof bytes);
-        if(n<0 || (unsigned)n>4*1024*1024-*total) return 0;
+        if(n<0 || (unsigned long)n>~0UL-*total) return 0;
         if(!n) return 1;
         *total+=n;
         if(!write_full(a,bytes,n)) return 0;
@@ -1001,7 +1001,7 @@ __attribute__((used, noinline)) static long replay(long argc,char **a) {
         unsigned long size=0;
         int ok=copy(src,dest,&size);
         S(close,src,0,0);S(close,dest,0,0);
-        if(!ok || size>4*1024*1024-total)goto done;
+        if(!ok || size>~0UL-total)goto done;
         int fd=create(digest);
         if(fd<0)goto done;
         char *hash_args[]={a[2],"sha256",snap,0};

@@ -155,4 +155,25 @@ with tempfile.TemporaryDirectory(prefix='Cao resolver ') as tmp:
     print('unified native fresh / reviewed / replay: 5 matching apps, 8 rollback-and-refusal cases',flush=True)
     assert run(d/'old.exe',code=32)==b''
     print('native resolve/check/compose: lock parity, pinned older version after update, real COFF applications 32 -> 19, 22 refusals (+ symlink on Linux)',flush=True)
+    # A single fragment larger than 4 MiB and the old native 1 MiB read
+    # buffer: resolver check and standalone compose do not inherit CWB3's
+    # unrelated bound-application source-field limit.
+    wide=b' '*(5*1024*1024)+b'\n'+small
+    large_pkg=package('large','application','4.0.0',wide)
+    big_license=b'MIT\n'+b' '*(1100000-4)
+    (large_pkg/'LICENSE').write_bytes(big_license)
+    m=large_pkg/'cao.package';m.write_text(m.read_text().replace(sha(lic),sha(big_license)),encoding='utf-8',newline='\n')
+    wide_lock,wide_src=case('wide-payload','4.0.0','4.0.0',wide)
+    force=d/'wide-failed.exe';deps=d/'wide-failed.deps';cwb=d/'wide-failed.cwb'
+    unified_refuse('--fresh',reg,ws,abi_file,obj,deps,cwb,force)
+    assert not any(x.exists() for x in (deps,cwb,force)) # documented CWB3 field limit
+    entry=large_pkg/'fragments/setup.cao';old=entry.read_bytes()
+    entry.write_bytes(b'\n'+old[1:])
+    run(resolver,'--check',reg,ws,wide_lock,ok=False)
+    run(resolver,'--compose',reg,ws,wide_lock,d/'bad-wide.cao',ok=False)
+    assert not (d/'bad-wide.cao').exists() and wide_src.read_bytes()==wide
+    entry.write_bytes(old)
+    run(resolver,'--compose',reg,ws,wide_lock,wide_src,ok=False)
+    assert wide_src.read_bytes()==wide
+    print(f'wide native resolver {len(wide)} bytes, license {len(big_license)} bytes, exact lock/compose, stale/overwrite and CWB3 source limit refused',flush=True)
     print('Windows OS' if native else 'Linux Win64 ABI fixture, not Windows OS',flush=True)

@@ -32,6 +32,8 @@ Windows 原生入口及跨平台完整验收说明见 [平台状态](../../docs/
     ./linux-x64/caolib deps-check . stdlib/source/examples/emit-cell.workspace stdlib/source/examples/emit-cell.resolved
     ./linux-x64/caolib deps-build . stdlib/source/examples/emit-cell.workspace stdlib/source/examples/emit-cell.resolved snippet.cao
 
+**源码包大小：** caolib 不再使用 256 KiB 单片源码、64 KiB 许可证或 4 MiB 拼装/格式转换的固定字节额度。按已打开普通文件的实际大小读取并校验 EOF，使用同一份快照验证语法与 SHA；组合与导出逐片写入私有文件，按锁定顺序发布。CCB1 组合回执还核对拼接内容摘要、实际字节数和尾标。Linux 原生包签发、安装、注册表和重放均采用分块私有快照及流式 SHA，不再额外限定源文件或整个注册表的固定字节额度。Win64 原生依赖解析与独立 compose 对软件包内容流式哈希并按实际大小增长缓冲区；CWB3/CMX1、普通编译器、对象/归档及依赖图、清单行数的真实协议与资源边界仍独立检查。大文件不等于无限内存/磁盘或不限目标格式。
+
 deps-vendor 生成锁定的离线依赖目录。list、pack、verify 和 install 处理清单内源文件。库调用编译继续使用 [CaoLink ABI 锁](../link/README.md)，没有运行时兼容回退。
 
 [集合运算](SET-OPERATIONS.md) · [注册表去重](REGISTRY-DEDUP.md)
@@ -255,7 +257,7 @@ snapshot those files and create a standalone plan without caolib:
 cao-workspace-replay --author ABS_CAO_INTEGRITY ABS_NEW_PLAN_DIR ABS_FRAGMENT_1 [ABS_FRAGMENT_2 ...]
 ```
 
-This accepts 1–128 regular files in argument order (up to 4 MiB total),
+This accepts 1–128 regular files in argument order, streams their actual bytes,
 rejects final-component symlinks, and publishes a new plan directory without
 replacing an existing path. It does not resolve versions, check package
 effects, or produce `cao.resolved`; use `deps-replay-plan` for a
@@ -278,7 +280,7 @@ copied fragment bytes must match that hash. Format 2 additionally checks the
 selected effect declarations against the workspace budget. This does not
 solve a newer graph, authorize an untrusted replacement lock, or audit
 unselected files or licenses. Native bounds: 48 pinned packages, 2048
-requirements, 128 selected fragments and 4 MiB of selected source.
+requirements and 128 selected fragments. Selected source bytes no longer have a fixed aggregate quota.
 Linux x86-64, ARM64 and RISC-V64 share this validation; see the
 [source lock acceptance](../../verification/workspace-replay/source-lock-graph-acceptance.json).
 

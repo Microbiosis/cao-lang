@@ -11,8 +11,6 @@ const eq = struct {
     }
 }.f;
 pub const manifest_limit = 64 * 1024;
-const source_limit = 256 * 1024;
-pub const output_limit = 4 * 1024 * 1024;
 const row_limit = 128;
 const usage =
     \\caolib 2.0.0 - offline Cao library manager
@@ -66,7 +64,31 @@ pub const Context = struct {
     where: Bytes = "",
     pub fn read(c: *Context, path: Bytes, limit: usize) !Bytes {
         c.where = path;
-        return Dir.cwd().readFileAlloc(c.io, path, c.a, .limited(limit + 1));
+        const bound = try std.math.add(usize, limit, 1);
+        return Dir.cwd().readFileAlloc(c.io, path, c.a, .limited(bound));
+    }
+    // Payloads are not metadata frames. Allocate exactly the size of the
+    // opened ordinary file and verify EOF, rather than a fixed source budget.
+    // The SNAPSHOT is the same immutable bytes used for validation and hashing.
+    pub fn readPayload(c: *Context, path: Bytes) !Bytes {
+        c.where = path;
+        const cwd = Dir.cwd();
+        if ((try cwd.statFile(c.io, path, .{ .follow_symlinks = false })).kind != .file)
+            return error.ExpectedRegularFile;
+        const file = try cwd.openFile(c.io, path, .{ .allow_directory = false, .follow_symlinks = false });
+        defer file.close(c.io);
+        const stat = try file.stat(c.io);
+        if (stat.kind != .file) return error.ExpectedRegularFile;
+        if (stat.size > std.math.maxInt(u64) / 8) return error.ShaLengthOverflow;
+        const n = std.math.cast(usize, stat.size) orelse return error.PayloadSizeOverflow;
+        const data = try c.a.alloc(u8, n);
+        errdefer c.a.free(data);
+        var buffer: [16384]u8 = undefined;
+        var reader = file.reader(c.io, &buffer);
+        try reader.interface.readSliceAll(data);
+        var extra: [1]u8 = undefined;
+        if (try reader.interface.readSliceShort(&extra) != 0) return error.PayloadSizeChanged;
+        return data;
     }
     pub fn print(c: Context, out: Bytes) !void {
         try IO.File.stdout().writeStreamingAll(c.io, out);
@@ -198,7 +220,8 @@ fn validate(src: Bytes) !void {
     if (depth != 0) return error.UnbalancedLoop;
 }
 pub fn load(c: *Context, path: Bytes, expected: ?Bytes) !Bytes {
-    const src = try c.read(path, source_limit);
+    const src = try c.readPayload(path);
+    errdefer c.a.free(src);
     if (expected) |want| {
         const actual = hash(src);
         if (!eq(want, &actual)) return error.HashMismatch;
@@ -208,7 +231,8 @@ pub fn load(c: *Context, path: Bytes, expected: ?Bytes) !Bytes {
 }
 pub fn licenseBytes(c: *Context, root: Bytes, expected: ?Bytes) !Bytes {
     const path = try std.fs.path.join(c.a, &.{ root, "LICENSE" });
-    const data = try c.read(path, manifest_limit);
+    const data = try c.readPayload(path);
+    errdefer c.a.free(data);
     if (data.len == 0) return error.EmptyLicense;
     if (expected) |want| {
         const actual = hash(data);
@@ -222,7 +246,9 @@ pub fn pack(c: *Context, root: Bytes, index: Bytes, dest: Bytes) !void {
     if (!eq(head[0], "package") or !ident(head[1])) return error.BadPackage;
     if (head[2].len > 64) return error.BadVersion;
     _ = std.SemanticVersion.parse(head[2]) catch return error.BadVersion;
-    const license = hash(try licenseBytes(c, root, null));
+    const license_data = try licenseBytes(c, root, null);
+    const license = hash(license_data);
+    c.a.free(license_data);
     var pkg = Package{ .name = head[1], .version = head[2], .license_hash = &license };
     var result: std.ArrayList(u8) = .empty;
     try result.appendSlice(c.a, try fmt(c.a, "CAO-PACKAGE\t1\npackage\t{s}\t{s}\nlicense\t{s}\n", .{ pkg.name, pkg.version, pkg.license_hash }));
@@ -234,7 +260,9 @@ pub fn pack(c: *Context, root: Bytes, index: Bytes, dest: Bytes) !void {
         if (!eq(row[0], "file") or !ident(row[2])) return error.BadEntry;
         if (find(pkg, kind, row[2]) != null) return error.DuplicateEntry;
         const e = Entry{ .kind = kind, .name = row[2], .hash = "" };
-        const checksum = hash(try load(c, try entryPath(c.*, root, e), null));
+        const data = try load(c, try entryPath(c.*, root, e), null);
+        const checksum = hash(data);
+        c.a.free(data);
         try result.appendSlice(c.a, try fmt(c.a, "file\t{s}\t{s}\t{s}\n", .{ @tagName(kind), e.name, &checksum }));
         try pkg.rows.append(c.a, e);
     }
@@ -245,8 +273,6 @@ pub fn pack(c: *Context, root: Bytes, index: Bytes, dest: Bytes) !void {
 pub fn install(c: *Context, root: Bytes, dest: Bytes) !void {
     const pkg = try package(c, root);
     const license = try licenseBytes(c, root, pkg.license_hash);
-    var copies: std.ArrayList(Bytes) = .empty;
-    for (pkg.rows.items) |e| try copies.append(c.a, try load(c, try entryPath(c.*, root, e), e.hash));
 
     c.where = dest;
     const parent = std.fs.path.dirname(dest) orelse ".";
@@ -264,9 +290,13 @@ pub fn install(c: *Context, root: Bytes, dest: Bytes) !void {
     }
     try cwd.writeFile(c.io, .{ .sub_path = try std.fs.path.join(c.a, &.{ tmp, "LICENSE" }), .data = license, .flags = .{ .exclusive = true } });
     try cwd.writeFile(c.io, .{ .sub_path = try std.fs.path.join(c.a, &.{ tmp, "cao.package" }), .data = pkg.raw, .flags = .{ .exclusive = true } });
-    for (pkg.rows.items, copies.items) |e, data| {
-        try cwd.writeFile(c.io, .{ .sub_path = try entryPath(c.*, tmp, e), .data = data, .flags = .{ .exclusive = true } });
+    for (pkg.rows.items) |e| {
+        const target = try entryPath(c.*, tmp, e);
+        const data = try load(c, try entryPath(c.*, root, e), e.hash);
+        defer c.a.free(data);
+        try cwd.writeFile(c.io, .{ .sub_path = target, .data = data, .flags = .{ .exclusive = true } });
     }
+    c.where = dest;
     try cwd.renamePreserve(tmp, cwd, dest, c.io);
 }
 fn lower(comptime raw: Bytes) Bytes {
@@ -315,7 +345,7 @@ const extensions = [_]Extension{
 fn expandedSource(c: *Context, input: Bytes) !Bytes {
     c.where = input;
     if (!std.mem.endsWith(u8, input, ".cao")) return error.ExpectedCaoSource;
-    const src = try c.read(input, output_limit);
+    const src = try c.readPayload(input);
     var result: std.ArrayList(u8) = .empty;
     var i: usize = 0;
     while (i < src.len) {
@@ -324,14 +354,12 @@ fn expandedSource(c: *Context, input: Bytes) !Bytes {
         const rest = src[i..];
         for (extensions) |op| {
             if (!std.mem.startsWith(u8, rest, op.key)) continue;
-            if (result.items.len + op.lowered.len > output_limit) return error.OutputTooLarge;
             try result.appendSlice(c.a, op.lowered);
             i += op.key.len;
             break;
         } else {
             for (tokens) |token| {
                 if (!std.mem.startsWith(u8, rest, token)) continue;
-                if (result.items.len + token.len > output_limit) return error.OutputTooLarge;
                 try result.appendSlice(c.a, token);
                 i += token.len;
                 break;
@@ -346,11 +374,11 @@ fn expandedSource(c: *Context, input: Bytes) !Bytes {
 }
 
 const Score = struct {
-    bytes: u32 = 0,
-    instructions: u32 = 0,
+    bytes: usize = 0,
+    instructions: usize = 0,
 
     fn prepend(tail: Score, count: usize) Score {
-        return .{ .bytes = tail.bytes + @as(u32, @intCast(count)), .instructions = tail.instructions + 1 };
+        return .{ .bytes = tail.bytes + count, .instructions = tail.instructions + 1 };
     }
 
     fn less(choice: Score, best: Score) bool {
@@ -362,7 +390,7 @@ const Score = struct {
 fn compactSource(c: *Context, src: Bytes) !Bytes {
     // Walk token boundaries backward. Both halves of each base instruction are
     // whole UTF-8 characters and the canonical source has already been validated.
-    const best = try c.a.alloc(Score, src.len + 1);
+    const best = try c.a.alloc(Score, try std.math.add(usize, src.len, 1));
     const chosen = try c.a.alloc(u8, src.len);
     best[src.len] = .{};
     var right = src.len;
@@ -417,14 +445,13 @@ fn convert(c: *Context, input: Bytes, dest: Bytes, compress: bool) !void {
 }
 
 fn outFormat(c: *Context, out: *std.ArrayList(u8), chars: Bytes) !void {
-    if (out.items.len + chars.len > output_limit) return error.OutputTooLarge;
     try out.appendSlice(c.a, chars);
 }
 
 fn formatSource(c: *Context, input: Bytes, dest: Bytes) !void {
     c.where = input;
     if (!std.mem.endsWith(u8, input, ".cao")) return error.ExpectedCaoSource;
-    const src = try c.read(input, output_limit);
+    const src = try c.readPayload(input);
     try validate(src);
     var out: std.ArrayList(u8) = .empty;
     var depth: usize = 0;
@@ -436,7 +463,7 @@ fn formatSource(c: *Context, input: Bytes, dest: Bytes) !void {
             if (std.mem.startsWith(u8, tail, t)) break t;
         } else for (extensions) |t| {
             if (std.mem.startsWith(u8, tail, t.key)) break t.key;
-        } else unreachable;
+        } else if (std.mem.startsWith(u8, tail, "曹操")) "曹操" else unreachable;
         const open = eq(token, "？草");
         const close = eq(token, "？？");
         if ((open or close or line_pairs == 16) and line_pairs != 0) {
@@ -475,8 +502,8 @@ fn run(c: *Context, args: []const [:0]const u8) !void {
             try c.print(try fmt(c.a, "{s} {s}\n", .{ pkg.name, pkg.version }));
             for (pkg.rows.items) |e| try c.print(try fmt(c.a, "{s}\t{s}\n", .{ @tagName(e.kind), e.name }));
         } else {
-            _ = try licenseBytes(c, args[2], pkg.license_hash);
-            for (pkg.rows.items) |e| _ = try load(c, try entryPath(c.*, args[2], e), e.hash);
+            c.a.free(try licenseBytes(c, args[2], pkg.license_hash));
+            for (pkg.rows.items) |e| c.a.free(try load(c, try entryPath(c.*, args[2], e), e.hash));
             try c.print(try fmt(c.a, "OK {s} {s}: {d} entries\n", .{ pkg.name, pkg.version, pkg.rows.items.len }));
         }
         return;
