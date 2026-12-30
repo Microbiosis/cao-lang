@@ -4,6 +4,8 @@
 
 ## 1. 架构与自举
 
+- 普通 Win64 自举编译器[文件输出缓冲](../verification/compiler-win-file-buffer/README.md)：4 KiB 实际缓冲，Linux Win64 ABI 测试中相同固定镜像的 WriteFile 调用从 529,920 降至 130 次，短写及失败删除新输出，原始流即时响应。小示例 CPU 中位耗时减少55.4%，其他输入有升有降；IR 增322条，普通固定容器含结束标记只余54个槽，Win64 文件输入仍逐字节处理。非 Windows OS 性能。
+
 - 普通 x86-64 自举编译器[文件模式缓冲](../verification/compiler-file-buffer/README.md)：4 KiB 输入、输出缓冲替代逐字节系统调用，原始流仍即时响应；固定 529,920 字节容器与语法不变，映射新增8 KiB。五组相同输入实际 CPU 中位用时减少5.3%–61.8%，各对 RSS 中位数相同；发射逻辑增加276个结构化 IR 记录，容器余量仍需继续优化。458项普通编译差分与边界测试、x64 85/24双代和65项正式SDK、其他目标原生工具回归通过。
 
 - ARM64/RISC-V64 [符号区间索引](../verification/armrv-interval-index/README.md)：按池和偏移独立排序，通过相邻区间校验重叠及二分定位重定位归属；复用已有解析表，不新增解析或持久分配，原有符号 ID、ABI 与锁格式不变。2,048 个函数和 4,096 个命名指针槽的精确旧新对照，ARM/RV QEMU 宿主 CPU 中位用时分别下降 56.6%/51.1% 和 80.9%/61.3%；138 个双代实际源码块、各 1,962 次线代与高计数管理和旧锁都通过。非实体硬件性能。
@@ -26,7 +28,7 @@
 - [ARM64/RISC-V64 bundled source length](../verification/workspace-replay/README-target.md#bundled-emitter-source-lengths)：原生工作区针对 CMS1 捆绑中经审查的源文件不再复制到固定 64 KiB 原始 CBL3 源缓冲，只读取实际 U32 长度并保留 CSP1 SHA-256 及原生对象。两个目标实测 65,536 → 131,073 字节绑定源，CMS1 长度和哈希、旧锁重建、同长度篡改拒绝均通过。当时未改变未经捆绑的 CBL3 原始源码（后续已解除固定限额）、64 KiB CMR1 对象集合及 ABI 等独立限制。
 - [ARM64/RISC-V64 原始 CBL3 源容量](../verification/armrv-wide-cbl3/README.md)：取消原生链接器、原生工作区和 caolib 的固定 64 KiB 原始源额度；锁格式保留独立非零 U32 源长度、64 位总长与 SHA 填充计数；工作区逐块核对并传送私有锁帧。直接 16,777,217 字节源码记录实跑；原生与 caolib 三对象正式带库实测 65,535/65,536/65,537/131,073 字节源码，旧锁复建、新锁授权、同长度篡改及截断拒绝通过。原始编译器资源、ABI、当时的 64 KiB ELF/CMR1 对象额度及 CPL1/CBL1/CBL2 旧协议仍独立；组合对象额度后续单独升级。
 - [ARM64/RISC-V64 CMR1 组合对象容量](../verification/armrv-wide-cmr1/README.md)：取消独立的固定 64 KiB 聚合额度，派生实际 14 成员×单成员 64 KiB 与头部上限 917,568 字节；私有工作区按成员流式构造及精确验锁。该阶段的单对象及派生聚合额度后续已解除，节/池、ABI、重定位和对象数量限制仍独立。
-- [ARM64/RISC-V64 单对象与归档容量](../verification/armrv-wide-object/README.md)：消除固定 64 KiB 对象/归档缓存和旧 917,568 字节聚合额度；普通 ELF、归档、CMR1 按实际 U32 长度、成员及偏移校验；发现与重放使用私有文件和固定分块缓冲。加载节/池、16 个选中对象、14 个提供者成员、64 个已解析 ELF 归档成员、ABI 与真实系统资源仍分别限制。
+- [ARM64/RISC-V64 单对象与归档容量](../verification/armrv-wide-object/README.md)：消除固定 64 KiB 对象/归档缓存和旧 917,568 字节聚合额度；普通 ELF、归档、CMR1 按实际 U32 长度、成员及偏移校验；发现与重放使用私有文件和固定分块缓冲。加载节/池、16 个选中对象、14 个提供者成员、ABI 与真实系统资源仍分别限制；当时的64个归档候选限制已由动态索引解除。
 - [ARM64/RISC-V64 原生加载池动态布局](../verification/armrv-dynamic-pools/README.md)：取消每个对象固定 4 KiB 代码、只读、读写与 BSS/COMMON 数据额度。先检查原始 ELF 节及对齐，再按实际初始化区分配、NOBITS 仅布局，合并映像按 U32 相对地址与真实重定位位宽校验。16 个选中对象、U16 成对低位距离及 ABI 仍独立。旧 48 槽限制随后被动态表替代。
 - [ARM64/RISC-V64 动态符号与重定位表](../verification/armrv-dynamic-tables/README.md)：按完整校验的 ELF 符号和 RELA 行数分配，取消固定 48/96 槽与 64 位使用位图。
 - [ARM64/RISC-V64 符号索引](../verification/armrv-indexed-symbols/README.md)：原始记录顺序不变，按名称建有序索引，二分查找导出符号；ELF 导入行号使用直接索引，局部函数、数据与常量行号使用二分。

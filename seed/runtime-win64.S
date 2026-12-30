@@ -15,6 +15,8 @@
 .set WRITTEN,0x4013c8
 .set TAILBYTE,0x4013d0
 .set SELECTOR,0x4013d8
+.set BUF,     0x4013e0
+.set OUTCNT,  0x4013e8
 # r12=tape cursor, r13=base, r14=bytes, r15=loop table; rdi/rsi=stdin/stdout.
 entry:
  and rsp,-16
@@ -135,6 +137,8 @@ input:
  ret
 .org 0x2c0
 output:
+ cmp qword ptr [OUTPATH],0
+ jne file_output
  sub rsp,56
  mov rcx,rsi
  mov rdx,r12
@@ -146,15 +150,12 @@ output:
  je error
  cmp dword ptr [rsp+40],1
  jne error
- cmp qword ptr [OUTPATH],0
- je 1f
- inc qword ptr [WRITTEN]
-1:
  add rsp,56
  ret
 .org 0x320
 decimal:
  sub rsp,72
+ call flush
  lea r10,[rsp+71]
  mov byte ptr [r10],10
  movzx eax,byte ptr [r12]
@@ -319,6 +320,9 @@ choose_files:
  mov rsi,rax
  mov rax,[rsp+64]
  mov [OUTPATH],rax
+ mov edx,4096
+ call alloc
+ mov [BUF],rax
 1:
  add rsp,72
  ret
@@ -341,6 +345,7 @@ check_file:
  jne failure
  and rsp,-16
  sub rsp,32
+ call flush
  mov rcx,rsi
  call qword ptr [CLOSE]
  xor ecx,ecx
@@ -373,5 +378,41 @@ win64: .short 119,105,110,54,52,0
 x64: .short 108,105,110,117,120,45,120,54,52,0
 arm64: .short 108,105,110,117,120,45,97,114,109,54,52,0
 rv64: .short 108,105,110,117,120,45,114,105,115,99,118,54,52,0
+# File-mode output only. Input and raw streams retain immediate I/O.
+.org 0xa00
+file_output:
+ mov eax,[OUTCNT]
+ mov rdx,[BUF]
+ mov cl,[r12]
+ mov [rdx+rax],cl
+ inc eax
+ mov [OUTCNT],eax
+ inc qword ptr [WRITTEN]
+ cmp eax,4096
+ jne output_done
+ jmp flush
+output_done:
+ ret
+flush:
+ mov r8d,[OUTCNT]
+ test r8d,r8d
+ je flush_done
+ sub rsp,56
+ mov rcx,rsi
+ mov rdx,[BUF]
+ mov [rsp+48],r8d
+ lea r9,[rsp+40]
+ mov qword ptr [rsp+32],0
+ mov dword ptr [rsp+40],0
+ call qword ptr [WRITE]
+ test eax,eax
+ je error
+ mov eax,[rsp+40]
+ cmp eax,[rsp+48]
+ jne error
+ mov dword ptr [OUTCNT],0
+ add rsp,56
+flush_done:
+ ret
 .org 0x1000
 code_start:

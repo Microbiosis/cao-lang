@@ -1,0 +1,43 @@
+{
+  "schema": "cao-file-buffer-prefix-v1",
+  "old_tokens": 82355,
+  "new_tokens": 82886,
+  "old_region": [
+    2752,
+    12524
+  ],
+  "new_region": [
+    2752,
+    13055
+  ],
+  "rows": [
+    {
+      "selector": 1,
+      "prior_sha256": "8d4ec0c4769f8b8db696b27a5f67afb899def032b01df32e42e8d573c79db0ca",
+      "candidate_sha256": "7890b0a332192bcca0d2fd588777eb53a64486ce01d258ea921e331a290a0b5b",
+      "only_win64_runtime_changed": true,
+      "entry_exit_state_exact": true
+    },
+    {
+      "selector": 2,
+      "prior_sha256": "73aad691b9ad5271f2c7e6ad879e191ef56b9a2f8b9524516355855f30b7dd31",
+      "candidate_sha256": "73aad691b9ad5271f2c7e6ad879e191ef56b9a2f8b9524516355855f30b7dd31",
+      "only_win64_runtime_changed": false,
+      "entry_exit_state_exact": false
+    },
+    {
+      "selector": 3,
+      "prior_sha256": "2058b66c37677436c8d07d0195d507920fc9271909eb93cb8e65788e33172c6a",
+      "candidate_sha256": "2058b66c37677436c8d07d0195d507920fc9271909eb93cb8e65788e33172c6a",
+      "only_win64_runtime_changed": false,
+      "entry_exit_state_exact": false
+    },
+    {
+      "selector": 4,
+      "prior_sha256": "5d7054e492e5df3205c3728d329e03e3e8edd67b81ec12b30254ca454394f4e2",
+      "candidate_sha256": "5d7054e492e5df3205c3728d329e03e3e8edd67b81ec12b30254ca454394f4e2",
+      "only_win64_runtime_changed": false,
+      "entry_exit_state_exact": false
+    }
+  ]
+}
