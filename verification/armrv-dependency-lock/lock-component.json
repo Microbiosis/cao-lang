@@ -1,0 +1,23 @@
+{
+  "schema": "cao-dependency-lock-component-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "roles": 1000,
+      "lock_bytes": 274465,
+      "sha256": "7303a7039da3cea5984b53b297ff77389cac7c7ac2ea48d7cd06f99896f02ce5",
+      "byte_exact_copy_and_ordered_roles": true,
+      "bad_inputs_refused": 3,
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "roles": 1000,
+      "lock_bytes": 274465,
+      "sha256": "7303a7039da3cea5984b53b297ff77389cac7c7ac2ea48d7cd06f99896f02ce5",
+      "byte_exact_copy_and_ordered_roles": true,
+      "bad_inputs_refused": 3,
+      "path_empty": true
+    }
+  ]
+}

@@ -223,7 +223,11 @@ done:
     return !ok;
 }
 // Reconstruct an approved source plan, without resolving new versions.
+#ifdef CAO_ACTIVE_ROLE_VECTOR
+static char registry_rows[65537], locked_snapshot[4096];
+#else
 static char lock_rows[65537], registry_rows[65537], locked_snapshot[4096];
+#endif
 struct pin {char *name,*version,*manifest,*deps,*path;};
 static struct pin pins[128];
 static int eq(const char *a,const char *b) {
@@ -334,6 +338,36 @@ static void *role_alloc(unsigned long bytes) {
     __asm__ volatile("ecall":"+r"(r0):"r"(nr),"r"(r1),"r"(r2),"r"(r3),"r"(r4),"r"(r5):"memory","cc");
 #endif
     return r0<0?0:(void*)r0;
+}
+/* CAO-DEPS-LOCK 1 is bounded by representable rows, not a byte quota.
+   Header plus workspace digest <=128; package row <=396 (two 128-byte
+   words and two 64-byte hashes); use row <=465 (three 128-byte words,
+   fragment literal, 64-byte hash, separators and newline).
+   The graph and plan enforce their own row counts during replay. */
+enum { DEP_LOCK_MAX=128+48*396+CAO_ARM_RV_PLAN_NAMES*465 };
+static char *read_dependency_lock(int root,const char *path,unsigned long *length) {
+    int fd=regular(root,path);
+    if(fd<0)return 0;
+    struct statx st;
+    char *buf=0;
+    unsigned long n=0;
+    if(sc(__NR_statx,fd,(long)"",AT_EMPTY_PATH,STATX_SIZE,(long)&st)<0||
+       !(st.stx_mask&STATX_SIZE)||!st.stx_size||st.stx_size>DEP_LOCK_MAX)goto bad;
+    n=st.stx_size;
+    buf=role_alloc(n+1);
+    if(!buf)goto bad;
+    char extra;
+    if(f_read(fd,buf,n)!=(int)n||f_read(fd,&extra,1)!=0||buf[n-1]!='\n')goto bad;
+    for(unsigned long i=0;i<n;i++)
+        if((unsigned char)buf[i]<32&&buf[i]!='\n'&&buf[i]!='\t')goto bad;
+    buf[n]=0;
+    S(close,fd,0,0);
+    if(length)*length=n;
+    return buf;
+bad:
+    if(buf)S(munmap,buf,n+1,0);
+    S(close,fd,0,0);
+    return 0;
 }
 #else
 /* Uncalled replay routines in the other target tool reference translation
@@ -642,7 +676,11 @@ static long locked(long argc,char **a V1_ARG) {
     for(int i=2;i<7;i++)if(a[i][0]!='/')return 1;
     root=S(openat,AT_FDCWD,a[3],DIRFLAGS);
     if(root<0)return 1;
+#ifdef CAO_ACTIVE_ROLE_VECTOR
+    p=read_dependency_lock(AT_FDCWD,a[5],0);
+#else
     p=read_rows(AT_FDCWD,a[5],lock_rows,sizeof lock_rows);
+#endif
     if(!p || !eq(row(&p),"CAO-DEPS-LOCK\t1") ||
        !columns(row(&p),r,2) || !eq(r[0],"workspace") || !hex64(r[1]))goto done;
     char *workspace_hash=r[1];

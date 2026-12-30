@@ -1,0 +1,77 @@
+{
+  "schema": "cao-workspace-role-vector-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "matching QEMU-user",
+      "profiles": [],
+      "baseline_tools": {
+        "range": "7d6ab4b72f86b303f47081e6e7c2f10360de85b3b59045c0b91057c1fce3ae26",
+        "replay": "066563f218f4cc8e67cf401dbe203e770672840cc699959140af724f65e0d097",
+        "build": "aca1736e9f0a0879892eb3af70d4781f7a30eb15a72f41404361772e23825bb2"
+      },
+      "candidate_tools": {
+        "range": "0d7f270483273f470404e0b98080730c6adef16db2548c979d7c94e62148633b",
+        "replay": "45e29c313a9b2e7540204df1ca33f9ecee0abfc53f2df34c246613e44596fb72",
+        "build": "3e2be3a8688b8f8d480ea19f08d0d5bd70c869ff118f919bb00504b7fc501414"
+      },
+      "samples": {
+        "prior": [],
+        "candidate": []
+      },
+      "medians": {},
+      "path_empty": true,
+      "managed": [
+        {
+          "roles": 243,
+          "one_explicit_app": false,
+          "lock_bytes": 67288,
+          "cms1_bytes": 16396,
+          "cmr1_bytes": 141492,
+          "fresh": true,
+          "reviewed": true,
+          "exact_cms1_cmr1": true,
+          "output_9_10": 262,
+          "negative_lock_cases": 3,
+          "private_cleanup": true
+        }
+      ]
+    },
+    {
+      "target": "riscv64",
+      "runtime": "matching QEMU-user",
+      "profiles": [],
+      "baseline_tools": {
+        "range": "1261127db17ef735b922f39cc457343f510b342e63302da192044ad7d40ece40",
+        "replay": "f9c3377c9fceea6871af30ecbce824252601af1ec8535a2c5fe2d0b683bd8434",
+        "build": "d720af0f5e47084a0c09c9d834be6c66f403eeaf7f030b857d243870447b2438"
+      },
+      "candidate_tools": {
+        "range": "8359a39028e7c74e27004ae263abab1fc6075349d1be68569b08fa84b35edcb8",
+        "replay": "2331716553bbebc0eedb276320583923542749b3e90b758557f178b0f1edc371",
+        "build": "59afd519865a4bf2bbd58444f23579e8ab0da236c230bb5869ebe4483bc677ef"
+      },
+      "samples": {
+        "prior": [],
+        "candidate": []
+      },
+      "medians": {},
+      "path_empty": true,
+      "managed": [
+        {
+          "roles": 243,
+          "one_explicit_app": false,
+          "lock_bytes": 67288,
+          "cms1_bytes": 16396,
+          "cmr1_bytes": 178204,
+          "fresh": true,
+          "reviewed": true,
+          "exact_cms1_cmr1": true,
+          "output_9_10": 262,
+          "negative_lock_cases": 3,
+          "private_cleanup": true
+        }
+      ]
+    }
+  ]
+}

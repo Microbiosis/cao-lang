@@ -7,7 +7,7 @@
 | 目标 | 原生入口 | 范围 |
 |---|---|---|
 | Linux x86-64 | `cao-workspace-build`，`cao-bound-schedule` | 原生解析/锁/构建、静态多对象和归档源码发现、部分动态链接 |
-| ARM64/RISC-V64 | `cao-workspace-sdk --fresh/--replay/--build-locked` | 从 3–16 个显式选择或包清单声明的独立对象片段编译与锁定组合对象；同包多片段、纯数据包均可 |
+| ARM64/RISC-V64 | `cao-workspace-sdk --fresh/--replay/--build-locked` | 按显式角色或包清单声明动态发现独立对象片段，精确锁定与组合；同包多片段、纯数据包均可 |
 | Windows x64 | `cao-workspace-build.exe --fresh-managed` | 原生依赖解析、按清单自动合并 COFF、静态带库构建，固定标量对 ABI |
 
 ARM/RV 正式路径（使用匹配架构 SDK、绝对路径和可信输入）：
@@ -19,7 +19,9 @@ cao-workspace-sdk --replay SDK REGISTRY WORKSPACE APPROVED_RESULT NEW_RESULT
 cao-workspace-sdk --rebuild PREVIOUS_SDK REPOSITORY NEW_SDK
 ```
 
-`--fresh` 解析并生成新锁；`--build-locked` 保留审核过的依赖版本并生成对象锁；`--replay` 复现全部审核锁。原生管理器逐包独立编译，组合 CMR1 与 CMS1 源账本，CBL3 校验源码、对象和 ABI；不需要手工打包或外部链接器。普通工作区使用显式 `use` 顺序，最多 16 对象。新 `CAO-OBJECT-WORKSPACE	1` 对象工作区在前三个 ABI 角色之外，自动发现锁定依赖包中明确声明的 `obj-*` 片段。纯数据包 RO/RW/BSS 无须伪造函数。两架构七包实跑 89→90，旧锁复现 89，拒绝损坏、重复、缺符号及改序。
+`--fresh` 解析并生成新锁；`--build-locked` 保留审核过的依赖版本并生成对象锁；`--replay` 复现全部审核锁。原生管理器逐包独立编译，组合 CMR1 与 CMS1 源账本，CBL3 校验源码、对象和 ABI；不需要手工打包或外部链接器。普通工作区使用显式 `use` 顺序，其独立元数据与 ABI 合约仍需校验。新 `CAO-OBJECT-WORKSPACE	1` 对象工作区在前三个 ABI 角色之外，自动发现锁定依赖包中明确声明的 `obj-*` 片段。纯数据包 RO/RW/BSS 无须伪造函数。两架构七包实跑 89→90，旧锁复现 89，拒绝损坏、重复、缺符号及改序。
+
+[ARM/RV 依赖锁容量](../../verification/armrv-dependency-lock/README.md)：原生正式入口按实际锁长度分配，实测 274,465 字节元数据锁和 67,288 字节真实带库应用锁。锁格式不变，三位计划名、48 依赖包、单包清单行数及其他元数据/ABI 表示边界独立保留。
 
 Windows 原生入口及跨平台完整验收说明见 [平台状态](../../docs/STATUS.md)。详细 [ARM/RV SDK](../../verification/workspace-replay/README-target.md) 和 [Windows COFF](../../verification/fixtures/win64-coff-provider/MULTI-LINK.md)。
 

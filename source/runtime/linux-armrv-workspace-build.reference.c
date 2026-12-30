@@ -11,11 +11,11 @@ static char res[4096], res_lock[4096], res_plan[4096], res_csp[4096], res_app[40
 
 static int copy_approved_lock(const char *from) {
     unsigned long len=0;
-    int src=regular(AT_FDCWD,from);
-    if(src<0)return 0;
+    char *data=read_dependency_lock(AT_FDCWD,from,&len);
+    if(!data)return 0;
     int dst=create(res_lock);
-    int ok=dst>=0&&copy(src,dst,&len)&&len>0&&len<=65536;
-    S(close,src,0,0);
+    int ok=dst>=0&&write_full(dst,data,len);
+    S(munmap,data,len+1,0);
     if(dst>=0&&S(close,dst,0,0)!=0)ok=0;
     return ok;
 }

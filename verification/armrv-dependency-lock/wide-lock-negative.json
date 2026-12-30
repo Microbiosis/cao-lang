@@ -1,0 +1,29 @@
+{
+  "schema": "cao-wide-lock-negative-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "original_lock_bytes": 67288,
+      "negative_cases": [
+        "omit",
+        "reorder",
+        "digest"
+      ],
+      "nonpublication_cleanup": true,
+      "original_fresh_unchanged": true,
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "original_lock_bytes": 67288,
+      "negative_cases": [
+        "omit",
+        "reorder",
+        "digest"
+      ],
+      "nonpublication_cleanup": true,
+      "original_fresh_unchanged": true,
+      "path_empty": true
+    }
+  ]
+}

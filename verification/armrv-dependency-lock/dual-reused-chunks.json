@@ -1,0 +1,166 @@
+{
+  "schema": "cao-dependency-lock-identical-source-chunks-v1",
+  "prior_commit": "16f4f2fa161373b141500e7dbe26ce9670d90cfb",
+  "reused": [
+    {
+      "target": "arm64",
+      "generation": 1,
+      "tool": "range",
+      "chunk": 3,
+      "source_sha256": "338bb3b147e85d425de956c886d105f5191409400584fb22f11fe3dd96fb6098",
+      "prior_tool": "range",
+      "prior_chunk": 3,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 2,
+      "tool": "range",
+      "chunk": 3,
+      "source_sha256": "338bb3b147e85d425de956c886d105f5191409400584fb22f11fe3dd96fb6098",
+      "prior_tool": "range",
+      "prior_chunk": 3,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 1,
+      "tool": "range",
+      "chunk": 4,
+      "source_sha256": "300358ff7dfee6dc9d31a7dabe09fb77cfc7274e8b99b3a441e48352e228dd81",
+      "prior_tool": "range",
+      "prior_chunk": 4,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 2,
+      "tool": "range",
+      "chunk": 4,
+      "source_sha256": "300358ff7dfee6dc9d31a7dabe09fb77cfc7274e8b99b3a441e48352e228dd81",
+      "prior_tool": "range",
+      "prior_chunk": 4,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 1,
+      "tool": "range",
+      "chunk": 8,
+      "source_sha256": "6d1c6992473905630b3f228fd72bcda36852e60b2ecb4ec29aedaaddfdcf8d8a",
+      "prior_tool": "range",
+      "prior_chunk": 8,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 2,
+      "tool": "range",
+      "chunk": 8,
+      "source_sha256": "6d1c6992473905630b3f228fd72bcda36852e60b2ecb4ec29aedaaddfdcf8d8a",
+      "prior_tool": "range",
+      "prior_chunk": 8,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 1,
+      "tool": "range",
+      "chunk": 11,
+      "source_sha256": "a14938fd1bd2eefff013dd1f805e3338cffdce803318643eec27215f1a423807",
+      "prior_tool": "range",
+      "prior_chunk": 11,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 2,
+      "tool": "range",
+      "chunk": 11,
+      "source_sha256": "a14938fd1bd2eefff013dd1f805e3338cffdce803318643eec27215f1a423807",
+      "prior_tool": "range",
+      "prior_chunk": 11,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 1,
+      "tool": "range",
+      "chunk": 12,
+      "source_sha256": "068c370cf8adc99131cdec6e5b9dccadb1633ce8a88284ffcbcdc4deec92c3f0",
+      "prior_tool": "range",
+      "prior_chunk": 12,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 2,
+      "tool": "range",
+      "chunk": 12,
+      "source_sha256": "068c370cf8adc99131cdec6e5b9dccadb1633ce8a88284ffcbcdc4deec92c3f0",
+      "prior_tool": "range",
+      "prior_chunk": 12,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 1,
+      "tool": "range",
+      "chunk": 15,
+      "source_sha256": "3f53ebe277538c4f473de9a9aee1caad0538d8a456d5942c05edab5051d6c361",
+      "prior_tool": "range",
+      "prior_chunk": 15,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 2,
+      "tool": "range",
+      "chunk": 15,
+      "source_sha256": "3f53ebe277538c4f473de9a9aee1caad0538d8a456d5942c05edab5051d6c361",
+      "prior_tool": "range",
+      "prior_chunk": 15,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 1,
+      "tool": "range",
+      "chunk": 19,
+      "source_sha256": "548a12247c7821449c402671dad268b142984e633349a999cb50182bf4221808",
+      "prior_tool": "range",
+      "prior_chunk": 19,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 2,
+      "tool": "range",
+      "chunk": 19,
+      "source_sha256": "548a12247c7821449c402671dad268b142984e633349a999cb50182bf4221808",
+      "prior_tool": "range",
+      "prior_chunk": 19,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 1,
+      "tool": "range",
+      "chunk": 21,
+      "source_sha256": "e378b9854d9d807b4ec7d8d3a839acdac03b47b1ceb26044027c0df791a38a6c",
+      "prior_tool": "range",
+      "prior_chunk": 21,
+      "byte_exact_source_and_output": true
+    },
+    {
+      "target": "arm64",
+      "generation": 2,
+      "tool": "range",
+      "chunk": 21,
+      "source_sha256": "e378b9854d9d807b4ec7d8d3a839acdac03b47b1ceb26044027c0df791a38a6c",
+      "prior_tool": "range",
+      "prior_chunk": 21,
+      "byte_exact_source_and_output": true
+    }
+  ]
+}

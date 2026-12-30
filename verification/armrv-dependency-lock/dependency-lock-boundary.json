@@ -1,0 +1,87 @@
+{
+  "schema": "cao-workspace-role-vector-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "accepted": [
+        {
+          "roles": 600,
+          "lock_bytes": 62405,
+          "plan_bytes": 39005,
+          "prior_refused": false,
+          "long_fields": false,
+          "fresh_reviewed_exact": true
+        },
+        {
+          "roles": 701,
+          "lock_bytes": 72798,
+          "plan_bytes": 45570,
+          "prior_refused": true,
+          "long_fields": false,
+          "fresh_reviewed_exact": true
+        },
+        {
+          "roles": 999,
+          "lock_bytes": 103558,
+          "plan_bytes": 64940,
+          "prior_refused": true,
+          "long_fields": false,
+          "fresh_reviewed_exact": true
+        },
+        {
+          "roles": 1000,
+          "lock_bytes": 274465,
+          "plan_bytes": 65005,
+          "prior_refused": true,
+          "long_fields": true,
+          "fresh_reviewed_exact": true
+        }
+      ],
+      "1001_role_representation_refused": true,
+      "malformed_locks_refused": true,
+      "cleanup": true,
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "accepted": [
+        {
+          "roles": 600,
+          "lock_bytes": 62405,
+          "plan_bytes": 39005,
+          "prior_refused": false,
+          "long_fields": false,
+          "fresh_reviewed_exact": true
+        },
+        {
+          "roles": 701,
+          "lock_bytes": 72798,
+          "plan_bytes": 45570,
+          "prior_refused": true,
+          "long_fields": false,
+          "fresh_reviewed_exact": true
+        },
+        {
+          "roles": 999,
+          "lock_bytes": 103558,
+          "plan_bytes": 64940,
+          "prior_refused": true,
+          "long_fields": false,
+          "fresh_reviewed_exact": true
+        },
+        {
+          "roles": 1000,
+          "lock_bytes": 274465,
+          "plan_bytes": 65005,
+          "prior_refused": true,
+          "long_fields": true,
+          "fresh_reviewed_exact": true
+        }
+      ],
+      "1001_role_representation_refused": true,
+      "malformed_locks_refused": true,
+      "cleanup": true,
+      "path_empty": true
+    }
+  ]
+}

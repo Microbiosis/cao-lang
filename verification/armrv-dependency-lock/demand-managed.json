@@ -1,0 +1,35 @@
+{
+  "schema": "cao-armrv-archive-demand-managed-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "resolved_imports": 64,
+      "late_archive_imports": 1,
+      "archive_candidates": 65,
+      "image_sha256": "8c2e0688b5088043bdc9a17fdf5298e3584b3ddc9f8ac4710fdfffa71bb2ff56",
+      "result_9_10": 86,
+      "exact_archive_and_cms1": true,
+      "native_fresh": true,
+      "native_reviewed": true,
+      "manager_author": true,
+      "manager_reviewed": true,
+      "tamper_refused": true,
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "resolved_imports": 64,
+      "late_archive_imports": 1,
+      "archive_candidates": 65,
+      "image_sha256": "38321c69214a65f794a2eeb1e9e038cbd2e1755c5cdb27b1caa77dec4e70a334",
+      "result_9_10": 86,
+      "exact_archive_and_cms1": true,
+      "native_fresh": true,
+      "native_reviewed": true,
+      "manager_author": true,
+      "manager_reviewed": true,
+      "tamper_refused": true,
+      "path_empty": true
+    }
+  ]
+}

@@ -30,7 +30,7 @@ static int read_fixed(const char *p,void *out,unsigned bound) {
 // an effect declaration on the emitter does not govern its ELF payload.
 static int ordered_roles(void) {
     char *w=read_rows(AT_FDCWD,object_workspace,workspace_rows,sizeof workspace_rows);
-    char *l=read_rows(AT_FDCWD,res_lock,lock_rows,sizeof lock_rows);
+    char *l=read_dependency_lock(AT_FDCWD,res_lock,0);
     if(!w||!l)return 0;
     /* A dependency lock row for every selected fragment is required.
        Allocate role descriptors from actual metadata, not a fixed quota. */

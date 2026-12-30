@@ -1,0 +1,61 @@
+{
+  "schema": "cao-dependency-lock-graph-regression-v1",
+  "rows": [
+    {
+      "target": "arm64",
+      "suite": "declared",
+      "log_sha256": "173571e16f34cb600475928453735ff0c58f98301b43a64f520fa45558fc8aaa",
+      "exit": 0,
+      "result": [
+        "arm64 resolve-only: sorted manifest discovery; unreachable/untracked excluded, 17-object metadata accepted"
+      ]
+    },
+    {
+      "target": "arm64",
+      "suite": "object-graph",
+      "log_sha256": "f05be0fb59186673a560082554e85a96e8f9372099117c8812ddcefef4da8ff8",
+      "exit": 0,
+      "result": [
+        "arm64 pinned graph: 14 internally consistent or malformed graph mutations refused; valid old pin byte-identical after new eligible version"
+      ]
+    },
+    {
+      "target": "arm64",
+      "suite": "source-graph",
+      "log_sha256": "fa01934c6680568aae81b35b5a65f7d65fe48a4c863e9a3700a81dfd5dfd2abf",
+      "exit": 0,
+      "result": [
+        "arm64 workspace 1 19 refusals, original/range/locked app 2; exact old lock preserved after newer version",
+        "arm64 workspace 2 19 refusals, original/range/locked app 2; exact old lock preserved after newer version"
+      ]
+    },
+    {
+      "target": "riscv64",
+      "suite": "declared",
+      "log_sha256": "e50cfb05c44c7e5f55bac5dc390295948b8c6e0257ebff53977fe941c34d144a",
+      "exit": 0,
+      "result": [
+        "riscv64 resolve-only: sorted manifest discovery; unreachable/untracked excluded, 17-object metadata accepted"
+      ]
+    },
+    {
+      "target": "riscv64",
+      "suite": "object-graph",
+      "log_sha256": "dec2018e2010ac07deb4c37fed7d5afaaa0da2f5532a606edecc92a62073d227",
+      "exit": 0,
+      "result": [
+        "riscv64 pinned graph: 14 internally consistent or malformed graph mutations refused; valid old pin byte-identical after new eligible version"
+      ]
+    },
+    {
+      "target": "riscv64",
+      "suite": "source-graph",
+      "log_sha256": "36c9d6afe2d528f35b0af854fd01ac668292a777fd1aa7b71d06217a798cf457",
+      "exit": 0,
+      "result": [
+        "riscv64 workspace 1 19 refusals, original/range/locked app 2; exact old lock preserved after newer version",
+        "riscv64 workspace 2 19 refusals, original/range/locked app 2; exact old lock preserved after newer version"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema": "cao-wide-long-lock-canonical-plan-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "roles": 243,
+      "lock_bytes": 67288,
+      "lock_sha256": "370361273ecb0490ec2b0ce125ff6d83c8899a944f460b553be1c052b83abbb1",
+      "plan_sha256": "04597ada3b1487c5b3965be27fbbad5a6b70136a98daa4cf65af44690ec7b957",
+      "canonical_lock_plan_exact": true,
+      "raw_independent_provider_objects": 241,
+      "not_linked_yet": true
+    },
+    {
+      "target": "riscv64",
+      "roles": 243,
+      "lock_bytes": 67288,
+      "lock_sha256": "8f6378890b0bf3baadae5e2144ba2113657d5d04c3fb6ad0b99259b721cd5caf",
+      "plan_sha256": "7eb764e06ee076d0b166769a8af36ac560d555a829accfb00d6113aea848b5d1",
+      "canonical_lock_plan_exact": true,
+      "raw_independent_provider_objects": 241,
+      "not_linked_yet": true
+    }
+  ]
+}
