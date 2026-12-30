@@ -1016,13 +1016,18 @@ static int archive_select(Piece *pieces,U *count,ArchiveState *a){
 static int provider_bundle(const B *p,U n,Piece *pieces,U *count,ArchiveState *a){
  if(read32(p)!=BUNDLE){*count=1;return parse(p,n,PROVIDER,pieces); }
  U members=read32(p+4),at=8,used=0;
- if(members<2||members>MAX_PIECES-2)return 0;
+ /* Each CMR1 member has a four-byte length and at least 64 bytes.
+    Archive containers do not themselves consume Piece slots. Bound the
+    declared count by its actual payload, and reserve two slots for APP
+    and STANDARD only when accepting explicit ELF members. Extraction
+    independently enforces MAX_PIECES across all selected objects. */
+ if(members<2||members>(n-8)/68)return 0;
  for(U i=0;i<members;i++){
   if(!within(at,4,n))return 0;
   U len=read32(p+at);at+=4;
   if(len<64||!within(at,len,n))return 0;
   if(i&&archive_magic(p+at,len)){if(!archive_scan(p+at,len,a))return 0;}
-  else{if(!parse(p+at,len,i?EXTRA:PROVIDER,pieces+used))return 0;used++;}
+  else{if(used>=MAX_PIECES-2||!parse(p+at,len,i?EXTRA:PROVIDER,pieces+used))return 0;used++;}
   at+=len;
  }
  if(at!=n)return 0;

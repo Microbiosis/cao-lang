@@ -483,13 +483,14 @@ Run `verify-page-address.py --target riscv64` with `QEMU_BIN_DIR`, and
 
 The native trio entry accepts a provider payload that contains multiple
 independent ELF relocatable objects. CMR1 is a four-byte magic, a little
-endian u32 member count (2–14), followed by ordered u32 byte lengths and
+endian u32 member count (at least 2), followed by ordered u32 byte lengths and
 member bytes. No trailing bytes are allowed. The first member defines the
 fixed `provider` ABI entry; remaining members define named functions or data and
 may use named data and import other members' symbols or the standard
-library entry. The resulting executable links 4–16 objects (app, standard
-library, and 2–14 provider members). The provider CBL3 record hashes the
-entire composite payload, including member boundaries and order. The former 64 KiB aggregate quota is removed; the subsequent [wide-object change](../armrv-wide-object/README.md) also removes the individual 64 KiB and derived 917,568-byte quotas. The U32 aggregate/member lengths, 14-member maximum and exact boundaries remain. This
+library entry, or carry GNU/BSD archives after the required provider ELF.
+Only selected objects count towards the 16 slots (app, standard library,
+and up to 14 provider-side ELF objects). The provider CBL3 record hashes the
+entire composite payload, including member boundaries and order. The former 64 KiB aggregate quota is removed; the subsequent [wide-object change](../armrv-wide-object/README.md) also removes the individual 64 KiB and derived 917,568-byte quotas. The [CMR1 container change](../armrv-cmr1-containers/README.md) removes the obsolete 14-member packet limit for archive containers; the U32 aggregate/member lengths, exact boundaries and selected-object maximum remain. This
 does not independently attest each member's package provenance.
 The existing code/RO/RW/NOBITS layout and relative relocation constraints
 apply to each object. Additional members may contain named code or solely data. A data-only

@@ -1,0 +1,277 @@
+{
+  "schema": "cao-wide-object-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "matching QEMU-user",
+      "cases": [
+        {
+          "raw_elf_bytes_each": 65535,
+          "section_table_offsets": [
+            65176,
+            65248,
+            65216
+          ],
+          "record_sha256": [
+            "f996cf9169cc10aca1c7748225c9c76cfdd45f04e190f1aa94f4912ae5d7c955",
+            "3d8aece727eb592f6f5f826678fd98484f5cfae8948d47fbb3a3510e4040bcb2",
+            "2afa654bdf0d7333d0b6ca7489a064a195466fce2c1c78caf0c10d78ab6b2881"
+          ],
+          "image_sha256": "50dc25f2b4dab7eadb99f0a72cb58a69999c8a7add9f3fbde9be4cd37c1c0eda",
+          "result": 42
+        },
+        {
+          "raw_elf_bytes_each": 65536,
+          "section_table_offsets": [
+            65176,
+            65248,
+            65280
+          ],
+          "record_sha256": [
+            "c2bba53f250aef52baa11e0c3b04bcf89dbde8f91b4721ff921b24cc14fe84d4",
+            "bbe330d416a26b10437072730fbadea128b30c81962bd625861f9cb4db2f4044",
+            "39252ef1956f1be91b1d73b00fc915541ddc7ef4bb94c98e577ef856b56e85f9"
+          ],
+          "image_sha256": "50dc25f2b4dab7eadb99f0a72cb58a69999c8a7add9f3fbde9be4cd37c1c0eda",
+          "result": 42
+        },
+        {
+          "raw_elf_bytes_each": 65537,
+          "section_table_offsets": [
+            65176,
+            65248,
+            65280
+          ],
+          "record_sha256": [
+            "16c782ba065b5141e103d9174c768d5ce028de9ab35c17b7c6e0fcb8c4034ade",
+            "7904aba08fc419420df74cc372c40d631b5205aa2aab9ae1ea84d57c3b9a88db",
+            "b616cae2914bce014561b1b3d55f835d22809ffc9c2cdf77ea04964a4a6f1b33"
+          ],
+          "image_sha256": "50dc25f2b4dab7eadb99f0a72cb58a69999c8a7add9f3fbde9be4cd37c1c0eda",
+          "result": 42
+        },
+        {
+          "raw_elf_bytes_each": 131073,
+          "section_table_offsets": [
+            130712,
+            130784,
+            130816
+          ],
+          "record_sha256": [
+            "244fe0ae476edbd14add635b022f38872946a06e91c7ad5ca5e57b0eade63baf",
+            "f51ec987807283597fdcf237f72c054a9a070e2232084af3320d7bd7d5e1cfbe",
+            "55ad80deabc4423324980e5d999c00efadc9cc1624c52a6c7dc25e1907d32faf"
+          ],
+          "image_sha256": "50dc25f2b4dab7eadb99f0a72cb58a69999c8a7add9f3fbde9be4cd37c1c0eda",
+          "result": 42
+        },
+        {
+          "raw_elf_bytes_each": 1048577,
+          "section_table_offsets": [
+            1048216,
+            1048288,
+            1048320
+          ],
+          "record_sha256": [
+            "7a92fd62eb4e5033ebc6e3ec199a5f3663243aa2a00b04eb0c166d5e3d0403ef",
+            "a1689510d6a9f987b4ae59e03f839d648e623cd11bf0f490b98866da0ee52947",
+            "2753e510028aa1818647a204997cb516e8e16c3e8673611021cb4ced1e7301c7"
+          ],
+          "image_sha256": "50dc25f2b4dab7eadb99f0a72cb58a69999c8a7add9f3fbde9be4cd37c1c0eda",
+          "result": 42
+        },
+        {
+          "container": "wide-members",
+          "payload_bytes": 1572887,
+          "member_elf_sizes": [
+            524289,
+            524289,
+            524289
+          ],
+          "record_sha256": "70085de3e206d45918ebb48ed33237cc98f67b1866b0ecc5ec8f8615ee37bc20",
+          "image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+          "result": 24
+        },
+        {
+          "container": "wide-gnu-ar",
+          "payload_bytes": 1573013,
+          "member_elf_sizes": [
+            524289,
+            524289,
+            524289
+          ],
+          "record_sha256": "2db8094104dabc3355a8f5efca075371db06e1cdb294ebdc9aebb01c5c13e215",
+          "image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+          "result": 24
+        },
+        {
+          "container": "wide-bsd-ar",
+          "payload_bytes": 1573045,
+          "member_elf_sizes": [
+            524289,
+            524289,
+            524289
+          ],
+          "record_sha256": "57fc2433d7e085e3a71c791b4780b9c92418da43565feec71f63bea5e8fb3f11",
+          "image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+          "result": 24
+        },
+        {
+          "container": "14-members",
+          "payload_bytes": 917568,
+          "member_bytes_each": 65536,
+          "record_sha256": "501aa5fcf74f0fde644afb2406c7aeb07cc2fe9f0a11ad8887605238f12856f0",
+          "image_sha256": "44f3f94d517634fc3d363890f1938378b24bd8c125fb98f17278da9cd7da89df",
+          "result": 35
+        },
+        {
+          "container": "14-members",
+          "payload_bytes": 917582,
+          "member_bytes_each": 65537,
+          "record_sha256": "7225d6b520e11835e01fcf64d672b4368fbdedb43ba2101288089d5c7ed34aeb",
+          "image_sha256": "44f3f94d517634fc3d363890f1938378b24bd8c125fb98f17278da9cd7da89df",
+          "result": 35
+        }
+      ],
+      "negative_cases": 32,
+      "path_empty": true,
+      "independent_u32_fields": true
+    },
+    {
+      "target": "riscv64",
+      "runtime": "matching QEMU-user",
+      "cases": [
+        {
+          "raw_elf_bytes_each": 65535,
+          "section_table_offsets": [
+            65136,
+            65208,
+            65168
+          ],
+          "record_sha256": [
+            "cb2f6e64f4a5eebfe70cd693bf57a4c2fba0492d1ec944f8fb8f82e2dde6094e",
+            "dd23b878b3f0d39337b8d8d6e18060950726a06fd38e521135c0167a15bff0fc",
+            "8b6e55a11bb88034d90410af729a688a289d23018a1e0e510ae49f311e8082c1"
+          ],
+          "image_sha256": "b180dc0b696bf2189dd57a3b8e6b67b86783f79d0ce1a85baea490726b9d78d8",
+          "result": 42
+        },
+        {
+          "raw_elf_bytes_each": 65536,
+          "section_table_offsets": [
+            65136,
+            65208,
+            65168
+          ],
+          "record_sha256": [
+            "be6525acb500a8711fa5ccf6df39ceec8b907bb786be6608681facada354dfda",
+            "16e306b40161f78e2d5fca70b5f189406b33b70c9283ad2c98d40648119e5e2e",
+            "d8169c55f7efb7262ceba03f7b0b9d735db99e47083e7ef6cda9c2c5251faa9d"
+          ],
+          "image_sha256": "b180dc0b696bf2189dd57a3b8e6b67b86783f79d0ce1a85baea490726b9d78d8",
+          "result": 42
+        },
+        {
+          "raw_elf_bytes_each": 65537,
+          "section_table_offsets": [
+            65136,
+            65208,
+            65168
+          ],
+          "record_sha256": [
+            "d94234a2d4f97f91432d4e4a25ff049e88d01fb9e8d412f434d11b532298a213",
+            "e9d4bcb4f6284b69fac2dc24685b8578c347f2744a32b9dda287f1a668efa312",
+            "138ba580f7fd1c360b1bc328e6c88af5ca62f6a7bf37202fc13e9b48bc975458"
+          ],
+          "image_sha256": "b180dc0b696bf2189dd57a3b8e6b67b86783f79d0ce1a85baea490726b9d78d8",
+          "result": 42
+        },
+        {
+          "raw_elf_bytes_each": 131073,
+          "section_table_offsets": [
+            130672,
+            130744,
+            130704
+          ],
+          "record_sha256": [
+            "4310182db5a1e0ded74d39bdd290e92a730553e16774c4017ed5051c67ed30eb",
+            "d51199c227d871a205e295f8eeefacee48e193e6df75bd57e2a87bd193fc0fe3",
+            "38b0485a57a06b27c251db35e1fe21f6fb91801c4ad539ef03cf13798b62a4b9"
+          ],
+          "image_sha256": "b180dc0b696bf2189dd57a3b8e6b67b86783f79d0ce1a85baea490726b9d78d8",
+          "result": 42
+        },
+        {
+          "raw_elf_bytes_each": 1048577,
+          "section_table_offsets": [
+            1048176,
+            1048248,
+            1048208
+          ],
+          "record_sha256": [
+            "1d9885061b1c285e9dcdcc4565c075dff5ea169462e4dc4b680d848d8a5cac21",
+            "4935b98f018657f93045d1a5714dfb64065cf25c5d4fb4a28e02206838b797a9",
+            "d03eba946af8619603e4d5a73680225c40aebc4137ea69c56f6c5c5914dbd690"
+          ],
+          "image_sha256": "b180dc0b696bf2189dd57a3b8e6b67b86783f79d0ce1a85baea490726b9d78d8",
+          "result": 42
+        },
+        {
+          "container": "wide-members",
+          "payload_bytes": 1572887,
+          "member_elf_sizes": [
+            524289,
+            524289,
+            524289
+          ],
+          "record_sha256": "dff7c5cda456c3823cd136a36dbc70a0d41e4d96292adeb0b567bd9b032a0b5d",
+          "image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+          "result": 24
+        },
+        {
+          "container": "wide-gnu-ar",
+          "payload_bytes": 1573013,
+          "member_elf_sizes": [
+            524289,
+            524289,
+            524289
+          ],
+          "record_sha256": "d7fe162ed61fe5c8cf7e861a3f77a4468e8baaab7737f61ce51dc90426b9532e",
+          "image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+          "result": 24
+        },
+        {
+          "container": "wide-bsd-ar",
+          "payload_bytes": 1573045,
+          "member_elf_sizes": [
+            524289,
+            524289,
+            524289
+          ],
+          "record_sha256": "7bf02a489bb3403ffb598c6a2679b21b4b2e305c200281edfb63898e4fce0d31",
+          "image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+          "result": 24
+        },
+        {
+          "container": "14-members",
+          "payload_bytes": 917568,
+          "member_bytes_each": 65536,
+          "record_sha256": "07639bb7612dc88da9110685068d6e06b06a219f8c9ffbd92d037a3042770291",
+          "image_sha256": "c294220bf1525851a6b07df595302a8f2302c120ad3f5ecab2da86ea13770140",
+          "result": 35
+        },
+        {
+          "container": "14-members",
+          "payload_bytes": 917582,
+          "member_bytes_each": 65537,
+          "record_sha256": "7ffd9d1b675c3445a2651167f6096176b1b2492e94ed145890676877cf025824",
+          "image_sha256": "c294220bf1525851a6b07df595302a8f2302c120ad3f5ecab2da86ea13770140",
+          "result": 35
+        }
+      ],
+      "negative_cases": 32,
+      "path_empty": true,
+      "independent_u32_fields": true
+    }
+  ]
+}

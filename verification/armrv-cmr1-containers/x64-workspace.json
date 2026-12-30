@@ -1,0 +1,282 @@
+[
+  {
+    "name": "copy-narrow-direct",
+    "command": "python3 -B verification/dynamic-versioned/verify-copy-narrow-writer.py \"$a/native-toolchain/dynamic/linux-x64/cao-dyn-bound\"",
+    "exit": 0,
+    "seconds": 0.372,
+    "log_sha256": "b91f79a603bbde73577f180bc45ac5d5ddaa7e5a17ffbddc57a8ae39c4cf5d7f"
+  },
+  {
+    "name": "workspace-05",
+    "command": "bash verification/dynamic-versioned/verify-weak-imports.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 3.975,
+    "log_sha256": "8e0f9b26557bd97da8c858b7df070009d841c6743705863a063d30c6c30e4d2e"
+  },
+  {
+    "name": "workspace-01",
+    "command": "bash verification/workspace-replay/verify-x64-locked-bound-multi.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 4.713,
+    "log_sha256": "d11587bfb83ba3351be3f07571ba7e641b0b3a9b42511afa197bd08fec03d190"
+  },
+  {
+    "name": "copy-narrow-managed",
+    "command": "bash verification/dynamic-versioned/verify-copy-narrow.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 4.843,
+    "log_sha256": "9b648d39eca6f821b28e3fbd7f2048912d647cfa64b008c8837ca286e6f28c97"
+  },
+  {
+    "name": "workspace-24",
+    "command": "python3 verification/workspace-replay/verify-x64-sdk-entry.py \"$b\"",
+    "exit": 0,
+    "seconds": 1.646,
+    "log_sha256": "e1e7730a837370d58494e5389a7ca22dabe2e092005db4318d1ea3b771ad4e50"
+  },
+  {
+    "name": "workspace-03",
+    "command": "bash verification/workspace-replay/verify-x64-many-cohort.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 5.682,
+    "log_sha256": "8b45987b4e2975b5aba3f71ba07d2f2fc4f4df9d71a8480d993247bca94e5626"
+  },
+  {
+    "name": "workspace-14",
+    "command": "bash verification/dynamic-versioned/verify-tls-imports.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 3.498,
+    "log_sha256": "c1bab2ed22cac6db76737525011c61cd72ba315f16f2f9deea2d4a12d5b46b39"
+  },
+  {
+    "name": "workspace-07",
+    "command": "bash verification/dynamic-versioned/verify-weak-calls.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 4.576,
+    "log_sha256": "213d69c564806762ccf8be0d6b7b73a73e85c52bfe3ab24c7787465dbdee07a4"
+  },
+  {
+    "name": "workspace-06",
+    "command": "bash verification/dynamic-versioned/verify-versioned-weak.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 4.535,
+    "log_sha256": "12cfe19efdb458b5ad8c1a8ce60fa627605b69aa40a7a7e973b4d00f940c4761"
+  },
+  {
+    "name": "workspace-08",
+    "command": "CAO_WEAK_CALL_VERSIONED=1 bash verification/dynamic-versioned/verify-weak-calls.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 4.717,
+    "log_sha256": "8f35546600119caf42695de13a31cbb32b9889fbc9a6cbb59ea0fbb5e74ee9a6"
+  },
+  {
+    "name": "workspace-27",
+    "command": "python3 verification/workspace-replay/verify-x64-native-install.py \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 2.648,
+    "log_sha256": "9e1048053da963a7567946bf73247ba62b170cda6ebab600e33ec41376772ad4"
+  },
+  {
+    "name": "workspace-10",
+    "command": "bash verification/dynamic-versioned/verify-function-pointers.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 4.169,
+    "log_sha256": "5bb434b136743b6b4dc938bc58cc001bcea07686e740156d64da554909ef3ad7"
+  },
+  {
+    "name": "workspace-25",
+    "command": "python3 verification/workspace-replay/verify-source-lock-graph.py --target x64 --sdk \"$b\"",
+    "exit": 0,
+    "seconds": 4.158,
+    "log_sha256": "b2104f742b88bf8376b5407bf6f1a0da7682bbdd3a0a0832312d31e81a06eae3"
+  },
+  {
+    "name": "workspace-09",
+    "command": "bash verification/dynamic-versioned/verify-copy-imports.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 4.868,
+    "log_sha256": "4c7a8a2e32027cd58ba4755b4cc1b3abe349989019c98f8d8ad42133851d47e6"
+  },
+  {
+    "name": "workspace-26",
+    "command": "python3 verification/workspace-replay/verify-x64-native-pack.py \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 4.23,
+    "log_sha256": "8ca65f605b0eb19526c59e752d14a6d763dc4fff7c380bfcab9d8aa9e816f96d"
+  },
+  {
+    "name": "workspace-28",
+    "command": "python3 verification/workspace-replay/verify-x64-native-registry.py \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 4.347,
+    "log_sha256": "ef8e2c3110519d27068102308cf5a48282afb492ca04a0ff2e9e153aedb27507"
+  },
+  {
+    "name": "workspace-12",
+    "command": "bash verification/dynamic-versioned/verify-weak-initialized.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 5.702,
+    "log_sha256": "09feb126ce7fa9032993772027d8540522936ae4e1adf1251d6578ba5f488c4d"
+  },
+  {
+    "name": "workspace-13",
+    "command": "CAO_WEAK_POINTER_VERSIONED=1 bash verification/dynamic-versioned/verify-weak-initialized.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 6.138,
+    "log_sha256": "5dbdd322d0b7aeaaac277e048a389d42b4070f383c6db96c4aae4b42184035e8"
+  },
+  {
+    "name": "workspace-11",
+    "command": "bash verification/dynamic-versioned/verify-initialized-pointers.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 12.256,
+    "log_sha256": "4a2ef7cea43408c10a0dce181dc88aabc2298425696ea06ee37d78cd9d1521c5"
+  },
+  {
+    "name": "workspace-04",
+    "command": "CAO_TEST_DSO_PIN=1 bash verification/dynamic-versioned/verify-many.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 17.704,
+    "log_sha256": "eb5c7bec5413ab1fea001f9531cbf8c1341911a187492ab38827dc902ec1fcf9"
+  },
+  {
+    "name": "workspace-02",
+    "command": "CAO_TEST_WEAK_GOT=1 bash verification/workspace-replay/verify-x64-cohort.sh \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 71.609,
+    "log_sha256": "61c21d84c2793aed26009eeaf564bccf0a971ee91cf4ac6efb6f52b1bacde7e6"
+  },
+  {
+    "name": "workspace-17",
+    "command": "python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 113.39,
+    "log_sha256": "1f4be8b8ff81dc4713d6ea98c8fb38c891428dd20c181afee3c79bb39d2b51fd"
+  },
+  {
+    "name": "workspace-18",
+    "command": "CAO_TEST_INTERIOR_POINTERS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 111.699,
+    "log_sha256": "2a3afd0216a797d7406bb859a85d972ed677b15244cb5e73a5bd488d54edf08a"
+  },
+  {
+    "name": "workspace-15",
+    "command": "CAO_TEST_ABS_NARROW=1 python3 verification/workspace-replay/verify-x64-managed-objects.py \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 115.18,
+    "log_sha256": "42e77f6f76ae9eaf5fc828e0241e8dbce35174aa8182866137a99194e51533ee"
+  },
+  {
+    "name": "workspace-19",
+    "command": "CAO_TEST_TLS_IMPORTS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 109.895,
+    "log_sha256": "543caeb90be73c813b9e6b00236f2d0c8daf7bb5b1dadafb8490492e742ce7b9"
+  },
+  {
+    "name": "workspace-20",
+    "command": "CAO_TEST_VERSIONED_WEAK=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 119.95,
+    "log_sha256": "256d16b62d7d74d91746129a4c8507c904a98d686e677ff023e95c3bf3e45b29"
+  },
+  {
+    "name": "workspace-21",
+    "command": "CAO_TEST_WEAK_CALLS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 124.158,
+    "log_sha256": "f0fe04ad867dde927e43878ca613a78f2d3bd149df8eafebe15b834f57cc1ce0"
+  },
+  {
+    "name": "workspace-23",
+    "command": "CAO_TEST_COPY_IMPORTS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 124.016,
+    "log_sha256": "c54de2bed5f5cef2342e0893fb3b145dd127994aee8c58379d67477be2187b50"
+  },
+  {
+    "name": "workspace-22",
+    "command": "CAO_TEST_WEAK_INITIALIZED=1 python3 verification/workspace-replay/verify-x64-managed-dso.py \"$a\" \"$b\" \"$a\" \"$b\"",
+    "exit": 0,
+    "seconds": 130.637,
+    "log_sha256": "f2d41f8fbd52ce31d287c4ac17a5509a874527f275e958a7bd6611e67c1688a4"
+  },
+  {
+    "name": "workspace-16",
+    "command": "python3 verification/workspace-replay/verify-x64-managed-archive.py \"$a\" \"$b\" --receipt \"$result/managed-archive.json\"",
+    "exit": 0,
+    "seconds": 178.654,
+    "log_sha256": "a256cae26f70d04df4232ff325394132753c68c5d6134fe8717077f9eb3448d7"
+  },
+  {
+    "name": "workspace-34",
+    "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite hadamard --receipt \"$result/linalg-hadamard.json\"",
+    "exit": 0,
+    "seconds": 260.367,
+    "log_sha256": "75ff84df27a21c735b01046f3c783331b073c98b9dbe32b44e05ee24a1828678"
+  },
+  {
+    "name": "workspace-32",
+    "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite composition --receipt \"$result/linalg-composition.json\"",
+    "exit": 0,
+    "seconds": 318.587,
+    "log_sha256": "0e452cbd7b80bfa01e16ea7ff9c0ee247fb7b00f2b92e519892f9ca9e66c0d1c"
+  },
+  {
+    "name": "workspace-31",
+    "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite geometry --receipt \"$result/linalg-geometry.json\"",
+    "exit": 0,
+    "seconds": 362.916,
+    "log_sha256": "c959c47d679471c568bbb324035360610db047e8c1f726036b0d070787a0d984"
+  },
+  {
+    "name": "workspace-37",
+    "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite u16-vector --receipt \"$result/linalg-u16-vector.json\"",
+    "exit": 0,
+    "seconds": 275.017,
+    "log_sha256": "61bf4fe3bce8d3bacc4866216439649f5a8d32f71030d0654e0a55fcbca21729"
+  },
+  {
+    "name": "workspace-33",
+    "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite elementwise --receipt \"$result/linalg-elementwise.json\"",
+    "exit": 0,
+    "seconds": 277.333,
+    "log_sha256": "fd8dd6a048664bbb0cff753fefb87564288a3a78eda91f746330c2d2edae6278"
+  },
+  {
+    "name": "workspace-30",
+    "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite legacy --receipt \"$result/linalg-legacy.json\"",
+    "exit": 0,
+    "seconds": 316.763,
+    "log_sha256": "d9c821f39d5c1a0805d1d89dfa7f5955de62812fe6d9f13a8061273ce1cc1394"
+  },
+  {
+    "name": "workspace-matvec",
+    "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite matvec --receipt \"$result/linalg-matvec.json\"",
+    "exit": 0,
+    "seconds": 243.834,
+    "log_sha256": "0924660d51d2bcb01b3cc32df20a64ea31746dc2fc3b1905d90c970fa609b050"
+  },
+  {
+    "name": "workspace-36",
+    "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite matinner --receipt \"$result/linalg-matinner.json\"",
+    "exit": 0,
+    "seconds": 298.248,
+    "log_sha256": "09ce861a7b511fe7212fc9cd01f921a83d3b5a584765e9afaa2ea20308ee97eb"
+  },
+  {
+    "name": "workspace-35",
+    "command": "python3 -B verification/linux-x64-linalg/verify.py \"$a\" \"$b\" --suite trace --receipt \"$result/linalg-trace.json\"",
+    "exit": 0,
+    "seconds": 344.349,
+    "log_sha256": "9642cc6b42acfc3ed77ac0cfa6448734667527f6e47895a8c03b036238f08adc"
+  },
+  {
+    "name": "workspace-29",
+    "command": "python3 -B verification/linux-x64-integer/verify.py \"$a\" \"$b\" --receipt \"$result/integer.json\"",
+    "exit": 0,
+    "seconds": 440.44,
+    "log_sha256": "2f8f0f31d82aa7a271233c852b78be90802448075689f2922eb70e12d453997a"
+  }
+]

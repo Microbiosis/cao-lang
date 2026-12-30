@@ -577,7 +577,10 @@ BSD SYMDEF variants). GNU and BSD archives can be linked together. Each archive 
 same-target EXTRA object. The current native linker dynamically indexes
 archive candidates and their validated export-name offsets (no fixed
 64-candidate quota); selected objects remain limited to 16 including the
-three ABI roles, with 14 provider CMR1 members. Current source/object packet
+three ABI roles; automatic workspace discovery still permits up to 14
+provider-side roles. An explicitly emitted raw CMR1 may contain more
+archive containers ([container acceptance](../armrv-cmr1-containers/README.md));
+only selected ELF objects consume linker slots. Current source/object packet
 fields are independent U32 lengths. Thin archives, arbitrary ELF relocations
 and shared objects are outside this profile. See
 [dynamic archive candidate index](../armrv-archive-index/README.md).
@@ -749,4 +752,4 @@ individual ELF member and CMR1 count bounds are independent. See [wide CBL3 test
 
 ### CMR1 composite capacity
 
-The aggregate provider packet is no longer copied into a 64 KiB buffer. The native builder writes each exact private object to a CMR1 spool with its U32 length; authoring and reviewed replay stream and compare the same spool bytes. The same path accepts a wide CMR1 packet emitted by the explicitly selected third source. At that stage, the individual object/archive 64 KiB boundaries derived the aggregate maximum of 917,568 bytes. The [next wide-object generation](../armrv-wide-object/README.md) removes both fixed file budgets, uses private cached files for discovered objects, and checks U32 payload/member lengths. The 14 provider members, target relocation semantics, and ABI constraints remain; the subsequent [dynamic-pool generation](../armrv-dynamic-pools/README.md) removes the 4 KiB text/data pool quota. See [historical wide CMR1 acceptance](../armrv-wide-cmr1/README.md).
+The aggregate provider packet is no longer copied into a 64 KiB buffer. The native builder writes each exact private object to a CMR1 spool with its U32 length; authoring and reviewed replay stream and compare the same spool bytes. The same path accepts a wide CMR1 packet emitted by the explicitly selected third source. At that stage, the individual object/archive 64 KiB boundaries derived the aggregate maximum of 917,568 bytes. The [next wide-object generation](../armrv-wide-object/README.md) removes both fixed file budgets, uses private cached files for discovered objects, and checks U32 payload/member lengths. The historical 14 provider member quota was later separated from the selected-object cap for explicit raw CMR1; target relocation semantics and ABI constraints remain. The subsequent [dynamic-pool generation](../armrv-dynamic-pools/README.md) removes the 4 KiB text/data pool quota. See [historical wide CMR1 acceptance](../armrv-wide-cmr1/README.md).
