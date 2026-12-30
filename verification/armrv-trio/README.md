@@ -488,9 +488,10 @@ member bytes. No trailing bytes are allowed. The first member defines the
 fixed `provider` ABI entry; remaining members define named functions or data and
 may use named data and import other members' symbols or the standard
 library entry, or carry GNU/BSD archives after the required provider ELF.
-Only selected objects count towards the 16 slots (app, standard library,
-and up to 14 provider-side ELF objects). The provider CBL3 record hashes the
-entire composite payload, including member boundaries and order. The former 64 KiB aggregate quota is removed; the subsequent [wide-object change](../armrv-wide-object/README.md) also removes the individual 64 KiB and derived 917,568-byte quotas. The [CMR1 container change](../armrv-cmr1-containers/README.md) removes the obsolete 14-member packet limit for archive containers; the U32 aggregate/member lengths, exact boundaries and selected-object maximum remain. This
+Selected app, standard, explicit provider-side ELF and extracted archive
+members now occupy a dynamically allocated vector, independent of the
+workspace discovery/CMS1 producer role cap. The provider CBL3 record hashes the
+entire composite payload, including member boundaries and order. The former 64 KiB aggregate quota is removed; the subsequent [wide-object change](../armrv-wide-object/README.md) also removes the individual 64 KiB and derived 917,568-byte quotas. The [CMR1 container change](../armrv-cmr1-containers/README.md) removes the obsolete 14-member packet limit for archive containers; the U32 aggregate/member lengths and exact boundaries remain. The [selected-vector change](../armrv-selected-vector/README.md) removes the separate fixed 16 selected-object quota. This
 does not independently attest each member's package provenance.
 The existing code/RO/RW/NOBITS layout and relative relocation constraints
 apply to each object. Additional members may contain named code or solely data. A data-only
@@ -501,7 +502,7 @@ ABI entry functions or have unconsumed imports. Existing ABI and code-member
 checks remain in place. This is not an archive extractor or a general-purpose
 unrestricted linker; weak/COMDAT/dynamic objects are not supported.
 
-`verify-provider-bundle.py` exercises 4, 5, 6, 7, 8, 9, 12 and 16 objects, rejects a complete 17-object packet, member reordering,
+`verify-provider-bundle.py` exercises 4, 5, 6, 7, 8, 9, 12, 16 and 17 objects, member reordering,
 named calls, mixed RO/RW/BSS, invalid count/length/member roles, missing
 and duplicate exports, and stale records. `build-provider-bundle.sh --replay`
 regenerates the stored three-member provider packet using the Cao compiler.
@@ -640,7 +641,7 @@ absolute symbol and named import tables and each normalized relocation
 category (with a 96-row aggregate export bound and up to 96 raw code
 relocation rows per original section for paired relocations). The import
 coverage bitmap is 64-bit, so references above slot 31 are independently
-tracked. Fixed ABI roles and the 16 selected-object bound remain. The historical 4096-byte merged code/data pool and 65536-byte individual object/member boundaries are superseded by the [dynamic pool change](../armrv-dynamic-pools/README.md) and the wide-object change, respectively.
+tracked. Fixed ABI roles remained, with the then-current 16 selected-object bound (since removed). The historical 4096-byte merged code/data pool and 65536-byte individual object/member boundaries are superseded by the [dynamic pool change](../armrv-dynamic-pools/README.md) and the wide-object change, respectively.
 The historical source boundary is superseded by the wide raw CBL3 change.
 
 The independent fixtures execute 48 distinct cross-object named calls and

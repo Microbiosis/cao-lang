@@ -1,0 +1,273 @@
+{
+  "schema": "cao-selected-vector-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "matching QEMU-user; not physical hardware",
+      "baseline_sha256": "eed40cea9de6307c714584049131277523bcd2514986de253a7a97405ccd1b52",
+      "candidate_sha256": "615b41580c7dbdc448181e6019d3a04785922101f55d1e382364be0325780e29",
+      "profiles": [
+        {
+          "selected": 5,
+          "explicit_bytes": 1612,
+          "archive_bytes": 1768,
+          "image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+          "result_9_10": 24,
+          "old_accepted": true
+        },
+        {
+          "selected": 16,
+          "explicit_bytes": 8016,
+          "archive_bytes": 8976,
+          "image_sha256": "44f3f94d517634fc3d363890f1938378b24bd8c125fb98f17278da9cd7da89df",
+          "result_9_10": 35,
+          "old_accepted": true
+        },
+        {
+          "selected": 17,
+          "explicit_bytes": 8604,
+          "archive_bytes": 9640,
+          "image_sha256": "c1db0b0610e1fb3629b308c78add5b0b7e7377bd56c8fe6d1b7be8c2be670322",
+          "result_9_10": 36,
+          "old_accepted": false
+        },
+        {
+          "selected": 33,
+          "explicit_bytes": 18012,
+          "archive_bytes": 20264,
+          "image_sha256": "d8f5e91bbb6dfbcab61d785572f11b45ea682df194fa42a27d826fee9c7e2978",
+          "result_9_10": 52,
+          "old_accepted": false
+        },
+        {
+          "selected": 65,
+          "explicit_bytes": 36828,
+          "archive_bytes": 41512,
+          "image_sha256": "f7d7828754684787e04ad344400c5cf2e4f069c5c323faaf4ad518d20c963a8a",
+          "result_9_10": 84,
+          "old_accepted": false
+        },
+        {
+          "selected": 66,
+          "explicit_bytes": 37416,
+          "archive_bytes": 42176,
+          "image_sha256": "329c69c2aa4bafde77acae33019a00c961c42ba8592c8a17a6fc4dc6cce43e1f",
+          "result_9_10": 85,
+          "old_accepted": false
+        },
+        {
+          "selected": 129,
+          "explicit_bytes": 74460,
+          "archive_bytes": 84008,
+          "image_sha256": "b429f3178847468059cbb9e00c297edcb3000a5db39b51625d4721624228f873",
+          "result_9_10": 148,
+          "old_accepted": false
+        }
+      ],
+      "negative_cases": 10,
+      "shared_workload_samples": {
+        "prior": [
+          {
+            "cpu_seconds": 0.012858,
+            "rss_kib": 19428
+          },
+          {
+            "cpu_seconds": 0.010902,
+            "rss_kib": 19428
+          },
+          {
+            "cpu_seconds": 0.015096,
+            "rss_kib": 19428
+          },
+          {
+            "cpu_seconds": 0.015475,
+            "rss_kib": 19428
+          },
+          {
+            "cpu_seconds": 0.014098,
+            "rss_kib": 19428
+          }
+        ],
+        "candidate": [
+          {
+            "cpu_seconds": 0.012137,
+            "rss_kib": 19428
+          },
+          {
+            "cpu_seconds": 0.011713999999999999,
+            "rss_kib": 19428
+          },
+          {
+            "cpu_seconds": 0.018934,
+            "rss_kib": 19428
+          },
+          {
+            "cpu_seconds": 0.009693,
+            "rss_kib": 19428
+          },
+          {
+            "cpu_seconds": 0.009731,
+            "rss_kib": 19428
+          }
+        ]
+      },
+      "medians": {
+        "prior": {
+          "cpu_seconds": 0.014098,
+          "rss_kib": 19428
+        },
+        "candidate": {
+          "cpu_seconds": 0.011713999999999999,
+          "rss_kib": 19428
+        }
+      },
+      "path_empty": true,
+      "managed": {
+        "selected": 17,
+        "source_bytes": 123555,
+        "raw_bytes": 8604,
+        "native_fresh": true,
+        "native_reviewed": true,
+        "caolib_author": true,
+        "caolib_reviewed": true,
+        "exact_records": true,
+        "source_tamper_refused": true,
+        "result_9_10": 36
+      }
+    },
+    {
+      "target": "riscv64",
+      "runtime": "matching QEMU-user; not physical hardware",
+      "baseline_sha256": "61dd3beb9bafa06c1041361bce5df3c27ea7dce83907275913031b41d6fdbc8b",
+      "candidate_sha256": "e6029d0b2e97bfc388eb28dbce547a8c61d04d8957b5c6d14f370cb6590c9db4",
+      "profiles": [
+        {
+          "selected": 5,
+          "explicit_bytes": 2076,
+          "archive_bytes": 2232,
+          "image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+          "result_9_10": 24,
+          "old_accepted": true
+        },
+        {
+          "selected": 16,
+          "explicit_bytes": 10216,
+          "archive_bytes": 11176,
+          "image_sha256": "c294220bf1525851a6b07df595302a8f2302c120ad3f5ecab2da86ea13770140",
+          "result_9_10": 35,
+          "old_accepted": true
+        },
+        {
+          "selected": 17,
+          "explicit_bytes": 10956,
+          "archive_bytes": 11992,
+          "image_sha256": "b5ff46f756165177d2cfaaa8518c5c80e6099b597b6aa81f50cf092599da2b15",
+          "result_9_10": 36,
+          "old_accepted": false
+        },
+        {
+          "selected": 33,
+          "explicit_bytes": 22796,
+          "archive_bytes": 25048,
+          "image_sha256": "d6e931073eee2b2f18739321f66a7166384775793beea83ddb31ab319fd4667e",
+          "result_9_10": 52,
+          "old_accepted": false
+        },
+        {
+          "selected": 65,
+          "explicit_bytes": 46476,
+          "archive_bytes": 51160,
+          "image_sha256": "8632ce30d7be26ca54cf77846342e2a55f446475528a81db856ac4e3330a45c3",
+          "result_9_10": 84,
+          "old_accepted": false
+        },
+        {
+          "selected": 66,
+          "explicit_bytes": 47216,
+          "archive_bytes": 51976,
+          "image_sha256": "ea9c428a70c01dd4db9547584589266b0d2243106764af768da66e6b905a7f26",
+          "result_9_10": 85,
+          "old_accepted": false
+        },
+        {
+          "selected": 129,
+          "explicit_bytes": 93844,
+          "archive_bytes": 103392,
+          "image_sha256": "d50bef09e69e8f149426457c415946bf1d50d915cebfbe5c890a9db23d0953a5",
+          "result_9_10": 148,
+          "old_accepted": false
+        }
+      ],
+      "negative_cases": 10,
+      "shared_workload_samples": {
+        "prior": [
+          {
+            "cpu_seconds": 0.010763,
+            "rss_kib": 18304
+          },
+          {
+            "cpu_seconds": 0.010012,
+            "rss_kib": 18304
+          },
+          {
+            "cpu_seconds": 0.012286,
+            "rss_kib": 18304
+          },
+          {
+            "cpu_seconds": 0.008423,
+            "rss_kib": 18304
+          },
+          {
+            "cpu_seconds": 0.016009,
+            "rss_kib": 18304
+          }
+        ],
+        "candidate": [
+          {
+            "cpu_seconds": 0.009092,
+            "rss_kib": 18304
+          },
+          {
+            "cpu_seconds": 0.008577999999999999,
+            "rss_kib": 18304
+          },
+          {
+            "cpu_seconds": 0.013803,
+            "rss_kib": 18304
+          },
+          {
+            "cpu_seconds": 0.015479999999999999,
+            "rss_kib": 18304
+          },
+          {
+            "cpu_seconds": 0.009257999999999999,
+            "rss_kib": 18304
+          }
+        ]
+      },
+      "medians": {
+        "prior": {
+          "cpu_seconds": 0.010763,
+          "rss_kib": 18304
+        },
+        "candidate": {
+          "cpu_seconds": 0.009257999999999999,
+          "rss_kib": 18304
+        }
+      },
+      "path_empty": true,
+      "managed": {
+        "selected": 17,
+        "source_bytes": 169186,
+        "raw_bytes": 10956,
+        "native_fresh": true,
+        "native_reviewed": true,
+        "caolib_author": true,
+        "caolib_reviewed": true,
+        "exact_records": true,
+        "source_tamper_refused": true,
+        "result_9_10": 36
+      }
+    }
+  ]
+}

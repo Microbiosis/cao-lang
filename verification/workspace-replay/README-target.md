@@ -576,8 +576,8 @@ BSD inline padded extended names and optional bounded index records (including
 BSD SYMDEF variants). GNU and BSD archives can be linked together. Each archive member must be a supported
 same-target EXTRA object. The current native linker dynamically indexes
 archive candidates and their validated export-name offsets (no fixed
-64-candidate quota); selected objects remain limited to 16 including the
-three ABI roles; automatic workspace discovery still permits up to 14
+64-candidate quota); native selected objects use a [dynamic vector](../armrv-selected-vector/README.md), including
+the three ABI roles; automatic workspace discovery/CMS1 production still permits up to 14
 provider-side roles. An explicitly emitted raw CMR1 may contain more
 archive containers ([container acceptance](../armrv-cmr1-containers/README.md));
 only selected ELF objects consume linker slots. Current source/object packet

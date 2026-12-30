@@ -53,14 +53,16 @@ def task(spec):
   for bad in bads:
    run(q,new,'--author-provider',data=req(bad,b'bad'),rc=1);run(q,new,data=prefix+record(3,bad,b'bad'),rc=1);negative+=2
   corrupt=bytearray(author(new,3,raw));corrupt[-1]^=1;run(q,new,data=prefix+corrupt,rc=1);negative+=1
-  # Actual selected-object cap remains independent of container count.
+  # The old selected cap and old container cap were independent. The
+  # new selected-vector generation also accepts seventeen selected objects.
   objs14=members((fix/f'{tag}-provider-bundle-14.cmr').read_bytes());objs15=members((fix/f'{tag}-provider-bundle-15.cmr').read_bytes())
   exact=pack([*objs14[:-1],*([d_ar]*16),archive([objs14[-1]])]);r=author(new,3,exact)
   ref14=run(q,old,data=prefix+author(old,3,pack(objs14)));assert run(q,new,data=prefix+r)==ref14
   exe.write_bytes(ref14);assert run(q,exe,data=struct.pack('<HH',9,10))==struct.pack('<H',35)
-  over=pack([*objs15[:-1],*([d_ar]*16),archive([objs15[-1]])]);r=author(new,3,over);run(q,new,data=prefix+r,rc=1);negative+=1
-  explicit=pack(objs15);run(q,new,'--author-provider',data=req(explicit,b'bad'),rc=1);run(q,new,data=prefix+record(3,explicit,b'bad'),rc=1);negative+=2
-  row={'target':t,'runtime':'matching QEMU-user; not physical hardware','baseline_sha256':h(old.read_bytes()),'candidate_sha256':h(new.read_bytes()),'profiles':rows,'bounded_selected_16_accepted':True,'selected_17_refused':True,'explicit_15_provider_members_refused':True,'negative_cases':negative,'shared_workload_samples':samples,'medians':{k:{f:statistics.median(x[f] for x in v) for f in ('cpu_seconds','rss_kib')} for k,v in samples.items()},'path_empty':True}
+  over=pack([*objs15[:-1],*([d_ar]*16),archive([objs15[-1]])]);r=author(new,3,over);img17=run(q,new,data=prefix+r);run(q,old,data=prefix+r,rc=1)
+  explicit=pack(objs15);assert run(q,new,data=prefix+author(new,3,explicit))==img17;run(q,old,'--author-provider',data=req(explicit,b'bad'),rc=1);run(q,old,data=prefix+record(3,explicit,b'bad'),rc=1)
+  exe.write_bytes(img17);assert run(q,exe,data=struct.pack('<HH',9,10))==struct.pack('<H',36)
+  row={'target':t,'runtime':'matching QEMU-user; not physical hardware','baseline_sha256':h(old.read_bytes()),'candidate_sha256':h(new.read_bytes()),'profiles':rows,'selected_16_accepted':True,'selected_17_accepted':True,'historical_selected_17_refused':True,'explicit_15_provider_members_accepted':True,'negative_cases':negative,'shared_workload_samples':samples,'medians':{k:{f:statistics.median(x[f] for x in v) for f in ('cpu_seconds','rss_kib')} for k,v in samples.items()},'path_empty':True}
   print(t,'direct',row['medians'],flush=True)
   if a.managed:
    # This is the explicit three-role path: one Cao provider emitter

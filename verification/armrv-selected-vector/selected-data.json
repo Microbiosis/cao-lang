@@ -1,0 +1,27 @@
+{
+  "schema": "cao-selected-vector-data-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "selected": 69,
+      "independent_readonly_pointer_targets": 32,
+      "image_sha256": "f21504ba5dddb6ee17cdd70c5a68d8d7e530714b45b97e3fa2d913d32d0c4307",
+      "image_bytes": 131588,
+      "result_9_10": 89,
+      "old_refused": true,
+      "missing_duplicate_refused": true,
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "selected": 69,
+      "independent_readonly_pointer_targets": 32,
+      "image_sha256": "8a5f7e4263c9b6650572c8cc069ed4015b679f4f9098535e22d30a52d350f67d",
+      "image_bytes": 12804,
+      "result_9_10": 89,
+      "old_refused": true,
+      "missing_duplicate_refused": true,
+      "path_empty": true
+    }
+  ]
+}
