@@ -4,7 +4,10 @@
 #include "linux-armrv-bound-lock.reference.c"
 #include "linux-armrv-object-limits.reference.h"
 
-enum { LIMIT_TEXT=4096, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
+/* Independent representation limit for image-relative offsets/extents. */
+#define IMAGE_OFFSET_MAX 0xffffffffu
+
+enum { APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
        REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096, MAX_CALLS=48 };
 #if defined(__aarch64__)
 enum { MACHINE=183, RELOC=261, ABS64=257, ABS32=258, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
@@ -16,7 +19,7 @@ static const B trio_contract[]="cao-abi-v2\nnumber.uadd(u16,u16)->u16;status=u16
 typedef struct { U site,type,target,addend; } Fix;
 typedef struct { U slot,site,cross,target,target_slot,addend,type; } DataRel;
 typedef struct { const B *name; U len,at,data,size,pool,weak; Q value; } Named;
-typedef struct {const B *text,*pool[3]; B data[2][LIMIT_TEXT],code[LIMIT_TEXT];
+typedef struct {const B *text,*pool[3]; B *data[2],*code;
 #if defined(__riscv)
  U rvc; /* EF_RISCV_RVC, no other nonzero flag is supported. */
 #endif
@@ -162,20 +165,22 @@ static int address_store(U word){
  return (word&127)==35||(word&127)==39;
 #endif
 }
+/* The eventual symbol extent is not known for an unresolved reference.
+   Check representability/alignment here, actual accessible extent at link. */
 static int reference_addend(const B *site,U type,Q addend){
  #if defined(__aarch64__)
- if(address_single(type))return adr_slot(site)&&addend<LIMIT_TEXT;
- if(literal_load(type)){U access=literal_size(read32(site));return access&&addend<=LIMIT_TEXT-access&&!(addend&(access-1));}
+ if(address_single(type))return adr_slot(site)&&addend<IMAGE_OFFSET_MAX;
+ if(literal_load(type)){U access=literal_size(read32(site));return access&&addend<=IMAGE_OFFSET_MAX-access&&!(addend&(access-1));}
 #endif
  if(address_pair(type)){
   U access=address_mem_size(read32(site+low_offset(type)));
-  if(!access)return addend<LIMIT_TEXT; /* ADD/ADDI forms an address, not a memory access */
+  if(!access)return addend<IMAGE_OFFSET_MAX; /* ADD/ADDI forms an address, not a memory access */
   #if defined(__aarch64__)
-  if(access==16)return addend<=LIMIT_TEXT-access&&!(addend&(access-1));
+  if(access==16)return addend<=IMAGE_OFFSET_MAX-access&&!(addend&(access-1));
 #endif
-  if(access==1||access==2)return addend<=LIMIT_TEXT-access&&!(addend&(access-1));
+  if(access==1||access==2)return addend<=IMAGE_OFFSET_MAX-access&&!(addend&(access-1));
  }
- return addend<=LIMIT_TEXT-4&&!(addend&3);
+ return addend<=IMAGE_OFFSET_MAX-4&&!(addend&3);
 }
 static int data_reference(const B *site,U type,U pool,U size,Q addend){
  #if defined(__aarch64__)
@@ -194,7 +199,7 @@ static int data_reference(const B *site,U type,U pool,U size,Q addend){
  }
  return size>=4&&addend<=size-4&&!(addend&3);
 }
-static int intersects(U a,U al,U b,U bl){return a<b+bl&&b<a+al;}
+static int intersects(U a,U al,U b,U bl){return (Q)a<(Q)b+bl&&(Q)b<(Q)a+al;}
 /* Occupancy of paired relocation is two four-byte slots, not the
    intervening instructions. Span width remains for function bounds. */
 static int fix_overlap(U a,U at,U b,U bt){
@@ -239,6 +244,7 @@ static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q 
   if(read32(high+12)!=read32(r+12)||read64(high+16)!=read64(r+16)||
      ((high_type==311)!=(low==312)))return 0;
   if(low==312&&(at-hiat!=4||read64(high+16)||!types[found]))return 0;
+  if(at-hiat>65535)return 0; /* normalized pair low offset is U16 */
   types[found]=0;types[i]=high_type|((U)(at-hiat)<<16);bases[i]=found;
  }
  for(U i=0;i<count;i++){
@@ -303,6 +309,7 @@ static int prepare_pairs(const B *rows,U count,B *code,U len,const B *symbols,Q 
       (access&&((lo>>15)&31)==rd&&((low==24&&(op==3||op==7))||(low==25&&(op==35||op==39))))))return 0;
   U high_type=read32(rows+24*found+8);
   if(high_type==20&&(at-hiat!=4||low!=24||lo!=((rd<<15)|(3<<12)|(rd<<7)|3)||read64(rows+24*found+16)||!types[found]))return 0;
+  if(at-hiat>65535)return 0; /* normalized pair low offset is U16 */
   types[found]=0;types[i]=high_type|((U)(at-hiat)<<16);bases[i]=found;
  }
  for(U i=0;i<count;i++){
@@ -340,7 +347,25 @@ static U find_import(const Piece *o,U id){
  while(i<o->nimport&&o->imports[i].at!=id)i++;
  return i;
 }
-static int parse(const B *p,U n,U role,Piece *o){
+/* All recorded offsets and lengths remain U32; an aligned sum is checked
+   in Q before narrowing. The allocated bytes follow actual merged sections. */
+static int place(U *cursor,U align,Q len,U *start){
+ Q pos=((Q)*cursor+align-1)&~((Q)align-1);
+ if(pos>IMAGE_OFFSET_MAX||len>IMAGE_OFFSET_MAX-pos)return 0;
+ *start=(U)pos;*cursor=(U)(pos+len);return 1;
+}
+static B *pool_alloc(U n){
+ if(!n)return 0;
+ long m=sc(222,0,n,3,0x22,-1,0);
+ return m<0?0:(B*)m;
+}
+static void init_piece(Piece *o){o->data[0]=o->data[1]=o->code=0;}
+static void release_piece(Piece *o){
+ for(U i=0;i<2;i++)if(o->data[i])sc(215,(long)o->data[i],o->pool_len[i],0,0,0,0);
+ if(o->code)sc(215,(long)o->code,o->len,0,0,0,0);
+ init_piece(o);
+}
+static int parse_inner(const B *p,U n,U role,Piece *o){
 #if defined(__riscv)
  if(!acceptable(p,n,MACHINE)||read16(p+52)!=64||read16(p+58)!=64||
     read64(p+32)||read16(p+56))return 0;
@@ -364,35 +389,40 @@ static int parse(const B *p,U n,U role,Piece *o){
   if((flags&2)&&len){Q a=read64(s+48);
    if((kind==1&&(flags==2||flags==3))||(kind==8&&flags==3)){
     U slot=kind==8?2:(U)(flags&1);
-    if(!len||len>LIMIT_TEXT||!a||a>64||(a&(a-1))||!within(read64(s+24),kind==8?0:len,n))return 0;
+    if(!len||len>IMAGE_OFFSET_MAX||!a||a>64||(a&(a-1))||!within(read64(s+24),kind==8?0:len,n))return 0;
     /* Merge individually aligned input data sections into three permissions
        pools, retaining each symbol's original section-relative bounds. */
-    U prior=o->pool_len[slot],dest=(prior+(U)a-1)&~((U)a-1);
-    if(dest>LIMIT_TEXT||len>LIMIT_TEXT-dest)return 0;
+    U dest;
+    if(!place(&o->pool_len[slot],(U)a,len,&dest))return 0;
     section_slot[i]=slot;section_base[i]=dest;section_len[i]=(U)len;
-    o->pool_len[slot]=dest+(U)len;
     if(a>o->pool_align[slot])o->pool_align[slot]=(U)a;
-    if(kind!=8){
-     o->pool[slot]=o->data[slot];
-     for(U j=prior;j<dest;j++)o->data[slot][j]=0;
-     for(U j=0;j<len;j++)o->data[slot][dest+j]=p[read64(s+24)+j];
-    }
     continue;
    }
-   if(kind!=1||flags!=6||len>LIMIT_TEXT||a<CODE_ALIGN_MASK+1||a>64||(a&(a-1))||
+   if(kind!=1||flags!=6||len>IMAGE_OFFSET_MAX||a<CODE_ALIGN_MASK+1||a>64||(a&(a-1))||
       !within(read64(s+24),len,n))return 0;
    if(!tid)tid=i;
-   U dest=(o->len+(U)a-1)&~((U)a-1);
-   if(dest>LIMIT_TEXT||len>LIMIT_TEXT-dest)return 0;
+   U dest;
+   if(!place(&o->len,(U)a,len,&dest))return 0;
    section_slot[i]=4;section_base[i]=dest;section_len[i]=(U)len;
-   for(U j=o->len;j<dest;j++)o->code[j]=0;
-   for(U j=0;j<len;j++)o->code[dest+j]=p[read64(s+24)+j];
-   o->text=o->code;o->len=dest+(U)len;
    if(a>o->align)o->align=(U)a;
   }
   if(kind==2){if(syid)return 0;syid=i;}
  }
  if(!syid||(!tid&&role!=EXTRA))return 0;
+ // File-backed initialized sections are copied once into exact-size anonymous
+ // buffers. Alignment gaps are kernel zero-fill; NOBITS is only layout.
+ if(o->len&&!(o->code=pool_alloc(o->len)))return 0;
+ o->text=o->code;
+ for(U k=0;k<2;k++){
+  if(o->pool_len[k]&&!(o->data[k]=pool_alloc(o->pool_len[k])))return 0;
+  o->pool[k]=o->data[k];
+ }
+ for(U i=1;i<count;i++){
+  U slot=section_slot[i];if(slot!=4&&slot>=2)continue;
+  B *dst=(slot==4?o->code:o->data[slot])+section_base[i];
+  const B *src=p+read64(section(p,base,count,i)+24);
+  for(U j=0;j<section_len[i];j++)dst[j]=src[j];
+ }
  U data_only=!tid;
  const B *sy=section(p,base,count,syid);
  const B *strings=section(p,base,count,read32(sy+40));
@@ -422,7 +452,7 @@ static int parse(const B *p,U n,U role,Piece *o){
   if(idx==0xfff2){
    U klen=object_name(p+no,nl,key);
    if(is_start||is_provider||is_std||kind!=0x11||s[5]||!klen||
-      !sz||sz>LIMIT_TEXT||!at||at>64||(at&(at-1))||
+      !sz||sz>IMAGE_OFFSET_MAX||!at||at>64||(at&(at-1))||
       o->nexport==2*MAX_CALLS||o->nimport==MAX_CALLS)return 0;
    Named *ex=&o->exports[o->nexport++];
    ex->name=p+no+key;ex->len=klen;ex->at=0;ex->data=1;ex->size=(U)sz;
@@ -549,7 +579,7 @@ static int parse(const B *p,U n,U role,Piece *o){
     U id=read32(r+12),type=read32(r+8),w=data_width(type);
     if(!w||(where&(w-1))||!within(where,w,section_len[codeid])||
        (absolute_data(type)&&read64(section(p,base,count,codeid)+48)<w)||
-       (absolute_data(type)?addend>=LIMIT_TEXT:((addend&3)||addend>LIMIT_TEXT-4))||o->nrel==MAX_CALLS)return 0;
+       (absolute_data(type)?addend>=IMAGE_OFFSET_MAX:((addend&3)||addend>IMAGE_OFFSET_MAX-4))||o->nrel==MAX_CALLS)return 0;
     where+=section_base[codeid];
     if(where&(w-1))return 0;
     if(read32(o->data[slot]+where)||(w==8&&read32(o->data[slot]+where+4)))return 0;
@@ -689,6 +719,14 @@ static int parse(const B *p,U n,U role,Piece *o){
   }
  }
  return used_imports==((1ull<<o->nimport)-1)&&(data_only?1:role>=PROVIDER?rid==needed:(rid==(role==APP?3u:0u)&&data_seen==(needed&~2u)));
+}
+/* Classification and archive scanning reuse scratch pieces. Release exact
+   previous mappings on every parse attempt, including malformed objects. */
+static int parse(const B *p,U n,U role,Piece *o){
+ release_piece(o);
+ int ok=parse_inner(p,n,role,o);
+ if(!ok)release_piece(o);
+ return ok;
 }
 /* One provider lock can bind an ordered composite object payload. The
    first member owns the fixed ABI export; remaining code or data objects expose
@@ -948,8 +986,7 @@ static int link_trio(Piece *all,U count){
  for(U i=0;i<count;i++){
   pieces[i]=all+i;
   U align=pieces[i]->align;
-  offsets[i]=(code_len+align-1)&~(align-1);
-  code_len=offsets[i]+pieces[i]->len;
+  if(!place(&code_len,align,pieces[i]->len,&offsets[i]))return 1;
  }
  const Piece *a=pieces[0],*b=pieces[1],*c=pieces[2];
  U std=offsets[1],off=offsets[2];
@@ -960,17 +997,17 @@ static int link_trio(Piece *all,U count){
    if(same_name(&pieces[k]->exports[j],&pieces[h]->exports[i])&&
      (pieces[k]->exports[j].data!=pieces[h]->exports[i].data||
       (symbol_rank(&pieces[k]->exports[j])==3&&symbol_rank(&pieces[h]->exports[i])==3)))return 1;
- U codeend=LOAD_CODE+code_len;
- U first=(codeend+PAGE_ALIGN-1)&~(PAGE_ALIGN-1);
- U base[3]={first,0,0},size=codeend,phnum=2,rw_mem=0;
+ U codeend=LOAD_CODE,codebase;
+ if(!place(&codeend,1,code_len,&codebase))return 1;
+ U first=codeend;
+ U base[3]={0,0,0},size=codeend,phnum=2,rw_mem=0;
  U data_offsets[MAX_PIECES][3],total[3]={0,0,0},max_align[3]={4,4,4};
  for(U slot=0;slot<3;slot++)for(U k=0;k<count;k++){
   U align=pieces[k]->pool_align[slot];
   if(pieces[k]->pool_len[slot]){
-   total[slot]=(total[slot]+align-1)&~(align-1);
+   if(!place(&total[slot],align,pieces[k]->pool_len[slot],&data_offsets[k][slot]))return 1;
    if(align>max_align[slot])max_align[slot]=align;
-  }
-  data_offsets[k][slot]=total[slot];total[slot]+=pieces[k]->pool_len[slot];
+  }else data_offsets[k][slot]=total[slot];
  }
  /* Coalesce selected COMMON declarations: max size AND alignment.
     Explicit strong writable storage prevails only if it satisfies both.
@@ -993,23 +1030,26 @@ static int link_trio(Piece *all,U count){
   if(!best)return 1;
   if(best->pool!=8){
    if(best->data!=1||(best->pool!=1&&best->pool!=2)||best->size<extent||
-      ((data_offsets[owner][best->pool]+best->at)&(align-1)))return 1;
+      (((Q)data_offsets[owner][best->pool]+best->at)&(align-1)))return 1;
    if(best->pool==2&&align>max_align[2])max_align[2]=align;
    continue;
   }
   if(best!=ex)return 1;
   if(align>max_align[2])max_align[2]=align;
-  total[2]=(total[2]+align-1)&~(align-1);
-  if(total[2]+extent>MAX_PIECES*LIMIT_TEXT)return 1;
-  ex->at=total[2];ex->size=extent;total[2]+=extent;
+  if(!place(&total[2],align,extent,&ex->at))return 1;
+  ex->size=extent;
  }
- if(total[0]){size=first+total[0];phnum++;}
+ if(total[0]||total[1]||total[2]){
+  if(!place(&first,PAGE_ALIGN,0,&base[0]))return 1;
+ }
+ if(total[0]){size=first;if(!place(&size,1,total[0],&base[0]))return 1;phnum++;}
  if(total[1]||total[2]){
-  base[1]=(size+PAGE_ALIGN-1)&~(PAGE_ALIGN-1);
-  size=base[1]+total[1];rw_mem=total[1];phnum++;
+  if(!place(&size,PAGE_ALIGN,total[1],&base[1]))return 1;
+  rw_mem=total[1];phnum++;
   if(total[2]){
-   base[2]=(size+max_align[2]-1)&~(max_align[2]-1);
-   rw_mem=base[2]-base[1]+total[2];
+   U end=size;
+   if(!place(&end,max_align[2],total[2],&base[2]))return 1;
+   rw_mem=end-base[1];
   }
  }
  U rx=phnum>2?first:codeend;
@@ -1116,6 +1156,7 @@ static int link_trio(Piece *all,U count){
 }
 long trio_main(const long *sp){
  Piece pieces[MAX_PIECES];U count=0;ArchiveState archives;archives.count=0;
+ for(U i=0;i<MAX_PIECES;i++)init_piece(&pieces[i]);init_piece(&archives.scratch);
  if(*sp==2){
   const B *s=(const B*)sp[2];
   const B *x=(const B*)"--author-app",*y=(const B*)"--author-provider";

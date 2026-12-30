@@ -1,0 +1,20 @@
+{
+  "arm64": {
+    "baseline_sha256": "047215de2033af9041ea7b44e4c00b5f8ca1205952280e863ad79572cda600b4",
+    "candidate_sha256": "0696d48b152ac9b366947bf188f82cdf4e5f6bd9177941b3d8015206a714cdd0",
+    "exact_record_sha256": "42cff45ddc0b32ec8b73a25da5c8a6001e41e4e5a1b05bf40c78ed3057c7db5a",
+    "baseline_wall_ms_median": 20.009,
+    "candidate_wall_ms_median": 22.76,
+    "samples_each": 7,
+    "measurement_scope": "QEMU-user host wall time under concurrent regression; no kernel speed claim"
+  },
+  "riscv64": {
+    "baseline_sha256": "636911c1fe12dbb08a74a5dbbdc8ffe7fee5d630f3b17d04d2c33c4a3c823a56",
+    "candidate_sha256": "d9c508481bc952fed7ab2e2a5f445e38bc843df9dc4eb9124ac46eb445436c4d",
+    "exact_record_sha256": "ee8e4d9fc1638654c601926c028a7ed022dedee831404c69c458f96fdb9e7017",
+    "baseline_wall_ms_median": 17.199,
+    "candidate_wall_ms_median": 18.427,
+    "samples_each": 7,
+    "measurement_scope": "QEMU-user host wall time under concurrent regression; no kernel speed claim"
+  }
+}

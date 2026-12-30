@@ -77,7 +77,7 @@ for arch,isa,tag,m in [('arm64','aarch64','arm',183),('riscv64','riscv64','rv',2
       (0,mutate(a,ar,'Q',4)), # unaligned and out of bounds
       (0,mutate(a,ar+8,'I',0)),
       (0,mutate(a,ar+12,'I',0)),
-      (0,mutate(a,ar+16,'q',4096)),
+      (0,mutate(a,ar+16,'q',0x100000000)),
       (0,mutate(a,ar+16,'q',-4)),
       (0,mutate(a,sa['.rodata.ptr'][0]+48,'Q',4)),
       (0,mutate(a,sa['.rodata.ptr'][1][4]+4,'I',1)), # nonzero high word
@@ -90,8 +90,8 @@ for arch,isa,tag,m in [('arm64','aarch64','arm',183),('riscv64','riscv64','rv',2
         assert run(tool,request(bp),'--author-'+roles[i])==(1,b''),(arch,i,'author reject')
         records=locks.copy();records[i]=lock(m,i+1,bp)
         assert run(tool,b''.join(records))==(1,b''),(arch,i,'replay reject')
-    for i,bad in [(0,mutate(a,ar+16,'q',8)),(1,mutate(s,sr+16,'q',4))]:
+    for i,bad in [(0,mutate(a,ar+16,'q',8)),(1,mutate(s,sr+16,'q',4)),(0,mutate(a,ar+16,'q',4096))]:
         rec=locks.copy();rec[i]=author(i,parts[i][:2]+(bad,))
         assert run(tool,b''.join(rec))==(1,b''),(arch,'extent reject')
     assert run(tool,b''.join(locks[:2])+locks[2][:-len(p)]+changed)==(1,b'')
-    print(arch,'ABS64 RO/RW pointers to cross-object RO/BSS and local RW, 21 runtime cases / 25 refusals; 78 -> 79 -> 78',flush=True)
+    print(arch,'ABS64 RO/RW pointers to cross-object RO/BSS and local RW, 21 runtime cases / 26 refusals; 78 -> 79 -> 78',flush=True)

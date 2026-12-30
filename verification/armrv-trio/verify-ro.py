@@ -165,7 +165,7 @@ for arch,tag,isa,machine,page in [('arm64','arm','aarch64',183,65536),('riscv64'
                         put(p,sites[1]+12,'I',struct.unpack_from('<I',p,at+12)[0]),
                         put(p,sites[1],'Q',patch)])
     if args.bss:
-        defects.extend([put(p,bs_head+32,'Q',4097),put(p,bs_head+48,'Q',3),
+        defects.extend([put(p,bs_head+32,'Q',0x100000000),put(p,bs_head+48,'Q',3),
                         put(p,sites[2]+12,'I',struct.unpack_from('<I',p,at+12)[0])])
     for bad in defects:
         bp=(parts[2][0],abi,bad)

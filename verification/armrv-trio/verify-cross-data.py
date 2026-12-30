@@ -102,6 +102,7 @@ for arch,isa,tag,m,page in [('arm64','aarch64','arm',183,65536),('riscv64','risc
       (0,rename(app,asec,'cao_provider_bias','unknown_data_name')),
       (0,rename(app,asec,'cao_provider_bias','provider_helper')),
       (0,mutate(app,ar+16,'q',8)),
+      (0,mutate(app,ar+16,'q',4096)),
       (1,mutate(st,sr+16,'q',4)),
       (2,mutate(provider,pr+16,'q',4)),
       (1,rename(st,ssec,'std_counter','app_const')),
@@ -121,7 +122,7 @@ for arch,isa,tag,m,page in [('arm64','aarch64','arm',183,65536),('riscv64','risc
       (0,mutate(app,ai+16,'Q',4)),
       (0,mutate(app,ar+16,'q',-4)),
       (0,mutate(app,ar+16,'q',2)),
-      (0,mutate(app,ar+16,'q',4096)),
+      (0,mutate(app,ar+16,'q',0x100000000)),
       (0,mutate(app,ar+12,'I',0)),
       (0,mutate(app,ar,'Q',struct.unpack_from('<Q',app,ar-24)[0])),
       (1,mutate(st,si+4,'B',0x21)),
@@ -136,4 +137,4 @@ for arch,isa,tag,m,page in [('arm64','aarch64','arm',183,65536),('riscv64','risc
         rec=locks.copy();rec[i]=lock(m,i+1,pp)
         assert run(tool,b''.join(rec))==(1,b''),(arch,i,'replay reject')
     assert run(tool,b''.join(locks[:2])+locks[2][:-len(provider)]+new)==(1,b'')
-    print(arch,'cross-role RO/RW/BSS data references and aligned pools, 17 runtime checks; 33 invalid records refused; 78 -> 79',flush=True)
+    print(arch,'cross-role RO/RW/BSS data references and aligned pools, 17 runtime checks; 34 invalid records refused; 78 -> 79',flush=True)

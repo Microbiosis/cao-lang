@@ -139,8 +139,7 @@ three-role application, not an unrestricted ELF linker.
 
 ### Provider read-only data pools
 
-A provider can have a non-executable, read-only data pool of 4–4096
-bytes, aligned to a power of two from 4 through 64. The existing exported
+A provider can have a non-executable, read-only data pool sized to its actual sections, aligned to a power of two from 4 through 64. The existing exported
 32-bit `cao_provider_bias` may start at any aligned offset fully inside
 that pool. At most sixteen zero-addend PC-relative records may target
 it. Duplicate and overlapping records, nonempty placeholders, and
@@ -187,7 +186,7 @@ only the provider's initial counter and replays the approved lock.
 
 ### Zero-initialized provider storage
 
-A provider can additionally have a bounded NOBITS pool of 4–4096 bytes.
+A provider can additionally have a NOBITS pool sized to its actual sections.
 Its aligned zero-initialized storage extends the RW- load segment's memory
 size but does not extend its file size. Code references its named objects
 using the same checked PREL32 slots. The test reads and updates the final
@@ -219,7 +218,7 @@ fixture object bytes replay through Cao emitters, without that toolchain.
 
 The provider can have multiple ALLOC PROGBITS read-only and writable sections,
 and multiple ALLOC WRITE NOBITS sections. The input section order is stable:
-the native linker merges each class into its own bounded 4 KiB pool, preserving
+the native linker merges each class into its own dynamically sized pool, preserving
 each section's 4–64-byte power-of-two alignment, emitting zero padding and
 keeping NOBITS outside the file-backed image. Up to sixteen named global
 default-visibility data objects are accepted. Object size must be positive,
@@ -256,8 +255,7 @@ nor its linker is required by this path.
 ### Multi-section provider code
 
 The bounded provider now accepts multiple executable PROGBITS sections with
-power-of-two alignment between 4 and 64 and a combined padded extent of at
-most 4096 bytes. It resolves up to 48 additional named default-visibility
+power-of-two alignment between 4 and 64 and a checked U32 combined padded extent. It resolves up to 48 additional named default-visibility
 defined global function symbols in those sections. A function's extent must
 fit its original section and not overlap another declared function. Direct
 CALL26 (AArch64), JAL and fixed-width CALL/CALL_PLT (RV64) can target these
@@ -286,7 +284,7 @@ aligned code pool and named internal function resolution as the provider.
 The app's ABI calls may originate in different valid code sections, and
 its internal helper calls can resolve to other sections in that object.
 The standard-library entry can call separately placed helper functions.
-Each role has the same 4096-byte merged code and 48 additional named
+Each role has the same dynamically sized merged code and 48 additional named
 function limits; app external calls and internal calls have separate
 48-record caps. Each relocation section is tied to its original code
 section, and the relocation source and target function extents are
@@ -603,7 +601,7 @@ The native linker resolves strong default-visible, zero-size global NOTYPE
 absolute ELF symbols as literal values, including constant-only objects and
 archive members selected by an unresolved strong reference. Same-object and
 cross-object ABS32/64 relocations in named initialized data cells apply a
-nonnegative addend below 4096, with width and overflow checks. ABS32 in writable
+nonnegative representable U32 addend, with width and overflow checks. ABS32 in writable
 data and ABS64 in read-only data are exercised by executable applications.
 Typed pointer imports, calls and address-formation instructions cannot resolve
 to these constants; missing, duplicate, malformed and out-of-range definitions
@@ -613,7 +611,7 @@ fail closed. See [acceptance](shn-abs-acceptance.json) and the
 ### ELF COMMON storage
 
 The fixed-address ARM64/RISC-V64 native linker coalesces default-visible
-global OBJECT SHN_COMMON declarations (1–4096 bytes, power-of-two
+global OBJECT SHN_COMMON declarations (positive U32 size, power-of-two
 alignment 1–64). Selected declarations share one zero-initialized writable
 extent with maximum size and maximum alignment. Explicit strong writable
 storage prevails when it meets both requirements; COMMON prevails over weak.
@@ -640,7 +638,7 @@ absolute symbol and named import tables and each normalized relocation
 category (with a 96-row aggregate export bound and up to 96 raw code
 relocation rows per original section for paired relocations). The import
 coverage bitmap is 64-bit, so references above slot 31 are independently
-tracked. Existing 4096-byte merged code and each data pool limit, fixed ABI roles, and 16 selected-object bound remain. The historical 65536-byte individual object/member boundary is superseded by the wide-object change.
+tracked. Fixed ABI roles and the 16 selected-object bound remain. The historical 4096-byte merged code/data pool and 65536-byte individual object/member boundaries are superseded by the [dynamic pool change](../armrv-dynamic-pools/README.md) and the wide-object change, respectively.
 The historical source boundary is superseded by the wide raw CBL3 change.
 
 The independent fixtures execute 48 distinct cross-object named calls and

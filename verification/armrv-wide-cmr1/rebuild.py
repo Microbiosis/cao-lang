@@ -3,13 +3,14 @@
 """Exact target-compiler chunk reconstruction using separately verified generations."""
 import argparse, concurrent.futures, hashlib, importlib.util, json, os, subprocess as sp, tempfile
 from pathlib import Path
-root=Path(__file__).resolve().parents[2];p=argparse.ArgumentParser();p.add_argument('qemu',type=Path);p.add_argument('compilers',type=Path);p.add_argument('references',type=Path);p.add_argument('output',type=Path);p.add_argument('--jobs',type=int,default=8);p.add_argument('--chunk',type=int,default=800);a=p.parse_args();assert __debug__
+root=Path(__file__).resolve().parents[2];p=argparse.ArgumentParser();p.add_argument('qemu',type=Path);p.add_argument('compilers',type=Path);p.add_argument('references',type=Path);p.add_argument('output',type=Path);p.add_argument('--jobs',type=int,default=8);p.add_argument('--chunk',type=int,default=800);p.add_argument('--tool',choices=('trio','build'),help='rebuild only the changed tool');a=p.parse_args();assert __debug__
 s=importlib.util.spec_from_file_location('replay',root/'verification/armrv-prel-lock/replay-native.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);env={'PATH':'/nonexistent'};a.output.mkdir(parents=True,exist_ok=True)
 def h(x):return hashlib.sha256(x).hexdigest()
 products={};jobs=[]
 for t,isa in [('arm64','aarch64'),('riscv64','riscv64')]:
  q=a.qemu.resolve()/('qemu-'+isa)
  for tool,srcname in [('trio','trio'),('build','workspace-build')]:
+  if a.tool and a.tool!=tool:continue
   src=root/f'source/runtime/linux-{t}-{srcname}.cao';ref=(a.references/f'{t}-{tool}').read_bytes();chunks=list(m.split(src.read_text(),a.chunk));assert b''.join(x[1] for x in chunks)==ref
   for gen in (1,2):
    compiler=a.compilers.resolve()/t/f'g{gen}';assert compiler.read_bytes()==(root/f'bootstrap/linux-{t}/cao').read_bytes()

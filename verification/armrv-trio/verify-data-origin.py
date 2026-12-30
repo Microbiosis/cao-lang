@@ -97,7 +97,7 @@ for arch,isa,tag,m in [('arm64','aarch64','arm',183),('riscv64','riscv64','rv',2
       (0,mutate(a,sa['.rodata.ptr'][1][4],'I',1)),
       (1,mutate(s,sr,'Q',4)),
       (1,mutate(s,sr+8,'I',0)),
-      (1,mutate(s,sr+16,'q',4096)),
+      (1,mutate(s,sr+16,'q',0x100000000)),
       (1,mutate(s,ss['.data.ptr'][1][4],'I',1)),
       (1,mutate(s,ss['.rela.data.ptr'][0]+44,'I',ss['.data.std'][2])),
     ]
@@ -106,8 +106,8 @@ for arch,isa,tag,m in [('arm64','aarch64','arm',183),('riscv64','riscv64','rv',2
         assert run(tool,request(bp),'--author-'+roles[i])==(1,b''),(arch,i,'author reject')
         rec=locks.copy();rec[i]=lock(m,i+1,bp)
         assert run(tool,b''.join(rec))==(1,b''),(arch,i,'replay reject')
-    for i,bad in [(0,mutate(a,ar+16,'q',8)),(1,mutate(s,sr+16,'q',4))]:
+    for i,bad in [(0,mutate(a,ar+16,'q',8)),(1,mutate(s,sr+16,'q',4)),(1,mutate(s,sr+16,'q',4096))]:
         rec=locks.copy();rec[i]=author(i,parts[i][:2]+(bad,))
         assert run(tool,b''.join(rec))==(1,b''),(arch,i,'extent reject')
     assert run(tool,b''.join(locks[:2])+locks[2][:-len(p)]+updated)==(1,b'')
-    print(arch,'RO/RW origin PREL32, cross-object RO/BSS, 17 runtime cases / 27 refusals, 78 -> 79',flush=True)
+    print(arch,'RO/RW origin PREL32, cross-object RO/BSS, 17 runtime cases / 28 refusals, 78 -> 79',flush=True)

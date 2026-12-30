@@ -88,13 +88,15 @@ with tempfile.TemporaryDirectory(prefix='cao-armrv-common-') as tmp:
     # Size and alignment are independent; larger extent not higher alignment.
     mixed=mutate(large,sym+8,'Q',4)
     check(d/'mixed',linked(bundle(provider,mixed)),106,32,16);nrun+=2
+    wide_common=mutate(large,sym+16,'Q',8193)
+    check(d/'wide-common',linked(bundle(provider,wide_common)),106,64,8193);nrun+=2
     sh=struct.unpack_from('<Q',strong,40)[0]; si=struct.unpack_from('<H',strong,symbol(strong,'provider_zero')+6)[0]
     poorly_aligned=mutate(strong,sh+si*64+48,'Q',4)
     for pr,ap in [(bundle(provider,poorly_aligned),app),(extprovider,extapp),(bundle(provider,short),app),(bundle(provider,readonly),app),
                   (bundle(provider,function),app),(bundle(provider,strong,strong),app),
                   (bundle(provider,large,short),app)]:
         linked(pr,ap,1);nreject+=1
-    for offset,fmt,vals in [(4,'B',(0x01,0x10,0x21,0x12)),(5,'B',(1,2)),(8,'Q',(0,3,128)),(16,'Q',(0,4097))]:
+    for offset,fmt,vals in [(4,'B',(0x01,0x10,0x21,0x12)),(5,'B',(1,2)),(8,'Q',(0,3,128)),(16,'Q',(0,0x100000000))]:
         for val in vals:
             author(3,bundle(provider,mutate(large,sym+offset,fmt,val)),False);nreject+=1
     # Changed exact source hash is rejected, preserved prior package is replayable.

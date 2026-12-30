@@ -1,0 +1,30 @@
+{
+  "arm64": {
+    "baseline": {
+      "piece_bytes": 22952,
+      "archive_state_bytes": 23984,
+      "trio_main_static_stack_bytes": 391888
+    },
+    "candidate": {
+      "piece_bytes": 10688,
+      "archive_state_bytes": 11720,
+      "trio_main_static_stack_bytes": 183408
+    },
+    "static_stack_reduction_bytes": 208480,
+    "measurement_scope": "Clang 19 -Oz -fstack-usage static frame, not total RSS; actual initialized pools separately mapped on demand"
+  },
+  "riscv64": {
+    "baseline": {
+      "piece_bytes": 22960,
+      "archive_state_bytes": 23992,
+      "trio_main_static_stack_bytes": 392080
+    },
+    "candidate": {
+      "piece_bytes": 10696,
+      "archive_state_bytes": 11728,
+      "trio_main_static_stack_bytes": 183584
+    },
+    "static_stack_reduction_bytes": 208496,
+    "measurement_scope": "Clang 19 -Oz -fstack-usage static frame, not total RSS; actual initialized pools separately mapped on demand"
+  }
+}

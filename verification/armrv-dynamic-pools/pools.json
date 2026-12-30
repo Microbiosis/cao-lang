@@ -1,0 +1,205 @@
+{
+  "schema": "cao-armrv-dynamic-pools-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "matching QEMU-user",
+      "cases": [
+        {
+          "each_pool_bytes": 4095,
+          "actual_padding_code_bytes": 4092,
+          "local_object_bytes": 13784,
+          "cross_packet_bytes": 14232,
+          "local_image_sha256": "69d55b8444cd5c618eebbf303cb4a34962db5b6c63f6f72d4c0ac12c3c4d8e21",
+          "cross_image_sha256": "69d55b8444cd5c618eebbf303cb4a34962db5b6c63f6f72d4c0ac12c3c4d8e21",
+          "segments": {
+            "rx_file": 65536,
+            "ro_file": 4095,
+            "rw_file": 4095,
+            "rw_memory": 8191
+          },
+          "application_result": 86
+        },
+        {
+          "each_pool_bytes": 4096,
+          "actual_padding_code_bytes": 4096,
+          "local_object_bytes": 13784,
+          "cross_packet_bytes": 14232,
+          "local_image_sha256": "5d9ebd4b3b39bf98d1ab50dc21b8a88887735ec4820a2cd77906f264f2984641",
+          "cross_image_sha256": "5d9ebd4b3b39bf98d1ab50dc21b8a88887735ec4820a2cd77906f264f2984641",
+          "segments": {
+            "rx_file": 65536,
+            "ro_file": 4096,
+            "rw_file": 4096,
+            "rw_memory": 8192
+          },
+          "application_result": 86
+        },
+        {
+          "each_pool_bytes": 4097,
+          "actual_padding_code_bytes": 4100,
+          "local_object_bytes": 13848,
+          "cross_packet_bytes": 14304,
+          "local_image_sha256": "e26a7079af68a5889c71defd436418e4c38d85b58b9028f5c9cfcd841d9b15c7",
+          "cross_image_sha256": "e26a7079af68a5889c71defd436418e4c38d85b58b9028f5c9cfcd841d9b15c7",
+          "segments": {
+            "rx_file": 65536,
+            "ro_file": 4097,
+            "rw_file": 4097,
+            "rw_memory": 8257
+          },
+          "application_result": 86
+        },
+        {
+          "each_pool_bytes": 8193,
+          "actual_padding_code_bytes": 8192,
+          "local_object_bytes": 26136,
+          "cross_packet_bytes": 26584,
+          "local_image_sha256": "cb3deabd7599ebe288a107d4239ae4ff8973c42363139cae4a43d7572cabc159",
+          "cross_image_sha256": "cb3deabd7599ebe288a107d4239ae4ff8973c42363139cae4a43d7572cabc159",
+          "segments": {
+            "rx_file": 65536,
+            "ro_file": 8193,
+            "rw_file": 8193,
+            "rw_memory": 16449
+          },
+          "application_result": 86
+        },
+        {
+          "each_pool_bytes": 131073,
+          "actual_padding_code_bytes": 131072,
+          "local_object_bytes": 394776,
+          "cross_packet_bytes": 395224,
+          "local_image_sha256": "3493f9dd0ff8176fb220fe03e8f5d9140053e4257e84b441bdb1618791ae50ce",
+          "cross_image_sha256": "3493f9dd0ff8176fb220fe03e8f5d9140053e4257e84b441bdb1618791ae50ce",
+          "segments": {
+            "rx_file": 196608,
+            "ro_file": 131073,
+            "rw_file": 131073,
+            "rw_memory": 262209
+          },
+          "application_result": 86
+        },
+        {
+          "each_pool_bytes": 1048577,
+          "actual_padding_code_bytes": 1048576,
+          "local_object_bytes": 3147288,
+          "cross_packet_bytes": 3147736,
+          "local_image_sha256": "432034551110bfb3a8d0c0dbb9e146df6af827c4897c38ccaaa93124799d5ccd",
+          "cross_image_sha256": "432034551110bfb3a8d0c0dbb9e146df6af827c4897c38ccaaa93124799d5ccd",
+          "segments": {
+            "rx_file": 1114112,
+            "ro_file": 1048577,
+            "rw_file": 1048577,
+            "rw_memory": 2097217
+          },
+          "application_result": 86
+        }
+      ],
+      "negative_cases": 7,
+      "path_empty": true,
+      "u32_layout_checks": true,
+      "u16_normalized_pair_distance_checked": true
+    },
+    {
+      "target": "riscv64",
+      "runtime": "matching QEMU-user",
+      "cases": [
+        {
+          "each_pool_bytes": 4095,
+          "actual_padding_code_bytes": 4092,
+          "local_object_bytes": 14024,
+          "cross_packet_bytes": 14616,
+          "local_image_sha256": "c7a070a2d1700dd50d9e4caf39f91280d91dfc647aa00d0fc06dc989c8fe0bb4",
+          "cross_image_sha256": "c7a070a2d1700dd50d9e4caf39f91280d91dfc647aa00d0fc06dc989c8fe0bb4",
+          "segments": {
+            "rx_file": 12288,
+            "ro_file": 4095,
+            "rw_file": 4095,
+            "rw_memory": 8191
+          },
+          "application_result": 86
+        },
+        {
+          "each_pool_bytes": 4096,
+          "actual_padding_code_bytes": 4096,
+          "local_object_bytes": 14024,
+          "cross_packet_bytes": 14624,
+          "local_image_sha256": "ac1deae0b6a4315a93bdd07c6da560dba261de44374ef66ce592e339f0ed7ede",
+          "cross_image_sha256": "ac1deae0b6a4315a93bdd07c6da560dba261de44374ef66ce592e339f0ed7ede",
+          "segments": {
+            "rx_file": 12288,
+            "ro_file": 4096,
+            "rw_file": 4096,
+            "rw_memory": 8192
+          },
+          "application_result": 86
+        },
+        {
+          "each_pool_bytes": 4097,
+          "actual_padding_code_bytes": 4100,
+          "local_object_bytes": 14088,
+          "cross_packet_bytes": 14688,
+          "local_image_sha256": "ccc8f6c8109902ae086bd006bcdb5ac5fdfbea9be62620a55f55a5472d794ac5",
+          "cross_image_sha256": "ccc8f6c8109902ae086bd006bcdb5ac5fdfbea9be62620a55f55a5472d794ac5",
+          "segments": {
+            "rx_file": 12288,
+            "ro_file": 4097,
+            "rw_file": 4097,
+            "rw_memory": 8257
+          },
+          "application_result": 86
+        },
+        {
+          "each_pool_bytes": 8193,
+          "actual_padding_code_bytes": 8192,
+          "local_object_bytes": 26376,
+          "cross_packet_bytes": 26976,
+          "local_image_sha256": "3314f9c242334f1e2b9cb4a6c8f0dd396d6e8342afea04c277fadf71b899b788",
+          "cross_image_sha256": "3314f9c242334f1e2b9cb4a6c8f0dd396d6e8342afea04c277fadf71b899b788",
+          "segments": {
+            "rx_file": 16384,
+            "ro_file": 8193,
+            "rw_file": 8193,
+            "rw_memory": 16449
+          },
+          "application_result": 86
+        },
+        {
+          "each_pool_bytes": 131073,
+          "actual_padding_code_bytes": 131072,
+          "local_object_bytes": 395016,
+          "cross_packet_bytes": 395616,
+          "local_image_sha256": "09d3aa90bd5104fc05211bce0989aa6f2ad87b246176bb7d5c2792d698f4862e",
+          "cross_image_sha256": "09d3aa90bd5104fc05211bce0989aa6f2ad87b246176bb7d5c2792d698f4862e",
+          "segments": {
+            "rx_file": 139264,
+            "ro_file": 131073,
+            "rw_file": 131073,
+            "rw_memory": 262209
+          },
+          "application_result": 86
+        },
+        {
+          "each_pool_bytes": 1048577,
+          "actual_padding_code_bytes": 1048576,
+          "local_object_bytes": 3147528,
+          "cross_packet_bytes": 3148128,
+          "local_image_sha256": "0053cae26846ba594ed1de517f8fe06bc309b6986ea958a30378e5f181c530ea",
+          "cross_image_sha256": "0053cae26846ba594ed1de517f8fe06bc309b6986ea958a30378e5f181c530ea",
+          "segments": {
+            "rx_file": 1056768,
+            "ro_file": 1048577,
+            "rw_file": 1048577,
+            "rw_memory": 2097217
+          },
+          "application_result": 86
+        }
+      ],
+      "negative_cases": 7,
+      "path_empty": true,
+      "u32_layout_checks": true,
+      "u16_normalized_pair_distance_checked": true
+    }
+  ]
+}

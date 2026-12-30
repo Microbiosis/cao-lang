@@ -73,7 +73,7 @@ for arch,isa,tag,machine,page in [('arm64','aarch64','arm',183,65536),('riscv64'
     bad=[mutate(obj,r+16,'<q',8), mutate(obj,r+16,'<q',-4), mutate(obj,r+16,'<q',2),
          mutate(obj,sy1+16,'<Q',12),mutate(obj,sy1+8,'<Q',8),
          mutate(obj,sy2,'<I',struct.unpack_from('<I',obj,sy1)[0]),
-         mutate(obj,sec['.data.rw_b'][0]+48,'<Q',128), mutate(obj,sec['.bss.bss_b'][0]+32,'<Q',4096),
+         mutate(obj,sec['.data.rw_b'][0]+48,'<Q',128), mutate(obj,sec['.bss.bss_b'][0]+32,'<Q',0x100000000),
          mutate(obj,r+24,'<Q',struct.unpack_from('<Q',obj,r)[0]),
          mutate(obj,sy2+6,'<H',sec['.rodata.ro_a'][2])]
     for x in bad:
