@@ -1,0 +1,41 @@
+{
+  "schema": "cao-win-input-fixed-point-v1",
+  "source_sha256": "2184f1a0a035d6cffaa2c53b51f504f26b972949f005ad9d0a9679a4a04c70df",
+  "path_empty": true,
+  "physical_armrv_hardware_verified": false,
+  "native_windows_os_verified": false,
+  "targets": {
+    "linux-x64": {
+      "g1_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+      "g2_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+      "bytes": 529920,
+      "matching_target_reconstruction": true,
+      "runtime": "Linux x86-64 native"
+    },
+    "linux-arm64": {
+      "g1_sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+      "g2_sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+      "bytes": 529920,
+      "matching_target_reconstruction": true,
+      "runtime": "QEMU-user matching ISA",
+      "cross_host_reference_equal": true
+    },
+    "linux-riscv64": {
+      "g1_sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+      "g2_sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+      "bytes": 529920,
+      "matching_target_reconstruction": true,
+      "runtime": "QEMU-user matching ISA",
+      "cross_host_reference_equal": true
+    },
+    "win64": {
+      "g1_sha256": "6bb0e32170f1e6592d822b97873fe53edd0556c07d877ae3dc9ee83062cf5ecd",
+      "g2_sha256": "6bb0e32170f1e6592d822b97873fe53edd0556c07d877ae3dc9ee83062cf5ecd",
+      "bytes": 529920,
+      "matching_target_reconstruction": true,
+      "runtime": "Linux Win64 ABI harness",
+      "cross_host_reference_equal": true,
+      "transitional_sha256": "2857ae01f343274eeabf4939c9ddc559b6cc1607a300f89e262d87468eea36b7"
+    }
+  }
+}

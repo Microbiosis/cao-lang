@@ -17,6 +17,8 @@
 .set SELECTOR,0x4013d8
 .set BUF,     0x4013e0
 .set OUTCNT,  0x4013e8
+.set INPOS,   0x4013ec
+.set INCNT,   0x4013f0
 # r12=tape cursor, r13=base, r14=bytes, r15=loop table; rdi/rsi=stdin/stdout.
 entry:
  and rsp,-16
@@ -109,6 +111,8 @@ input:
  mov [r12],al
  ret
 9:
+ cmp qword ptr [OUTPATH],0
+ jne file_input
  sub rsp,56
  mov rcx,rdi
  lea rdx,[rsp+48]
@@ -118,19 +122,10 @@ input:
  mov dword ptr [rsp+40],0
  call qword ptr [READ]
  test eax,eax
- jne 3f
- cmp qword ptr [OUTPATH],0
- jne error
- jmp 1f
-3:
+ je 1f
  cmp dword ptr [rsp+40],1
  jne 1f
  mov al,[rsp+48]
- cmp qword ptr [OUTPATH],0
- je 2f
- test al,al
- je error
-2:
  mov [r12],al
 1:
  add rsp,56
@@ -320,7 +315,7 @@ choose_files:
  mov rsi,rax
  mov rax,[rsp+64]
  mov [OUTPATH],rax
- mov edx,4096
+ mov edx,8192
  call alloc
  mov [BUF],rax
 1:
@@ -378,8 +373,41 @@ win64: .short 119,105,110,54,52,0
 x64: .short 108,105,110,117,120,45,120,54,52,0
 arm64: .short 108,105,110,117,120,45,97,114,109,54,52,0
 rv64: .short 108,105,110,117,120,45,114,105,115,99,118,54,52,0
-# File-mode output only. Input and raw streams retain immediate I/O.
+# File-mode buffers. Raw streams retain immediate I/O.
 .org 0xa00
+file_input:
+ mov eax,[INPOS]
+ cmp eax,[INCNT]
+ jb consume
+ sub rsp,56
+ mov rcx,rdi
+ mov rdx,[BUF]
+ add rdx,4096
+ mov r8d,4096
+ lea r9,[rsp+40]
+ mov qword ptr [rsp+32],0
+ mov dword ptr [rsp+40],0
+ call qword ptr [READ]
+ test eax,eax
+ je error
+ mov edx,[rsp+40]
+ add rsp,56
+ test edx,edx
+ je input_done
+ cmp edx,4096
+ ja error
+ mov [INCNT],edx
+ xor eax,eax
+consume:
+ mov rdx,[BUF]
+ mov dl,[rdx+rax+4096]
+ test dl,dl
+ je error
+ mov [r12],dl
+ inc eax
+ mov [INPOS],eax
+input_done:
+ ret
 file_output:
  mov eax,[OUTCNT]
  mov rdx,[BUF]

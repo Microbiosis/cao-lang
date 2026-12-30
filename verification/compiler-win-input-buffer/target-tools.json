@@ -1,0 +1,37 @@
+{
+  "schema": "cao-win-input-target-tool-regression-v1",
+  "physical_hardware_verified": false,
+  "path_empty": true,
+  "targets": {
+    "linux-arm64": {
+      "compiler_sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+      "tools": {
+        "native-source-plan": "23016f553714400a8624b8ba213b4aa957b0d6a7a0edeff6ebcc7d31f9076f79",
+        "native-source-decode": "e9bb5f33167870a6561d9ab3cf0de5fa5b325704ebf6aa218fa54f0a41f037ec",
+        "sixteen": "8a658eaed6c22515e288df7afe9f78ddac5798f1f98f56124775cd0309dbb2f9"
+      },
+      "runtime": "QEMU-user matching ISA",
+      "sixteen_output": "20\n"
+    },
+    "linux-riscv64": {
+      "compiler_sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+      "tools": {
+        "native-source-plan": "4e1d5cc8166129404fca6324c6399a9faf9fe0e9b5a947c596787a1847e0901c",
+        "native-source-decode": "935b887df50ea15cd4a32d9921f8535189187d8d87399ba764305563e26054d1",
+        "sixteen": "e36fda3f488749dc4f949175a621e7265d7b3390f9d976369658bb017a3d41ce"
+      },
+      "runtime": "QEMU-user matching ISA",
+      "sixteen_output": "20\n"
+    },
+    "win64": {
+      "compiler_sha256": "6bb0e32170f1e6592d822b97873fe53edd0556c07d877ae3dc9ee83062cf5ecd",
+      "tools": {
+        "native-source-plan": "ec01fa29226fa38c7ac2d0bf235cadd2ff0e53bc7746d286023660be5c377597",
+        "native-source-decode": "bfa66873d5d1750a553c4bd34a873cde53b3eedd0e003ca470663a101f28c5b6",
+        "sixteen": "d4094e1eb6fe9c56c70b4dc1c37183aba0b1596b793eaeb0b38bd6f49c2b3cd6"
+      },
+      "runtime": "Linux Win64 ABI harness",
+      "sixteen_output": "20\n"
+    }
+  }
+}

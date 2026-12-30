@@ -1,0 +1,24 @@
+{
+  "prior": {
+    "source_bytes": 627700,
+    "skeleton_records": 35227,
+    "skeleton_sha256": "29c7ff710e459e12d0bb04fb50aaff0e3868a674df183e29e6f1b328cac639da",
+    "machine_frame_bytes": 840705,
+    "machine_frame_sha256": "df213f082c84b3903deef147656fa6888e3e53e9af77ae3fc6a80c93ad3d82d8",
+    "bootstrap_image_bytes": 529920,
+    "bootstrap_marker_offset": 516608,
+    "bootstrap_sha256": "8618f15fd83703123d7921074d9854cece46e6f2182ea46054155de5b8e82470",
+    "16_byte_slots_from_marker_to_end": 832
+  },
+  "candidate": {
+    "source_bytes": 632513,
+    "skeleton_records": 35476,
+    "skeleton_sha256": "f8cb74035f45374484325fa8b6a53f706d6afa3cc361e0da8d2dbd3b5b37ae1e",
+    "machine_frame_bytes": 846930,
+    "machine_frame_sha256": "6db1ce360c89fecd36f1941b6c920cd563c94769e7280c33cd2e3f2e9c0ebbec",
+    "bootstrap_image_bytes": 529920,
+    "bootstrap_marker_offset": 520592,
+    "bootstrap_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+    "16_byte_slots_from_marker_to_end": 583
+  }
+}
