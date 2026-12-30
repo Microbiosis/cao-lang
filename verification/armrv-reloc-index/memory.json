@@ -1,0 +1,25 @@
+{
+  "schema": "cao-armrv-reloc-site-storage-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "trio_main_before": 6448,
+      "trio_main_after": 6448,
+      "index_sites_frame_bytes": 112,
+      "tool_before": 25048,
+      "tool_after": 24008
+    },
+    {
+      "target": "riscv64",
+      "trio_main_before": 6448,
+      "trio_main_after": 6448,
+      "index_sites_frame_bytes": 112,
+      "tool_before": 30176,
+      "tool_after": 29232
+    }
+  ],
+  "additional_scratch_bytes_per_peak_raw_rela_row": 8,
+  "persistent_bytes_added": 0,
+  "scratch_released_after_parse": true,
+  "measurement": "Clang19 -Oz -fstack-usage; static frame/requested scratch, not guest peak RSS"
+}

@@ -1,0 +1,9 @@
+{
+  "schema": "cao-armrv-reloc-legacy-v1",
+  "suites": {
+    "armrv-bound-lock": "fa79ad75cc2d3dc8000e5d7214a4f5023963b72d0b3cdd81a7f3ca5d6b533874",
+    "armrv-prel-lock": "2d5cfc4008d7c4d3b9557f4f903cf760f095f6cd2a9e252ea4303268715ff24b",
+    "armrv-pair": "e905eb27847d7f1290213458d4454e066c1da997108eb66357a5823e987d2529"
+  },
+  "all_exit_zero": true
+}

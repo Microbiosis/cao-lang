@@ -1,0 +1,31 @@
+{
+  "schema": "cao-armrv-dynamic-tables-managed-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "matching QEMU-user",
+      "named_imports": 128,
+      "provider": {
+        "symtab_rows": 131,
+        "total_rela_rows": 256,
+        "largest_rela_section": 256
+      },
+      "stdlib": {
+        "symtab_rows": 134,
+        "total_rela_rows": 1,
+        "largest_rela_section": 1
+      },
+      "native_and_manager_author_reviewed": true,
+      "automatic_discovery": true,
+      "upgrade_results": [
+        147,
+        148,
+        147
+      ],
+      "old_lock_exact": true,
+      "unused_high_import_no_output": true,
+      "private_stage_cleanup": true,
+      "path_empty": true
+    }
+  ]
+}
