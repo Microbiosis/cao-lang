@@ -1,0 +1,61 @@
+{
+  "schema": "cao-wide-cmr1-target-chunk-rebuild-v1",
+  "products": [
+    {
+      "target": "arm64",
+      "tool": "trio",
+      "generation": 1,
+      "compiler_sha256": "2be625cef490a57709830a6c822e70599cf72f5f0fc7534c1ebdf852366c32c3",
+      "source_sha256": "3f511577f181268b38e5f44e38ce823b75176d1cadf142590c0259c88419260b",
+      "chunks": 31,
+      "chunk_limit": 800,
+      "output_sha256": "428c901e355ee31a288e33dfe13e3e26886d91b1a6c48ba46d601148ff804b93",
+      "bytes": 24792,
+      "official_decoder_matches": true,
+      "runtime": "matching QEMU-user",
+      "path_empty": true
+    },
+    {
+      "target": "arm64",
+      "tool": "trio",
+      "generation": 2,
+      "compiler_sha256": "2be625cef490a57709830a6c822e70599cf72f5f0fc7534c1ebdf852366c32c3",
+      "source_sha256": "3f511577f181268b38e5f44e38ce823b75176d1cadf142590c0259c88419260b",
+      "chunks": 31,
+      "chunk_limit": 800,
+      "output_sha256": "428c901e355ee31a288e33dfe13e3e26886d91b1a6c48ba46d601148ff804b93",
+      "bytes": 24792,
+      "official_decoder_matches": true,
+      "runtime": "matching QEMU-user",
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "tool": "trio",
+      "generation": 1,
+      "compiler_sha256": "f31737c387fd606d750542b31556842b05818db5d06c95d0e328511cd708061a",
+      "source_sha256": "48d1f03495daf5e44acae59ba7f217382204f17b1ec6ae271d7c37723efa740b",
+      "chunks": 38,
+      "chunk_limit": 800,
+      "output_sha256": "4f92bee3f7cab9073a80d1a7bfe72d7bc2b0a6f0f6e795db070809c89dc1dce2",
+      "bytes": 30232,
+      "official_decoder_matches": true,
+      "runtime": "matching QEMU-user",
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "tool": "trio",
+      "generation": 2,
+      "compiler_sha256": "f31737c387fd606d750542b31556842b05818db5d06c95d0e328511cd708061a",
+      "source_sha256": "48d1f03495daf5e44acae59ba7f217382204f17b1ec6ae271d7c37723efa740b",
+      "chunks": 38,
+      "chunk_limit": 800,
+      "output_sha256": "4f92bee3f7cab9073a80d1a7bfe72d7bc2b0a6f0f6e795db070809c89dc1dce2",
+      "bytes": 30232,
+      "official_decoder_matches": true,
+      "runtime": "matching QEMU-user",
+      "path_empty": true
+    }
+  ]
+}

@@ -860,9 +860,65 @@ static int parse(const B *p,U n,U role,Piece *o){
 /* Ordinary GNU/BSD ar containers of independently parsed EXTRA ELF objects.
    Archive index metadata is bounded but not used for resolution: the target
    symbol tables are authoritative. Only selected members consume link slots. */
-enum { ARCHIVE_MAX=64 };
-typedef struct {const B *raw;U len,selected;} ArchiveMember;
-typedef struct {ArchiveMember members[ARCHIVE_MAX]; U count; Piece scratch;} ArchiveState;
+/* The enclosing U32 payload bounds the number of complete ar headers +
+   minimum ELF headers, and each export consumes at least one ELF64 symbol
+   row. These limits follow the representation, not a candidate quota. */
+enum { ARCHIVE_MEMBER_MAX=CAO_ARM_RV_PAYLOAD_MAX/(60u+64u),
+       ARCHIVE_KEY_MAX=CAO_ARM_RV_PAYLOAD_MAX/24u };
+typedef struct {U off,len;} ArchiveKey;
+typedef struct {const B *raw;U len,selected,key_at,key_count;} ArchiveMember;
+typedef struct {ArchiveMember *members;ArchiveKey *keys;
+ U count,capacity,key_count,key_capacity; Piece scratch;} ArchiveState;
+static void *archive_grow(void *old,U *cap,U need,U max,Q unit){
+ if(need>*cap){
+  if(need>max)return 0;
+  Q next=*cap?(Q)*cap*2:16;
+  if(next<need)next=need;
+  if(next>max)next=max;
+  long m=*cap?sc(216,(long)old,(Q)*cap*unit,next*unit,1,0,0):
+              sc(222,0,next*unit,3,0x22,-1,0);
+  if(m<0)return 0;
+  *cap=(U)next;return (void*)m;
+ }
+ return old;
+}
+/* Cache only validated, sorted export-name offsets into the immutable
+   locked bytes, not full loaded objects or their transient tables. */
+static int archive_record(ArchiveState *a,const B *raw,U len){
+ if(a->count>=ARCHIVE_MEMBER_MAX||
+    a->scratch.nexport>ARCHIVE_KEY_MAX-a->key_count)return 0;
+ ArchiveMember *members=archive_grow(a->members,&a->capacity,a->count+1,ARCHIVE_MEMBER_MAX,sizeof(ArchiveMember));
+ if(!members)return 0;
+ a->members=members;
+ U n=a->scratch.nexport;
+ if(n){
+  ArchiveKey *keys=archive_grow(a->keys,&a->key_capacity,a->key_count+n,ARCHIVE_KEY_MAX,sizeof(ArchiveKey));
+  if(!keys)return 0;
+  a->keys=keys;
+  for(U i=0;i<n;i++){
+   const Named *ex=&a->scratch.exports[a->scratch.export_order[i]];
+   Q off=(Q)(ex->name-raw);
+   if(!within(off,ex->len,len))return 0;
+   keys[a->key_count+i]=(ArchiveKey){(U)off,ex->len};
+  }
+ }
+ a->members[a->count++]=(ArchiveMember){raw,len,0,a->key_count,n};
+ a->key_count+=n;
+ return 1;
+}
+static int archive_has_export(const ArchiveState *a,const ArchiveMember *m,const Named *key){
+ U lo=0,hi=m->key_count;
+ while(lo<hi){
+  U mid=lo+(hi-lo)/2;const ArchiveKey *x=&a->keys[m->key_at+mid];
+  const B *name=m->raw+x->off;
+  int cmp=0;
+  if(x->len!=key->len)cmp=x->len<key->len?-1:1;
+  else for(U i=0;i<x->len;i++)if(name[i]!=key->name[i]){cmp=name[i]<key->name[i]?-1:1;break;}
+  if(!cmp)return 1;
+  if(cmp<0)lo=mid+1;else hi=mid;
+ }
+ return 0;
+}
 static int archive_magic(const B *p,U n){return n>=8&&same(p,(const B*)"!<arch>\n",8);}
 static int archive_decimal(const B *p,U n,U *value){
  U i=0,v=0;
@@ -917,11 +973,9 @@ static int archive_scan(const B *p,U n,ArchiveState *a){
    if(archive_bsd_index(name,end)){
     if(index++||a->count!=before||long_names)return 0;
    }else{
-    if(!end||a->count==ARCHIVE_MAX||size<64)return 0;
+    if(!end||size<64)return 0;
     for(U j=0;j<end;j++)if(name[j]<32||name[j]>126||name[j]=='/')return 0;
-    if(!parse(obj,size,EXTRA,&a->scratch))return 0;
-    ArchiveMember *m=&a->members[a->count++];
-    m->raw=obj;m->len=size;m->selected=0;
+    if(!parse(obj,size,EXTRA,&a->scratch)||!archive_record(a,obj,size))return 0;
    }
   }
   at+=len;
@@ -939,14 +993,13 @@ static int archive_select(Piece *pieces,U *count,ArchiveState *a){
   for(U j=0;j<a->count&&!selected;j++){
    ArchiveMember *m=&a->members[j];
    if(m->selected)continue;
-   if(!parse(m->raw,m->len,EXTRA,&a->scratch))return 0;
    int needed=0;
    for(U k=0;k<*count&&!needed;k++)for(U i=0;i<pieces[k].nimport&&!needed;i++){
     const Named *im=&pieces[k].imports[i];int defined=0;
     if(im->weak==2)continue; /* undefined weak does not select archive members */
     for(U h=0;h<*count&&!defined;h++)if(find_export(&pieces[h],im))defined=1;
     if(defined)continue;
-    if(find_export(&a->scratch,im))needed=1;
+    if(archive_has_export(a,m,im))needed=1;
    }
    if(needed){
     if(*count==MAX_PIECES||!parse(m->raw,m->len,EXTRA,&pieces[*count]))return 0;
@@ -1276,7 +1329,8 @@ static int link_trio(Piece *all,U count){
  return write_exact(p,size)?2:0;
 }
 long trio_main(const long *sp){
- Piece pieces[MAX_PIECES];U count=0;ArchiveState archives;archives.count=0;
+ Piece pieces[MAX_PIECES];U count=0;ArchiveState archives;
+ archives.members=0;archives.keys=0;archives.count=archives.capacity=archives.key_count=archives.key_capacity=0;
  for(U i=0;i<MAX_PIECES;i++)init_piece(&pieces[i]);init_piece(&archives.scratch);
  if(*sp==2){
   const B *s=(const B*)sp[2];

@@ -1,0 +1,109 @@
+{
+  "schema": "cao-armrv-wide-cbl3-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "matching QEMU-user",
+      "path_empty": true,
+      "cases": [
+        {
+          "bytes": 65535,
+          "role": "app",
+          "sha256": "5f1bf999bcba5e05d4c34a13710d2e4bff005877874dcce49ac87af61076231e",
+          "record_sha256": "33ac89ddc2004c0199bf74191f757446f7c08f58e711635fdf692bce44a70eee",
+          "linked_image_sha256": "505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b"
+        },
+        {
+          "bytes": 65536,
+          "role": "stdlib",
+          "sha256": "7daca2095d0438260fa849183dfc67faa459fdf4936e1bc91eec6b281b27e4c2",
+          "record_sha256": "f5eb4d2f6f0cb12aa69a4d6f6a80f90ef13e1d7522afea36dfac474d32ba8e0a",
+          "linked_image_sha256": "505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b"
+        },
+        {
+          "bytes": 65537,
+          "role": "provider",
+          "sha256": "2deb0bd2129a9d3aed91e3cff58b3993752be549642890a3e853ec1065f9b617",
+          "record_sha256": "06242c8284e6c72e85ba50db511f1afe492443b5c1b51a82887eeba42f96575c",
+          "linked_image_sha256": "505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b"
+        },
+        {
+          "bytes": 131073,
+          "role": "app",
+          "sha256": "59143c73fbc669c18bdeb36c7cfa13888c03a2d935b18d939c628692360c16ff",
+          "record_sha256": "c9a2b298018f3500869a7d5f6f0468c623fe4d1381e504b164146400996b9837",
+          "linked_image_sha256": "505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b"
+        },
+        {
+          "bytes": 1048577,
+          "role": "stdlib",
+          "sha256": "607deb6eccbc844880b9d7b523751a4cdba0452727b885c74264bfe1fb7843e2",
+          "record_sha256": "b32689edb72ec67c5880ffcdb5fb86e2a57b85cefb27e5be6bfd59bf281da22b",
+          "linked_image_sha256": "505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b"
+        },
+        {
+          "bytes": 16777217,
+          "role": "provider",
+          "sha256": "94a8ba1341747e2adc81d6d0b4cc2306595034bec4499ed4674562adbae940e8",
+          "record_sha256": "050876f81171ada54c575f16a07af222763e4c911f3e2a22752a0138d8bc3d54",
+          "linked_image_sha256": "505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b"
+        }
+      ],
+      "negative_cases": 24,
+      "actual_exit_value": 42,
+      "U32_edge_truncated_only": true
+    },
+    {
+      "target": "riscv64",
+      "runtime": "matching QEMU-user",
+      "path_empty": true,
+      "cases": [
+        {
+          "bytes": 65535,
+          "role": "app",
+          "sha256": "5f1bf999bcba5e05d4c34a13710d2e4bff005877874dcce49ac87af61076231e",
+          "record_sha256": "7e5d57e7196f4f049e213dd21f62e03173efb17fcf07ecad9444a14d9f9592cd",
+          "linked_image_sha256": "a243e8296ffafde8862afa7c904bb09107144eec4fd527fd0c363a84e62db4ee"
+        },
+        {
+          "bytes": 65536,
+          "role": "stdlib",
+          "sha256": "7daca2095d0438260fa849183dfc67faa459fdf4936e1bc91eec6b281b27e4c2",
+          "record_sha256": "08e916ded823e5a392d40dff30d328a2158c0a04642d9a55ab1f55bf16928eb4",
+          "linked_image_sha256": "a243e8296ffafde8862afa7c904bb09107144eec4fd527fd0c363a84e62db4ee"
+        },
+        {
+          "bytes": 65537,
+          "role": "provider",
+          "sha256": "2deb0bd2129a9d3aed91e3cff58b3993752be549642890a3e853ec1065f9b617",
+          "record_sha256": "91badf90130162c817e94097954f12315759702b9184fe016966022101100b63",
+          "linked_image_sha256": "a243e8296ffafde8862afa7c904bb09107144eec4fd527fd0c363a84e62db4ee"
+        },
+        {
+          "bytes": 131073,
+          "role": "app",
+          "sha256": "59143c73fbc669c18bdeb36c7cfa13888c03a2d935b18d939c628692360c16ff",
+          "record_sha256": "752ddb60cd4b9b9e101074c4c0bb1521fa56bcd7287d30e944eac17ab162dd83",
+          "linked_image_sha256": "a243e8296ffafde8862afa7c904bb09107144eec4fd527fd0c363a84e62db4ee"
+        },
+        {
+          "bytes": 1048577,
+          "role": "stdlib",
+          "sha256": "607deb6eccbc844880b9d7b523751a4cdba0452727b885c74264bfe1fb7843e2",
+          "record_sha256": "81e1acbdf45ec0d61100b4af45260f5792de20454fba5bc1ac8ee17666a18b2e",
+          "linked_image_sha256": "a243e8296ffafde8862afa7c904bb09107144eec4fd527fd0c363a84e62db4ee"
+        },
+        {
+          "bytes": 16777217,
+          "role": "provider",
+          "sha256": "94a8ba1341747e2adc81d6d0b4cc2306595034bec4499ed4674562adbae940e8",
+          "record_sha256": "efd7fb12df8ba13254464efcb0e46484c76cd63be50f8a45e363f5f36fbbec5e",
+          "linked_image_sha256": "a243e8296ffafde8862afa7c904bb09107144eec4fd527fd0c363a84e62db4ee"
+        }
+      ],
+      "negative_cases": 24,
+      "actual_exit_value": 42,
+      "U32_edge_truncated_only": true
+    }
+  ]
+}

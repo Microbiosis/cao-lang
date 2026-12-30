@@ -1,0 +1,578 @@
+[
+  {
+    "name": "verify-multi-text.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 1.838,
+    "log_sha256": "ac1832d5d19cae1c91bafede25e728e630c908f9fd524bba470eede5dbb132f5",
+    "log": "00-verify-multi-text.py.log"
+  },
+  {
+    "name": "verify-cross-symbol.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 3.037,
+    "log_sha256": "8b33513b31787996dcf2743c6132123fb054172711cf20a61e1c74b2765a7424",
+    "log": "03-verify-cross-symbol.py.log"
+  },
+  {
+    "name": "verify-all-text.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 3.139,
+    "log_sha256": "7d53c99e2bcd227a41c2fb4ad11e8cbef11b4a7080277b4a3fab126b6beeeaa6",
+    "log": "02-verify-all-text.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 1.338,
+    "log_sha256": "16952a89736297fa306e641fffbe141996f8ca21f4aef1ae8ba96cfbac60dd98",
+    "log": "05-verify-ro.py.log"
+  },
+  {
+    "name": "verify-absolute-data.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 3.494,
+    "log_sha256": "0860e00a38a4be1d1a5ccf5c16339af64a40ea43afac66a52e21785b8b292247",
+    "log": "01-verify-absolute-data.py.log"
+  },
+  {
+    "name": "verify.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 4.165,
+    "log_sha256": "1e4cd88f222ac1eca31b06bfeb433cd73379c883cf177830f5c5b30897e29a1a",
+    "log": "04-verify.py.log"
+  },
+  {
+    "name": "verify-sections.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 2.134,
+    "log_sha256": "3ad2bb13e257e94d63138b07f4433c61d4deb56c28ffb4349d68e12aa42a2703",
+    "log": "06-verify-sections.py.log"
+  },
+  {
+    "name": "verify-repeat.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 2.433,
+    "log_sha256": "b0b572301e85d1c70d86cc496071bfd2e34a9d711dbddad08600428e6361c4b1",
+    "log": "07-verify-repeat.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [
+      "--pool"
+    ],
+    "exit": 0,
+    "seconds": 2.13,
+    "log_sha256": "9ba11c7f9be91054376b1f28312c82b7d9e299ec40be47dbbe6f1dfb02d50a3d",
+    "log": "09-verify-ro.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [
+      "--provider-dependency"
+    ],
+    "exit": 0,
+    "seconds": 2.42,
+    "log_sha256": "050d961e008bc90ad120b5c0fc5c6ecf2a2dd93a9b74fe7f88f26967c19a5222",
+    "log": "10-verify-ro.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [
+      "--writable"
+    ],
+    "exit": 0,
+    "seconds": 2.247,
+    "log_sha256": "eb9c243acf184e79776eedda7be533ec133af9f352376889971799856f287bb1",
+    "log": "11-verify-ro.py.log"
+  },
+  {
+    "name": "verify-page-address.py",
+    "arguments": [
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 1.971,
+    "log_sha256": "1bb1c084f746aca1eab1b66861406e91cd930d09a26c444af9e9e940ff0ffcd9",
+    "log": "12-verify-page-address.py.log"
+  },
+  {
+    "name": "verify-absolute32.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 4.419,
+    "log_sha256": "44cc0c2696f9d61294ed6fdd1cc63a55f28ddde7fb901a4622e3de1a1e6e1beb",
+    "log": "08-verify-absolute32.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [
+      "--named"
+    ],
+    "exit": 0,
+    "seconds": 2.7,
+    "log_sha256": "e08450a8cb6aa26eb9b17259916925ad0eae56d23fab9abcb8664ad10f263f0d",
+    "log": "13-verify-ro.py.log"
+  },
+  {
+    "name": "verify-narrow-address.py",
+    "arguments": [
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 2.289,
+    "log_sha256": "48e81d6f0f40218f7b7d9d3a9e5d7af48b383fb8dfbe9e0bf450c07fa8bd52a1",
+    "log": "14-verify-narrow-address.py.log"
+  },
+  {
+    "name": "verify-page-address.py",
+    "arguments": [
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 1.786,
+    "log_sha256": "dc8232a95de9d16356adcd17a67dff1dcd3b78aeafb6380170fd693af780404d",
+    "log": "17-verify-page-address.py.log"
+  },
+  {
+    "name": "verify-shared-high.py",
+    "arguments": [
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 2.197,
+    "log_sha256": "c82832d0dacd8e06d1dc5ab32fd73065f8b5f3313ead232bf3da15f0e34d4392",
+    "log": "16-verify-shared-high.py.log"
+  },
+  {
+    "name": "verify-function-pointer.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 3.666,
+    "log_sha256": "9711b3b3ac975df1b54ae9b79175c24b07c56916efb7690cba49ba3f3b963a90",
+    "log": "15-verify-function-pointer.py.log"
+  },
+  {
+    "name": "verify-archive-selection.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "riscv64",
+      "--llvm-ar",
+      "QEMU_BIN_DIR/llvm-ar-19",
+      "--receipt",
+      "RESULT_DIR/riscv64-archive-selection.json"
+    ],
+    "exit": 0,
+    "seconds": 1.39,
+    "log_sha256": "1a82cd01bd1aee714bee81ac77c9187567fbfb749c2c25e57c9a428df457c045",
+    "log": "21-verify-archive-selection.py.log"
+  },
+  {
+    "name": "verify-tail-branch.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 1.958,
+    "log_sha256": "6c93d3bcc166d278e446886ec1fe6fb128ac28fce918badc99b512bb22c6d588",
+    "log": "20-verify-tail-branch.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [
+      "--bss"
+    ],
+    "exit": 0,
+    "seconds": 2.738,
+    "log_sha256": "6aaf5d62648c807e9250b67fa1ebed3687b63103c9460820a251294c8bf25e42",
+    "log": "19-verify-ro.py.log"
+  },
+  {
+    "name": "verify-data-origin.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 3.963,
+    "log_sha256": "536752688d2f9cf00eef490b3e3c12f7940b40ba884107eec601c6cc235ac14d",
+    "log": "18-verify-data-origin.py.log"
+  },
+  {
+    "name": "verify-page-address.py",
+    "arguments": [
+      "--target",
+      "arm64",
+      "--memory-address"
+    ],
+    "exit": 0,
+    "seconds": 2.197,
+    "log_sha256": "4b9e5a9eff6fe715647014a3067aa2ee89d84942e04592c6fe1ddb6706e6e1ab",
+    "log": "22-verify-page-address.py.log"
+  },
+  {
+    "name": "verify-got-address.py",
+    "arguments": [
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 2.107,
+    "log_sha256": "807be3459b810e5bc26a7fc53b69164ac35e31ff7dcdf179a75535af0865613f",
+    "log": "24-verify-got-address.py.log"
+  },
+  {
+    "name": "verify-shared-high.py",
+    "arguments": [
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 1.91,
+    "log_sha256": "db18e795f6fb6309ab541d064bf0d4792dbf4c6b7d2b11a893f5a07b48a65591",
+    "log": "25-verify-shared-high.py.log"
+  },
+  {
+    "name": "verify-narrow-address.py",
+    "arguments": [
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 1.689,
+    "log_sha256": "5f23f76c04c5c1e764ed3cf7a71eb0613ac2b42a22fc216f4c8f5e0094bcded2",
+    "log": "26-verify-narrow-address.py.log"
+  },
+  {
+    "name": "verify-interleaved-address.py",
+    "arguments": [
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 3.054,
+    "log_sha256": "73971989ff298ecd434726358223a4ac3e6a446d42b97c850cb0fc57d413a32d",
+    "log": "23-verify-interleaved-address.py.log"
+  },
+  {
+    "name": "verify-archive-selection.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "arm64",
+      "--llvm-ar",
+      "QEMU_BIN_DIR/llvm-ar-19",
+      "--receipt",
+      "RESULT_DIR/arm64-archive-selection.json"
+    ],
+    "exit": 0,
+    "seconds": 1.338,
+    "log_sha256": "2ed51db3f067d7615bd8df44e69dcc1b432f5139f219c8921b8e25f64b7f0b72",
+    "log": "28-verify-archive-selection.py.log"
+  },
+  {
+    "name": "verify-tail-branch.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 1.643,
+    "log_sha256": "d31794e736a9ecb4a61eab2d953151a912ac825d65a21f43bcc94592d49f4b61",
+    "log": "29-verify-tail-branch.py.log"
+  },
+  {
+    "name": "verify-interleaved-address.py",
+    "arguments": [
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 2.203,
+    "log_sha256": "a83261f1509deaa103688174d7eb7c1ebeac5ae381ed25672289572487e9309b",
+    "log": "30-verify-interleaved-address.py.log"
+  },
+  {
+    "name": "verify-got-address.py",
+    "arguments": [
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 1.945,
+    "log_sha256": "7a0ce9206a74952de448ae8e7ff43ec150fe9d0cc54c893e27fa6301c8398e23",
+    "log": "32-verify-got-address.py.log"
+  },
+  {
+    "name": "verify-page-address.py",
+    "arguments": [
+      "--target",
+      "riscv64",
+      "--memory-address"
+    ],
+    "exit": 0,
+    "seconds": 2.042,
+    "log_sha256": "b1d750e7328bcdd176cc8f6785e3a76b4472275ee05953e370d45a358a410ed1",
+    "log": "33-verify-page-address.py.log"
+  },
+  {
+    "name": "verify-narrow-address.py",
+    "arguments": [
+      "--target",
+      "arm64",
+      "--byte-pointer"
+    ],
+    "exit": 0,
+    "seconds": 3.041,
+    "log_sha256": "76a2b55318530017ecbb98dd17e629021f88c45dc56c9e64ec086caf2dd48a43",
+    "log": "31-verify-narrow-address.py.log"
+  },
+  {
+    "name": "verify-cross-data.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 4.055,
+    "log_sha256": "006db799ca7dd8d216dc1f5faacf2cc33d6ef9cff8b235e036e1f1314f6a5e25",
+    "log": "27-verify-cross-data.py.log"
+  },
+  {
+    "name": "verify-defined-weak.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "riscv64",
+      "--receipt",
+      "RESULT_DIR/riscv64-defined-weak.json"
+    ],
+    "exit": 0,
+    "seconds": 2.3,
+    "log_sha256": "50738f0fffaa8aaf6d0b0265ae8f9ff13b4bf0d210d749872d19223af58263d0",
+    "log": "34-verify-defined-weak.py.log"
+  },
+  {
+    "name": "verify-narrow-address.py",
+    "arguments": [
+      "--target",
+      "riscv64",
+      "--byte-pointer"
+    ],
+    "exit": 0,
+    "seconds": 2.36,
+    "log_sha256": "a108eb29a259bccad14f1d2c957929bc16c04812b3c5cb6faf755c140eab7305",
+    "log": "35-verify-narrow-address.py.log"
+  },
+  {
+    "name": "verify-simd-address.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--receipt",
+      "RESULT_DIR/simd-address.json"
+    ],
+    "exit": 0,
+    "seconds": 1.954,
+    "log_sha256": "5a777904fbaadbef4459dde6c14d42fc992af6ff37db701308f90c980fe449c1",
+    "log": "37-verify-simd-address.py.log"
+  },
+  {
+    "name": "verify-adr-address.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--receipt",
+      "RESULT_DIR/adr-address.json"
+    ],
+    "exit": 0,
+    "seconds": 2.023,
+    "log_sha256": "05fa21775c65a0c361437255688c6c75d0709a32ceec9c8906e264a1ebfad265",
+    "log": "36-verify-adr-address.py.log"
+  },
+  {
+    "name": "verify-defined-weak.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "arm64",
+      "--receipt",
+      "RESULT_DIR/arm64-defined-weak.json"
+    ],
+    "exit": 0,
+    "seconds": 2.509,
+    "log_sha256": "73b86dc7eb213c32e2dd2cb8e866c66f32c6bdb1d201be3690b5deb5ba58474c",
+    "log": "38-verify-defined-weak.py.log"
+  },
+  {
+    "name": "verify-literal-address.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--receipt",
+      "RESULT_DIR/literal-address.json"
+    ],
+    "exit": 0,
+    "seconds": 2.341,
+    "log_sha256": "786ae91bb33604fcb89d7941bca7decbd828e970ef031ea9a362edd6c61a1973",
+    "log": "39-verify-literal-address.py.log"
+  },
+  {
+    "name": "verify-conditional-branch.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 3.402,
+    "log_sha256": "a7b3f040c5eedad9a51b47f08ad1c3f7cf8540021021303dbfd2c75a77e9cf12",
+    "log": "41-verify-conditional-branch.py.log"
+  },
+  {
+    "name": "verify-conditional-branch.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 3.584,
+    "log_sha256": "23c4169a8cea23edc3fe1d7ca28ca2b6969a42abf9ae6d12fbf5b1a4fc97dd6c",
+    "log": "40-verify-conditional-branch.py.log"
+  },
+  {
+    "name": "verify-optional-weak.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "arm64",
+      "--receipt",
+      "RESULT_DIR/arm64-optional-weak.json"
+    ],
+    "exit": 0,
+    "seconds": 3.508,
+    "log_sha256": "ae4d4e0c0720e2d797e64fd3aeeb7e257d7519f980f8115aa2444db64b2e5f1a",
+    "log": "42-verify-optional-weak.py.log"
+  },
+  {
+    "name": "verify-optional-weak.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "riscv64",
+      "--receipt",
+      "RESULT_DIR/riscv64-optional-weak.json"
+    ],
+    "exit": 0,
+    "seconds": 3.125,
+    "log_sha256": "32ba1f117499f1824506044e6cf51e5c3ddfe727f9572c38f4fcb6aef30d38ec",
+    "log": "43-verify-optional-weak.py.log"
+  },
+  {
+    "name": "verify-shn-abs.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "arm64",
+      "--receipt",
+      "RESULT_DIR/arm64-shn-abs.json"
+    ],
+    "exit": 0,
+    "seconds": 3.995,
+    "log_sha256": "3598e3a53f34385bb011c9dc5df5b033d84fb79e81c06c2ac0e20e2d1a0f095b",
+    "log": "44-verify-shn-abs.py.log"
+  },
+  {
+    "name": "verify-shn-abs.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "riscv64",
+      "--receipt",
+      "RESULT_DIR/riscv64-shn-abs.json"
+    ],
+    "exit": 0,
+    "seconds": 3.3,
+    "log_sha256": "1db63250874a3e2fed4b6b93200076410ad4aee64a9ec48f8ffdb46a70859f6c",
+    "log": "45-verify-shn-abs.py.log"
+  },
+  {
+    "name": "verify-common.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "riscv64",
+      "--receipt",
+      "RESULT_DIR/riscv64-common.json"
+    ],
+    "exit": 0,
+    "seconds": 3.81,
+    "log_sha256": "69fc2b00a008e2941d180877d383bf06647ed51c04ac5a58dab9166ae2fcee5b",
+    "log": "46-verify-common.py.log"
+  },
+  {
+    "name": "verify-common.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--target",
+      "arm64",
+      "--receipt",
+      "RESULT_DIR/arm64-common.json"
+    ],
+    "exit": 0,
+    "seconds": 4.584,
+    "log_sha256": "d4acce1c625e209bd49f3cf8e8ace433f836a3fad5a19a6dd38f39fb7b906efa",
+    "log": "47-verify-common.py.log"
+  },
+  {
+    "name": "verify-rvc.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--receipt",
+      "RESULT_DIR/rvc.json"
+    ],
+    "exit": 0,
+    "seconds": 5.866,
+    "log_sha256": "b820efd2c8ff91fb68c047f2ed21d5b13775877966454f8efc03b281ddf2364d",
+    "log": "48-verify-rvc.py.log"
+  },
+  {
+    "name": "verify-fp-address.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--receipt",
+      "RESULT_DIR/fp-address.json"
+    ],
+    "exit": 0,
+    "seconds": 6.776,
+    "log_sha256": "67ad866af2b32a89bebed276028a758e08d19b568e0bb3ad89fad7db9e2d6f5a",
+    "log": "49-verify-fp-address.py.log"
+  },
+  {
+    "name": "verify-relax-hints.py",
+    "arguments": [
+      "QEMU_BIN_DIR",
+      "--receipt",
+      "RESULT_DIR/relax-hints.json"
+    ],
+    "exit": 0,
+    "seconds": 8.689,
+    "log_sha256": "ff4bb5fc7f6b12e29399a7dd404ac2b5b285467780d68edc49728a8841647cc9",
+    "log": "50-verify-relax-hints.py.log"
+  },
+  {
+    "name": "verify-provider-bundle.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 10.608,
+    "log_sha256": "3dab8fabdf0d14f8cba52b1f664d511e960cb9b170439fed76fe958869e87a46",
+    "log": "51-verify-provider-bundle.py.log"
+  }
+]

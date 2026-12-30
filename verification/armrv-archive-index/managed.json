@@ -1,0 +1,267 @@
+{
+  "schema": "cao-armrv-archive-index-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "current_link_sha256": "428c901e355ee31a288e33dfe13e3e26886d91b1a6c48ba46d601148ff804b93",
+      "baseline_link_sha256": "63a6419e0999cf3a1db239180614c16a297f450b722139a412f7230bb8a454b6",
+      "rows": [
+        {
+          "format": "gnu",
+          "members": 16,
+          "archive_bytes": 10048,
+          "exact_image": true,
+          "source_bytes": 24875
+        },
+        {
+          "format": "gnu",
+          "members": 17,
+          "archive_bytes": 10684,
+          "exact_image": true,
+          "source_bytes": 24880
+        },
+        {
+          "format": "gnu",
+          "members": 32,
+          "archive_bytes": 20224,
+          "exact_image": true,
+          "source_bytes": 24881
+        },
+        {
+          "format": "gnu",
+          "members": 33,
+          "archive_bytes": 20860,
+          "exact_image": true,
+          "source_bytes": 24886
+        },
+        {
+          "format": "gnu",
+          "members": 64,
+          "archive_bytes": 40576,
+          "exact_image": true,
+          "source_bytes": 24893
+        },
+        {
+          "format": "gnu",
+          "members": 65,
+          "archive_bytes": 41212,
+          "exact_image": true,
+          "source_bytes": 24898
+        },
+        {
+          "format": "gnu",
+          "members": 128,
+          "archive_bytes": 81280,
+          "exact_image": true,
+          "source_bytes": 24917
+        },
+        {
+          "format": "gnu",
+          "members": 257,
+          "archive_bytes": 163324,
+          "exact_image": true,
+          "source_bytes": 24970
+        },
+        {
+          "format": "bsd",
+          "members": 16,
+          "archive_bytes": 10304,
+          "exact_image": true,
+          "source_bytes": 26680
+        },
+        {
+          "format": "bsd",
+          "members": 17,
+          "archive_bytes": 10956,
+          "exact_image": true,
+          "source_bytes": 26685
+        },
+        {
+          "format": "bsd",
+          "members": 32,
+          "archive_bytes": 20736,
+          "exact_image": true,
+          "source_bytes": 26686
+        },
+        {
+          "format": "bsd",
+          "members": 33,
+          "archive_bytes": 21388,
+          "exact_image": true,
+          "source_bytes": 26691
+        },
+        {
+          "format": "bsd",
+          "members": 64,
+          "archive_bytes": 41600,
+          "exact_image": true,
+          "source_bytes": 26698
+        },
+        {
+          "format": "bsd",
+          "members": 65,
+          "archive_bytes": 42252,
+          "exact_image": true,
+          "source_bytes": 26703
+        },
+        {
+          "format": "bsd",
+          "members": 128,
+          "archive_bytes": 83328,
+          "exact_image": true,
+          "source_bytes": 26722
+        },
+        {
+          "format": "bsd",
+          "members": 257,
+          "archive_bytes": 167436,
+          "exact_image": true,
+          "source_bytes": 26775
+        }
+      ],
+      "cross_archive_128": true,
+      "malformed_late_and_stale_refused": true,
+      "missing_refused": true,
+      "exact_image_sha256": "7fcf926faf579c48854b7f383e4310d4e5c8ba0e3e86672859711fb7dc80cab9",
+      "multi_key_code_data_archive_sha256": "374fd0895e69a45a4d8185d3a1bcd597cd6b459c980786db436eb7fb4f999420",
+      "managed": true,
+      "managed_members": 65,
+      "exact_archive_and_cms1": true,
+      "manager_author": true,
+      "manager_reviewed": true,
+      "reviewed_replay": true,
+      "tamper_no_output": true
+    },
+    {
+      "target": "riscv64",
+      "current_link_sha256": "4f92bee3f7cab9073a80d1a7bfe72d7bc2b0a6f0f6e795db070809c89dc1dce2",
+      "baseline_link_sha256": "3c122db9a5b0c74827b30967453745b78856cece94feb1f15334b7eb98406f78",
+      "rows": [
+        {
+          "format": "gnu",
+          "members": 16,
+          "archive_bytes": 12592,
+          "exact_image": true,
+          "source_bytes": 34319
+        },
+        {
+          "format": "gnu",
+          "members": 17,
+          "archive_bytes": 13388,
+          "exact_image": true,
+          "source_bytes": 34324
+        },
+        {
+          "format": "gnu",
+          "members": 32,
+          "archive_bytes": 25328,
+          "exact_image": true,
+          "source_bytes": 34325
+        },
+        {
+          "format": "gnu",
+          "members": 33,
+          "archive_bytes": 26124,
+          "exact_image": true,
+          "source_bytes": 34330
+        },
+        {
+          "format": "gnu",
+          "members": 64,
+          "archive_bytes": 50800,
+          "exact_image": true,
+          "source_bytes": 34337
+        },
+        {
+          "format": "gnu",
+          "members": 65,
+          "archive_bytes": 51596,
+          "exact_image": true,
+          "source_bytes": 34342
+        },
+        {
+          "format": "gnu",
+          "members": 128,
+          "archive_bytes": 101744,
+          "exact_image": true,
+          "source_bytes": 34361
+        },
+        {
+          "format": "gnu",
+          "members": 257,
+          "archive_bytes": 204428,
+          "exact_image": true,
+          "source_bytes": 34414
+        },
+        {
+          "format": "bsd",
+          "members": 16,
+          "archive_bytes": 12848,
+          "exact_image": true,
+          "source_bytes": 35970
+        },
+        {
+          "format": "bsd",
+          "members": 17,
+          "archive_bytes": 13660,
+          "exact_image": true,
+          "source_bytes": 35975
+        },
+        {
+          "format": "bsd",
+          "members": 32,
+          "archive_bytes": 25840,
+          "exact_image": true,
+          "source_bytes": 35976
+        },
+        {
+          "format": "bsd",
+          "members": 33,
+          "archive_bytes": 26652,
+          "exact_image": true,
+          "source_bytes": 35981
+        },
+        {
+          "format": "bsd",
+          "members": 64,
+          "archive_bytes": 51824,
+          "exact_image": true,
+          "source_bytes": 35988
+        },
+        {
+          "format": "bsd",
+          "members": 65,
+          "archive_bytes": 52636,
+          "exact_image": true,
+          "source_bytes": 35993
+        },
+        {
+          "format": "bsd",
+          "members": 128,
+          "archive_bytes": 103792,
+          "exact_image": true,
+          "source_bytes": 36012
+        },
+        {
+          "format": "bsd",
+          "members": 257,
+          "archive_bytes": 208540,
+          "exact_image": true,
+          "source_bytes": 36065
+        }
+      ],
+      "cross_archive_128": true,
+      "malformed_late_and_stale_refused": true,
+      "missing_refused": true,
+      "exact_image_sha256": "78b75a14280177d1938d2af6dc599712715c63f29becc88ac444ed8fc3e017a7",
+      "multi_key_code_data_archive_sha256": "ba6c29ded3de0733f73556361265d5d497d73d80d49d2606404956d4c30044c4",
+      "managed": true,
+      "managed_members": 65,
+      "exact_archive_and_cms1": true,
+      "manager_author": true,
+      "manager_reviewed": true,
+      "reviewed_replay": true,
+      "tamper_no_output": true
+    }
+  ]
+}

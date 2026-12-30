@@ -574,10 +574,13 @@ member's unresolved imports do not enter the linked image.
 Supported containers: regular GNU and BSD ar, short names, GNU long-name tables,
 BSD inline padded extended names and optional bounded index records (including
 BSD SYMDEF variants). GNU and BSD archives can be linked together. Each archive member must be a supported
-same-target EXTRA object, at most 64 candidates across archives and 16
-selected objects including the three ABI roles; the existing 64 KiB source
-and object packet limits remain. Thin archives, arbitrary ELF relocations and
-shared objects are outside this profile.
+same-target EXTRA object. The current native linker dynamically indexes
+archive candidates and their validated export-name offsets (no fixed
+64-candidate quota); selected objects remain limited to 16 including the
+three ABI roles, with 14 provider CMR1 members. Current source/object packet
+fields are independent U32 lengths. Thin archives, arbitrary ELF relocations
+and shared objects are outside this profile. See
+[dynamic archive candidate index](../armrv-archive-index/README.md).
 
 Run `python3 verification/armrv-trio/verify-archive-selection.py QEMU_DIR
 --target arm64 --sdk SDK --receipt result.json` (repeat for riscv64); SDK is
