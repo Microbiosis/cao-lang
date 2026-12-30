@@ -82,13 +82,9 @@ for arch,isa,tag,m in [('arm64','aarch64','arm',183),('riscv64','riscv64','rv',2
         fixture=here/'fixtures'
         pp=((fixture/'provider-limit.S').read_bytes()+f"\n/* CAO_CALL_COUNT={count} */\n".encode(),abi,
             (fixture/f'{tag}-provider-limit-{count}.o').read_bytes())
-        if count==49:
-            assert run(tool,request(pp),'--author-provider')==(1,b'')
-            assert run(tool,a+b+lock(m,3,pp))==(1,b'')
-            continue
         rc,img=run(tool,a+b+author(2,pp))
         assert rc==0
         with tempfile.TemporaryDirectory() as d:
             exe=Path(d)/'app';exe.write_bytes(img);exe.chmod(0o700)
             assert run(exe,struct.pack('<HH',9,10))==(0,struct.pack('<H',19+count))
-    print(arch,'16, 17, 24, 25 and 48 provider calls run; 49 rejected at author and link',flush=True)
+    print(arch,'16, 17, 24, 25, 48 and 49 provider calls run',flush=True)

@@ -82,10 +82,11 @@ with tempfile.TemporaryDirectory(prefix='cao-wide-') as tmp:
   x.write_bytes(new);checks+=check(x,49)
   assert run(tool,la+ls+lv)==old;x.write_bytes(old);checks+=check(x,48)
   rejects=0
-  for role,pp in [(1,pieces(std+'-49')),(2,pieces(prov+'-49'))]:
-   author(role,pp,rc=1)
-   framed=la+(lock(2,pp)+lv if role==1 else ls+lock(3,pp))
-   assert run(tool,framed,rc=1)==b'';rejects+=2
+  s49,v49=pieces(std+'-49'),pieces(prov+'-49')
+  l49s,l49v=author(1,s49),author(2,v49)
+  x.write_bytes(run(tool,la+l49s+l49v));checks+=check(x,49)
+  # 49 references now work; only an actual missing definition refuses.
+  assert run(tool,la+ls+l49v,rc=1)==b'';rejects+=1
   # If only a low bitmap bit is set, the high named slot is unused.
   for index in (32,47):
    bad=v[:2]+(replace_reloc(v[2],prefix+str(index),prefix+'0'),)
@@ -96,7 +97,7 @@ with tempfile.TemporaryDirectory(prefix='cao-wide-') as tmp:
   author(1,duplicate,rc=1);assert run(tool,la+lock(2,duplicate)+lv,rc=1)==b'';rejects+=2
   broken=bytearray(v[2]);broken[-1]^=1
   assert run(tool,la+ls+lv[:-len(v[2])]+broken,rc=1)==b'';rejects+=1
-  result={'direct_checks':checks,'direct_refusals':rejects,'previous_24_cap_refused':True,'max_48_accepted':True,'over_49_refused':True,'high_unreferenced_32_47_refused':True,'missing_high_definition_refused':True,'duplicate_high_export_refused':True,'old_lock_exact':True,'direct_image_sha256':h(old),'upgraded_image_sha256':h(new)}
+  result={'direct_checks':checks,'direct_refusals':rejects,'previous_24_cap_refused':True,'48_accepted':True,'49_accepted':True,'missing_49th_definition_refused':True,'high_unreferenced_32_47_refused':True,'missing_high_definition_refused':True,'duplicate_high_export_refused':True,'old_lock_exact':True,'direct_image_sha256':h(old),'upgraded_image_sha256':h(new)}
   if a.sdk_pair:
    reg=case/'registry';reg.mkdir()
    rows='CAO-REGISTRY\t1\n'
@@ -124,7 +125,7 @@ with tempfile.TemporaryDirectory(prefix='cao-wide-') as tmp:
    assert b'wide-stdlib\t1.0.0' in (first/'cao.resolved').read_bytes() and b'wide-stdlib\t1.1.0' in (second/'cao.resolved').read_bytes()
    bad=case/'bad';source=reg/'stdlib-upgrade/fragments/obj-main.cao';source.write_bytes(source.read_bytes()+b'\n')
    fresh(sdk2,bad,rc=1);assert not bad.exists();source.write_bytes(up[0])
-   # A newly authored 49-slot provider, with valid package hashes and
+   # A newly authored 49-reference provider with only 48 library definitions, valid package hashes and
    # dependency graph, must still be refused by the real SDK link path.
    invalid_rows=rows+package(reg,'provider-over','wide-provider-over','1.0.0',pieces(prov+'-49')[0])
    invalid_rows+=package(reg,'app-over','wide-app-over','1.0.0',app[0],[('wide-stdlib','1.1.0'),('wide-provider-over','1.0.0')])
@@ -132,8 +133,8 @@ with tempfile.TemporaryDirectory(prefix='cao-wide-') as tmp:
    overws.write_text('CAO-OBJECT-WORKSPACE\t1\nrequire\twide-app-over\t1.0.0\nuse\twide-app-over\tfragment\tobj-main\n')
    over=case/'over';run(sdk2/'cao-workspace-sdk',b'','--runner',q,'--fresh',sdk2,reg,overws,contract,over,rc=1)
    assert not over.exists()
-   result.update({'managed_workspace_verified':True,'managed_checks':checks,'managed_upgrade_old_lock':True,'stale_source_refused':True,'managed_49_refused':True})
+   result.update({'managed_workspace_verified':True,'managed_checks':checks,'managed_upgrade_old_lock':True,'stale_source_refused':True,'managed_missing_49th_definition_refused':True})
    print(t,name,'native managed upgrade and old lock match',flush=True)
   profiles[name]=result
   print(t,name,result,flush=True)
-a.receipt.write_text(json.dumps({'target':t,'runtime':'QEMU-user','path_empty':True,'capacity':48,'profiles':profiles},indent=2)+'\n')
+a.receipt.write_text(json.dumps({'target':t,'runtime':'QEMU-user','path_empty':True,'historical_48_boundary_crossed':True,'profiles':profiles},indent=2)+'\n')

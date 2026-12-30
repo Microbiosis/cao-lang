@@ -122,7 +122,7 @@ full SDK self-hosting or physical-device acceptance.
 
 ### Repeated calls and fixed-width RISC-V calls
 
-The application can contain up to 48 bounded relocation sites to the two
+The application can contain relocation sites bounded by the verified ELF rows to the two
 existing exports, including repeated calls to the same provider. AArch64
 uses CALL26, and RISC-V accepts JAL or canonical fixed-width CALL/CALL_PLT
 (AUIPC plus JALR using ra). The provider's calls to the standard library can also use the RISC-V pair. All sites must be disjoint
@@ -255,7 +255,7 @@ nor its linker is required by this path.
 ### Multi-section provider code
 
 The bounded provider now accepts multiple executable PROGBITS sections with
-power-of-two alignment between 4 and 64 and a checked U32 combined padded extent. It resolves up to 48 additional named default-visibility
+power-of-two alignment between 4 and 64 and a checked U32 combined padded extent. It resolves additional named default-visibility
 defined global function symbols in those sections. A function's extent must
 fit its original section and not overlap another declared function. Direct
 CALL26 (AArch64), JAL and fixed-width CALL/CALL_PLT (RV64) can target these
@@ -284,9 +284,8 @@ aligned code pool and named internal function resolution as the provider.
 The app's ABI calls may originate in different valid code sections, and
 its internal helper calls can resolve to other sections in that object.
 The standard-library entry can call separately placed helper functions.
-Each role has the same dynamically sized merged code and 48 additional named
-function limits; app external calls and internal calls have separate
-48-record caps. Each relocation section is tied to its original code
+Each role has the same dynamically sized merged code and symbol/relocation
+tables allocated from verified ELF row counts. Each relocation section is tied to its original code
 section, and the relocation source and target function extents are
 checked before translating to the merged pool. The two external ABI
 entry symbols remain required for the application; the standard library
@@ -308,9 +307,9 @@ remain unsupported.
 
 ### Additional named cross-object function calls
 
-The three-role static ELF linker now records up to 48 additional named
-undefined global function/NOTYPE symbols per object and up to 48 associated
-branch relocations, independently of the fixed ABI and internal-call caps.
+The three-role static ELF linker records additional named undefined global
+function/NOTYPE symbols and associated branch relocations, bounded by the
+verified ELF symbol and relocation row counts.
 All additional imports must be referenced by a checked CALL26 (AArch64),
 JAL or fixed-width CALL/CALL_PLT (RV64), within the caller's original
 code section and a declared function, with zero addend and canonical
@@ -631,7 +630,9 @@ The tentative definition fixture is compiled with Clang 19 `-fcommon
 COMMON_WEAK, COMMON_READONLY, COMMON_FUNCTION and COMMON_WORDS macros.
 The program fixtures use CAO_COMMON, optionally CAO_COMMON_EXTERNAL.
 
-### 48-slot named/relocation capacity
+### Historical 48-slot named/relocation capacity
+
+The following fixed bounds are historical; see the [dynamic tables](../armrv-dynamic-tables/README.md) for the current implementation.
 
 Each ARM64/RV64 object has a 48-slot bound for additional function, data,
 absolute symbol and named import tables and each normalized relocation
@@ -642,7 +643,7 @@ tracked. Fixed ABI roles and the 16 selected-object bound remain. The historical
 The historical source boundary is superseded by the wide raw CBL3 change.
 
 The independent fixtures execute 48 distinct cross-object named calls and
-48 initialized ABS64 data pointer relocations. A 49th slot is rejected;
+48 initialized ABS64 data pointer relocations. The earlier linker rejected a 49th slot;
 unused imports at indices above 31, missing/duplicate definitions, stale
 object bytes and malformed locks refuse output. The workspace tests build
 from declared Cao object sources, upgrade the last symbol from result 1 to
@@ -728,9 +729,8 @@ PCREL_HI20/LO12_I/LO12_S relocation, at the same offset with zero symbol
 and zero addend. It applies the independently validated primary relocation
 with its original width and does not delete instructions or adjust code
 layout. Repeated/orphaned hints, wrong fields or unsupported primaries,
-duplicate real slots, and `R_RISCV_ALIGN` are rejected; the bounded
-96 raw RELA rows per executable section and 48 actual fixup slots still
-apply. Data relocations do not accept RELAX. AArch64 behavior is unchanged.
+duplicate real slots, and `R_RISCV_ALIGN` are rejected; the tables now use
+verified ELF row counts rather than fixed per-section or per-category caps. Data relocations do not accept RELAX. AArch64 behavior is unchanged.
 
 The real Clang 19 fixture uses `CAO_MEMORY_ADDRESS`, `CAO_LONG_CALL`, and
 `CAO_RELAX_HINTS` in the three existing assembly sources. It covers both

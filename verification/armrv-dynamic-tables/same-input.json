@@ -1,0 +1,160 @@
+{
+  "schema": "cao-armrv-dynamic-tables-identical-input-v1",
+  "note": "Concurrent QEMU-user/host wall and RSS measurements include emulator and scheduling noise; not native speed or guest peak memory.",
+  "targets": [
+    {
+      "target": "arm64",
+      "input_sha256": "0515d9ceb56c76ab8c77c1e193ad3470faf9b02f1e99fa87b532f53efc2b87ac",
+      "input_bytes": 2544,
+      "output_sha256": "50dc25f2b4dab7eadb99f0a72cb58a69999c8a7add9f3fbde9be4cd37c1c0eda",
+      "output_bytes": 4268,
+      "samples": {
+        "before": [
+          {
+            "wall_ms": 23.543,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 12.967,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 23.45,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 19.619,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 20.842,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 19.574,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 44.005,
+            "host_maxrss_kib": 14464
+          }
+        ],
+        "after": [
+          {
+            "wall_ms": 39.8,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 20.09,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 42.484,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 20.794,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 35.6,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 39.068,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 19.922,
+            "host_maxrss_kib": 14464
+          }
+        ]
+      },
+      "median_wall_ms": {
+        "before": 20.842,
+        "after": 35.6
+      },
+      "median_host_maxrss_kib": {
+        "before": 14464,
+        "after": 14464
+      }
+    },
+    {
+      "target": "riscv64",
+      "input_sha256": "a5138268719bb6f33610b8e3465e696bd92f9502288f1e4eaaafdc9f5d84f798",
+      "input_bytes": 2992,
+      "output_sha256": "b180dc0b696bf2189dd57a3b8e6b67b86783f79d0ce1a85baea490726b9d78d8",
+      "output_bytes": 4272,
+      "samples": {
+        "before": [
+          {
+            "wall_ms": 20.343,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 21.147,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 14.145,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 34.117,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 21.086,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 31.81,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 14.592,
+            "host_maxrss_kib": 14464
+          }
+        ],
+        "after": [
+          {
+            "wall_ms": 22.16,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 33.151,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 21.291,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 20.439,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 28.034,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 46.18,
+            "host_maxrss_kib": 14464
+          },
+          {
+            "wall_ms": 21.302,
+            "host_maxrss_kib": 14464
+          }
+        ]
+      },
+      "median_wall_ms": {
+        "before": 21.086,
+        "after": 22.16
+      },
+      "median_host_maxrss_kib": {
+        "before": 14464,
+        "after": 14464
+      }
+    }
+  ]
+}

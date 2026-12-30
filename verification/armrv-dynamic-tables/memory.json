@@ -1,0 +1,255 @@
+{
+  "schema": "cao-armrv-dynamic-table-storage-v1",
+  "measurement": "Clang 19 -fstack-usage, target ABI sizeof; mmap requested bytes computed from checked available row counts; not RSS",
+  "struct_bytes": {
+    "piece_before": 10688,
+    "piece_after": 272,
+    "archive_state_before": 11720,
+    "archive_state_after": 1304,
+    "named": 40,
+    "fix": 16,
+    "data_rel": 28,
+    "u32": 4,
+    "u8": 1
+  },
+  "targets": [
+    {
+      "target": "arm64",
+      "trio_main_static_frame_before": 183408,
+      "trio_main_static_frame_after": 6320,
+      "cases": [
+        {
+          "profile": "named",
+          "named_count": 48,
+          "stdlib": {
+            "symtab_rows": 52,
+            "total_rela_rows": 0,
+            "largest_rela_section": 0,
+            "persistent_requested": 4160,
+            "scratch_requested": 2756
+          },
+          "provider": {
+            "symtab_rows": 51,
+            "total_rela_rows": 48,
+            "largest_rela_section": 48,
+            "persistent_requested": 8880,
+            "scratch_requested": 3087
+          }
+        },
+        {
+          "profile": "named",
+          "named_count": 512,
+          "stdlib": {
+            "symtab_rows": 516,
+            "total_rela_rows": 0,
+            "largest_rela_section": 0,
+            "persistent_requested": 41280,
+            "scratch_requested": 27348
+          },
+          "provider": {
+            "symtab_rows": 515,
+            "total_rela_rows": 512,
+            "largest_rela_section": 512,
+            "persistent_requested": 92400,
+            "scratch_requested": 31391
+          }
+        },
+        {
+          "profile": "pointers",
+          "named_count": 48,
+          "stdlib": {
+            "symtab_rows": 54,
+            "total_rela_rows": 1,
+            "largest_rela_section": 1,
+            "persistent_requested": 4420,
+            "scratch_requested": 2870
+          },
+          "provider": {
+            "symtab_rows": 54,
+            "total_rela_rows": 49,
+            "largest_rela_section": 48,
+            "persistent_requested": 9220,
+            "scratch_requested": 3246
+          }
+        },
+        {
+          "profile": "pointers",
+          "named_count": 512,
+          "stdlib": {
+            "symtab_rows": 518,
+            "total_rela_rows": 1,
+            "largest_rela_section": 1,
+            "persistent_requested": 41540,
+            "scratch_requested": 27462
+          },
+          "provider": {
+            "symtab_rows": 518,
+            "total_rela_rows": 513,
+            "largest_rela_section": 512,
+            "persistent_requested": 92740,
+            "scratch_requested": 31550
+          }
+        },
+        {
+          "profile": "address-pairs",
+          "named_count": 512,
+          "stdlib": {
+            "symtab_rows": 518,
+            "total_rela_rows": 1,
+            "largest_rela_section": 1,
+            "persistent_requested": 41540,
+            "scratch_requested": 27462
+          },
+          "provider": {
+            "symtab_rows": 515,
+            "total_rela_rows": 1024,
+            "largest_rela_section": 1024,
+            "persistent_requested": 143600,
+            "scratch_requested": 35487
+          }
+        },
+        {
+          "profile": "local-calls",
+          "named_count": 512,
+          "provider": {
+            "symtab_rows": 516,
+            "total_rela_rows": 512,
+            "largest_rela_section": 512,
+            "persistent_requested": 92480,
+            "scratch_requested": 31444
+          }
+        },
+        {
+          "profile": "app-abi-calls",
+          "call_count": 513,
+          "app": {
+            "symtab_rows": 5,
+            "total_rela_rows": 513,
+            "largest_rela_section": 513,
+            "persistent_requested": 51700,
+            "scratch_requested": 4369
+          }
+        }
+      ]
+    },
+    {
+      "target": "riscv64",
+      "trio_main_static_frame_before": 183584,
+      "trio_main_static_frame_after": 6336,
+      "cases": [
+        {
+          "profile": "named",
+          "named_count": 48,
+          "stdlib": {
+            "symtab_rows": 53,
+            "total_rela_rows": 0,
+            "largest_rela_section": 0,
+            "persistent_requested": 4240,
+            "scratch_requested": 2809
+          },
+          "provider": {
+            "symtab_rows": 52,
+            "total_rela_rows": 48,
+            "largest_rela_section": 48,
+            "persistent_requested": 8960,
+            "scratch_requested": 3140
+          }
+        },
+        {
+          "profile": "named",
+          "named_count": 512,
+          "stdlib": {
+            "symtab_rows": 517,
+            "total_rela_rows": 0,
+            "largest_rela_section": 0,
+            "persistent_requested": 41360,
+            "scratch_requested": 27401
+          },
+          "provider": {
+            "symtab_rows": 516,
+            "total_rela_rows": 512,
+            "largest_rela_section": 512,
+            "persistent_requested": 92480,
+            "scratch_requested": 31444
+          }
+        },
+        {
+          "profile": "pointers",
+          "named_count": 48,
+          "stdlib": {
+            "symtab_rows": 55,
+            "total_rela_rows": 1,
+            "largest_rela_section": 1,
+            "persistent_requested": 4500,
+            "scratch_requested": 2923
+          },
+          "provider": {
+            "symtab_rows": 55,
+            "total_rela_rows": 49,
+            "largest_rela_section": 48,
+            "persistent_requested": 9300,
+            "scratch_requested": 3299
+          }
+        },
+        {
+          "profile": "pointers",
+          "named_count": 512,
+          "stdlib": {
+            "symtab_rows": 519,
+            "total_rela_rows": 1,
+            "largest_rela_section": 1,
+            "persistent_requested": 41620,
+            "scratch_requested": 27515
+          },
+          "provider": {
+            "symtab_rows": 519,
+            "total_rela_rows": 513,
+            "largest_rela_section": 512,
+            "persistent_requested": 92820,
+            "scratch_requested": 31603
+          }
+        },
+        {
+          "profile": "address-pairs",
+          "named_count": 512,
+          "stdlib": {
+            "symtab_rows": 519,
+            "total_rela_rows": 1,
+            "largest_rela_section": 1,
+            "persistent_requested": 41620,
+            "scratch_requested": 27515
+          },
+          "provider": {
+            "symtab_rows": 1028,
+            "total_rela_rows": 1024,
+            "largest_rela_section": 1024,
+            "persistent_requested": 184640,
+            "scratch_requested": 62676
+          }
+        },
+        {
+          "profile": "local-calls",
+          "named_count": 512,
+          "provider": {
+            "symtab_rows": 517,
+            "total_rela_rows": 512,
+            "largest_rela_section": 512,
+            "persistent_requested": 92560,
+            "scratch_requested": 31497
+          }
+        },
+        {
+          "profile": "app-abi-calls",
+          "call_count": 513,
+          "app": {
+            "symtab_rows": 6,
+            "total_rela_rows": 513,
+            "largest_rela_section": 513,
+            "persistent_requested": 51780,
+            "scratch_requested": 4422
+          }
+        }
+      ]
+    }
+  ]
+}

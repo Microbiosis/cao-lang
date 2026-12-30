@@ -17,7 +17,7 @@ that the addend fits its representation; the final extent is necessarily
 checked when the definition is resolved. A malformed negative or overflowing
 addend still fails at authoring. The existing normalized high/low relocation
 record stores a U16 distance: a gap above 65,535 bytes is explicitly refused
-rather than wrapped. The 16 selected-piece, 14 member and 48 per-category
+rather than wrapped. The 16 selected-piece, 14 member and historical 48 per-category
 symbol/relocation counts, 64 parsed archive members, 256 section count,
 fixed ABI and ELF input constraints remain independent. CPL1/CBL1/CBL2
 older profiles are not widened in this change.

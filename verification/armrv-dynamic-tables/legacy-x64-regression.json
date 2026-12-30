@@ -1,0 +1,12 @@
+{
+  "schema": "cao-armrv-dynamic-tables-other-regressions-v1",
+  "x64_link_profiles": 25,
+  "x64_link_exit": 0,
+  "x64_link_log_sha256": "fc513d20360e9e4fb89bd0a7bc96fa7fbac279725867b937a86f2d1af181c727",
+  "legacy_lock_log_sha256": {
+    "armrv-bound-lock.log": "fa79ad75cc2d3dc8000e5d7214a4f5023963b72d0b3cdd81a7f3ca5d6b533874",
+    "armrv-prel-lock.log": "2d5cfc4008d7c4d3b9557f4f903cf760f095f6cd2a9e252ea4303268715ff24b",
+    "armrv-pair.log": "e905eb27847d7f1290213458d4454e066c1da997108eb66357a5823e987d2529"
+  },
+  "legacy_suites": 3
+}
