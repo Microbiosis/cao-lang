@@ -1,0 +1,102 @@
+{
+  "schema": "cao-installed-compiler-regression-v1",
+  "path_empty": true,
+  "rows": [
+    {
+      "tool": "cao-file-compiler",
+      "case": "small",
+      "accepted": true,
+      "prior_output_sha256": "f2c0abf83cc65e24eed689a170a3c05c69c898c87cd3b814880515d46503df0e",
+      "candidate_output_sha256": "9fd349c3c0b7ac36640a157e1346eade2311431e08c0d2730223051ef69e399b",
+      "bytes": 529920
+    },
+    {
+      "tool": "cao-file-compiler",
+      "case": "example",
+      "accepted": true,
+      "prior_output_sha256": "2eccd775d9a9cc2cb052a7455e16fba38b732c17d23adbc858ea796f9ce9ef33",
+      "candidate_output_sha256": "7ff52267a79e48bd80b0d0af4080ff83105b72f0d6817f64e3bb93d5bfe758c0",
+      "bytes": 529920
+    },
+    {
+      "tool": "cao-file-compiler",
+      "case": "mixed",
+      "accepted": true,
+      "prior_output_sha256": "7ac5d05378a5848d5e0befcf454e5838aed72fee20f26df2a76de5061e5b357a",
+      "candidate_output_sha256": "16f5b524bbfd19c5c7883dcf27b0dbc92e3091cb5d33074a29f6d654d04caf2e",
+      "bytes": 529920
+    },
+    {
+      "tool": "cao-file-compiler",
+      "case": "plan",
+      "accepted": true,
+      "prior_output_sha256": "1a7730034322665ca409059f2a2206c9d24929bc644139059b205ca542f77311",
+      "candidate_output_sha256": "f964d3a0effedd72e2da77d8009f6ecdc296d7b3f1012e6c77f1b9bc03682fae",
+      "bytes": 529920
+    },
+    {
+      "tool": "cao-file-compiler",
+      "case": "bad",
+      "accepted": false,
+      "prior_output_sha256": null,
+      "candidate_output_sha256": null,
+      "bytes": 0
+    },
+    {
+      "tool": "cao-file-compiler",
+      "case": "missing",
+      "accepted": false,
+      "prior_output_sha256": null,
+      "candidate_output_sha256": null,
+      "bytes": 0
+    },
+    {
+      "tool": "cao-image-compiler",
+      "case": "small",
+      "accepted": true,
+      "prior_output_sha256": "f2c0abf83cc65e24eed689a170a3c05c69c898c87cd3b814880515d46503df0e",
+      "candidate_output_sha256": "9fd349c3c0b7ac36640a157e1346eade2311431e08c0d2730223051ef69e399b",
+      "bytes": 529920
+    },
+    {
+      "tool": "cao-image-compiler",
+      "case": "example",
+      "accepted": true,
+      "prior_output_sha256": "2eccd775d9a9cc2cb052a7455e16fba38b732c17d23adbc858ea796f9ce9ef33",
+      "candidate_output_sha256": "7ff52267a79e48bd80b0d0af4080ff83105b72f0d6817f64e3bb93d5bfe758c0",
+      "bytes": 529920
+    },
+    {
+      "tool": "cao-image-compiler",
+      "case": "mixed",
+      "accepted": true,
+      "prior_output_sha256": "7ac5d05378a5848d5e0befcf454e5838aed72fee20f26df2a76de5061e5b357a",
+      "candidate_output_sha256": "16f5b524bbfd19c5c7883dcf27b0dbc92e3091cb5d33074a29f6d654d04caf2e",
+      "bytes": 529920
+    },
+    {
+      "tool": "cao-image-compiler",
+      "case": "plan",
+      "accepted": true,
+      "prior_output_sha256": "1a7730034322665ca409059f2a2206c9d24929bc644139059b205ca542f77311",
+      "candidate_output_sha256": "f964d3a0effedd72e2da77d8009f6ecdc296d7b3f1012e6c77f1b9bc03682fae",
+      "bytes": 529920
+    },
+    {
+      "tool": "cao-image-compiler",
+      "case": "bad",
+      "accepted": false,
+      "prior_output_sha256": null,
+      "candidate_output_sha256": null,
+      "bytes": 0
+    },
+    {
+      "tool": "cao-image-compiler",
+      "case": "missing",
+      "accepted": false,
+      "prior_output_sha256": null,
+      "candidate_output_sha256": null,
+      "bytes": 0
+    }
+  ]
+}

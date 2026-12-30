@@ -1,0 +1,58 @@
+{
+  "schema": "cao-x64-file-buffer-boundary-v1",
+  "rows": [
+    {
+      "padding_bytes": 0,
+      "valid_sha256": "e204d01650eb13381978289fb5cd7dc0f79374a4f23420b1e140a43ba9aff987",
+      "negative_each_generation": 3
+    },
+    {
+      "padding_bytes": 1,
+      "valid_sha256": "e204d01650eb13381978289fb5cd7dc0f79374a4f23420b1e140a43ba9aff987",
+      "negative_each_generation": 3
+    },
+    {
+      "padding_bytes": 4094,
+      "valid_sha256": "e204d01650eb13381978289fb5cd7dc0f79374a4f23420b1e140a43ba9aff987",
+      "negative_each_generation": 3
+    },
+    {
+      "padding_bytes": 4095,
+      "valid_sha256": "e204d01650eb13381978289fb5cd7dc0f79374a4f23420b1e140a43ba9aff987",
+      "negative_each_generation": 3
+    },
+    {
+      "padding_bytes": 4096,
+      "valid_sha256": "e204d01650eb13381978289fb5cd7dc0f79374a4f23420b1e140a43ba9aff987",
+      "negative_each_generation": 3
+    },
+    {
+      "padding_bytes": 4097,
+      "valid_sha256": "e204d01650eb13381978289fb5cd7dc0f79374a4f23420b1e140a43ba9aff987",
+      "negative_each_generation": 3
+    },
+    {
+      "padding_bytes": 8191,
+      "valid_sha256": "e204d01650eb13381978289fb5cd7dc0f79374a4f23420b1e140a43ba9aff987",
+      "negative_each_generation": 3
+    },
+    {
+      "padding_bytes": 8192,
+      "valid_sha256": "e204d01650eb13381978289fb5cd7dc0f79374a4f23420b1e140a43ba9aff987",
+      "negative_each_generation": 3
+    },
+    {
+      "padding_bytes": 8193,
+      "valid_sha256": "e204d01650eb13381978289fb5cd7dc0f79374a4f23420b1e140a43ba9aff987",
+      "negative_each_generation": 3
+    },
+    {
+      "padding_bytes": 16384,
+      "valid_sha256": "e204d01650eb13381978289fb5cd7dc0f79374a4f23420b1e140a43ba9aff987",
+      "negative_each_generation": 3
+    }
+  ],
+  "interactive_raw_io_exact": true,
+  "raw_compilation_exact_except_runtime": true,
+  "path_empty": true
+}

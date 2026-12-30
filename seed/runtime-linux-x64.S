@@ -1,6 +1,6 @@
 .intel_syntax noprefix
 .text
-# The RX ELF image maps this section at 0x10100; guest code starts at 0x11000.
+# The RX ELF image maps this section at 0x10100; guest code starts at 0x11600.
 # r12=guest data pointer, r13=base, r14=length, r15=jump table, rbx=guest code base.
 entry:
  xor ebp,ebp
@@ -66,40 +66,13 @@ grow:
  ret
 .org 0x200
 input:
- mov al,[rbp+32]
- test al,al
- je 1f
- mov byte ptr [rbp+32],0
- mov [r12],al
- ret
-1:
- mov edi,[rbp]
- mov rsi,r12
- mov edx,1
- xor eax,eax
- syscall
- cmp qword ptr [rbp+16],0
- je 2f
- test rax,rax
- js error
- je 2f
- cmp byte ptr [r12],0
- je error
-2:
- ret
+ jmp buf_input
 .org 0x280
 output:
- mov edi,[rbp+8]
- mov rsi,r12
- mov edx,1
- mov eax,1
- syscall
- cmp eax,1
- jne error
- inc qword ptr [rbp+24]
- ret
+ jmp buf_output
 .org 0x300
 decimal:
+ call flush
  sub rsp,16
  lea r8,[rsp+15]
  mov byte ptr [r8],10
@@ -188,6 +161,7 @@ exit_ok:
  je 1f
  cmp qword ptr [rbp+24],529920
  jne failure
+ call flush
 1:
  xor edi,edi
  mov eax,60
@@ -198,7 +172,7 @@ exit_bad:
  jmp failure
 .org 0x680
 files:
- mov esi,4096
+ mov esi,12288
  call alloc
  mov rbp,rax
  mov dword ptr [rbp+8],1
@@ -298,5 +272,82 @@ arm64: .asciz "linux-arm64"
 rv64: .asciz "linux-riscv64"
 hint: .ascii "usage: cao [win64|linux-x64|linux-arm64|linux-riscv64] source.cao new-output\n"
 hint_end:
+# Only compiler file mode is buffered. Raw stdin/stdout retain the old
+# single-byte behavior and cannot wait for a full buffer on interactive I/O.
+.org 0x1000
+buf_input:
+ mov al,[rbp+32]
+ test al,al
+ je 1f
+ mov byte ptr [rbp+32],0
+ mov [r12],al
+ ret
+1:
+ cmp qword ptr [rbp+16],0
+ jne 2f
+ mov edi,[rbp]
+ mov rsi,r12
+ mov edx,1
+ xor eax,eax
+ syscall
+ ret
+2:
+ mov ecx,[rbp+40]
+ cmp ecx,[rbp+44]
+ jb 3f
+ mov edi,[rbp]
+ lea rsi,[rbp+4096]
+ mov edx,4096
+ xor eax,eax
+ syscall
+ test rax,rax
+ js error
+ je 4f
+ mov [rbp+44],eax
+ xor ecx,ecx
+3:
+ mov al,[rbp+rcx+4096]
+ test al,al
+ je error
+ mov [r12],al
+ inc ecx
+ mov [rbp+40],ecx
+4:
+ ret
+buf_output:
+ cmp qword ptr [rbp+16],0
+ jne 1f
+ mov edi,[rbp+8]
+ mov rsi,r12
+ mov edx,1
+ mov eax,1
+ syscall
+ cmp eax,1
+ jne error
+ inc qword ptr [rbp+24]
+ ret
+1:
+ mov ecx,[rbp+48]
+ mov al,[r12]
+ mov [rbp+rcx+8192],al
+ inc ecx
+ mov [rbp+48],ecx
+ inc qword ptr [rbp+24]
+ cmp ecx,4096
+ je flush
+ ret
+flush:
+ mov edx,[rbp+48]
+ test edx,edx
+ je 1f
+ mov edi,[rbp+8]
+ lea rsi,[rbp+8192]
+ mov eax,1
+ syscall
+ cmp rax,rdx
+ jne error
+ mov dword ptr [rbp+48],0
+1:
+ ret
 .org 0x1500
 code_start:
