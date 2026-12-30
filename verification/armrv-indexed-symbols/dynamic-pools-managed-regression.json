@@ -1,0 +1,45 @@
+{
+  "schema": "cao-armrv-dynamic-pools-managed-regression-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "matching QEMU-user",
+      "each_data_pool_bytes": 8193,
+      "loaded_code_padding_bytes": 8192,
+      "raw_object_bytes": 26136,
+      "cross_cmr1_bytes": 26584,
+      "native_and_manager_author_reviewed": true,
+      "cms1_exact": true,
+      "automatic_discovery": true,
+      "upgrade_results": [
+        86,
+        87,
+        86
+      ],
+      "old_lock_exact": true,
+      "extent_failure_no_output": true,
+      "private_stage_cleanup": true,
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "runtime": "matching QEMU-user",
+      "each_data_pool_bytes": 8193,
+      "loaded_code_padding_bytes": 8192,
+      "raw_object_bytes": 26376,
+      "cross_cmr1_bytes": 26976,
+      "native_and_manager_author_reviewed": true,
+      "cms1_exact": true,
+      "automatic_discovery": true,
+      "upgrade_results": [
+        86,
+        87,
+        86
+      ],
+      "old_lock_exact": true,
+      "extent_failure_no_output": true,
+      "private_stage_cleanup": true,
+      "path_empty": true
+    }
+  ]
+}

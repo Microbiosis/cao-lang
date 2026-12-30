@@ -26,7 +26,7 @@ typedef struct {const B *text,*pool[3]; B *data[2],*code;
  U pool_len[3], pool_align[3], ndatafix, calls_std,
     len, align, entry, span, nfix, nlocal, nimport, nexport, ncross, nrel;
  U sym_cap,rel_cap,rel_peak;
- U *data_sites,*data_targets,*data_pool,*data_type,*stdsite,*stdtype;
+ U *data_sites,*data_targets,*data_pool,*data_type,*stdsite,*stdtype,*export_order;
  DataRel *rel;
  Named *imports,*exports; Fix *fixes,*local,*cross;
  B *tables,*scratch; Q table_bytes,scratch_bytes;
@@ -343,13 +343,49 @@ static U object_name(const B *tab,Q n,U at){
  }
  return 0;
 }
-static int same_name(const Named *a,const Named *b){
- return a->len==b->len&&same(a->name,b->name,a->len);
+/* Index names without moving records: fixups use the original export/import
+   indices, and COMMON/weak resolution retains object and declaration order.
+   Heap sorting is bounded O(n log n), including adversarial input names. */
+static int name_cmp(const Named *a,const Named *b){
+ if(a->len!=b->len)return a->len<b->len?-1:1;
+ for(U i=0;i<a->len;i++)if(a->name[i]!=b->name[i])return a->name[i]<b->name[i]?-1:1;
+ return 0;
 }
-static U find_import(const Piece *o,U id){
- U i=0;
- while(i<o->nimport&&o->imports[i].at!=id)i++;
- return i;
+static void sift_names(const Named *names,U *order,U root,U n){
+ while(root<n/2){
+  U child=root*2+1;
+  if(child+1<n&&name_cmp(names+order[child],names+order[child+1])<0)child++;
+  if(name_cmp(names+order[root],names+order[child])>=0)return;
+  U tmp=order[root];order[root]=order[child];order[child]=tmp;root=child;
+ }
+}
+static int index_names(const Named *names,U *order,U n){
+ for(U i=0;i<n;i++)order[i]=i;
+ for(U i=n/2;i;i--)sift_names(names,order,i-1,n);
+ for(U i=n;i>1;){
+  U tmp=order[0];order[0]=order[--i];order[i]=tmp;
+  sift_names(names,order,0,i);
+ }
+ for(U i=1;i<n;i++)if(!name_cmp(names+order[i-1],names+order[i]))return 0;
+ return 1;
+}
+static const Named *find_export(const Piece *o,const Named *key){
+ U lo=0,hi=o->nexport;
+ while(lo<hi){
+  U mid=lo+(hi-lo)/2;const Named *x=o->exports+o->export_order[mid];
+  int cmp=name_cmp(x,key);
+  if(!cmp)return x;
+  if(cmp<0)lo=mid+1;else hi=mid;
+ }
+ return 0;
+}
+static U find_id(const U *ids,U n,U id){
+ U lo=0,hi=n;
+ while(lo<hi){U mid=lo+(hi-lo)/2;if(ids[mid]==id)return mid;if(ids[mid]<id)lo=mid+1;else hi=mid;}
+ return n;
+}
+static U find_import(const Piece *o,const U *index,U id){
+ return id<o->sym_cap&&index[id]?index[id]-1:o->nimport;
 }
 /* All recorded offsets and lengths remain U32; an aligned sum is checked
    in Q before narrowing. The allocated bytes follow actual merged sections. */
@@ -382,8 +418,8 @@ static void release_piece(Piece *o){
    cannot overflow the signed syscall size on either 64-bit target. */
 static int allocate_tables(Piece *o,U syms,U rels,U peak){
  o->sym_cap=syms;o->rel_cap=rels;o->rel_peak=peak;
- o->table_bytes=(Q)syms*2*sizeof(Named)+(Q)rels*(3*sizeof(Fix)+sizeof(DataRel)+6*sizeof(U));
- o->scratch_bytes=(Q)syms*(13*sizeof(U)+sizeof(B))+(Q)peak*2*sizeof(U);
+ o->table_bytes=(Q)syms*(2*sizeof(Named)+sizeof(U))+(Q)rels*(3*sizeof(Fix)+sizeof(DataRel)+6*sizeof(U));
+ o->scratch_bytes=(Q)syms*(14*sizeof(U)+sizeof(B))+(Q)peak*2*sizeof(U);
  if(!(o->tables=pool_alloc(o->table_bytes))||!(o->scratch=pool_alloc(o->scratch_bytes)))return 0;
  B *t=o->tables;
  o->imports=(Named*)t;t+=(Q)syms*sizeof(Named);
@@ -395,7 +431,7 @@ static int allocate_tables(Piece *o,U syms,U rels,U peak){
  U *u=(U*)t;
  o->data_sites=u;u+=rels;o->data_targets=u;u+=rels;
  o->data_pool=u;u+=rels;o->data_type=u;u+=rels;
- o->stdsite=u;u+=rels;o->stdtype=u;u+=rels;
+ o->stdsite=u;u+=rels;o->stdtype=u;u+=rels;o->export_order=u;u+=syms;
  return (B*)u==o->tables+o->table_bytes;
 }
 static int parse_inner(const B *p,U n,U role,Piece *o){
@@ -483,7 +519,7 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
  U *func_id=u;u+=syms;U *func_off=u;u+=syms;U *func_size=u;u+=syms;U *func_key=u;u+=syms;U *func_name_len=u;u+=syms;
  U *data_id=u;u+=syms;U *data_off=u;u+=syms;U *data_key=u;u+=syms;U *data_name_len=u;u+=syms;U *data_slot=u;u+=syms;U *data_size=u;u+=syms;
  U *abs_id=u;u+=syms;U *abs_export=u;u+=syms;
- U *types=u;u+=peak;U *bases=u;u+=peak;
+ U *import_index=u;u+=syms;U *types=u;u+=peak;U *bases=u;u+=peak;
  B *used_imports=(B*)u;
  U start=0, def=0, ndata=0, nfunc=0, nabs=0, ncommon=0, data_seen=0, undef[2]={0,0};
  U needed=(o->pool_len[0]?1u:0u)|(o->pool_len[1]?4u:0u)|(o->pool_len[2]?16u:0u);
@@ -527,7 +563,7 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
       s[5]||!sz||!within(at,sz,section_len[idx]))return 0;
    U offset=section_base[idx]+(U)at;
    for(U k=0;k<ndata;k++)
-    if((data_slot[k]==slot&&intersects(data_off[k],data_size[k],offset,(U)sz))||(data_name_len[k]==klen&&same(p+no+data_key[k],p+no+key,klen)))return 0;
+    if(data_slot[k]==slot&&intersects(data_off[k],data_size[k],offset,(U)sz))return 0;
    data_id[ndata]=i;data_off[ndata]=offset;data_size[ndata]=(U)sz;data_key[ndata]=key;data_slot[ndata]=slot;data_name_len[ndata++]=klen;
    Named *ex=&o->exports[o->nexport++];
    ex->name=p+no+key;ex->len=klen;ex->at=offset;ex->data=1;ex->size=(U)sz;ex->pool=slot;ex->weak=(kind>>4)==2;
@@ -539,8 +575,7 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
     U klen=object_name(p+no,nl,key);
     if(s[5]||!klen||nfunc==o->sym_cap||o->nexport==o->sym_cap||!sz||(at&CODE_ALIGN_MASK)||!within(at,sz,section_len[idx]))return 0;
     U offset=section_base[idx]+(U)at;
-    for(U k=0;k<nfunc;k++)if(intersects(func_off[k],func_size[k],offset,(U)sz)||
-      (func_name_len[k]==klen&&same(p+no+func_key[k],p+no+key,klen)))return 0;
+    for(U k=0;k<nfunc;k++)if(intersects(func_off[k],func_size[k],offset,(U)sz))return 0;
     func_id[nfunc]=i;func_off[nfunc]=offset;func_size[nfunc]=(U)sz;func_key[nfunc]=key;func_name_len[nfunc++]=klen;
     Named *ex=&o->exports[o->nexport++];
     ex->name=p+no+key;ex->len=klen;ex->at=offset;ex->data=0;ex->size=(U)sz;ex->pool=4;ex->weak=(kind>>4)==2;
@@ -551,7 +586,6 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
     if(!klen||s[5]||at||sz||o->nimport==o->sym_cap)return 0;
     Named *im=&o->imports[o->nimport++];
     im->name=p+no+key;im->len=klen;im->at=i;im->data=(kind&15)==1;im->weak=(kind>>4)==2?2:0;im->size=0;im->pool=kind==0x10?7:0;im->value=0;
-    for(U j=0;j+1<o->nimport;j++)if(same_name(im,&o->imports[j]))return 0;
     continue;
    }
    if((kind>>4)!=0)return 0; /* untyped weak and other unsupported symbol kinds */
@@ -570,28 +604,21 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
  if(role==EXTRA){
   if(def||start||undef[1]||(data_only?((!ndata&&!nabs&&!ncommon)||undef[0]):!nfunc))return 0;
  }else if((role==APP&&(!start||!undef[0]||!undef[1]||def))||(role!=APP&&(!def||start||(role!=PROVIDER&&undef[0])||undef[1])))return 0;
- for(U k=0;k<nfunc;k++){
+ for(U k=0;k<nfunc;k++)
   if(o->span&&intersects(func_off[k],func_size[k],o->entry,o->span))return 0;
-  for(U j=0;j<ndata;j++)if(func_name_len[k]==data_name_len[j]&&same(p+no+func_key[k],p+no+data_key[j],func_name_len[k]))return 0;
- }
- for(U k=0;k<o->nexport;k++)for(U j=k+1;j<o->nexport;j++)
-  if(same_name(&o->exports[k],&o->exports[j]))return 0;
- for(U k=0;k<o->nimport;k++)for(U j=k+1;j<o->nimport;j++)
-  if(same_name(&o->imports[k],&o->imports[j]))return 0;
- for(U k=0;k<o->nimport;k++)for(U j=0;j<o->nexport;j++)
-  if(o->imports[k].pool!=8&&same_name(&o->imports[k],&o->exports[j]))return 0;
+ if(!index_names(o->exports,o->export_order,o->nexport)||
+    !index_names(o->imports,import_index,o->nimport))return 0;
+ for(U k=0;k<o->nimport;k++)
+  if(o->imports[k].pool!=8&&find_export(o,&o->imports[k]))return 0;
  /* A reference to a defined weak symbol must use the prevailing global
     definition, including references originating in its own object. Give
     each weak definition an internal lookup slot; undefined weak imports
     are restricted to zero-addend initialized absolute pointer cells. */
  for(U k=0;k<ndata+nfunc;k++){
-  const Named *ex=0;U id;
-  if(k<ndata)id=data_id[k];else id=func_id[k-ndata];
-  for(U j=0;j<o->nexport;j++){
-   const Named *candidate=&o->exports[j];
-   if(candidate->data==(k<ndata)&&candidate->at==(k<ndata?data_off[k]:func_off[k-ndata])&&
-     (k>=ndata||candidate->pool==data_slot[k])){ex=candidate;break;}
-  }
+  U id=k<ndata?data_id[k]:func_id[k-ndata];
+  Named key={0};key.name=p+no+(k<ndata?data_key[k]:func_key[k-ndata]);
+  key.len=k<ndata?data_name_len[k]:func_name_len[k-ndata];
+  const Named *ex=find_export(o,&key);
   if(!ex)return 0;
   if(ex->weak){
    if(o->nimport==o->sym_cap)return 0;
@@ -599,6 +626,11 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
    im->data=ex->data;im->size=ex->size;im->pool=ex->pool;im->weak=ex->weak;im->value=0;
    used_imports[o->nimport++]=1;
   }
+ }
+ /* Reuse the temporary import sort index as a direct checked ELF row map. */
+ for(U i=0;i<syms;i++)import_index[i]=0;
+ for(U i=0;i<o->nimport;i++){
+  U id=o->imports[i].at;if(id>=syms||import_index[id])return 0;import_index[id]=i+1;
  }
  if(needed&&!ndata)return 0;
  /* Pure data members export their pools to other objects, so local
@@ -634,10 +666,10 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
     for(U k=0;k<ndata;k++)if(data_slot[k]==slot&&where>=data_off[k]&&within(where-data_off[k],w,data_size[k]))inside=1;
     if(!inside)return 0;
     for(U k=0;k<o->nrel;k++)if(o->rel[k].slot==slot&&intersects((U)where,w,o->rel[k].site,data_width(o->rel[k].type)))return 0;
-    U target=0;while(target<ndata&&data_id[target]!=id)target++;
-    U im=find_import(o,id),fn=0;while(fn<nfunc&&func_id[fn]!=id)fn++;
+    U target=find_id(data_id,ndata,id);
+    U im=find_import(o,import_index,id),fn=find_id(func_id,nfunc,id);
     DataRel *f=&o->rel[o->nrel++];f->slot=slot;f->site=(U)where;f->addend=(U)addend;f->type=type;
-    U constant=0;while(constant<nabs&&abs_id[constant]!=id)constant++;
+    U constant=find_id(abs_id,nabs,id);
     if(constant<nabs&&absolute_data(type)){
      f->cross=2;f->target=abs_export[constant];f->target_slot=7;
     }else if(target<ndata&&im==o->nimport){
@@ -678,14 +710,12 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
     where+=section_base[codeid];
     for(U k=0;k<o->nlocal;k++)if(fix_overlap((U)where,type,o->local[k].site,o->local[k].type))return 0;
     for(U k=0;k<o->ncross;k++)if(fix_overlap((U)where,type,o->cross[k].site,o->cross[k].type))return 0;
-    U im=find_import(o,id);
+    U im=find_import(o,import_index,id);
     if(im<o->nimport&&o->imports[im].weak==2)return 0;
-    U fn=0;
-    while(fn<nfunc&&func_id[fn]!=id)fn++;
+    U fn=find_id(func_id,nfunc,id);
     int inside=where>=o->entry&&within(where-o->entry,w,o->span);
     for(U k=0;k<nfunc;k++)if(where>=func_off[k]&&within(where-func_off[k],w,func_size[k]))inside=1;
-    U target=0;
-    while(target<ndata&&data_id[target]!=id)target++;
+    U target=find_id(data_id,ndata,id);
     if(data_address(type)&&target<ndata&&im==o->nimport&&data_reference(o->text+where,type,data_slot[target],data_size[target],addend)&&o->ndatafix<o->rel_cap&&(instruction_address(type)?inside:!read32(o->text+where))){
      for(U k=0;k<o->calls_std;k++)if(fix_overlap((U)where,type,o->stdsite[k],o->stdtype[k]))return 0;
      for(U k=0;k<o->ndatafix;k++)if(fix_overlap((U)where,type,o->data_sites[k],o->data_type[k]))return 0;
@@ -740,10 +770,8 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
     if(fix_overlap((U)where,type,f->site,f->type))return 0;
    }
    for(U prev=0;prev<o->ndatafix;prev++)if(fix_overlap((U)where,type,o->data_sites[prev],o->data_type[prev]))return 0;
-   U im=find_import(o,id),fn=0,target=0;
+   U im=find_import(o,import_index,id),fn=find_id(func_id,nfunc,id),target=find_id(data_id,ndata,id);
    if(im<o->nimport&&o->imports[im].weak==2)return 0;
-   while(target<ndata&&data_id[target]!=id)target++;
-   while(fn<nfunc&&func_id[fn]!=id)fn++;
    int inside=where>=o->entry&&within(where-o->entry,w,o->span);
    for(U i=0;i<nfunc;i++)if(where>=func_off[i]&&within(where-func_off[i],w,func_size[i]))inside=1;
    if(role==APP&&id&&id==undef[k]&&o->nfix<o->rel_cap&&!addend){
@@ -866,11 +894,9 @@ static int archive_select(Piece *pieces,U *count,ArchiveState *a){
    for(U k=0;k<*count&&!needed;k++)for(U i=0;i<pieces[k].nimport&&!needed;i++){
     const Named *im=&pieces[k].imports[i];int defined=0;
     if(im->weak==2)continue; /* undefined weak does not select archive members */
-    for(U h=0;h<*count;h++)for(U z=0;z<pieces[h].nexport;z++)
-     if(same_name(im,&pieces[h].exports[z]))defined=1;
+    for(U h=0;h<*count&&!defined;h++)if(find_export(&pieces[h],im))defined=1;
     if(defined)continue;
-    for(U z=0;z<a->scratch.nexport;z++)
-     if(same_name(im,&a->scratch.exports[z])){needed=1;break;}
+    if(find_export(&a->scratch,im))needed=1;
    }
    if(needed){
     if(*count==MAX_PIECES||!parse(m->raw,m->len,EXTRA,&pieces[*count]))return 0;
@@ -1010,9 +1036,9 @@ static int apply_address(B *site,U type,U at,U target){
 static U symbol_rank(const Named *x){return x->weak?1:x->pool==8?2:3;}
 static const Named *resolve(const Piece **pieces,U count,const Named *im,U *owner){
  const Named *best=0;
- for(U h=0;h<count;h++)for(U j=0;j<pieces[h]->nexport;j++){
-  const Named *ex=&pieces[h]->exports[j];
-  if(!same_name(im,ex))continue;
+ for(U h=0;h<count;h++){
+  const Named *ex=find_export(pieces[h],im);
+  if(!ex)continue;
   if(ex->data!=im->data&&!(ex->data==2&&im->pool==7))return 0;
   if(!best||symbol_rank(ex)>symbol_rank(best)){best=ex;*owner=h;}
  }
@@ -1040,10 +1066,10 @@ static int link_trio(Piece *all,U count){
  /* Two strong definitions or conflicting kinds are always errors.
     Strong definitions prevail over COMMON, then weak; first weak wins. */
  for(U k=0;k<count;k++)for(U j=0;j<pieces[k]->nexport;j++)
-  for(U h=k+1;h<count;h++)for(U i=0;i<pieces[h]->nexport;i++)
-   if(same_name(&pieces[k]->exports[j],&pieces[h]->exports[i])&&
-     (pieces[k]->exports[j].data!=pieces[h]->exports[i].data||
-      (symbol_rank(&pieces[k]->exports[j])==3&&symbol_rank(&pieces[h]->exports[i])==3)))return 1;
+  for(U h=k+1;h<count;h++){
+   const Named *ex=&pieces[k]->exports[j],*other=find_export(pieces[h],ex);
+   if(other&&(ex->data!=other->data||(symbol_rank(ex)==3&&symbol_rank(other)==3)))return 1;
+  }
  U codeend=LOAD_CODE,codebase;
  if(!place(&codeend,1,code_len,&codebase))return 1;
  U first=codeend;
@@ -1063,13 +1089,12 @@ static int link_trio(Piece *all,U count){
   Named *ex=&all[k].exports[j];
   if(ex->pool!=8)continue;
   U earlier=0;
-  for(U h=0;h<=k;h++)for(U i=0;i<(h==k?j:all[h].nexport);i++)
-   if(all[h].exports[i].pool==8&&same_name(ex,&all[h].exports[i]))earlier=1;
+  for(U h=0;h<k;h++){const Named *other=find_export(&all[h],ex);if(other&&other->pool==8)earlier=1;}
   if(earlier)continue;
   U extent=ex->size,align=(U)ex->value,owner=0;
-  for(U h=k;h<count;h++)for(U i=0;i<all[h].nexport;i++){
-   const Named *other=&all[h].exports[i];
-   if(other->pool!=8||!same_name(ex,other))continue;
+  for(U h=k;h<count;h++){
+   const Named *other=find_export(&all[h],ex);
+   if(!other||other->pool!=8)continue;
    if(other->size>extent)extent=other->size;
    if(other->value>align)align=(U)other->value;
   }
@@ -1175,8 +1200,7 @@ static int link_trio(Piece *all,U count){
    if(!ex){
     if(im->weak!=2||!absolute_data(f->type)||f->addend)return 1;
     /* Distinguish genuinely absent from conflicting symbol kind. */
-    for(U j=0;j<count;j++)for(U z=0;z<pieces[j]->nexport;z++)
-     if(same_name(im,&pieces[j]->exports[z]))return 1;
+    for(U j=0;j<count;j++)if(find_export(pieces[j],im))return 1;
     put(p+at,0,data_width(f->type));continue;
    }
    if(ex->data==2){

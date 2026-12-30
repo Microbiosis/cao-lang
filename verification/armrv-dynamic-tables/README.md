@@ -11,8 +11,9 @@ per symbol row. This changes no ABI or lock format.
 
 The existing selected-object count (16), CMR1 members (14), archive member
 count (64), section count (256), paired relocation distance (U16), layout
-(U32), exact lock and instruction checks remain. Name lookup is still
-linear per relocation; this is not a general-purpose ELF linker.
+(U32), exact lock and instruction checks remain. Name lookup was linear per relocation in this release; the subsequent
+[indexed-symbol change](../armrv-indexed-symbols/README.md) replaces that search.
+This is not a general-purpose ELF linker.
 
 Direct acceptance: 26 positive profiles per target including 512 distinct
 named calls, 512 imported data pointers, 1,024 raw paired RELA rows and

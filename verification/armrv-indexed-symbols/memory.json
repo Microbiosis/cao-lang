@@ -1,0 +1,25 @@
+{
+  "schema": "cao-armrv-indexed-symbol-storage-v1",
+  "target_abi": "LP64",
+  "measurement": "Clang 19 -Oz -fstack-usage, same target reference compilation",
+  "targets": [
+    {
+      "target": "arm64",
+      "trio_main_before": 6320,
+      "trio_main_after": 6448,
+      "tool_before": 25272,
+      "tool_after": 25048
+    },
+    {
+      "target": "riscv64",
+      "trio_main_before": 6336,
+      "trio_main_after": 6448,
+      "tool_before": 30496,
+      "tool_after": 30176
+    }
+  ],
+  "persistent_bytes_per_elf_symbol_row_added": 4,
+  "scratch_bytes_per_elf_symbol_row_added": 4,
+  "scratch_released_after_parse": true,
+  "note": "Static frame and requested dynamic bytes, not guest peak RSS."
+}
