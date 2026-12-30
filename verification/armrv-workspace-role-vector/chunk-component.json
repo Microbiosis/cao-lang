@@ -1,0 +1,93 @@
+{
+  "schema": "cao-role-vector-chunk-component-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "component_sha256": "c62277c4fc976051cfad217530653f40f4a257b372ac22342e0551b8e2fa1d50",
+      "profiles": [
+        {
+          "provider_roles": 14,
+          "descriptor_bytes": 960,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        },
+        {
+          "provider_roles": 240,
+          "descriptor_bytes": 16328,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        },
+        {
+          "provider_roles": 241,
+          "descriptor_bytes": 16396,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        },
+        {
+          "provider_roles": 481,
+          "descriptor_bytes": 32716,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        },
+        {
+          "provider_roles": 482,
+          "descriptor_bytes": 32784,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        },
+        {
+          "provider_roles": 600,
+          "descriptor_bytes": 40808,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        }
+      ],
+      "runtime": "matching QEMU-user; production helper component only",
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "component_sha256": "4e471dcfa414cbed77b79a2b5a46acb8b14475aa3b4b0eb0b32c74c4bf240e11",
+      "profiles": [
+        {
+          "provider_roles": 14,
+          "descriptor_bytes": 960,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        },
+        {
+          "provider_roles": 240,
+          "descriptor_bytes": 16328,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        },
+        {
+          "provider_roles": 241,
+          "descriptor_bytes": 16396,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        },
+        {
+          "provider_roles": 481,
+          "descriptor_bytes": 32716,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        },
+        {
+          "provider_roles": 482,
+          "descriptor_bytes": 32784,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        },
+        {
+          "provider_roles": 600,
+          "descriptor_bytes": 40808,
+          "exact_author_and_reviewed": true,
+          "mismatch_truncation_trailing_refused": true
+        }
+      ],
+      "runtime": "matching QEMU-user; production helper component only",
+      "path_empty": true
+    }
+  ]
+}

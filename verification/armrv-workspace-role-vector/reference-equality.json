@@ -1,0 +1,16 @@
+{
+  "schema": "cao-role-vector-unchanged-reference-v1",
+  "old_and_new_equal": {
+    "arm64/integrity": "61f3e48bd74eb7223a6ff6a5d48f33ddfba48abe0dc3eca2600ef9817a3e3faa",
+    "arm64/sdk-rebuild": "3e98c22a2ceb7cb90fd005e7c818f2a5f1bdef817c893828ce7e891b023889d4",
+    "arm64/workspace-sdk": "4d0fab869fdd7b2e7c734974f406ed9ca0b5d26659323527e42fc468d4977a39",
+    "arm64/package-pack": "b358dce370a4922da8373457c46d61cdf114396ad5edea877706978b96d52c35",
+    "riscv64/integrity": "1d0bae3ea905783de6939cb0ec57e37785fd3fcc70b80cb59dfec56be763ce93",
+    "riscv64/sdk-rebuild": "62649e55407eb4bdd717ce6d6382e6868dbdb6cd69f7a0bc8697d510eb29898d",
+    "riscv64/workspace-sdk": "92eefce1bb59e394dd8d532b0327febb47bd5e5b4f2f5f40e47bd5b2cf875369",
+    "riscv64/package-pack": "bf8531ac404f565f4b8f3c51a3b23a2ec650a64ad496d0cabc8e13a555eff611",
+    "x64/replay": "18d138f35d1387b2805e09a04c8f8b03a1851d196c71ef402d5a49c1c2a69425",
+    "x64/range": "3f5b9294a46665886ae8f6434be23159b0fbf5d2bc3ab5d6d43c99a45bfc1ff6"
+  },
+  "note": "Development reference old/new compiled with identical flags; unchanged reference outputs exact."
+}

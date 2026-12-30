@@ -1,6 +1,6 @@
 # ARM64 / RISC-V64：CMR1 容器数量与选中对象解耦
 
-本页记录容器数量解耦的历史版本；后续 [选中对象动态向量](../armrv-selected-vector/README.md) 进一步取消链接器的 16 选中对象上限。
+本页记录容器数量解耦的历史版本；后续 [选中对象动态向量](../armrv-selected-vector/README.md) 取消链接器的 16 选中对象上限，[工作区角色向量](../armrv-workspace-role-vector/README.md) 取消独立自动发现角色的固定 16 上限。
 
 provider_bundle 原来直接以 14 个提供者侧对象槽限制 CMR1 的成员总数。
 但普通 GNU/BSD ar 容器只是候选 ELF 的载体；没有被提取的归档成员不

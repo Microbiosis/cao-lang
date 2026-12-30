@@ -7,12 +7,12 @@ static char object_workspace[4096],object_frame[4096],object_emitter[4096],objec
 enum { cbl3_header=216, abi_max=4096 };
 static char object_compare[64],object_abi[abi_max+1],role_source_path[4096],object_cache_path[4096];
 static char source_chunk[16384],record_chunk[16384];
-static char bundle_source[8+(CAO_ARM_RV_MAX_OBJECTS-2)*(4+64)],bundle_plan[5+CAO_ARM_RV_MAX_OBJECTS*65+1];
-static unsigned ordered_count,emit_source_len,emit_object_len;
+static char *bundle_source,*bundle_plan;
+static unsigned emit_source_len,emit_object_len,bundle_source_cap;
 // A private on-disk CMR1 spool avoids a second aggregate RAM copy.
 static const char *object_payload_path;
 static int automatic_roles;
-static unsigned role_order[CAO_ARM_RV_MAX_OBJECTS];
+static unsigned *role_order;
 
 static unsigned le32(const char *p) {
     return (unsigned char)p[0]|(unsigned)(unsigned char)p[1]<<8|
@@ -32,7 +32,15 @@ static int ordered_roles(void) {
     char *w=read_rows(AT_FDCWD,object_workspace,workspace_rows,sizeof workspace_rows);
     char *l=read_rows(AT_FDCWD,res_lock,lock_rows,sizeof lock_rows);
     if(!w||!l)return 0;
-    char *head=row(&w),*fields[6],*names[CAO_ARM_RV_MAX_OBJECTS],*entries[CAO_ARM_RV_MAX_OBJECTS];
+    /* A dependency lock row for every selected fragment is required.
+       Allocate role descriptors from actual metadata, not a fixed quota. */
+    unsigned capacity=0;
+    for(char *p=l;*p;p++)if(*p=='\n')capacity++;
+    if(capacity>CAO_ARM_RV_PLAN_NAMES)capacity=CAO_ARM_RV_PLAN_NAMES;
+    char **names=role_alloc((unsigned long)capacity*2*sizeof(char*));
+    if(!names)return 0;
+    char **entries=names+capacity;
+    char *head=row(&w),*fields[6];
     int discovery=eq(head,"CAO-OBJECT-WORKSPACE\t1");
     if(!discovery&&!eq(head,"CAO-WORKSPACE\t1"))return 0;
     unsigned uses=0;
@@ -41,7 +49,7 @@ static int ordered_roles(void) {
         if(same(line,"require\t",8)){
             if(!columns(line,fields,3)||!word(fields[1],0))return 0;
         }else{
-            if(uses==CAO_ARM_RV_MAX_OBJECTS||!columns(line,fields,4)||!eq(fields[0],"use")||
+            if(uses==capacity||!columns(line,fields,4)||!eq(fields[0],"use")||
                !word(fields[1],0)||!eq(fields[2],"fragment")||!word(fields[3],0))return 0;
             // Different fragments from one locked package are independent objects.
             // Reject only an identical package/fragment selection, not another
@@ -59,13 +67,15 @@ static int ordered_roles(void) {
            !eq(fields[1],names[i])||!eq(fields[3],"fragment")||!eq(fields[4],entries[i]))return 0;
     }
     if(discovery)while(*l){
-        if(uses==CAO_ARM_RV_MAX_OBJECTS||!columns(row(&l),fields,6)||!eq(fields[0],"use")||
+        if(uses==capacity||!columns(row(&l),fields,6)||!eq(fields[0],"use")||
            !word(fields[1],0)||!eq(fields[3],"fragment")||!word(fields[4],0)||
            !same(fields[4],"obj-",4)||!fields[4][4]||!hex64(fields[5]))return 0;
         for(unsigned i=0;i<uses;i++)if(eq(names[i],fields[1])&&eq(entries[i],fields[4]))return 0;
         names[uses]=fields[1];entries[uses++]=fields[4];
     }
     if(*l||uses<3)return 0;
+    role_order=role_alloc((unsigned long)uses*sizeof(*role_order));
+    if(!role_order)return 0;
     ordered_count=uses;for(unsigned i=0;i<uses;i++)role_order[i]=i+1;return 1;
 }
 static int input_from(int fd) {
@@ -80,7 +90,7 @@ static int cached_path(unsigned role) {
     return join(object_cache_path,stage,name);
 }
 static void clean_object_stage(void) {
-    for(unsigned r=2;r<=CAO_ARM_RV_MAX_OBJECTS;r++)
+    for(unsigned r=2;r<=ordered_count;r++)
         if(cached_path(r))REMOVE_FILE(object_cache_path);
     if(*object_workspace)REMOVE_FILE(object_workspace);
     if(*object_frame)REMOVE_FILE(object_frame);
@@ -173,9 +183,14 @@ static int transfer_object(int record,int out);
 static int prepare_role(char **a,unsigned role) {
     object_payload_path=0;
     if(role!=3||ordered_count==3)return load_role_object(a,role,0);
-    int pn=read_fixed(res_csp,bundle_plan,sizeof bundle_plan);
-    if(pn!=(int)(5+65*ordered_count)||!same(bundle_plan,"CSP1\n",5))return 0;
+    unsigned plan_size=5+65*ordered_count;
     unsigned count=ordered_count-2,srcat=8,objat=8;
+    bundle_source_cap=8+68*count;
+    bundle_plan=role_alloc((unsigned long)plan_size+1);
+    bundle_source=role_alloc(bundle_source_cap);
+    if(!bundle_plan||!bundle_source)return 0;
+    int pn=read_fixed(res_csp,bundle_plan,plan_size+1);
+    if(pn!=(int)plan_size||!same(bundle_plan,"CSP1\n",5))return 0;
     char header[8]={'C','M','R','1'};
     for(unsigned j=0;j<4;j++)bundle_source[j]="CMS1"[j];
     set32(bundle_source+4,count);set32(header+4,count);
@@ -211,10 +226,17 @@ static int exact_eof(int fd) {
 // record bytes to the private frame. With record == -1, author the source.
 static int transfer_source(int record,int out) {
     if(!*role_source_path){
-        if(emit_source_len>sizeof bundle_source)return 0;
-        if(record>=0&&(!exact_fd(record,record_chunk,emit_source_len)||
-           !same(bundle_source,record_chunk,emit_source_len)))return 0;
-        return write_full(out,record>=0?record_chunk:bundle_source,emit_source_len);
+        if(emit_source_len!=bundle_source_cap)return 0;
+        unsigned at=0;
+        while(at<emit_source_len){
+            unsigned n=emit_source_len-at;
+            if(n>sizeof record_chunk)n=sizeof record_chunk;
+            if(record>=0&&(!exact_fd(record,record_chunk,n)||
+               !same(bundle_source+at,record_chunk,n)))return 0;
+            if(!write_full(out,record>=0?record_chunk:bundle_source+at,n))return 0;
+            at+=n;
+        }
+        return 1;
     }
     int fd=regular(AT_FDCWD,role_source_path);if(fd<0)return 0;
     unsigned left=emit_source_len;int ok=1;

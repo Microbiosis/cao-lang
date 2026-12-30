@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#define CAO_ROLE_VECTOR_TOOL
 #define CAO_REPLAY_REFERENCE_LIBRARY
 #include "linux-x64-workspace-replay.reference.c"
 
@@ -216,6 +217,20 @@ __attribute__((used,noinline)) static long range_main(long argc,char **a){
         }
         if(!requested_complete())goto out;
         for(unsigned i=0;i<OBJECT_BASE;i++)if(!eq(raw_use[i].digest,requested[i].hash))goto out;
+#ifdef CAO_TARGET_REPLAY
+        /* The final discovered list is canonical and stable. Expand the
+           combined use table only after solving, preserving explicit pins. */
+        if(discovered_count){
+            if(discovered_count>CAO_ARM_RV_PLAN_NAMES-use_len)goto out;
+            struct raw_use *expanded=role_alloc((unsigned long)(use_len+discovered_count)*sizeof(*expanded));
+            if(!expanded)goto out;
+            for(unsigned i=0;i<use_len;i++){
+                expanded[i].name=raw_use[i].name;expanded[i].entry=raw_use[i].entry;
+                string_copy(expanded[i].digest,raw_use[i].digest);
+            }
+            raw_use=expanded;
+        }
+#endif
         for(unsigned i=0;i<discovered_count;i++){
             raw_use[use_len].name=discovered[i].package;
             raw_use[use_len].entry=discovered[i].entry;

@@ -1,0 +1,33 @@
+{
+  "schema": "cao-workspace-role-vector-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "accepted": [
+        {
+          "roles": 600,
+          "lock_bytes": 62405,
+          "plan_bytes": 39005
+        }
+      ],
+      "701_metadata_limit_refused": true,
+      "701_expected_lock_bytes": 72798,
+      "cleanup": true,
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "accepted": [
+        {
+          "roles": 600,
+          "lock_bytes": 62405,
+          "plan_bytes": 39005
+        }
+      ],
+      "701_metadata_limit_refused": true,
+      "701_expected_lock_bytes": 72798,
+      "cleanup": true,
+      "path_empty": true
+    }
+  ]
+}

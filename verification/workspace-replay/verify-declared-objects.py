@@ -104,8 +104,10 @@ with tempfile.TemporaryDirectory(prefix="cao object discovery ") as tmp:
             (reg/"helper/fragments"/f"{frag}.cao").write_bytes(emit)
             added.append(f"file\tfragment\t{frag}\t{h(emit)}\n")
         with manifest.open("a") as f:f.writelines(added)
-        bad=d/"limit";run(*entry,"--resolve",sdk,reg,ws,bad,ok=False);assert not bad.exists()
-        print(target,"resolve-only: sorted manifest discovery; unreachable/untracked excluded, 17-object limit refused",flush=True)
+        wide=d/"wide";run(*entry,"--resolve",sdk,reg,ws,wide)
+        rows=[x.split("\t") for x in (wide/"cao.resolved").read_text().splitlines() if x.startswith("use\t")]
+        assert len(rows)==17 and [(x[1],x[4]) for x in rows]==explicit+sorted(set(base)-set(explicit)|{("helper",f"obj-z{i}") for i in range(10)})
+        print(target,"resolve-only: sorted manifest discovery; unreachable/untracked excluded, 17-object metadata accepted",flush=True)
         sys.exit(0)
     def fresh(out,ok=True):run(*entry,"--fresh",sdk,reg,ws,abi,out,ok=ok)
     def replay(lock,out,ok=True):run(*entry,"--replay",sdk,reg,ws,lock,out,ok=ok)
@@ -197,8 +199,8 @@ with tempfile.TemporaryDirectory(prefix="cao object discovery ") as tmp:
     src=reg/"state-next/fragments/obj-data.cao";src.write_bytes(src.read_bytes()+b" ")
     approved(next_out,bad,ok=False);assert not bad.exists()
     src.write_bytes(updated_sources["state","obj-data"])
-    # 17 total discovered objects must fail during lock generation, without
-    # compiling arbitrary extra members or publishing a partial lock.
+    # The old 17-object count refusal is gone. This deliberately duplicates
+    # strong ELF definitions, so metadata succeeds but actual linking fails.
     manifest=reg/"helper/cao.package";original_manifest=manifest.read_text()
     extra=[]
     for i in range(10):

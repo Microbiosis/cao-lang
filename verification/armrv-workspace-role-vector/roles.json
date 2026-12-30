@@ -1,0 +1,303 @@
+{
+  "schema": "cao-workspace-role-vector-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "matching QEMU-user",
+      "profiles": [
+        {
+          "roles": 16,
+          "lock_bytes": 2200,
+          "plan_bytes": 1045,
+          "old_accepted": true,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        },
+        {
+          "roles": 17,
+          "lock_bytes": 2302,
+          "plan_bytes": 1110,
+          "old_accepted": false,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        },
+        {
+          "roles": 33,
+          "lock_bytes": 3934,
+          "plan_bytes": 2150,
+          "old_accepted": false,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        },
+        {
+          "roles": 129,
+          "lock_bytes": 13817,
+          "plan_bytes": 8390,
+          "old_accepted": false,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        },
+        {
+          "roles": 257,
+          "lock_bytes": 27055,
+          "plan_bytes": 16710,
+          "old_accepted": false,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        },
+        {
+          "roles": 401,
+          "lock_bytes": 41834,
+          "plan_bytes": 26070,
+          "old_accepted": false,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        }
+      ],
+      "baseline_tools": {
+        "range": "bd660677fa2ed1fc17ea60c94987391df7bd821528607c8080bcd1f20dff6228",
+        "replay": "7f20f06819ee21a5e5c086e8d811b6283b84f76c6085359ce11ed9ffa2e433b9",
+        "build": "9c5ff544795988728487928524d98a7d762a616b837e185d2a447d07663c7f4d"
+      },
+      "candidate_tools": {
+        "range": "7d6ab4b72f86b303f47081e6e7c2f10360de85b3b59045c0b91057c1fce3ae26",
+        "replay": "066563f218f4cc8e67cf401dbe203e770672840cc699959140af724f65e0d097",
+        "build": "aca1736e9f0a0879892eb3af70d4781f7a30eb15a72f41404361772e23825bb2"
+      },
+      "samples": {
+        "prior": [
+          {
+            "cpu_seconds": 0.213194,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.19665299999999997,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.19804899999999998,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.19291,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.188026,
+            "rss_kib": 16688
+          }
+        ],
+        "candidate": [
+          {
+            "cpu_seconds": 0.176937,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.190735,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.21495199999999998,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.173424,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.205783,
+            "rss_kib": 16688
+          }
+        ]
+      },
+      "medians": {
+        "prior": {
+          "cpu_seconds": 0.19665299999999997,
+          "rss_kib": 16688
+        },
+        "candidate": {
+          "cpu_seconds": 0.190735,
+          "rss_kib": 16688
+        }
+      },
+      "path_empty": true,
+      "managed": [
+        {
+          "roles": 17,
+          "one_explicit_app": true,
+          "lock_bytes": 2302,
+          "cms1_bytes": 1028,
+          "cmr1_bytes": 8604,
+          "fresh": true,
+          "reviewed": true,
+          "exact_cms1_cmr1": true,
+          "output_9_10": 36,
+          "negative_lock_cases": 3,
+          "private_cleanup": true
+        },
+        {
+          "roles": 33,
+          "one_explicit_app": false,
+          "lock_bytes": 3934,
+          "cms1_bytes": 2116,
+          "cmr1_bytes": 18012,
+          "fresh": true,
+          "reviewed": true,
+          "exact_cms1_cmr1": true,
+          "output_9_10": 52,
+          "negative_lock_cases": 3,
+          "private_cleanup": true
+        }
+      ]
+    },
+    {
+      "target": "riscv64",
+      "runtime": "matching QEMU-user",
+      "profiles": [
+        {
+          "roles": 16,
+          "lock_bytes": 2200,
+          "plan_bytes": 1045,
+          "old_accepted": true,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        },
+        {
+          "roles": 17,
+          "lock_bytes": 2302,
+          "plan_bytes": 1110,
+          "old_accepted": false,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        },
+        {
+          "roles": 33,
+          "lock_bytes": 3934,
+          "plan_bytes": 2150,
+          "old_accepted": false,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        },
+        {
+          "roles": 129,
+          "lock_bytes": 13817,
+          "plan_bytes": 8390,
+          "old_accepted": false,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        },
+        {
+          "roles": 257,
+          "lock_bytes": 27055,
+          "plan_bytes": 16710,
+          "old_accepted": false,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        },
+        {
+          "roles": 401,
+          "lock_bytes": 41834,
+          "plan_bytes": 26070,
+          "old_accepted": false,
+          "exact_canonical_plan": true,
+          "metadata_only": true
+        }
+      ],
+      "baseline_tools": {
+        "range": "bcaa81cbd11d8cd30fbfb47f0d862ea7d38d3fa08906b9ac50072a9bcfc8f6ff",
+        "replay": "605a5a3d743d97a1bda50c5416d1c5fdb0e7e4a4c56d13c3088a1bc2615881d5",
+        "build": "78fbeabaf4354711fcdf6e087df8aac3f732219bae84f503cfae8209b71f652f"
+      },
+      "candidate_tools": {
+        "range": "1261127db17ef735b922f39cc457343f510b342e63302da192044ad7d40ece40",
+        "replay": "f9c3377c9fceea6871af30ecbce824252601af1ec8535a2c5fe2d0b683bd8434",
+        "build": "d720af0f5e47084a0c09c9d834be6c66f403eeaf7f030b857d243870447b2438"
+      },
+      "samples": {
+        "prior": [
+          {
+            "cpu_seconds": 0.121181,
+            "rss_kib": 16512
+          },
+          {
+            "cpu_seconds": 0.130185,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.14052399999999998,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.160623,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.14011099999999999,
+            "rss_kib": 16688
+          }
+        ],
+        "candidate": [
+          {
+            "cpu_seconds": 0.14967999999999998,
+            "rss_kib": 16512
+          },
+          {
+            "cpu_seconds": 0.17329,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.15284999999999999,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.14121499999999998,
+            "rss_kib": 16688
+          },
+          {
+            "cpu_seconds": 0.14818,
+            "rss_kib": 16688
+          }
+        ]
+      },
+      "medians": {
+        "prior": {
+          "cpu_seconds": 0.14011099999999999,
+          "rss_kib": 16688
+        },
+        "candidate": {
+          "cpu_seconds": 0.14967999999999998,
+          "rss_kib": 16688
+        }
+      },
+      "path_empty": true,
+      "managed": [
+        {
+          "roles": 17,
+          "one_explicit_app": true,
+          "lock_bytes": 2302,
+          "cms1_bytes": 1028,
+          "cmr1_bytes": 10956,
+          "fresh": true,
+          "reviewed": true,
+          "exact_cms1_cmr1": true,
+          "output_9_10": 36,
+          "negative_lock_cases": 3,
+          "private_cleanup": true
+        },
+        {
+          "roles": 33,
+          "one_explicit_app": false,
+          "lock_bytes": 3934,
+          "cms1_bytes": 2116,
+          "cmr1_bytes": 22796,
+          "fresh": true,
+          "reviewed": true,
+          "exact_cms1_cmr1": true,
+          "output_9_10": 52,
+          "negative_lock_cases": 3,
+          "private_cleanup": true
+        }
+      ]
+    }
+  ]
+}

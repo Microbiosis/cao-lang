@@ -359,7 +359,7 @@ The receipt records `cross_symbol_upgrade_and_replay` when this has passed.
 
 ### Native automatic multi-package provider linking (ARM64/RISC-V64)
 
-A format-1 workspace can select 3–16 **distinct package/fragment pairs** with `use` rows:
+A format-1 workspace can select **distinct package/fragment pairs** (at least three in the bound object profile) with `use` rows:
 application first, standard library second, provider entry third, then
 additional provider code or data-only fragments. Multiple named fragments
 from the same package share its version pin but each has an independent
@@ -368,7 +368,7 @@ package/fragment pair is rejected. The existing native resolver chooses
 package versions and the replay tool independently verifies every package,
 dependency and source hash. The native workspace builder compiles each
 selected fragment independently, creates the ordered CMR1 provider object
-bundle in memory, and emits its CBL3 lock, without a hand-built composite
+bundle in a private on-disk spool, and emits its CBL3 lock, without a hand-built composite
 source or external packer. CMS1 in the provider's source field contains
 magic, member count, and each source length plus 64 lowercase SHA-256
 hex bytes from the verified source plan; the CBL3 payload hashes the
@@ -416,20 +416,19 @@ provider ledger bind both fragment hashes and emitted object bytes in
 order. ARM64 and RISC-V64 QEMU runs return 89, then 90 after updating
 only the state package. Replay is byte-identical and the old lock still
 returns 89. Duplicating or reordering either fragment is refused without
-publishing a result. The existing three roles, 3–16 object count, and
-explicit use selection remain; this is not automatic archive extraction
+publishing a result. The three ABI roles and explicit use selection remain; the historical 3–16 object count has since been removed. This profile is not automatic archive extraction
 or unrestricted ELF linking.
 
-### Native manager: expanded object bound (16)
+### Historical native manager: expanded object bound (16)
 
-The shared bound covers app, standard library and up to 14 provider
+At that stage the shared bound covered app, standard library and up to 14 provider
 members, selected as distinct package/fragment pairs. The former CMR1 aggregate 64 KiB quota is superseded by the wide CMR1 change; the later wide-object change removes the individual 64 KiB limit. `verify-managed-provider.py --large-chain`
 uses 16 independently versioned packages. The provider invokes thirteen
 separate named helpers. ARM64 and RISC-V64 QEMU runs return 35; changing
 only the last helper returns 36, replay is byte-identical, and the old
 lock rebuild still returns 35. Corruption, missing exports, duplicates
 and changed order are refused. The lower-level linker additionally
-rejects an actual 17-object packet before publication. This does not
+rejected an actual 17-object packet before publication; the later selected-vector and role-vector changes supersede these limits. This did not
 introduce automatic dependency discovery or unrestricted ELF.
 
 
@@ -483,9 +482,9 @@ No physical ARM/RISC-V hardware is claimed.
 
 ### Single explicit application, automatically classified objects
 
-The same `CAO-OBJECT-WORKSPACE\t1` header now accepts one explicit app `use` on ARM64/RISC-V64. All other members are independently declared `obj-*` fragments in reachable pinned packages. The native linker classifies each compiled ELF using the identical role parser used for record authorization, requiring exactly one standard ABI entry and one provider entry. Extras remain in canonical package/fragment order; the manager caches each compiled member once, derives the actual linking order, then writes the existing CBL3/CMS1/CMR1 records and verifies them on replay. The dependency lock still records canonical discovery order, not ABI ordering. Missing or duplicated ABI roles fail closed. Three-explicit mode remains a valid same-format workspace. Maximum total 16 objects, unchanged fixed ABI and payload bounds.
+The same `CAO-OBJECT-WORKSPACE\t1` header now accepts one explicit app `use` on ARM64/RISC-V64. All other members are independently declared `obj-*` fragments in reachable pinned packages. The native linker classifies each compiled ELF using the identical role parser used for record authorization, requiring exactly one standard ABI entry and one provider entry. Extras remain in canonical package/fragment order; the manager caches each compiled member once, derives the actual linking order, then writes the existing CBL3/CMS1/CMR1 records and verifies them on replay. The dependency lock still records canonical discovery order, not ABI ordering. Missing or duplicated ABI roles fail closed. Three-explicit mode remains a valid same-format workspace. The historical maximum of 16 roles was removed by [dynamic workspace role vectors](../armrv-workspace-role-vector/README.md). The private three-digit plan naming and 64 KiB dependency metadata lock are separate constraints. Fixed ABI and payload bounds remain.
 
-Run `verify-declared-objects.py QEMU_DIR --suite SDK --target arm64 --auto-roles` (repeat for riscv64) for upgrade, replay, old lock and refusal checks; `verify-managed-provider.py QEMU_DIR --suite SDK --large-chain --auto-large-smoke` verifies the 16-object boundary.
+Run `verify-declared-objects.py QEMU_DIR --suite SDK --target arm64 --auto-roles` (repeat for riscv64) for upgrade, replay, old lock and refusal checks; `verify-managed-provider.py QEMU_DIR --suite SDK --large-chain --auto-large-smoke` verifies a 16-object workload.
 
 The native locked SDK also tests initialized-data ABS64 (AArch64) / R_RISCV_64
 (RISC-V) pointers via `verify-target-objects.py ... --absolute-data`, with local
@@ -577,8 +576,7 @@ BSD SYMDEF variants). GNU and BSD archives can be linked together. Each archive 
 same-target EXTRA object. The current native linker dynamically indexes
 archive candidates and their validated export-name offsets (no fixed
 64-candidate quota); native selected objects use a [dynamic vector](../armrv-selected-vector/README.md), including
-the three ABI roles; automatic workspace discovery/CMS1 production still permits up to 14
-provider-side roles. An explicitly emitted raw CMR1 may contain more
+the three ABI roles; automatic workspace discovery/CMS1 production uses a [dynamic role vector](../armrv-workspace-role-vector/README.md) within the independent dependency metadata and plan naming constraints. An explicitly emitted raw CMR1 may contain more
 archive containers ([container acceptance](../armrv-cmr1-containers/README.md));
 only selected ELF objects consume linker slots. Current source/object packet
 fields are independent U32 lengths. Thin archives, arbitrary ELF relocations

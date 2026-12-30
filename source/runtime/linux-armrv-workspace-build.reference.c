@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Instruction-level development reference. Distribution runs the Cao ELF emitters.
+#define CAO_ROLE_VECTOR_TOOL
 #define CAO_REPLAY_REFERENCE_LIBRARY
 #include "linux-x64-workspace-replay.reference.c"
 #ifndef CAO_TARGET_REPLAY
@@ -19,8 +20,21 @@ static int copy_approved_lock(const char *from) {
     return ok;
 }
 
+static unsigned ordered_count;
 static void clean_bundle(void) {
-    for(int k=0;k<128;k++){
+    /* The plan is private and complete if its atomic publication succeeded.
+       Read its actual CSP1 row count even if role parsing failed afterwards. */
+    unsigned count=ordered_count?ordered_count:128;
+    int fd=regular(AT_FDCWD,res_csp);
+    if(fd>=0){
+        struct statx st;
+        if(sc(__NR_statx,fd,(long)"",AT_EMPTY_PATH,STATX_SIZE,(long)&st)>=0&&
+           (st.stx_mask&STATX_SIZE)&&st.stx_size>=5&&
+           (st.stx_size-5)%65==0&&(st.stx_size-5)/65<=CAO_ARM_RV_PLAN_NAMES)
+            count=(unsigned)((st.stx_size-5)/65);
+        S(close,fd,0,0);
+    }
+    for(unsigned k=0;k<count;k++){
         char name[]="/000.cao";
         number_name(name+1,k);
         if(join(snap,res_plan,name))REMOVE_FILE(snap);

@@ -14,8 +14,8 @@ the same earliest candidate in the same order; growth occurs only after it
 has been selected, and no descriptor remains live across growth. The final
 offset table is allocated only once selection is complete.
 
-Workspace discovery and CMS1 production still have the 16 independent-role
-limit. The explicit three-role source entry accepts one provider source
+The prior workspace discovery and CMS1 production still had the 16 independent-role
+limit; the [role-vector generation](../armrv-workspace-role-vector/README.md) removes it. The explicit three-role source entry accepts one provider source
 emitting a larger CMR1. That is not automatic discovery of more packages.
 No new ABI or wire format; old valid CBL3 locks retain exact bytes and output.
 

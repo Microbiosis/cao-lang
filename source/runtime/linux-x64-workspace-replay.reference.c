@@ -7,6 +7,9 @@
 #if defined(__aarch64__) || defined(__riscv)
 #include <linux/stat.h>
 #define CAO_TARGET_REPLAY 1
+#if !defined(CAO_REPLAY_REFERENCE_LIBRARY) || defined(CAO_ROLE_VECTOR_TOOL)
+#define CAO_ACTIVE_ROLE_VECTOR 1
+#endif
 #if defined(__aarch64__)
 #define CAO_ELF_MACHINE 183
 #else
@@ -315,9 +318,30 @@ static int ident(const char *s);
 #ifdef CAO_TARGET_REPLAY
 #include "linux-armrv-object-limits.reference.h"
 #define OBJECT_EXPLICIT 3
-#define OBJECT_DISCOVERED (CAO_ARM_RV_MAX_OBJECTS-1)
 #define OBJECT_BASE discover_explicit
-#define OBJECT_CAP (CAO_ARM_RV_MAX_OBJECTS-discover_explicit)
+#ifdef CAO_ACTIVE_ROLE_VECTOR
+#define OBJECT_CAP (CAO_ARM_RV_PLAN_NAMES-discover_explicit)
+/* Anonymous private mappings, with explicit sixth syscall argument. */
+static void *role_alloc(unsigned long bytes) {
+    if(!bytes)return 0;
+#if defined(__aarch64__)
+    register long nr __asm__("x8")=__NR_mmap, r0 __asm__("x0")=0, r1 __asm__("x1")=bytes,
+      r2 __asm__("x2")=3, r3 __asm__("x3")=0x22, r4 __asm__("x4")=-1, r5 __asm__("x5")=0;
+    __asm__ volatile("svc #0":"+r"(r0):"r"(nr),"r"(r1),"r"(r2),"r"(r3),"r"(r4),"r"(r5):"memory","cc");
+#else
+    register long nr __asm__("a7")=__NR_mmap, r0 __asm__("a0")=0, r1 __asm__("a1")=bytes,
+      r2 __asm__("a2")=3, r3 __asm__("a3")=0x22, r4 __asm__("a4")=-1, r5 __asm__("a5")=0;
+    __asm__ volatile("ecall":"+r"(r0):"r"(nr),"r"(r1),"r"(r2),"r"(r3),"r"(r4),"r"(r5):"memory","cc");
+#endif
+    return r0<0?0:(void*)r0;
+}
+#else
+/* Uncalled replay routines in the other target tool reference translation
+   units retain their original dead storage layout. They are not role
+   discovery/build entry points; the real three tools use the vector. */
+#define OBJECT_DISCOVERED 15
+#define OBJECT_CAP (16-discover_explicit)
+#endif
 #define OBJECT_EXPLICIT_OK(n) ((n)==1||(n)==3)
 #else
 #define OBJECT_EXPLICIT 1
@@ -330,7 +354,26 @@ static int ident(const char *s);
 static int discover_mode;
 static unsigned discover_explicit,discovered_count;
 struct discovered_object {char package[65],entry[65],hash[65];};
+#ifdef CAO_ACTIVE_ROLE_VECTOR
+static struct discovered_object *discovered;
+static unsigned discovered_capacity;
+static int reserve_discovered(void){
+    if(discovered_count==OBJECT_CAP)return 0;
+    if(discovered_count<discovered_capacity)return 1;
+    unsigned next=discovered_capacity?2*discovered_capacity:8;
+    if(next>OBJECT_CAP)next=OBJECT_CAP;
+    unsigned long bytes=(unsigned long)next*sizeof(*discovered);
+    void *p;
+    if(discovered_capacity){
+        long v=sc(__NR_mremap,(long)discovered,(unsigned long)discovered_capacity*sizeof(*discovered),bytes,1,0);
+        p=v<0?0:(void*)v;
+    }else p=role_alloc(bytes);
+    if(!p)return 0;
+    discovered=p;discovered_capacity=next;return 1;
+}
+#else
 static struct discovered_object discovered[OBJECT_DISCOVERED];
+#endif
 #ifndef CAO_TARGET_REPLAY
 static struct discovered_object discovered_dso[8],discovered_arc[8];static unsigned dso_count,arc_count;
 #endif
@@ -440,7 +483,11 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
         }
 #ifdef CAO_TARGET_REPLAY
         if(!discover_mode||explicit||!same(r[2],"obj-",4)||!r[2][4])continue;
+#ifdef CAO_ACTIVE_ROLE_VECTOR
+        if(!reserve_discovered())return 0;
+#else
         if(discovered_count>=OBJECT_CAP)return 0;
+#endif
         unsigned j=discovered_count++;
         // Insertion ordering by (package, fragment), independent of manifest
         // row order and registry enumeration. The manifest hash still pins it.
@@ -644,7 +691,12 @@ static long locked(long argc,char **a V1_ARG) {
     manifest=create(plan_path);
     if(manifest<0 || !write_full(manifest,"CSP1\n",5))goto done;
     while(*p) {
+#ifdef CAO_ACTIVE_ROLE_VECTOR
+        if(uses==(discover_mode?CAO_ARM_RV_PLAN_NAMES:128))goto done;
+        if(!columns(row(&p),r,6)||!eq(r[0],"use")||
+#else
         if(uses==128||!columns(row(&p),r,6)||!eq(r[0],"use")||
+#endif
            !eq(r[3],"fragment")||!word(r[4],0)||!hex64(r[5]))goto done;
         if((unsigned)uses<requested_count){
             if(!eq(requested[uses].package,r[1])||!eq(requested[uses].entry,r[4])||
@@ -733,7 +785,12 @@ static struct fresh_pin {
     char manifest[65],deps[65];
     unsigned char edge[48],state;
 } fresh_pins[48];
+#ifdef CAO_ACTIVE_ROLE_VECTOR
+struct raw_use {char *name,*entry;char digest[65];};
+static struct raw_use raw_use_explicit[128],*raw_use=raw_use_explicit;
+#else
 static struct raw_use {char *name,*entry;char digest[65];} raw_use[128];
+#endif
 static unsigned use_len;
 static char scan[65537], fresh_lock[4096], fresh_plan[4096], workspace_digest[65];
 static int ident(const char *s) {

@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: MIT
 // CBL3 payload length and CMR1 member lengths are U32. The CMR1 aggregate
 // must itself fit the CBL3 length field, including all member headers.
-// This fixed count is for workspace discovery/CMS1 role production only.
-// The native trio linker allocates its selected-object vector dynamically.
-enum { CAO_ARM_RV_MAX_OBJECTS=16 };
+// The private source plan and cache use three decimal digits (000..999).
+// This is a filename representation bound, not a selected-object quota.
+// The 64 KiB metadata lock and package-graph bounds remain independent.
+enum { CAO_ARM_RV_PLAN_NAMES=1000 };
 #define CAO_ARM_RV_PAYLOAD_MAX 0xffffffffu
 #endif
