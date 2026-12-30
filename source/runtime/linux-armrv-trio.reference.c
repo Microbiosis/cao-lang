@@ -988,25 +988,29 @@ static int archive_scan(const B *p,U n,ArchiveState *a){
    no member can be chosen twice. Already-defined weak symbols do not
    cause archive extraction; strong duplicates remain errors. */
 static int archive_select(Piece *pieces,U *count,ArchiveState *a){
+ /* Resolve each selected import once per extraction pass, before visiting
+    archive candidates. The original loop was member-major and repeated the
+    identical selected-symbol lookup for every unselected candidate.
+    Minimise the candidate ordinal over all unresolved strong imports:
+    this is exactly the first member that the previous member-major search
+    would select. Keep the original order across separate ar containers. */
+ if(!a->count)return 1;
  for(;;){
-  U selected=0;
-  for(U j=0;j<a->count&&!selected;j++){
-   ArchiveMember *m=&a->members[j];
-   if(m->selected)continue;
-   int needed=0;
-   for(U k=0;k<*count&&!needed;k++)for(U i=0;i<pieces[k].nimport&&!needed;i++){
-    const Named *im=&pieces[k].imports[i];int defined=0;
-    if(im->weak==2)continue; /* undefined weak does not select archive members */
-    for(U h=0;h<*count&&!defined;h++)if(find_export(&pieces[h],im))defined=1;
-    if(defined)continue;
-    if(archive_has_export(a,m,im))needed=1;
-   }
-   if(needed){
-    if(*count==MAX_PIECES||!parse(m->raw,m->len,EXTRA,&pieces[*count]))return 0;
-    (*count)++;m->selected=1;selected=1;
+  U first=a->count;
+  for(U k=0;k<*count&&first;k++)for(U i=0;i<pieces[k].nimport&&first;i++){
+   const Named *im=&pieces[k].imports[i];int defined=0;
+   if(im->weak==2)continue; /* undefined weak does not select archive members */
+   for(U h=0;h<*count&&!defined;h++)if(find_export(&pieces[h],im))defined=1;
+   if(defined)continue;
+   for(U j=0;j<first;j++){
+    ArchiveMember *m=&a->members[j];
+    if(!m->selected&&archive_has_export(a,m,im)){first=j;break;}
    }
   }
-  if(!selected)return 1;
+  if(first==a->count)return 1;
+  ArchiveMember *m=&a->members[first];
+  if(*count==MAX_PIECES||!parse(m->raw,m->len,EXTRA,&pieces[*count]))return 0;
+  (*count)++;m->selected=1;
  }
 }
 static int provider_bundle(const B *p,U n,Piece *pieces,U *count,ArchiveState *a){

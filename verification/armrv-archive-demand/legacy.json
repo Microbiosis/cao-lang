@@ -1,0 +1,14 @@
+{
+  "armrv-prel-lock": {
+    "sha256": "2d5cfc4008d7c4d3b9557f4f903cf760f095f6cd2a9e252ea4303268715ff24b",
+    "output": "arm64 authored and locked exact object and ran ABI exit 42, identical to native composer; 13 rejected without output; 128 SHA-256 length cases; tool sha 1fa7c2d4de0d3b9811aa0e193558ae50b7e1f6c73149568e454312dc743cb4bb\nriscv64 authored and locked exact object and ran ABI exit 42, identical to native composer; 13 rejected without output; 128 SHA-256 length cases; tool sha ec6ac6cad86302cc4b5d87792e05444b1e06d88d84e4aca397f0b76d1db4bd48\n"
+  },
+  "armrv-pair": {
+    "sha256": "e905eb27847d7f1290213458d4454e066c1da997108eb66357a5823e987d2529",
+    "output": "arm64 two separately authored objects; PREL32 4 exit 42/43; 42 rejected; ELF SHA256 d9d0ca304e5b0bdd7d7f7bd7257153c42448a45675736d55f63a909ae3a240f0 303a5f5fd291ebe46a667ef8d7a7faaada7a3e1bb6dc75d7e284f4d4f98586bd\nriscv64 two separately authored objects; PREL32 16 exit 42/43; 42 rejected; ELF SHA256 ec1a5975ef00c6f47dfb0959eab287f7ae43441bbcfd1f36fa5ee797e9cc3492 89df44d63f92d15c699352596c8d58fc81cb583b726afb67a0ad3d73c6b91619\n"
+  },
+  "armrv-bound-lock": {
+    "sha256": "fa79ad75cc2d3dc8000e5d7214a4f5023963b72d0b3cdd81a7f3ca5d6b533874",
+    "output": "arm64 source/ABI/object locks and canonical provider binding: exit 42/43; 26 negative cases refused; app sha 3f1d44a1f26cc86e239dccf570733b7ff9ddefdf3ca0724c2391573b581d7bd6\nriscv64 source/ABI/object locks and canonical provider binding: exit 42/43; 26 negative cases refused; app sha a477ae76ad86967ee5408c74856812a2255ab2cdaa4f3040bfef494f889e3a39\n"
+  }
+}
