@@ -1,0 +1,578 @@
+[
+  {
+    "name": "verify-multi-text.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 1.505,
+    "log_sha256": "ac1832d5d19cae1c91bafede25e728e630c908f9fd524bba470eede5dbb132f5",
+    "log": "05-verify-multi-text.py.log"
+  },
+  {
+    "name": "verify-cross-symbol.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 2.86,
+    "log_sha256": "8b33513b31787996dcf2743c6132123fb054172711cf20a61e1c74b2765a7424",
+    "log": "01-verify-cross-symbol.py.log"
+  },
+  {
+    "name": "verify-all-text.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 2.906,
+    "log_sha256": "7d53c99e2bcd227a41c2fb4ad11e8cbef11b4a7080277b4a3fab126b6beeeaa6",
+    "log": "00-verify-all-text.py.log"
+  },
+  {
+    "name": "verify-absolute-data.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 3.012,
+    "log_sha256": "70238e331226dd5d52e5624b2ecc454e16acdd1ff3f0af1a63cfdde14a8ae81b",
+    "log": "02-verify-absolute-data.py.log"
+  },
+  {
+    "name": "verify-absolute32.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 3.464,
+    "log_sha256": "44cc0c2696f9d61294ed6fdd1cc63a55f28ddde7fb901a4622e3de1a1e6e1beb",
+    "log": "03-verify-absolute32.py.log"
+  },
+  {
+    "name": "verify.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 3.563,
+    "log_sha256": "1e4cd88f222ac1eca31b06bfeb433cd73379c883cf177830f5c5b30897e29a1a",
+    "log": "04-verify.py.log"
+  },
+  {
+    "name": "verify-repeat.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 2.548,
+    "log_sha256": "c05a8c9700daf0e1fc3dba3a662c39f51dc518e2cafe2ea471d49d7bc4bb71af",
+    "log": "06-verify-repeat.py.log"
+  },
+  {
+    "name": "verify-sections.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 1.685,
+    "log_sha256": "3ad2bb13e257e94d63138b07f4433c61d4deb56c28ffb4349d68e12aa42a2703",
+    "log": "09-verify-sections.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 1.426,
+    "log_sha256": "16952a89736297fa306e641fffbe141996f8ca21f4aef1ae8ba96cfbac60dd98",
+    "log": "11-verify-ro.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [
+      "--pool"
+    ],
+    "exit": 0,
+    "seconds": 1.747,
+    "log_sha256": "9ba11c7f9be91054376b1f28312c82b7d9e299ec40be47dbbe6f1dfb02d50a3d",
+    "log": "12-verify-ro.py.log"
+  },
+  {
+    "name": "verify-data-origin.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 2.996,
+    "log_sha256": "8525946088e5d03c9a990c6100fcafe028c1bf42432e790d884d088e0f0b237e",
+    "log": "08-verify-data-origin.py.log"
+  },
+  {
+    "name": "verify-cross-data.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 3.143,
+    "log_sha256": "32f46a5b433195c9847153266fc5a7c4a55c14fd03eee62ad97d7285b03e8e25",
+    "log": "07-verify-cross-data.py.log"
+  },
+  {
+    "name": "verify-function-pointer.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 2.943,
+    "log_sha256": "9711b3b3ac975df1b54ae9b79175c24b07c56916efb7690cba49ba3f3b963a90",
+    "log": "10-verify-function-pointer.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [
+      "--provider-dependency"
+    ],
+    "exit": 0,
+    "seconds": 1.993,
+    "log_sha256": "050d961e008bc90ad120b5c0fc5c6ecf2a2dd93a9b74fe7f88f26967c19a5222",
+    "log": "13-verify-ro.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [
+      "--named"
+    ],
+    "exit": 0,
+    "seconds": 2.26,
+    "log_sha256": "e08450a8cb6aa26eb9b17259916925ad0eae56d23fab9abcb8664ad10f263f0d",
+    "log": "14-verify-ro.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [
+      "--writable"
+    ],
+    "exit": 0,
+    "seconds": 1.788,
+    "log_sha256": "eb9c243acf184e79776eedda7be533ec133af9f352376889971799856f287bb1",
+    "log": "15-verify-ro.py.log"
+  },
+  {
+    "name": "verify-page-address.py",
+    "arguments": [
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 1.637,
+    "log_sha256": "1bb1c084f746aca1eab1b66861406e91cd930d09a26c444af9e9e940ff0ffcd9",
+    "log": "17-verify-page-address.py.log"
+  },
+  {
+    "name": "verify-ro.py",
+    "arguments": [
+      "--bss"
+    ],
+    "exit": 0,
+    "seconds": 2.123,
+    "log_sha256": "6aaf5d62648c807e9250b67fa1ebed3687b63103c9460820a251294c8bf25e42",
+    "log": "16-verify-ro.py.log"
+  },
+  {
+    "name": "verify-shared-high.py",
+    "arguments": [
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 1.852,
+    "log_sha256": "c82832d0dacd8e06d1dc5ab32fd73065f8b5f3313ead232bf3da15f0e34d4392",
+    "log": "18-verify-shared-high.py.log"
+  },
+  {
+    "name": "verify-narrow-address.py",
+    "arguments": [
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 1.89,
+    "log_sha256": "48e81d6f0f40218f7b7d9d3a9e5d7af48b383fb8dfbe9e0bf450c07fa8bd52a1",
+    "log": "20-verify-narrow-address.py.log"
+  },
+  {
+    "name": "verify-interleaved-address.py",
+    "arguments": [
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 2.516,
+    "log_sha256": "73971989ff298ecd434726358223a4ac3e6a446d42b97c850cb0fc57d413a32d",
+    "log": "19-verify-interleaved-address.py.log"
+  },
+  {
+    "name": "verify-page-address.py",
+    "arguments": [
+      "--target",
+      "arm64",
+      "--memory-address"
+    ],
+    "exit": 0,
+    "seconds": 1.928,
+    "log_sha256": "4b9e5a9eff6fe715647014a3067aa2ee89d84942e04592c6fe1ddb6706e6e1ab",
+    "log": "22-verify-page-address.py.log"
+  },
+  {
+    "name": "verify-got-address.py",
+    "arguments": [
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 2.004,
+    "log_sha256": "807be3459b810e5bc26a7fc53b69164ac35e31ff7dcdf179a75535af0865613f",
+    "log": "21-verify-got-address.py.log"
+  },
+  {
+    "name": "verify-tail-branch.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 1.589,
+    "log_sha256": "6c93d3bcc166d278e446886ec1fe6fb128ac28fce918badc99b512bb22c6d588",
+    "log": "24-verify-tail-branch.py.log"
+  },
+  {
+    "name": "verify-page-address.py",
+    "arguments": [
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 1.448,
+    "log_sha256": "dc8232a95de9d16356adcd17a67dff1dcd3b78aeafb6380170fd693af780404d",
+    "log": "26-verify-page-address.py.log"
+  },
+  {
+    "name": "verify-narrow-address.py",
+    "arguments": [
+      "--target",
+      "arm64",
+      "--byte-pointer"
+    ],
+    "exit": 0,
+    "seconds": 2.684,
+    "log_sha256": "76a2b55318530017ecbb98dd17e629021f88c45dc56c9e64ec086caf2dd48a43",
+    "log": "23-verify-narrow-address.py.log"
+  },
+  {
+    "name": "verify-shared-high.py",
+    "arguments": [
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 1.595,
+    "log_sha256": "db18e795f6fb6309ab541d064bf0d4792dbf4c6b7d2b11a893f5a07b48a65591",
+    "log": "28-verify-shared-high.py.log"
+  },
+  {
+    "name": "verify-interleaved-address.py",
+    "arguments": [
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 2.104,
+    "log_sha256": "a83261f1509deaa103688174d7eb7c1ebeac5ae381ed25672289572487e9309b",
+    "log": "29-verify-interleaved-address.py.log"
+  },
+  {
+    "name": "verify-narrow-address.py",
+    "arguments": [
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 1.661,
+    "log_sha256": "5f23f76c04c5c1e764ed3cf7a71eb0613ac2b42a22fc216f4c8f5e0094bcded2",
+    "log": "30-verify-narrow-address.py.log"
+  },
+  {
+    "name": "verify-conditional-branch.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "arm64"
+    ],
+    "exit": 0,
+    "seconds": 3.273,
+    "log_sha256": "23c4169a8cea23edc3fe1d7ca28ca2b6969a42abf9ae6d12fbf5b1a4fc97dd6c",
+    "log": "25-verify-conditional-branch.py.log"
+  },
+  {
+    "name": "verify-got-address.py",
+    "arguments": [
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 1.895,
+    "log_sha256": "7a0ce9206a74952de448ae8e7ff43ec150fe9d0cc54c893e27fa6301c8398e23",
+    "log": "31-verify-got-address.py.log"
+  },
+  {
+    "name": "verify-page-address.py",
+    "arguments": [
+      "--target",
+      "riscv64",
+      "--memory-address"
+    ],
+    "exit": 0,
+    "seconds": 1.76,
+    "log_sha256": "b1d750e7328bcdd176cc8f6785e3a76b4472275ee05953e370d45a358a410ed1",
+    "log": "32-verify-page-address.py.log"
+  },
+  {
+    "name": "verify-tail-branch.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 1.331,
+    "log_sha256": "d31794e736a9ecb4a61eab2d953151a912ac825d65a21f43bcc94592d49f4b61",
+    "log": "34-verify-tail-branch.py.log"
+  },
+  {
+    "name": "verify-archive-selection.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "arm64",
+      "--llvm-ar",
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin/llvm-ar-19",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/arm64-archive-selection.json"
+    ],
+    "exit": 0,
+    "seconds": 1.105,
+    "log_sha256": "2ed51db3f067d7615bd8df44e69dcc1b432f5139f219c8921b8e25f64b7f0b72",
+    "log": "36-verify-archive-selection.py.log"
+  },
+  {
+    "name": "verify-archive-selection.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "riscv64",
+      "--llvm-ar",
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin/llvm-ar-19",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/riscv64-archive-selection.json"
+    ],
+    "exit": 0,
+    "seconds": 1.149,
+    "log_sha256": "1a82cd01bd1aee714bee81ac77c9187567fbfb749c2c25e57c9a428df457c045",
+    "log": "37-verify-archive-selection.py.log"
+  },
+  {
+    "name": "verify-narrow-address.py",
+    "arguments": [
+      "--target",
+      "riscv64",
+      "--byte-pointer"
+    ],
+    "exit": 0,
+    "seconds": 2.311,
+    "log_sha256": "a108eb29a259bccad14f1d2c957929bc16c04812b3c5cb6faf755c140eab7305",
+    "log": "33-verify-narrow-address.py.log"
+  },
+  {
+    "name": "verify-conditional-branch.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "riscv64"
+    ],
+    "exit": 0,
+    "seconds": 3.448,
+    "log_sha256": "a7b3f040c5eedad9a51b47f08ad1c3f7cf8540021021303dbfd2c75a77e9cf12",
+    "log": "35-verify-conditional-branch.py.log"
+  },
+  {
+    "name": "verify-defined-weak.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "arm64",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/arm64-defined-weak.json"
+    ],
+    "exit": 0,
+    "seconds": 2.69,
+    "log_sha256": "73b86dc7eb213c32e2dd2cb8e866c66f32c6bdb1d201be3690b5deb5ba58474c",
+    "log": "38-verify-defined-weak.py.log"
+  },
+  {
+    "name": "verify-optional-weak.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "arm64",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/arm64-optional-weak.json"
+    ],
+    "exit": 0,
+    "seconds": 3.557,
+    "log_sha256": "ae4d4e0c0720e2d797e64fd3aeeb7e257d7519f980f8115aa2444db64b2e5f1a",
+    "log": "39-verify-optional-weak.py.log"
+  },
+  {
+    "name": "verify-shn-abs.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "arm64",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/arm64-shn-abs.json"
+    ],
+    "exit": 0,
+    "seconds": 3.754,
+    "log_sha256": "3598e3a53f34385bb011c9dc5df5b033d84fb79e81c06c2ac0e20e2d1a0f095b",
+    "log": "40-verify-shn-abs.py.log"
+  },
+  {
+    "name": "verify-defined-weak.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "riscv64",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/riscv64-defined-weak.json"
+    ],
+    "exit": 0,
+    "seconds": 2.253,
+    "log_sha256": "50738f0fffaa8aaf6d0b0265ae8f9ff13b4bf0d210d749872d19223af58263d0",
+    "log": "42-verify-defined-weak.py.log"
+  },
+  {
+    "name": "verify-adr-address.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/adr-address.json"
+    ],
+    "exit": 0,
+    "seconds": 2.25,
+    "log_sha256": "4aaf3737f1d05e1f8bfcf02a41e30864712849fee9199da90970924737d2eb82",
+    "log": "43-verify-adr-address.py.log"
+  },
+  {
+    "name": "verify-common.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "arm64",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/arm64-common.json"
+    ],
+    "exit": 0,
+    "seconds": 4.423,
+    "log_sha256": "2de4327b7c01328165208c7f0171ee39398e431e2d69fd75b5c17e643fafc105",
+    "log": "41-verify-common.py.log"
+  },
+  {
+    "name": "verify-provider-bundle.py",
+    "arguments": [],
+    "exit": 0,
+    "seconds": 10.382,
+    "log_sha256": "3dab8fabdf0d14f8cba52b1f664d511e960cb9b170439fed76fe958869e87a46",
+    "log": "27-verify-provider-bundle.py.log"
+  },
+  {
+    "name": "verify-simd-address.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/simd-address.json"
+    ],
+    "exit": 0,
+    "seconds": 2.145,
+    "log_sha256": "6c5e0bd8a5a2cb8632be5e45237ef6254f0dc917155fa5fdfd6694e9a10488b4",
+    "log": "45-verify-simd-address.py.log"
+  },
+  {
+    "name": "verify-common.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "riscv64",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/riscv64-common.json"
+    ],
+    "exit": 0,
+    "seconds": 3.757,
+    "log_sha256": "d1862201e20aff29f0dba0857bc5f838f72261ca6f5f82cbe75f83a90732833c",
+    "log": "44-verify-common.py.log"
+  },
+  {
+    "name": "verify-literal-address.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/literal-address.json"
+    ],
+    "exit": 0,
+    "seconds": 2.367,
+    "log_sha256": "9206928968dd6ff0ca187d9de17083753866662f775fff41ef554b0eaa430cc5",
+    "log": "48-verify-literal-address.py.log"
+  },
+  {
+    "name": "verify-optional-weak.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "riscv64",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/riscv64-optional-weak.json"
+    ],
+    "exit": 0,
+    "seconds": 2.992,
+    "log_sha256": "32ba1f117499f1824506044e6cf51e5c3ddfe727f9572c38f4fcb6aef30d38ec",
+    "log": "46-verify-optional-weak.py.log"
+  },
+  {
+    "name": "verify-shn-abs.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--target",
+      "riscv64",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/riscv64-shn-abs.json"
+    ],
+    "exit": 0,
+    "seconds": 2.973,
+    "log_sha256": "1db63250874a3e2fed4b6b93200076410ad4aee64a9ec48f8ffdb46a70859f6c",
+    "log": "47-verify-shn-abs.py.log"
+  },
+  {
+    "name": "verify-rvc.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/rvc.json"
+    ],
+    "exit": 0,
+    "seconds": 4.603,
+    "log_sha256": "b820efd2c8ff91fb68c047f2ed21d5b13775877966454f8efc03b281ddf2364d",
+    "log": "49-verify-rvc.py.log"
+  },
+  {
+    "name": "verify-fp-address.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/fp-address.json"
+    ],
+    "exit": 0,
+    "seconds": 5.881,
+    "log_sha256": "01822bfeb6307e49355848adfff090eb4dfe3c6316da8d0f31f5dd42d702aec8",
+    "log": "50-verify-fp-address.py.log"
+  },
+  {
+    "name": "verify-relax-hints.py",
+    "arguments": [
+      "/workspace/scratch/15ed5923a104/devtools/usr/bin",
+      "--receipt",
+      "/workspace/scratch/15ed5923a104/obj-next/direct-regress/relax-hints.json"
+    ],
+    "exit": 0,
+    "seconds": 7.301,
+    "log_sha256": "135eb4324482b2f1f8e27177f9ffd59bdef1d55552d20abddba9e905b5440479",
+    "log": "51-verify-relax-hints.py.log"
+  }
+]

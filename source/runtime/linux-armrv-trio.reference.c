@@ -4,7 +4,7 @@
 #include "linux-armrv-bound-lock.reference.c"
 #include "linux-armrv-object-limits.reference.h"
 
-enum { LIMIT_OBJ=CAO_ARM_RV_OBJECT_MAX, LIMIT_TEXT=4096, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
+enum { LIMIT_TEXT=4096, APP=1, STANDARD=2, PROVIDER=3, EXTRA=4, MAX_PIECES=CAO_ARM_RV_MAX_OBJECTS, BUNDLE=0x31524d43,
        REQUEST=0x33494243, RECORD=0x334c4243, REC_SIZE=216, LOAD_CODE=4096, MAX_CALLS=48 };
 #if defined(__aarch64__)
 enum { MACHINE=183, RELOC=261, ABS64=257, ABS32=258, DIRECT=283, CALL=0x94000000, PAGE_ALIGN=65536 };
@@ -704,7 +704,7 @@ static int archive_magic(const B *p,U n){return n>=8&&same(p,(const B*)"!<arch>\
 static int archive_decimal(const B *p,U n,U *value){
  U i=0,v=0;
  while(i<n&&p[i]>='0'&&p[i]<='9'){
-  if(v>(LIMIT_OBJ-(p[i]-'0'))/10)return 0;
+  if(v>(CAO_ARM_RV_PAYLOAD_MAX-(p[i]-'0'))/10)return 0;
   v=v*10+p[i++]-'0';
  }
  if(!i)return 0;
@@ -796,13 +796,13 @@ static int archive_select(Piece *pieces,U *count,ArchiveState *a){
  }
 }
 static int provider_bundle(const B *p,U n,Piece *pieces,U *count,ArchiveState *a){
- if(read32(p)!=BUNDLE){*count=1;return n<=LIMIT_OBJ&&parse(p,n,PROVIDER,pieces); }
+ if(read32(p)!=BUNDLE){*count=1;return parse(p,n,PROVIDER,pieces); }
  U members=read32(p+4),at=8,used=0;
  if(members<2||members>MAX_PIECES-2)return 0;
  for(U i=0;i<members;i++){
   if(!within(at,4,n))return 0;
   U len=read32(p+at);at+=4;
-  if(len<64||len>LIMIT_OBJ||!within(at,len,n))return 0;
+  if(len<64||!within(at,len,n))return 0;
   if(i&&archive_magic(p+at,len)){if(!archive_scan(p+at,len,a))return 0;}
   else{if(!parse(p+at,len,i?EXTRA:PROVIDER,pieces+used))return 0;used++;}
   at+=len;
@@ -816,7 +816,7 @@ static int packet(U role,int mint,Piece *piece,U *count,ArchiveState *archives){
  if(read32(h)!=(mint?REQUEST:RECORD))return 0;
  if(!mint&&(read32(h+4)!=MACHINE||read32(h+8)!=role))return 0;
  U o=mint?4:12, a=read32(h+o), b=read32(h+o+4), c=read32(h+o+8);
- if(!a||b!=sizeof trio_contract-1||c<64||c>(role==PROVIDER?CAO_ARM_RV_BUNDLE_MAX:LIMIT_OBJ))return 0;
+ if(!a||b!=sizeof trio_contract-1||c<64)return 0;
  /* Source, ABI and object lengths are separate U32 fields; their sum
     and SHA padded indices must not wrap at 4 GiB. Preserve a single
     private snapshot without imposing a fixed source budget. */
@@ -1124,15 +1124,25 @@ long trio_main(const long *sp){
   const B *classify=(const B*)"--classify";
   while(s[i]&&classify[i]&&s[i]==classify[i])i++;
   if(!s[i]&&!classify[i]){
-   B raw[LIMIT_OBJ+1];
-   U at=0;
-   while(at<sizeof raw){
-    long n=io(63,0,raw+at,sizeof raw-at);
+   // The classifier has no length header; snapshot a stream with geometric
+   // growth instead of a fixed stack buffer. The final byte probe enforces
+   // the U32 CBL3 payload representation, not an arbitrary small quota.
+   Q cap=4096;U at=0;long m=sc(222,0,cap,3,0x22,-1,0);
+   if(m<0)return 1;
+   B *raw=(B*)m;
+   for(;;){
+    if((Q)at==cap){
+     if(at==CAO_ARM_RV_PAYLOAD_MAX){B tail;if(io(63,0,&tail,1)!=0)return 1;break;}
+     Q next=cap*2;if(next>CAO_ARM_RV_PAYLOAD_MAX)next=CAO_ARM_RV_PAYLOAD_MAX;
+     m=sc(216,(long)raw,cap,next,1,0,0);if(m<0)return 1;
+     raw=(B*)m;cap=next;
+    }
+    long n=io(63,0,raw+at,(U)(cap-at));
     if(n<0)return 1;
     if(!n)break;
     at+=(U)n;
    }
-   if(at<64||at>LIMIT_OBJ)return 1;
+   if(at<64)return 1;
    B found=0;
    if(archive_magic(raw,at)){if(!archive_scan(raw,at,&archives))return 1;found=EXTRA;return write_exact(&found,1);}
    for(U k=STANDARD;k<=EXTRA;k++)if(parse(raw,at,k,pieces)){

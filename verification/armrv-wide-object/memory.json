@@ -1,0 +1,60 @@
+{
+  "arm64": {
+    "baseline": [
+      {
+        "filesz": 32,
+        "memsz": 688,
+        "zero_fill": 656
+      },
+      {
+        "filesz": 0,
+        "memsz": 1370894,
+        "zero_fill": 1370894
+      }
+    ],
+    "candidate": [
+      {
+        "filesz": 32,
+        "memsz": 928,
+        "zero_fill": 896
+      },
+      {
+        "filesz": 0,
+        "memsz": 260862,
+        "zero_fill": 260862
+      }
+    ],
+    "zero_fill_reduction_bytes": 1109792,
+    "file_bytes_prior": 12280,
+    "file_bytes_candidate": 12040
+  },
+  "riscv64": {
+    "baseline": [
+      {
+        "filesz": 32,
+        "memsz": 3720,
+        "zero_fill": 3688
+      },
+      {
+        "filesz": 0,
+        "memsz": 1370306,
+        "zero_fill": 1370306
+      }
+    ],
+    "candidate": [
+      {
+        "filesz": 32,
+        "memsz": 4104,
+        "zero_fill": 4072
+      },
+      {
+        "filesz": 0,
+        "memsz": 260274,
+        "zero_fill": 260274
+      }
+    ],
+    "zero_fill_reduction_bytes": 1109648,
+    "file_bytes_prior": 13616,
+    "file_bytes_candidate": 13232
+  }
+}

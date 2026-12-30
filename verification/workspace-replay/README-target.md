@@ -423,7 +423,7 @@ or unrestricted ELF linking.
 ### Native manager: expanded object bound (16)
 
 The shared bound covers app, standard library and up to 14 provider
-members, selected as distinct package/fragment pairs. The former CMR1 aggregate 64 KiB quota is superseded by the wide CMR1 change; individual members still have a 64 KiB limit. `verify-managed-provider.py --large-chain`
+members, selected as distinct package/fragment pairs. The former CMR1 aggregate 64 KiB quota is superseded by the wide CMR1 change; the later wide-object change removes the individual 64 KiB limit. `verify-managed-provider.py --large-chain`
 uses 16 independently versioned packages. The provider invokes thirteen
 separate named helpers. ARM64 and RISC-V64 QEMU runs return 35; changing
 only the last helper returns 36, replay is byte-identical, and the old
@@ -746,4 +746,4 @@ individual ELF member and CMR1 count bounds are independent. See [wide CBL3 test
 
 ### CMR1 composite capacity
 
-The aggregate provider packet is no longer copied into a 64 KiB buffer. The native builder writes each exact private object to a CMR1 spool with its U32 length; authoring and reviewed replay stream and compare the same spool bytes. The same path accepts a wide CMR1 packet emitted by the explicitly selected third source. The individual object/selected archive member and per-archive 64 KiB boundaries, 14 provider members, 4 KiB text/data pools, target relocation semantics, and ABI constraints remain. Thus the derived aggregate maximum is 917,568 bytes; no new format or compatibility layer. See [wide CMR1 acceptance](../armrv-wide-cmr1/README.md).
+The aggregate provider packet is no longer copied into a 64 KiB buffer. The native builder writes each exact private object to a CMR1 spool with its U32 length; authoring and reviewed replay stream and compare the same spool bytes. The same path accepts a wide CMR1 packet emitted by the explicitly selected third source. At that stage, the individual object/archive 64 KiB boundaries derived the aggregate maximum of 917,568 bytes. The [next wide-object generation](../armrv-wide-object/README.md) removes both fixed file budgets, uses private cached files for discovered objects, and checks U32 payload/member lengths. The 14 provider members, 4 KiB text/data pools, target relocation semantics, and ABI constraints remain. See [historical wide CMR1 acceptance](../armrv-wide-cmr1/README.md).

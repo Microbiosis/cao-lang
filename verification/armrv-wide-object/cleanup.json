@@ -1,0 +1,17 @@
+{
+  "schema": "cao-wide-object-cleanup-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "native_private_stage_removed_after_success": true,
+      "native_private_stage_removed_after_late_invalid_object": true,
+      "failed_destination_absent": true
+    },
+    {
+      "target": "riscv64",
+      "native_private_stage_removed_after_success": true,
+      "native_private_stage_removed_after_late_invalid_object": true,
+      "failed_destination_absent": true
+    }
+  ]
+}

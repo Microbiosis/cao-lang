@@ -43,16 +43,21 @@ def verify(spec):
     assert not run(tool,data=pref+record+b'X',rc=1);negative+=1
     rows.append({'bytes':n,'members':count,'member_lengths':list(map(len,members(payload))),'record_sha256':h(record),'image_sha256':h(exe),'application_result':19+count+2})
   objs=members((fix/f'{tag}-provider-bundle-3.cmr').read_bytes())
-  over=objs[0]+bytes(limit+1-len(objs[0]));bad_packets=[over,pack([over,*objs[1:]]),pack(objs)+b'X',pack(objs)[:-1],b'CMR1'+struct.pack('<I',15)+bytes(64)]
+  over=objs[0]+bytes(limit+1-len(objs[0]))
+  # The next wide-object generation accepts individual members above the
+  # historical size. The old CMR1 fixtures remain valid and exact.
+  auth(3,b'provider',over)
+  assert run(tool,data=pref+auth(3,b'provider',pack([over,*objs[1:]])))==run(tool,data=pref+auth(3,b'provider',pack(objs)))
+  bad_packets=[pack(objs)+b'X',pack(objs)[:-1],b'CMR1'+struct.pack('<I',15)+bytes(64)]
   for bad in bad_packets:
    assert not run(tool,'--author-provider',data=req(b'provider',bad),rc=1);negative+=1
    assert not run(tool,data=pref+locked(3,b'provider',bad),rc=1);negative+=1
-  # A raw application / standard library is still bounded at 64 KiB.
+  # Raw application / standard library also accept a larger object.
   for role,name in ((1,'app-direct'),(2,'stdlib')):
-   obj=(fix/f'{tag}-{name}.o').read_bytes();obj+=bytes(limit+1-len(obj));assert not run(tool,'--author-'+['app','stdlib'][role-1],data=req(b'x',obj),rc=1);negative+=1
+   obj=(fix/f'{tag}-{name}.o').read_bytes();obj+=bytes(limit+1-len(obj));auth(role,b'x',obj)
   for n in (bundle_max+1,0xffffffff):
    assert not run(tool,'--author-provider',data=struct.pack('<4sIII',b'CBI3',1,len(abi),n)+b'X',rc=1);negative+=1
- return {'target':t,'runtime':'matching QEMU-user','cases':rows,'negative_cases':negative,'derived_bundle_max':bundle_max,'member_max':limit,'path_empty':True}
+ return {'target':t,'runtime':'matching QEMU-user','cases':rows,'negative_cases':negative,'historical_aggregate_fixture_bytes':bundle_max,'historical_member_fixture_bytes':limit,'wide_member_accepted':True,'path_empty':True}
 specs=[('arm64','aarch64','arm',183),('riscv64','riscv64','rv',243)];specs=[s for s in specs if not a.target or s[0]==a.target]
 with ThreadPoolExecutor(max_workers=len(specs)) as ex:rows=list(ex.map(verify,specs))
 a.receipt.write_text(json.dumps({'schema':'cao-wide-cmr1-v1','targets':rows},indent=2)+'\n');print(json.dumps(rows),flush=True)
