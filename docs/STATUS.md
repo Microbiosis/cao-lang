@@ -1,9 +1,10 @@
 # 草语言：当前能力与验收
 
-更新：2026-12-29。本页只记录现有能力、验收边界与缺口；具体协议和测试在对应技术文档。
+更新：2026-12-30。本页只记录现有能力、验收边界与缺口；具体协议和测试在对应技术文档。
 
 ## 1. 架构与自举
 
+- 普通自举编译器内核的[直线纸带归约](../verification/compiler-core/README.md)：直接优化 `source/compiler.cao`，减少 20,072 个展开基础操作、658 条结构化 IR 和 235 个 x64 自举机器码槽；语法、ABI 和固定发行容器保持不变。四目标编译器双代固定点及 x64 85/24 产物、65 项正式链接/工作区配置通过；ARM/RV SDK 各十项工具完成跨主机双代重建与对应 QEMU 实跑，Win64 ABI 11 项工具双代重建及带库回归通过。性能有升有降，不宣称整体加速。
 - `source/compiler.cao`：前端、中端和原生机器码后端。
 - Linux x86-64 带库编译采用[单阶段源码到结构化 IR](../source/tools/NATIVE-SOURCE-PLAN.md)，共享 UTF-8 前缀解析、流式归约、循环和绑定结构校验合一，直接输出 A4/A7 骨架，随后布局及原生编码；内部单元布局按位移编码成本重排，[生成阶段源指令减少 21.4%](../verification/ir/README.md#结构化-ir-的内部单元布局)。四目标[结构化 IR 一致性](../verification/ir/source-plan-acceptance.json)与[正式带库入口](../verification/ir/source-plan-official-bound-acceptance.json)。ARM64/RISC-V64 为 QEMU，Windows 为 Linux Win64 ABI。
 - [UTF-8 残值代价分派](../verification/ir/README.md#utf-8-残值代价分派)：正式源码规划的四类配对样例 CPU 耗时下降 20.7–54.1%，语法、结构化 IR 与 ABI 不变；完整带库构建对照有升有降，不能推论全流程提速。

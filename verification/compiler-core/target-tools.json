@@ -1,0 +1,42 @@
+{
+  "schema": "cao-core-target-tool-regression-v1",
+  "physical_hardware_verified": false,
+  "path_empty": true,
+  "cross_host_compiler_pairs_identical": true,
+  "targets": {
+    "linux-arm64": {
+      "compiler_sha256": "eb969be821083327723d4f208a8beb725e1e30bab8863bdcc0751a6860ecd7ac",
+      "tools": {
+        "native-source-plan": "23016f553714400a8624b8ba213b4aa957b0d6a7a0edeff6ebcc7d31f9076f79",
+        "native-source-decode": "e9bb5f33167870a6561d9ab3cf0de5fa5b325704ebf6aa218fa54f0a41f037ec",
+        "sixteen": "8a658eaed6c22515e288df7afe9f78ddac5798f1f98f56124775cd0309dbb2f9"
+      },
+      "sixteen_output": "20\n",
+      "runtime": "QEMU-user matching ISA",
+      "native_package_bound_success": true,
+      "native_package_log_sha256": "aa523b7dc159b4f3ce0b107c9ac3bac2975fefae11a3aaf18fadd6040b524696"
+    },
+    "linux-riscv64": {
+      "compiler_sha256": "07cfc8f109cde2071d60c2b73259b807f57970dc773d9817bc38e9bb9dd131c4",
+      "tools": {
+        "native-source-plan": "4e1d5cc8166129404fca6324c6399a9faf9fe0e9b5a947c596787a1847e0901c",
+        "native-source-decode": "935b887df50ea15cd4a32d9921f8535189187d8d87399ba764305563e26054d1",
+        "sixteen": "e36fda3f488749dc4f949175a621e7265d7b3390f9d976369658bb017a3d41ce"
+      },
+      "sixteen_output": "20\n",
+      "runtime": "QEMU-user matching ISA",
+      "native_package_bound_success": true,
+      "native_package_log_sha256": "99287a5da76f3e99b2b438e70e9c34351fc1da82f24fe07ad389fa993f70d06e"
+    },
+    "win64": {
+      "compiler_sha256": "269169f4485467fd76ca99e43643882bf1b5458d72bf8d926d99d5899ff165dd",
+      "tools": {
+        "native-source-plan": "a14042a596dca9b2af931643dbaf3e8158dd16fd4e35d27ad7b81e578c9ee79c",
+        "native-source-decode": "6ac3fa0c9a916628fb1b643bd19e94de27f386836ec59acf34759f0905f55968",
+        "sixteen": "6b697b8054232ae93d010b3bc8c3bf4397f32dcbef9d48bca405146b3fa39c5b"
+      },
+      "sixteen_output": "20\n",
+      "runtime": "Linux Win64 ABI harness"
+    }
+  }
+}

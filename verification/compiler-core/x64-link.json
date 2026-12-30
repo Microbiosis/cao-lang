@@ -1,0 +1,8 @@
+{
+  "schema": "cao-core-x64-link-v1",
+  "actual_profiles_passed": 25,
+  "exit": 0,
+  "official_harness": "verification/linux-x64-sdk-replay/verify.sh",
+  "g1_g2_catalogue_count": 85,
+  "log_sha256": "6005afdca6e312e5efe701422f393ec15cd9548191c55bd2587069e83e5e7f01"
+}

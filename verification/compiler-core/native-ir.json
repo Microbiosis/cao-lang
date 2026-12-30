@@ -1,0 +1,20 @@
+{
+  "prior": {
+    "skeleton_records": 36093,
+    "skeleton_sha256": "65fba2dfaf9aa64930406cac552271cfb798f4946ebcfeac5c37f3fe94ac5463",
+    "machine_frame_bytes": 861899,
+    "machine_frame_sha256": "b34ec05b90fef4664e8a4ca8a7c0d0fffbd05384488105a4f3f41493aeb1f932",
+    "bootstrap_image_bytes": 529920,
+    "bootstrap_end_marker_offset": 523248,
+    "bootstrap_sha256": "090a69d99e755106d083d9aea8e7ace4384143ee6656533dc1e6b4a1bb104990"
+  },
+  "candidate": {
+    "skeleton_records": 35435,
+    "skeleton_sha256": "a9f8868beac82078ab36812f71cbf1feaabae77ba53013ae00782f8681f55f74",
+    "machine_frame_bytes": 845449,
+    "machine_frame_sha256": "c6c9f3641cf8324a6eb60d8eae3a79b5f4e4c60fce120d18f29578a98daacf70",
+    "bootstrap_image_bytes": 529920,
+    "bootstrap_end_marker_offset": 519488,
+    "bootstrap_sha256": "2dee3675fde3be44835b42c214bf322e1e9a15334e25241e9e39ec6c69a82d5d"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schema": "cao-core-tape-transfer-v1",
+  "baseline": {
+    "sha256": "fb57570147ef19320dcdeab583a6355d1f886495d77d3f587a8df61e48825031",
+    "source_bytes": 680595,
+    "glyph_instructions": 84207,
+    "expanded_primitives": 522213
+  },
+  "candidate": {
+    "sha256": "a4cb2a16562fc907af28544f6e92346a151edfd47815adc9fd534262be6a5832",
+    "source_bytes": 659175,
+    "glyph_instructions": 81556,
+    "expanded_primitives": 502141
+  },
+  "barriers_and_final_spans": 11596,
+  "changed_spans": 586,
+  "same_tape_transfer_and_pointer": true,
+  "no_greater_pointer_excursion": true
+}
