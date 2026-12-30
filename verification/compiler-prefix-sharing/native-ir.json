@@ -1,0 +1,24 @@
+{
+  "prior": {
+    "source_bytes": 667328,
+    "skeleton_records": 36033,
+    "skeleton_sha256": "21384cad9598c62618db720153e76d3e370f0eceeac4860e77355e3b58157d06",
+    "machine_frame_bytes": 860375,
+    "machine_frame_sha256": "763983acf59d9840d2fe1fb90e59b5398f284e896558f4adb15dd106718c907f",
+    "bootstrap_image_bytes": 529920,
+    "bootstrap_marker_offset": 529056,
+    "bootstrap_sha256": "9b87e1bcd18a8bc86b74257017fb52e161a199f3b801479c34f402d21110ce03",
+    "16_byte_slots_from_marker_to_end": 54
+  },
+  "candidate": {
+    "source_bytes": 627700,
+    "skeleton_records": 35227,
+    "skeleton_sha256": "29c7ff710e459e12d0bb04fb50aaff0e3868a674df183e29e6f1b328cac639da",
+    "machine_frame_bytes": 840705,
+    "machine_frame_sha256": "df213f082c84b3903deef147656fa6888e3e53e9af77ae3fc6a80c93ad3d82d8",
+    "bootstrap_image_bytes": 529920,
+    "bootstrap_marker_offset": 516608,
+    "bootstrap_sha256": "8618f15fd83703123d7921074d9854cece46e6f2182ea46054155de5b8e82470",
+    "16_byte_slots_from_marker_to_end": 832
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "schema": "cao-prefix-sharing-self-paired-v1",
+  "prior_sha256": "9b87e1bcd18a8bc86b74257017fb52e161a199f3b801479c34f402d21110ce03",
+  "candidate_sha256": "8618f15fd83703123d7921074d9854cece46e6f2182ea46054155de5b8e82470",
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "pairs": 5,
+  "profiles": {
+    "compiler": {
+      "source_bytes": 627700,
+      "expanded_primitives": 480927,
+      "prior": [
+        {
+          "wall_seconds": 50.385173119,
+          "cpu_seconds": 28.026020000000003,
+          "peak_rss_kib": 20748
+        },
+        {
+          "wall_seconds": 28.027066472,
+          "cpu_seconds": 24.93727,
+          "peak_rss_kib": 20748
+        },
+        {
+          "wall_seconds": 27.940490379,
+          "cpu_seconds": 25.006631,
+          "peak_rss_kib": 20748
+        },
+        {
+          "wall_seconds": 26.870623456,
+          "cpu_seconds": 26.793782999999998,
+          "peak_rss_kib": 20748
+        },
+        {
+          "wall_seconds": 27.473568428,
+          "cpu_seconds": 27.435946,
+          "peak_rss_kib": 20748
+        }
+      ],
+      "candidate": [
+        {
+          "wall_seconds": 32.497711118,
+          "cpu_seconds": 26.005008,
+          "peak_rss_kib": 20748
+        },
+        {
+          "wall_seconds": 32.363921046,
+          "cpu_seconds": 26.211174999999997,
+          "peak_rss_kib": 20748
+        },
+        {
+          "wall_seconds": 27.125302343,
+          "cpu_seconds": 24.795752,
+          "peak_rss_kib": 20748
+        },
+        {
+          "wall_seconds": 23.615433581,
+          "cpu_seconds": 23.589125,
+          "peak_rss_kib": 20748
+        },
+        {
+          "wall_seconds": 25.772485849,
+          "cpu_seconds": 25.752524,
+          "peak_rss_kib": 20748
+        }
+      ],
+      "elf_bytes": 529920,
+      "elf_sha256": "8618f15fd83703123d7921074d9854cece46e6f2182ea46054155de5b8e82470",
+      "medians": {
+        "prior": {
+          "wall_seconds": 27.940490379,
+          "cpu_seconds": 26.793782999999998,
+          "peak_rss_kib": 20748
+        },
+        "candidate": {
+          "wall_seconds": 27.125302343,
+          "cpu_seconds": 25.752524,
+          "peak_rss_kib": 20748
+        }
+      }
+    }
+  }
+}

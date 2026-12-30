@@ -1,0 +1,28 @@
+{
+  "schema": "cao-shared-prefix-headroom-v1",
+  "container_bytes": 529920,
+  "path_empty": true,
+  "rows": [
+    {
+      "case": "prior",
+      "additional_unreachable_outputs": 700,
+      "accepted": false,
+      "source_sha256": "fcf8147a29595a4e7ce93ec635bf3e44e400245a59da4cc4d796eef7988e2282"
+    },
+    {
+      "case": "candidate",
+      "additional_unreachable_outputs": 700,
+      "accepted": true,
+      "source_sha256": "74e87ffbe3217fef2e157e6b99b46e001ace9be0b3322891075b32bed76e8cbe",
+      "compiler_sha256": "6fd11d93d0e327dfee310759787b1f1e173b5b9156811a1abeaf9015c25fc75f",
+      "application_sha256": "7ff52267a79e48bd80b0d0af4080ff83105b72f0d6817f64e3bb93d5bfe758c0",
+      "output": "20\n"
+    },
+    {
+      "case": "candidate-overflow",
+      "additional_unreachable_outputs": 900,
+      "accepted": false,
+      "source_sha256": "97972aec2b320c8c021b5b45749d8e11dad501067ee1f590aff665a393ea18a1"
+    }
+  ]
+}
