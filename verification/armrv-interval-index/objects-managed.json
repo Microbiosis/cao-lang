@@ -1,0 +1,55 @@
+{
+  "schema": "cao-wide-object-managed-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "runtime": "matching QEMU-user",
+      "raw_elf_bytes_each": 65537,
+      "raw_source_sizes": [
+        28158,
+        22278,
+        20770
+      ],
+      "native_author_and_reviewed": true,
+      "manager_author_and_reviewed": true,
+      "same_size_tamper_no_output": true,
+      "archive_bytes": 131204,
+      "archive_member_sizes": [
+        65537,
+        65537
+      ],
+      "auto_cmr1_bytes": 196757,
+      "cms1_exact": true,
+      "auto_reviewed": true,
+      "private_stage_cleanup": true,
+      "raw_result": 42,
+      "archive_result": 24,
+      "path_empty": true
+    },
+    {
+      "target": "riscv64",
+      "runtime": "matching QEMU-user",
+      "raw_elf_bytes_each": 65537,
+      "raw_source_sizes": [
+        31087,
+        25538,
+        23927
+      ],
+      "native_author_and_reviewed": true,
+      "manager_author_and_reviewed": true,
+      "same_size_tamper_no_output": true,
+      "archive_bytes": 131204,
+      "archive_member_sizes": [
+        65537,
+        65537
+      ],
+      "auto_cmr1_bytes": 196757,
+      "cms1_exact": true,
+      "auto_reviewed": true,
+      "private_stage_cleanup": true,
+      "raw_result": 42,
+      "archive_result": 24,
+      "path_empty": true
+    }
+  ]
+}

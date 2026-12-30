@@ -1,0 +1,29 @@
+{
+  "schema": "cao-armrv-interval-storage-v1",
+  "additional_scratch_bytes": 0,
+  "persistent_bytes_added": 0,
+  "scratch_released_after_parse": true,
+  "targets": [
+    {
+      "target": "arm64",
+      "trio_main_before": 6448,
+      "trio_main_after": 6448,
+      "index_intervals_frame_bytes": 64,
+      "sift_intervals_frame_bytes": 96,
+      "inside_interval_frame_bytes": 0,
+      "tool_before": 24008,
+      "tool_after": 24424
+    },
+    {
+      "target": "riscv64",
+      "trio_main_before": 6448,
+      "trio_main_after": 6448,
+      "index_intervals_frame_bytes": 80,
+      "sift_intervals_frame_bytes": 96,
+      "inside_interval_frame_bytes": 0,
+      "tool_before": 29232,
+      "tool_after": 29800
+    }
+  ],
+  "measurement": "Clang19 -Oz -fstack-usage; static frames/requested scratch, not guest peak RSS"
+}

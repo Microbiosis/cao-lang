@@ -413,6 +413,47 @@ static const Named *find_export(const Piece *o,const Named *key){
  }
  return 0;
 }
+/* The original ELF row order is needed by the symbol-ID lookup and the
+   ABI records. Index extents independently, by (pool, merged offset).
+   Positive, disjoint intervals admit a single predecessor containment
+   query. Keep gaps, exact endpoint and separate pools distinct. */
+static int interval_less(const U *slot,const U *off,U a,U b){
+ if(slot&&slot[a]!=slot[b])return slot[a]<slot[b];
+ return off[a]<off[b];
+}
+static void sift_intervals(const U *slot,const U *off,U *order,U root,U n){
+ while(root<n/2){
+  U child=root*2+1;
+  if(child+1<n&&interval_less(slot,off,order[child],order[child+1]))child++;
+  if(!interval_less(slot,off,order[root],order[child]))return;
+  U tmp=order[root];order[root]=order[child];order[child]=tmp;root=child;
+ }
+}
+static int index_intervals(const U *slot,const U *off,const U *size,U *order,U n){
+ for(U i=0;i<n;i++)order[i]=i;
+ for(U i=n/2;i;i--)sift_intervals(slot,off,order,i-1,n);
+ for(U i=n;i>1;){
+  U tmp=order[0];order[0]=order[--i];order[i]=tmp;
+  sift_intervals(slot,off,order,0,i);
+ }
+ for(U i=1;i<n;i++){
+  U a=order[i-1],b=order[i];
+  if((!slot||slot[a]==slot[b])&&(Q)off[a]+size[a]>off[b])return 0;
+ }
+ return 1;
+}
+static int inside_interval(const U *slot,const U *off,const U *size,const U *order,U n,U pool,Q where,U w){
+ U lo=0,hi=n;
+ while(lo<hi){
+  U mid=lo+(hi-lo)/2,i=order[mid];
+  if(slot&&slot[i]!=pool){if(slot[i]<pool)lo=mid+1;else hi=mid;}
+  else if(off[i]<=where)lo=mid+1;
+  else hi=mid;
+ }
+ if(!lo)return 0;
+ U i=order[lo-1];
+ return (!slot||slot[i]==pool)&&where>=off[i]&&within(where-off[i],w,size[i]);
+}
 static U find_id(const U *ids,U n,U id){
  U lo=0,hi=n;
  while(lo<hi){U mid=lo+(hi-lo)/2;if(ids[mid]==id)return mid;if(ids[mid]<id)lo=mid+1;else hi=mid;}
@@ -596,8 +637,6 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
    if(is_start||is_provider||is_std||!klen||ndata==o->sym_cap||o->nexport==o->sym_cap||(kind!=0x11&&kind!=0x21)||
       s[5]||!sz||!within(at,sz,section_len[idx]))return 0;
    U offset=section_base[idx]+(U)at;
-   for(U k=0;k<ndata;k++)
-    if(data_slot[k]==slot&&intersects(data_off[k],data_size[k],offset,(U)sz))return 0;
    data_id[ndata]=i;data_off[ndata]=offset;data_size[ndata]=(U)sz;data_key[ndata]=key;data_slot[ndata]=slot;data_name_len[ndata++]=klen;
    Named *ex=&o->exports[o->nexport++];
    ex->name=p+no+key;ex->len=klen;ex->at=offset;ex->data=1;ex->size=(U)sz;ex->pool=slot;ex->weak=(kind>>4)==2;
@@ -609,7 +648,6 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
     U klen=object_name(p+no,nl,key);
     if(s[5]||!klen||nfunc==o->sym_cap||o->nexport==o->sym_cap||!sz||(at&CODE_ALIGN_MASK)||!within(at,sz,section_len[idx]))return 0;
     U offset=section_base[idx]+(U)at;
-    for(U k=0;k<nfunc;k++)if(intersects(func_off[k],func_size[k],offset,(U)sz))return 0;
     func_id[nfunc]=i;func_off[nfunc]=offset;func_size[nfunc]=(U)sz;func_key[nfunc]=key;func_name_len[nfunc++]=klen;
     Named *ex=&o->exports[o->nexport++];
     ex->name=p+no+key;ex->len=klen;ex->at=offset;ex->data=0;ex->size=(U)sz;ex->pool=4;ex->weak=(kind>>4)==2;
@@ -661,6 +699,11 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
    used_imports[o->nimport++]=1;
   }
  }
+ /* Name keys are no longer used after weak-reference creation. Reuse these
+    two exact-size arrays for extent indexes, adding no parsing memory. */
+ U *func_order=func_key,*data_order=data_key;
+ if(!index_intervals(0,func_off,func_size,func_order,nfunc)||
+    !index_intervals(data_slot,data_off,data_size,data_order,ndata))return 0;
  /* Reuse the temporary import sort index as a direct checked ELF row map. */
  for(U i=0;i<syms;i++)import_index[i]=0;
  for(U i=0;i<o->nimport;i++){
@@ -697,9 +740,7 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
     where+=section_base[codeid];
     if(where&(w-1))return 0;
     if(read32(o->data[slot]+where)||(w==8&&read32(o->data[slot]+where+4)))return 0;
-    U inside=0;
-    for(U k=0;k<ndata;k++)if(data_slot[k]==slot&&where>=data_off[k]&&within(where-data_off[k],w,data_size[k]))inside=1;
-    if(!inside)return 0;
+    if(!inside_interval(data_slot,data_off,data_size,data_order,ndata,slot,where,w))return 0;
     U target=find_id(data_id,ndata,id);
     U im=find_import(o,import_index,id),fn=find_id(func_id,nfunc,id);
     DataRel *f=&o->rel[o->nrel++];f->slot=slot;f->site=(U)where;f->addend=(U)addend;f->type=type;
@@ -745,8 +786,8 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
     U im=find_import(o,import_index,id);
     if(im<o->nimport&&o->imports[im].weak==2)return 0;
     U fn=find_id(func_id,nfunc,id);
-    int inside=where>=o->entry&&within(where-o->entry,w,o->span);
-    for(U k=0;k<nfunc;k++)if(where>=func_off[k]&&within(where-func_off[k],w,func_size[k]))inside=1;
+    int inside=(where>=o->entry&&within(where-o->entry,w,o->span))||
+     inside_interval(0,func_off,func_size,func_order,nfunc,0,where,w);
     U target=find_id(data_id,ndata,id);
     if(data_address(type)&&target<ndata&&im==o->nimport&&data_reference(o->text+where,type,data_slot[target],data_size[target],addend)&&o->ndatafix<o->rel_cap&&(instruction_address(type)?inside:!read32(o->text+where))){
      o->data_sites[o->ndatafix]=(U)where;o->data_type[o->ndatafix]=type;o->data_targets[o->ndatafix]=data_off[target]+(U)addend;o->data_pool[o->ndatafix++]=data_slot[target];seen|=1u<<(2*data_slot[target]);
@@ -781,8 +822,8 @@ static int parse_inner(const B *p,U n,U role,Piece *o){
    where+=section_base[codeid];
    U im=find_import(o,import_index,id),fn=find_id(func_id,nfunc,id),target=find_id(data_id,ndata,id);
    if(im<o->nimport&&o->imports[im].weak==2)return 0;
-   int inside=where>=o->entry&&within(where-o->entry,w,o->span);
-   for(U i=0;i<nfunc;i++)if(where>=func_off[i]&&within(where-func_off[i],w,func_size[i]))inside=1;
+   int inside=(where>=o->entry&&within(where-o->entry,w,o->span))||
+    inside_interval(0,func_off,func_size,func_order,nfunc,0,where,w);
    if(role==APP&&id&&id==undef[k]&&o->nfix<o->rel_cap&&!addend){
     if(type==RELOC){if(read32(o->text+where))return 0;}
     else if(!inside||(!got_pair(type)&&!call_slot(o->text+where,type)))return 0;
