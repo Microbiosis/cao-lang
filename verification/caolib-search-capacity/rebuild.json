@@ -1,0 +1,29 @@
+{
+  "zig": "0.17.1",
+  "targets": [
+    {
+      "target": "x86_64-linux-musl",
+      "bytes": 376432,
+      "sha256": "d9ad4aba2d5f64af987f2a8621cab94b5ee6c8f1369eba9428cc902c655f24b8",
+      "independent_cache_rebuild_identical": true
+    },
+    {
+      "target": "aarch64-linux-musl",
+      "bytes": 332240,
+      "sha256": "fa8608dc04d23ac133e9a51cdbc51958b637038b905edcafefb56937aae8f4ac",
+      "independent_cache_rebuild_identical": true
+    },
+    {
+      "target": "riscv64-linux-musl",
+      "bytes": 323488,
+      "sha256": "87f654c682165d166207aeb122d09ec73d7182db44004c4fbb6dae54c47ed07f",
+      "independent_cache_rebuild_identical": true
+    },
+    {
+      "target": "x86_64-windows-gnu",
+      "bytes": 645632,
+      "sha256": "efed3eb03d0cf11057ea13ab80869af642761beb1cf8880065e9ebeb69ee485b",
+      "independent_cache_rebuild_identical": true
+    }
+  ]
+}

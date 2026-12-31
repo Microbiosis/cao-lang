@@ -1,0 +1,8 @@
+(256, 970, 5375, False, 0.349)
+(256, 971, 5380, True, 0.018)
+(1024, 4042, 22271, False, 1.099)
+(1024, 4043, 22276, True, 0.03)
+(4096, 16330, 89855, False, 5.108)
+(4096, 16331, 89860, True, 0.13)
+135 oracle comparisons, 6 large sparse graphs, 52 malformed/false proofs rejected; exhaustive small partitions: True
+Native graph certificate rejected a cyclic highest version, selected the acyclic alternative, and ran its app; forced cycle left no lock.

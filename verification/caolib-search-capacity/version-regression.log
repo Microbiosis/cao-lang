@@ -1,0 +1,5 @@
+624 decisions in 64-row batches; incomplete, malformed and late-failed frames have no completion receipt
+Actual dependency lock: 11 comparisons across 3 checker starts, batches [2, 6, 3].
+Locked dependency range built and ran an executable under empty PATH.
+Exact prerelease + build metadata picks +prod, not +debug; exact leaf 1.7.4, app stdout 3.
+Resolver backtracked 2.4.0 -> 2.3.0 and selected leaf 1.7.4; pinned lock matches Zig baseline.

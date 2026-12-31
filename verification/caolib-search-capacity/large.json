@@ -1,0 +1,12 @@
+{
+  "vertices": 12002,
+  "edges": 24002,
+  "lock_bytes": 1824526,
+  "lock_sha256": "0f4fd25bef6cc2da34e558687b701621b6e5034c22f6bd6882d35a0edd466e08",
+  "old_refusal_seconds": 22.978,
+  "new_success_seconds": 22.427,
+  "real_output": "1",
+  "deep_cycle_and_conflict_refused": true,
+  "distinct_version_queries": 12001,
+  "native_version_lock_exact": true
+}

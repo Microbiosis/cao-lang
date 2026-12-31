@@ -12,7 +12,10 @@ const eq = struct {
 const fmt = std.fmt.allocPrint;
 const Dir = std.Io.Dir;
 const native_batch_limit = 128; // CAC1/CEP1 per-frame count, not a workspace quota
-const search_limit = 12000;
+// Limit speculative retries, not selected vertices, declarations, version
+// queries or a deterministic first traversal. A deep single-choice failure
+// may unwind every vertex without having explored another branch.
+const alternative_branch_limit = 512;
 
 const Constraint = struct {
     raw: B,
@@ -373,7 +376,7 @@ const VersionGate = struct {
     }
     fn submit(g: *VersionGate, c: *Ctx, keys: []const Key) !void {
         if (keys.len == 0) return;
-        if (keys.len > max_batch or g.memo.count() + keys.len > search_limit) return error.DependencySearchLimit;
+        if (keys.len > max_batch) return error.BadNativeVersionInput;
         var frame: [6 + max_batch * @sizeOf(Key)]u8 = undefined;
         @memcpy(frame[0..4], "CVR3");
         frame[4] = @intCast(keys.len);
@@ -438,12 +441,11 @@ const Solver = struct {
     selected: std.ArrayList(*Candidate) = .empty,
     selected_by_name: std.StringHashMapUnmanaged(*Candidate) = .empty,
     pin_versions: std.StringHashMapUnmanaged(B) = .empty,
-    steps: usize = 0,
+    alternative_branches: usize = 0,
     why: ?Why = null,
     pins: ?[]Pin = null,
     version_gate: ?*VersionGate = null,
     graph_gate: ?struct { exe: B, runner: ?B, parent: B } = null,
-    graph_steps: usize = 0,
     compose_gate: ?struct { exe: B, runner: ?B } = null,
     workspace_runner: ?B = null,
     deps_scan: ?DepsScan = null,
@@ -593,8 +595,6 @@ const Solver = struct {
         var env = std.process.Environ.Map.init(c.a);
         defer env.deinit();
         try env.put("PATH", "/nonexistent");
-        s.graph_steps += 1;
-        if (s.graph_steps > search_limit) return error.DependencySearchLimit;
         const row_bytes = try std.math.mul(usize, n, 2);
         const edge_bytes = try std.math.mul(usize, edge_count, 5);
         const frame_len = try std.math.add(usize, 13, try std.math.add(usize, row_bytes, edge_bytes));
@@ -690,8 +690,6 @@ const Solver = struct {
     };
 
     fn nextRequirement(s: *Solver) !Next {
-        s.steps += 1;
-        if (s.steps > search_limit) return error.DependencySearchLimit;
         var first: ?Req = null;
         for (s.pending.items) |req| {
             if (s.resolved(req.name)) |p| {
@@ -756,6 +754,13 @@ const Solver = struct {
                     break;
                 };
                 if (!fits) continue;
+                // The earlier eligible candidate was selected and failed
+                // below this frame. Charge only selecting another candidate,
+                // not rejected versions, deterministic descent or unwind.
+                if (frame.eligible) {
+                    if (s.alternative_branches == alternative_branch_limit) return error.DependencySearchLimit;
+                    s.alternative_branches += 1;
+                }
                 frame.eligible = true;
                 frame.pending_before = s.pending.items.len;
                 try s.pending.appendSlice(s.c.a, p.deps);
@@ -823,8 +828,8 @@ fn appendSolverWord(a: std.mem.Allocator, frame: *std.ArrayList(u8), word: u32) 
 }
 
 // Batch the exact same native version queries used in search, rather than
-// launch a process per version in a wide group. Each memoized key retains
-// its independent existing workload guard.
+// launch a process per version in a wide group. Memo storage grows with
+// distinct validated queries; the native CVR3 frame still has a batch limit.
 fn prefetchNativeVersions(s: *Solver, con: Constraint, candidates: anytype) !void {
     const gate = s.version_gate orelse return;
     var batch: [VersionGate.max_batch]VersionGate.Key = undefined;

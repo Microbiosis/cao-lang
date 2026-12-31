@@ -1,0 +1,16 @@
+{
+  "schema": "cao-graph-independent-guards-v1",
+  "wide_dag": {
+    "selected_packages": 1024,
+    "dependency_declarations": 4085,
+    "lock_bytes": 157823,
+    "tree_edges_exact": true,
+    "deep_cycle_refused": true
+  },
+  "search_guard": {
+    "candidate_rows": 28,
+    "maximum_depth": 14,
+    "work_limit_refused": true,
+    "no_partial_output": true
+  }
+}
