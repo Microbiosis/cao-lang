@@ -239,9 +239,54 @@ cleanup:
     }
     return !ok;
 }
-enum { REG_PACKAGES=48 };
 static char pack_tool[4096], build_tool[4096], reg_index[4096], reg_package[4096], reg_build[4096], reg_workspace[4096];
-static char reg_names[REG_PACKAGES][65],reg_versions[REG_PACKAGES][65];
+struct registry_key { char name[65],version[65]; const char *path; };
+static struct registry_key *reg_keys;
+static unsigned *reg_identity,*reg_paths;
+static unsigned long reg_mask;
+static unsigned long reg_hash(unsigned long h,const char *s){
+    while(*s){h^=(unsigned char)*s++;h*=1099511628211UL;}
+    return (h^255)*1099511628211UL;
+}
+static int registry_vectors(unsigned long count){
+    if(!count||count>0x7fffffffUL||count>~0UL/sizeof *reg_keys)return 0;
+    unsigned long slots=2;
+    while(slots<2*count)slots*=2;
+    if(slots>~0UL/sizeof *reg_identity)return 0;
+    reg_keys=role_alloc(count*sizeof *reg_keys);
+    reg_identity=role_alloc(slots*sizeof *reg_identity);
+    reg_paths=role_alloc(slots*sizeof *reg_paths);
+    reg_mask=slots-1;
+    return reg_keys&&reg_identity&&reg_paths;
+}
+static int add_registry_key(unsigned count,const char *name,const char *version,const char *path){
+    unsigned long i=reg_hash(reg_hash(14695981039346656037UL,name),version)&reg_mask;
+    unsigned long j=reg_hash(14695981039346656037UL,path)&reg_mask;
+    while(reg_identity[i]){
+        struct registry_key *k=reg_keys+reg_identity[i]-1;
+        if(eq(k->name,name)&&eq(k->version,version))return 0;
+        i=(i+1)&reg_mask;
+    }
+    while(reg_paths[j]){
+        if(eq(reg_keys[reg_paths[j]-1].path,path))return 0;
+        j=(j+1)&reg_mask;
+    }
+    string_copy(reg_keys[count].name,name);
+    string_copy(reg_keys[count].version,version);
+    reg_keys[count].path=path;
+    reg_identity[i]=reg_paths[j]=count+1;
+    return 1;
+}
+// Preserve pkg-000..pkg-999 and use the full decimal number thereafter.
+static void registry_alias(char *out,unsigned n){
+    char reversed[10];unsigned digits=0;
+    do{reversed[digits++]=(char)('0'+n%10);n/=10;}while(n);
+    while(digits<3)reversed[digits++]='0';
+    string_copy(out,"/pkg-");
+    unsigned i=5;
+    while(digits)out[i++]=reversed[--digits];
+    out[i]=0;
+}
 // Walk only an already-open private stage or its installed package. Never
 // follow symlinks. On measurement, reject special files and bound bytes.
 static int walk_private(int fd,unsigned depth,int remove,unsigned long *total){
@@ -293,26 +338,28 @@ static void clean_private(void){
     if(fd>=0){walk_private(fd,0,1,&ignored);S(close,fd,0,0);REMOVE_DIR(stage);}
 }
 static int triples(long argc,char **a,int first) {
-    if(argc-first<3||(argc-first)%3||(argc-first)/3>REG_PACKAGES)return 0;
-    for(int i=first;i<argc;i+=3)
+    if(argc-first<3||(argc-first)%3||(unsigned long)(argc-first)/3>0x7fffffffUL)return 0;
+    for(long i=first;i<argc;i+=3)
         if(a[i][0]!='/'||!hex64(a[i+1])||(!eq(a[i+2],"-")&&!hex64(a[i+2])))return 0;
     return 1;
 }
 static int package_child(char *const argv[]){
 #ifdef CAO_TARGET_REPLAY
     if(runner){
-        char *args[156];unsigned n=0;
-        if(!target_helper(argv[0]))return 0;
+        unsigned long argc=0,n=0;
+        while(argv[argc])argc++;
+        if(argc>~0UL/sizeof(char*)-4||!target_helper(argv[0]))return 0;
+        unsigned long size=(argc+4)*sizeof(char*);
+        char **args=role_alloc(size);
+        if(!args)return 0;
         args[n++]=runner;args[n++]=argv[0];args[n++]="--runner";args[n++]=runner;
-        for(unsigned i=1;argv[i];i++){
-            if(n>=155)return 0;
-            args[n++]=argv[i];
-        }
+        for(unsigned long i=1;argv[i];i++)args[n++]=argv[i];
         args[n]=0;
         long pid=sc(__NR_clone,17,0,0,0,0);
         if(!pid){S(execve,args[0],args,clean_env);S(exit,127,0,0);__builtin_unreachable();}
-        if(pid<0)return 0;
+        if(pid<0){S(munmap,args,size,0);return 0;}
         int status;long r;do {r=S(wait4,pid,&status,0);}while(r==-4);
+        S(munmap,args,size,0);
         return r==pid&&status==0;
     }
 #endif
@@ -321,15 +368,16 @@ static int package_child(char *const argv[]){
 static int local_registry(long argc,char **a){
     // --registry SDK NEW_REGISTRY ROOT MANIFEST_SHA DEPS_SHA_OR_DASH ...
     if(argc<7||a[2][0]!='/'||a[3][0]!='/'||!triples(argc,a,4)||
-       !join(pack_tool,a[2],"/cao-package-pack")||!check_tool(pack_tool)||!set_stage(a[3]))return 1;
+       !join(pack_tool,a[2],"/cao-package-pack")||!check_tool(pack_tool)||
+       !registry_vectors((unsigned long)(argc-4)/3)||!set_stage(a[3]))return 1;
     int out=-1,ok=0;
     unsigned long total=0;
     if(!join(reg_index,stage,"/cao.registry"))goto done;
     out=create(reg_index);
     if(out<0||!write_text(out,"CAO-REGISTRY\t1\n"))goto done;
     unsigned count=0;
-    for(int i=4;i<argc;i+=3,count++){
-        char alias[]="/pkg-000";number_name(alias+5,count);
+    for(long i=4;i<argc;i+=3,count++){
+        char alias[16];registry_alias(alias,count);
         if(!join(reg_package,stage,alias))goto done;
         char *cmd[]={pack_tool,"--install",a[2],a[i],reg_package,a[i+1],a[i+2],0};
         if(!package_child(cmd))goto done;
@@ -341,10 +389,7 @@ static int local_registry(long argc,char **a){
         struct parsed_version v;
         if(!p||!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||
            !eq(r[0],"package")||!ident(r[1])||length(r[2])>64||!parse_version(r[2],&v))goto done;
-        for(unsigned j=0;j<count;j++)
-            if(eq(reg_names[j],r[1])&&eq(reg_versions[j],r[2]))goto done;
-        for(unsigned j=0;j<=length(r[1]);j++)reg_names[count][j]=r[1][j];
-        for(unsigned j=0;j<=length(r[2]);j++)reg_versions[count][j]=r[2][j];
+        if(!add_registry_key(count,r[1],r[2],a[i]))goto done;
         if(!record(out,(const char*[]){"package",r[1],r[2],alias+1},4))goto done;
     }
     if(S(close,out,0,0)<0){out=-1;goto done;}out=-1;
@@ -369,14 +414,20 @@ static int registry_build(long argc,char **a){
        !join(reg_build,stage,"/build"))goto done;
     int fd=regular(AT_FDCWD,a[3]);
     if(fd<0)goto done;
-    int n=f_read(fd,source,PKG_MAX+1);
-    S(close,fd,0,0);
-    if(n<=0||n>PKG_MAX)goto done;
-    source_len=(unsigned)n;
-    if(!save_source(reg_workspace))goto done;
-    char *install_args[5+3*REG_PACKAGES]={pack_tool,"--registry",a[2],reg_package};
-    for(int i=5;i<argc;i++)install_args[i-1]=a[i];
-    if(!package_child(install_args))goto done;
+    int ws=create(reg_workspace);
+    unsigned long copied=0;
+    int saved=ws>=0&&copy(fd,ws,&copied)&&copied;
+    if(S(close,fd,0,0)<0)saved=0;
+    if(ws>=0&&S(close,ws,0,0)<0)saved=0;
+    if(!saved||(unsigned long)argc>~0UL/sizeof(char*))goto done;
+    unsigned long args_size=(unsigned long)argc*sizeof(char*);
+    char **install_args=role_alloc(args_size);
+    if(!install_args)goto done;
+    install_args[0]=pack_tool;install_args[1]="--registry";install_args[2]=a[2];install_args[3]=reg_package;
+    for(long i=5;i<argc;i++)install_args[i-1]=a[i];
+    int installed=package_child(install_args);
+    S(munmap,install_args,args_size,0);
+    if(!installed)goto done;
 #ifdef CAO_TARGET_REPLAY
     char *cmd[]={build_tool,"--source",a[2],reg_package,reg_workspace,reg_build,0};
 #else

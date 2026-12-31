@@ -11,6 +11,7 @@ p.add_argument('receipt',type=Path)
 p.add_argument('--jobs',type=int,default=6)
 p.add_argument('--block-size',type=int,default=4096)
 p.add_argument('--cross-compiler',type=Path,help='optional actual x64 Cao compiler, emitting matching target executables')
+p.add_argument('--tool',action='append',choices=('workspace-replay','workspace-range','workspace-build','workspace-sdk','package-pack'),help='select changed tool(s); default replay, range and build')
 p.add_argument('--prefix-only',action='store_true',help='compile only the first source block; do not claim a full image')
 a=p.parse_args()
 assert __debug__ and 1<=a.block_size<=8192
@@ -21,8 +22,8 @@ def h(b):return hashlib.sha256(b).hexdigest()
 jobs=[];tools={}
 for t,isa in (('arm64','aarch64'),('riscv64','riscv64')):
     q=a.qemu.resolve()/f'qemu-{isa}';sdk=a.suite.resolve()/t/'g2'
-    for k in ('replay','range','build'):
-        src=root/f'source/runtime/linux-{t}-workspace-{k}.cao'
+    for k in (a.tool or ('workspace-replay','workspace-range','workspace-build')):
+        src=root/f'source/runtime/linux-{t}-{k}.cao'
         parts=list(split(src.read_text(),limit=a.block_size))
         if a.prefix_only:parts=parts[:1]
         compiler=a.cross_compiler.resolve() if a.cross_compiler else sdk/'compiler'
@@ -46,11 +47,11 @@ for (t,k),record in tools.items():
     parts=[(i,data) for tt,kk,i,data in done if (tt,kk)==(t,k)]
     assert [i for i,_ in parts]==list(range(record['parts']))
     full=b''.join(v for _,v in parts)
-    path=a.suite.resolve()/t/'g2'/f'cao-workspace-{k}'
-    ref=root/f'native-toolchain/experimental/linux-{t}'/f'cao-workspace-{k}'
+    path=a.suite.resolve()/t/'g2'/f'cao-{k}'
+    ref=root/f'native-toolchain/experimental/linux-{t}'/f'cao-{k}'
     assert path.read_bytes()==ref.read_bytes(),(t,k)
     assert (path.read_bytes().startswith(full) if a.prefix_only else full==path.read_bytes()),(t,k)
     record.update(bytes=len(full),sha256=h(full),block_sha256=[h(v) for _,v in parts])
-    results[f'{t}-{k}']=record
+    results[f'{t}-{k.removeprefix("workspace-") if not a.tool else k}']=record
 a.receipt.write_text(json.dumps({'block_output_bytes':a.block_size,'compile_execution':'x64-cross' if a.cross_compiler else 'matching-qemu-user','output_execution':'qemu-user','complete_images':not a.prefix_only,'child_path':'/nonexistent','products':results},indent=2)+'\n')
 print('Cao compiler comparison passed',len(jobs),'blocks; complete images:',not a.prefix_only,flush=True)

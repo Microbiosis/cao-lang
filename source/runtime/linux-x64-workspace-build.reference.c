@@ -377,12 +377,21 @@ static long sdk_install(long argc,char **a){
 }
 static long sdk_registry(long argc,char **a,int build){
     int first=build?5:4;
-    if(argc<first+3||argc>first+3*48||(argc-first)%3)return 1;
+    if(argc<first+3||(argc-first)%3)return 1;
     for(int i=2;i<first;i++)if(a[i][0]!='/')return 1;
     if(!join(sdk_paths[0],a[2],"/cao-package-pack")||!sdk_executable(sdk_paths[0]))return 1;
-    char *cmd[6+3*48]={sdk_paths[0],build?"--registry-build":"--registry"};
-    for(int i=2;i<argc;i++)cmd[i]=a[i];
-    return !child(cmd,-1);
+    if((unsigned long)argc>~0UL/sizeof(char*)-1)return 1;
+    unsigned long size=((unsigned long)argc+1)*sizeof(char*);
+    register long r10 __asm__("r10")=0x22,r8 __asm__("r8")=-1,r9 __asm__("r9")=0;
+    long mapped;
+    __asm__ volatile("syscall":"=a"(mapped):"a"((long)__NR_mmap),"D"(0L),"S"(size),"d"(3L),"r"(r10),"r"(r8),"r"(r9):"rcx","r11","memory");
+    if(mapped<0)return 1;
+    char **cmd=(char**)mapped;
+    cmd[0]=sdk_paths[0];cmd[1]=build?"--registry-build":"--registry";
+    for(long i=2;i<argc;i++)cmd[i]=a[i];
+    int ok=child(cmd,-1);
+    S(munmap,cmd,size,0);
+    return !ok;
 }
 #include "linux-x64-workspace-managed.reference.h"
 __attribute__((used,noinline)) static long main_entry(long argc,char **a){

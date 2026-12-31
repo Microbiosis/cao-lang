@@ -1,0 +1,329 @@
+{
+  "base_commit": "773dc715b2430dfadbea4621ce7f076e2818cb66",
+  "test_scope": "native local registry transaction only; no compiler changes; Linux x64 host, ARM/RV QEMU user",
+  "transactions": {
+    "x64-129": {
+      "target": "x64",
+      "approved_packages": 129,
+      "workspace_bytes": 10024,
+      "registry_bytes": 10994,
+      "lock_bytes": 26999,
+      "lock_sha256": "7208a422f5ddc40f330883ae38503d0a5f5ac4dd892ff34ef0ecebe711171e7f",
+      "app_output": "2\\n",
+      "reviewed_replay_equal": true,
+      "registry_exact_snapshots": true,
+      "refusals": 10,
+      "seconds": 2.21,
+      "execution": "native",
+      "child_path": "/nonexistent"
+    },
+    "x64-1024": {
+      "target": "x64",
+      "approved_packages": 1024,
+      "workspace_bytes": 79834,
+      "registry_bytes": 87988,
+      "lock_bytes": 213159,
+      "lock_sha256": "4e4aa3bff8caa50a2906910e10d9503e51f075707a6798a68988829cb8685d9e",
+      "app_output": "2\\n",
+      "reviewed_replay_equal": true,
+      "registry_exact_snapshots": true,
+      "refusals": 10,
+      "seconds": 6.88,
+      "execution": "native",
+      "child_path": "/nonexistent"
+    },
+    "x64-4096": {
+      "target": "x64",
+      "approved_packages": 4096,
+      "workspace_bytes": 319450,
+      "registry_bytes": 355252,
+      "lock_bytes": 852135,
+      "lock_sha256": "cf9790a9db888d3209f69fd541545b7c738f7cbb113a5a91c421a85ab881482a",
+      "app_output": "2\\n",
+      "reviewed_replay_equal": true,
+      "registry_exact_snapshots": true,
+      "refusals": 10,
+      "seconds": 31.08,
+      "execution": "native",
+      "child_path": "/nonexistent"
+    },
+    "arm64-129": {
+      "target": "arm64",
+      "approved_packages": 129,
+      "workspace_bytes": 10024,
+      "registry_bytes": 10994,
+      "lock_bytes": 26999,
+      "lock_sha256": "7208a422f5ddc40f330883ae38503d0a5f5ac4dd892ff34ef0ecebe711171e7f",
+      "app_output": "2\\n",
+      "reviewed_replay_equal": true,
+      "registry_exact_snapshots": true,
+      "refusals": 10,
+      "seconds": 63.28,
+      "execution": "qemu-user",
+      "child_path": "/nonexistent"
+    },
+    "arm64-1024": {
+      "target": "arm64",
+      "approved_packages": 1024,
+      "workspace_bytes": 79834,
+      "registry_bytes": 87988,
+      "lock_bytes": 213159,
+      "lock_sha256": "4e4aa3bff8caa50a2906910e10d9503e51f075707a6798a68988829cb8685d9e",
+      "app_output": "2\\n",
+      "reviewed_replay_equal": true,
+      "registry_exact_snapshots": true,
+      "refusals": 10,
+      "seconds": 141.72,
+      "execution": "qemu-user",
+      "child_path": "/nonexistent"
+    },
+    "riscv64-129": {
+      "target": "riscv64",
+      "approved_packages": 129,
+      "workspace_bytes": 10024,
+      "registry_bytes": 10994,
+      "lock_bytes": 26999,
+      "lock_sha256": "7208a422f5ddc40f330883ae38503d0a5f5ac4dd892ff34ef0ecebe711171e7f",
+      "app_output": "2\\n",
+      "reviewed_replay_equal": true,
+      "registry_exact_snapshots": true,
+      "refusals": 10,
+      "seconds": 56.88,
+      "execution": "qemu-user",
+      "child_path": "/nonexistent"
+    },
+    "riscv64-1024": {
+      "target": "riscv64",
+      "approved_packages": 1024,
+      "workspace_bytes": 79834,
+      "registry_bytes": 87988,
+      "lock_bytes": 213159,
+      "lock_sha256": "4e4aa3bff8caa50a2906910e10d9503e51f075707a6798a68988829cb8685d9e",
+      "app_output": "2\\n",
+      "reviewed_replay_equal": true,
+      "registry_exact_snapshots": true,
+      "refusals": 10,
+      "seconds": 116.69,
+      "execution": "qemu-user",
+      "child_path": "/nonexistent"
+    }
+  },
+  "late_failure_cleanup": {
+    "x64": {
+      "target": "x64",
+      "packages_before_duplicate": 1024,
+      "clean_failure": true
+    },
+    "arm64": {
+      "target": "arm64",
+      "packages_before_duplicate": 1024,
+      "clean_failure": true
+    },
+    "riscv64": {
+      "target": "riscv64",
+      "packages_before_duplicate": 1024,
+      "clean_failure": true
+    }
+  },
+  "dual_generation": {
+    "x64": {
+      "mode": "full native workspace SDK and compiler",
+      "products": {
+        "emit-workspace-rebuild": "f46c723ab43f0925461a91f397ee3c68494a630cfbdfa22e3753875aff0c5368",
+        "cao-integrity": "fb9ebdd9279d8fb0c60056283297a086abb517e176f31a94807c4b478c6a135b",
+        "effects": "50525cc09015ab364679bcc5021bb539269801af1cae474920908ace13921647",
+        "cao-workspace-solve": "e22092cc871761fc1076b15f05b5313498747fb0e1f1487a24cb12b95d72f8c8",
+        "deps-scan": "e154a25224f2823e842b808c3b5c4f8f982f0db70cced8a9cccb15d450e51cf3",
+        "cao-workspace-registry": "c972e541f819852927e5eb92e78c6ecb9278ed762d370f50e33246e897d35e89",
+        "cao": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+        "lock-compare": "2ab1d50eff418abaf5d3c48db77b46e85b51eb42cea5bb5726adc973b1e16b86",
+        "cao-workspace-range": "f16c6cd0e66bfcf4bfbcc09a97e478a6bec329ebf0b216e5557f9b638bbd594a",
+        "emit-workspace-registry": "5b86efe24a2c74796ffa2c1ca071c18a05c3dec60b5ccbb21ea4ad4ed9d690bb",
+        "emit-workspace-solve": "d84b92012b2d6308a9f1cbe8aa11ec3337e73cf1beb58e14de72285f901f54e5",
+        "cao-package-pack": "9b2cdd67279c25af6a57f26734364d1d5cdac28233ca7a3438743d7443482c5c",
+        "cao-workspace-replay": "fc9cf0c2f87310bfde63b67a1f110d076c16e3b040c80645ff4d68786279e94f",
+        "emit-package-pack": "96a9c7db3724add8c1811dca573d93fb1dd178bc06dd7257c9c8d6333b29667e",
+        "cao-workspace-stream": "8a798ee48c1b24ade5599aeabdec3364d643e8fefd2d4ab948a334cf43ab073d",
+        "compose": "399fb8280e3460ee7f586e56ccc7f695dff2d1ef0c0ae99aac3e93065a9145ec",
+        "graph": "a83e5870d703e0d125b6f58d76ee73b720ebee3342a523ee24aeda6c018c511a",
+        "emit-workspace-stream": "84f14d65e3e215a212d37b4a910d8f8b4433c6164a3862cf77a621be3c7ddce3",
+        "emit-workspace-integrity": "bb970689332d035b374aa07474a72ac85b7977e984918bafd59512627b4990e2",
+        "versions": "2fc5b43b274cadf7954f6d3b6f929e7b3606d973d9cf9b0ce9b359a967726c20",
+        "emit-workspace-build": "95a8e7b25d7b3ed6624684b594349ce741ffef0bf6a7f7352e5074df35366ec8",
+        "cao-workspace-rebuild": "d8acb109ee8711ba22d754b767ecd730def53e70c23b571ed2f4ffa6c4eb396d",
+        "cao-workspace-build": "3f591e93e6fee0d2abfe02d2bc117e451ac63596d9004ef677b847b3a6efc889",
+        "lock-write": "3ab966b3a4da23af4d98eec06e307607f6529dd436dece427ca05255ea0d6441"
+      }
+    },
+    "arm64": {
+      "mode": "incremental native SDK tools, unchanged previously validated compiler",
+      "products": {
+        "cao-prel-link-trio": "615b41580c7dbdc448181e6019d3a04785922101f55d1e382364be0325780e29",
+        "cao-workspace-solve": "af911842e468b6b9ad8722f19a7b0751e8def1f67a408d178f32e7b4902bd097",
+        "cao-sdk-rebuild": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+        "cao-workspace-registry": "e14853fab4fb3fe953b9db67bbe07d10f40d9da204a83bfd2deb3db602db14aa",
+        "cao-workspace-range": "7a4aaa3e647f85f956079e1d0fc90a3d2e2edabccaaa4ba603c01399c35adaf9",
+        "compiler": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+        "cao-workspace-sdk": "f0e3fc3a72a0a4b9f4f69d242117f95a1472c8e4ca4ba7afc8f9c25bbe9fda12",
+        "cao-package-pack": "a48dcfd5f9c2f334366c362b7f9fda440b870d05887717d40784ce28476254c8",
+        "cao-workspace-replay": "31c160d8373724481d55814c01bc24bdbb801b72cb1e84a0b2757094253ecb5b",
+        "cao-workspace-integrity": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+        "cao-workspace-build": "254dec24d29eee3255f268fe7975da63673b39661bfcf4df339adb719a6de308"
+      }
+    },
+    "riscv64": {
+      "mode": "incremental native SDK tools, unchanged previously validated compiler",
+      "products": {
+        "cao-prel-link-trio": "e6029d0b2e97bfc388eb28dbce547a8c61d04d8957b5c6d14f370cb6590c9db4",
+        "cao-workspace-solve": "05f80bdd665b85b5688a2044d48ba8ccfedc6fc2947274a70cd46dad6530e1d2",
+        "cao-sdk-rebuild": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+        "cao-workspace-registry": "d90bf7c9ca95e34a7f88bafd3845b6c48bdff86670debe1c521b454a232e1d96",
+        "cao-workspace-range": "c8b56e74d48c76d7fd85f6739df11576d761609e07f9f286b1dcdc9fb35809d7",
+        "compiler": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+        "cao-workspace-sdk": "8485882f2712c4b29e4df4ffee062a5c42c12668c8f831533340466e5857738b",
+        "cao-package-pack": "8b214041f73b88b521aa144309cd3aa06c487351702c7229db4518ec3e6f6c7d",
+        "cao-workspace-replay": "7bbcea9a29fb6ddfbc1af0aa7c1bdbb074199579dca89503fc8a12373051d8c2",
+        "cao-workspace-integrity": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+        "cao-workspace-build": "f1bb732d78cb764d5f69ca3f885ad0c2c8e971751f4c51f02c3cf098d38cc8e6"
+      }
+    }
+  },
+  "compiler_blocks": {
+    "cross-compiled full images": {
+      "block_output_bytes": 8192,
+      "compile_execution": "x64-cross",
+      "output_execution": "qemu-user",
+      "complete_images": true,
+      "child_path": "/nonexistent",
+      "products": {
+        "arm64-workspace-sdk": {
+          "source_sha256": "7f440c58e9fc05fd8aac37dbc343faf19c19a9b7b1f13d5452c9ff57228acc17",
+          "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+          "parts": 1,
+          "bytes": 6776,
+          "sha256": "f0e3fc3a72a0a4b9f4f69d242117f95a1472c8e4ca4ba7afc8f9c25bbe9fda12",
+          "block_sha256": [
+            "f0e3fc3a72a0a4b9f4f69d242117f95a1472c8e4ca4ba7afc8f9c25bbe9fda12"
+          ]
+        },
+        "arm64-package-pack": {
+          "source_sha256": "74834429994485d942836d7159770ce770c8fa73bfc1f609704c7955a98949c1",
+          "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+          "parts": 3,
+          "bytes": 18120,
+          "sha256": "a48dcfd5f9c2f334366c362b7f9fda440b870d05887717d40784ce28476254c8",
+          "block_sha256": [
+            "861b3d14425d73dd39d7eea59c18efde0aa914f72aff546b0608e5ee390081d2",
+            "4e214996090a27fc687d48e7b73cc8390b7da1237a5cb6063f7d9aa219730b3b",
+            "4e5b94787a8ce28afbf53cfcd1f19424c3f52eacae06842b3a6d2de69efe4e47"
+          ]
+        },
+        "riscv64-workspace-sdk": {
+          "source_sha256": "686bec88429cc2827d96f29aaf38b04f989d389942d9e1b8bbb5c3503eb8e921",
+          "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+          "parts": 1,
+          "bytes": 5720,
+          "sha256": "8485882f2712c4b29e4df4ffee062a5c42c12668c8f831533340466e5857738b",
+          "block_sha256": [
+            "8485882f2712c4b29e4df4ffee062a5c42c12668c8f831533340466e5857738b"
+          ]
+        },
+        "riscv64-package-pack": {
+          "source_sha256": "610d403dd9ff6a26cacac951e1effac289075b82c8a098684cc24ef7b16fe519",
+          "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+          "parts": 2,
+          "bytes": 14920,
+          "sha256": "8b214041f73b88b521aa144309cd3aa06c487351702c7229db4518ec3e6f6c7d",
+          "block_sha256": [
+            "23d761822165c716177a490d0fd8ab9bb42acff228540995082cb33bbfa4ab0d",
+            "3e945739bab8cb29446065c3d2ff80df588b9227034591d388ef749e54b6982b"
+          ]
+        }
+      }
+    },
+    "matching native compiler prefix only": {
+      "block_output_bytes": 800,
+      "compile_execution": "matching-qemu-user",
+      "output_execution": "qemu-user",
+      "complete_images": false,
+      "child_path": "/nonexistent",
+      "products": {
+        "arm64-workspace-sdk": {
+          "source_sha256": "7f440c58e9fc05fd8aac37dbc343faf19c19a9b7b1f13d5452c9ff57228acc17",
+          "compiler_sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+          "parts": 1,
+          "bytes": 800,
+          "sha256": "c60d27df7f9beeac3a7c056f4adbf2b14c50cdfd099857768d41dc9e3d5dc67e",
+          "block_sha256": [
+            "c60d27df7f9beeac3a7c056f4adbf2b14c50cdfd099857768d41dc9e3d5dc67e"
+          ]
+        },
+        "arm64-package-pack": {
+          "source_sha256": "74834429994485d942836d7159770ce770c8fa73bfc1f609704c7955a98949c1",
+          "compiler_sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+          "parts": 1,
+          "bytes": 800,
+          "sha256": "5a716c624548b0c1bf62160baaffb1473555892ac447571a9c959d6b474b8614",
+          "block_sha256": [
+            "5a716c624548b0c1bf62160baaffb1473555892ac447571a9c959d6b474b8614"
+          ]
+        },
+        "riscv64-workspace-sdk": {
+          "source_sha256": "686bec88429cc2827d96f29aaf38b04f989d389942d9e1b8bbb5c3503eb8e921",
+          "compiler_sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+          "parts": 1,
+          "bytes": 800,
+          "sha256": "325efaa23e849e1dae3a50bd87fd6f830782eedd5d6cdda84ed1d03d55497694",
+          "block_sha256": [
+            "325efaa23e849e1dae3a50bd87fd6f830782eedd5d6cdda84ed1d03d55497694"
+          ]
+        },
+        "riscv64-package-pack": {
+          "source_sha256": "610d403dd9ff6a26cacac951e1effac289075b82c8a098684cc24ef7b16fe519",
+          "compiler_sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+          "parts": 1,
+          "bytes": 800,
+          "sha256": "2cfa6f6fe66e20bcde8bcac293120b6b059ee13ac49c6f177246b690bb246b86",
+          "block_sha256": [
+            "2cfa6f6fe66e20bcde8bcac293120b6b059ee13ac49c6f177246b690bb246b86"
+          ]
+        }
+      }
+    }
+  },
+  "regression_logs": {
+    "x64-dual.log": [
+      "dual generation exact"
+    ],
+    "armrv-smoke.log": [
+      "incremental generation exact"
+    ],
+    "x64-final.log": [
+      "One-command native local registry/install/resolve/lock/build 2→3, dual-generation identical, standalone registry identical, locked replay from bundled snapshot; 18 refusals and one concurrent winner.",
+      "Plain three-kind install byte-identical to caolib oracle; 39 explicit refusals and atomic concurrent placement.",
+      "Manifest parity for 5 package authorings, complete token set/mixed kinds, SemVer, 128 entries, size boundary; 36 explicit refusals; concurrent publication only one winner."
+    ],
+    "x64-sdk-regress.log": [
+      "x64 SDK: lock exact/range/replay, 2 -> 3, byte-identical replays and caolib lock parity; eight workspace refusals, eleven digest cases and four digest refusals; no caolib available in isolated SDK.",
+      "x64 workspace 1 19 refusals, original/range/locked app 2; exact old lock preserved after newer version",
+      "x64 workspace 2 19 refusals, original/range/locked app 2; exact old lock preserved after newer version",
+      "managed source 8 objects, deterministic raw parity, old/new lock, eight refusal checks 4106ffff f306ffff"
+    ],
+    "arm64-final.log": [
+      "arm64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused",
+      "arm64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH"
+    ],
+    "riscv64-final.log": [
+      "riscv64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused",
+      "riscv64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH"
+    ],
+    "arm64-source-regress.log": [
+      "arm64 workspace 1 19 refusals, original/range/locked app 2; exact old lock preserved after newer version",
+      "arm64 workspace 2 19 refusals, original/range/locked app 2; exact old lock preserved after newer version"
+    ],
+    "riscv64-source-regress.log": [
+      "riscv64 workspace 1 19 refusals, original/range/locked app 2; exact old lock preserved after newer version",
+      "riscv64 workspace 2 19 refusals, original/range/locked app 2; exact old lock preserved after newer version"
+    ]
+  }
+}

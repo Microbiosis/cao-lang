@@ -71,17 +71,20 @@ static long package_entry(long argc,char **a,int mode){
     if(mode==1&&argc!=7)return 1;
     if(mode>=2){
         int first=mode==2?4:5;
-        if(argc<first+3||argc>first+3*48||(argc-first)%3)return 1;
+        if(argc<first+3||(argc-first)%3)return 1;
     }
     if(a[2][0]!='/'||!join(paths[0],a[2],"/cao-package-pack")||!target_helper(paths[0]))return 1;
-    char *args[156];unsigned n=0;
+    if((unsigned long)argc>~0UL/sizeof(char*)-4)return 1;
+    char **args=role_alloc(((unsigned long)argc+4)*sizeof(char*));
+    if(!args)return 1;
+    unsigned long n=0;
     if(runner)args[n++]=runner;
     args[n++]=paths[0];
     if(runner){args[n++]="--runner";args[n++]=runner;}
     if(mode==1)args[n++]="--install";
     if(mode==2)args[n++]="--registry";
     if(mode==3)args[n++]="--registry-build";
-    for(int i=2;i<argc;i++)args[n++]=a[i];
+    for(long i=2;i<argc;i++)args[n++]=a[i];
     args[n]=0;
     S(execve,args[0],args,clean_env);
     return 1;

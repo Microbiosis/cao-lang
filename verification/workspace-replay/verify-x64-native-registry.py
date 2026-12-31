@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix='cao native registry ') as tmp:
     reject_build(*base)
     reject_build(*provider) # dependency absent
     reject_build(*inputs[:-1])
-    reject_build(*(inputs*25)) # 50 > explicitly bounded 48
+    reject_build(*(inputs*25)) # repeated identities, not an argument-count quota
     (root/'invalid.workspace').write_text('bad\n')
     reject_build(*inputs,w=root/'invalid.workspace')
     disallowed=root/'pure.workspace';disallowed.write_text(body.replace('allow\twrite','allow\tpure'))
