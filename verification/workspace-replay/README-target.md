@@ -64,7 +64,7 @@ Pass absolute paths. All tool arguments refer to the same Linux target.
 range resolver pass it to their children and keep PATH empty.
 
 The range command uses the bounded source-fragment SemVer resolver, not
-the separate manager CDP1 entry point. It supports untagged `^` and `~`
+the separate manager CDP2 entry point. It supports untagged `^` and `~`
 bases and tagged exact identities, validates effects, and can backtrack
 when a higher version has an unsatisfiable dependency. There is no caolib
 fallback. The ordinary package manager and ELF object/DSO workspace

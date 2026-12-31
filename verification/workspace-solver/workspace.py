@@ -33,7 +33,29 @@ def run(exe):
 with tempfile.TemporaryDirectory() as d:
     root = Path(d)
     registry = root/'registry'
-    shutil.copytree(sdk/'examples/locked-lib', registry)
+    demo = sdk/'examples/locked-lib'
+    if demo.is_dir():
+        shutil.copytree(demo, registry)
+    else:
+        # Keep the test reproducible with a source-built profile only.
+        repo = Path(__file__).resolve().parents[2]
+        for name, item, source in (('cao-source', 'emit-cell', '·艹\n'),
+                                   ('example-value', 'set', '草·'*42+'\n')):
+            loc = registry/name
+            (loc/'fragments').mkdir(parents=True)
+            shutil.copyfile(repo/'LICENSE', loc/'LICENSE')
+            (loc/'fragments'/f'{item}.cao').write_text(source)
+            (loc/'cao.index').write_text(
+                f'CAO-INDEX\t1\npackage\t{name}\t1.0.0\nfile\tfragment\t{item}\n')
+            call('pack', loc, loc/'cao.index', loc/'cao.package')
+        (registry/'example-value/cao.deps').write_text(
+            'CAO-DEPS\t1\nrequire\tcao-source\t1.0.0\n')
+        (registry/'cao.registry').write_text(
+            'CAO-REGISTRY\t1\npackage\tcao-source\t1.0.0\tcao-source\n'
+            'package\texample-value\t1.0.0\texample-value\n')
+        (registry/'demo.workspace').write_text(
+            'CAO-WORKSPACE\t1\nrequire\texample-value\t1.0.0\n'
+            'use\texample-value\tfragment\tset\nuse\tcao-source\tfragment\temit-cell\n')
     names = registry/'cao.registry'
     workspace = registry/'demo.workspace'
     workspace.write_bytes(workspace.read_bytes().replace(

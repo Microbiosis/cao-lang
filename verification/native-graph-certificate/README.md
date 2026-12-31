@@ -33,7 +33,7 @@ frames emit no receipt. The native verifier compares four-byte integers
 and uses fixed scratch tape, independent of n and edge count. The host
 uses O(n+e) sparse storage and a checked frame size of 13 + 2n + 5e
 bytes. The u32 index representation and real allocation/search limits
-remain. The separate CDP1 native constraint solver is unchanged.
+remain. At this release the separate CDP1 native constraint solver was unchanged; the later CDP2 upgrade is documented in ../native-solver-capacity/README.md.
 
 The core input operation maps EOF to zero so the verifier cannot
 distinguish EOF from a trailing zero byte immediately after A5. A nonzero

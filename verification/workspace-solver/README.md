@@ -1,7 +1,8 @@
 # Native workspace candidate selection (Linux x86-64, ARM64, and RISC-V64)
 
-Add `--native-solver /absolute/path/cao-workspace-solve` last, after
-`--native-workspace /absolute/path/sdk`, to opt in for source-based
+Add `--native-solver /absolute/path/cao-workspace-solve` after
+`--native-workspace /absolute/path/sdk` and its optional runner (before any
+optional `--native-registry`), to opt in for source-based
 `deps-lock`, `deps-check`, `deps-build`, `deps-exe` or `deps-vendor`.
 When emulating a target manager with QEMU, the absolute workspace runner
 (`--native-lock-runner`) also launches the solver. The solver ELF target
@@ -9,44 +10,72 @@ must still match the manager. Special object routes are not supported.
 It does not change the default manager behavior.
 
 The Zig manager still reads the registry and manifests, applies pins and
-export restrictions, orders candidates, creates version masks, checks the
-result and drives locking and compilation. The source-rebuilt executable
+export restrictions, orders candidates, creates sparse version-eligibility
+lists, checks the result and drives locking and compilation. The source-rebuilt executable independently
 selects versions, propagates constraints, backtracks, and rejects cycles.
-This path does not silently fall back to Zig's search. Limits: 16 package
-names, 32 eligible candidates, 100,000 search steps. The explicit profile
-reads all eligible manifests up front, so malformed unrelated candidates
-may stop the operation. This is not a self-hosted package manager.
+This path does not silently fall back to Zig's search. CDP2 removes the
+16-name and 32-candidate fixed bitmask ceilings. The existing 100,000
+search-step budget remains, as do actual address-space/allocation and
+u32 index representation limits. The explicit profile reads every eligible
+manifest up front, so malformed unrelated candidates may stop operation.
+This is not a self-hosted package manager.
 
-## CDP1 protocol
+## CDP2 protocol
 
-The caller provides a bounded frame on stdin and closes it. All multi-byte
-fields are little endian. Header: 4-byte `CDP1`, u8 slot count (1–16), u8
-candidate count (1–32), u16 root slots (nonzero), u16 must-be-reachable use
-slots. A use is not itself a dependency root. One candidate row follows per
-candidate in descending preference for its owner: u8 owner slot, u16 required
-slots, then one u32 mask of allowed candidate indices per slot. Inactive
-dependencies require zero masks. Active dependencies with zero masks are
-impossible, so that candidate can never win. Bits referring to wrong slots
-or outside the declared range are rejected.
+The caller supplies the complete frame on stdin and closes it. All
+multi-byte fields are unsigned little-endian u32. The header is
+`CDP2`, slot count n, candidate count m, root slot count r, required use
+slot count u. n, m and r must be nonzero; r and u cannot exceed n.
+Then follow r strictly increasing root indices, u strictly increasing use
+indices, and n candidate-group counts whose sum is m. Groups are in slot
+order, with candidate indices in preference order within each group.
+A use does not become an independent dependency root.
 
-Success emits byte A7 then one candidate index per slot; FF means the slot
-is unreachable. Failure emits nothing: status 1 invalid input, 2 no solution,
-3 search budget exhausted. The output publishes no partial choice. Constraints
-of selected versions are intersected; the first active unassigned slot is
-tried in candidate order. A complete cyclic assignment is rejected and the
-search continues. Counters and masks are bounded, not derived from allocations
-of untrusted sizes.
+There are m candidate rows, each containing a dependency requirement
+count and that many records of (target slot, allowed-index count,
+strictly increasing absolute candidate indices). Every listed index must
+belong to the declared target group. An empty allowed list is an
+impossible requirement, so that candidate cannot win. Multiple
+requirements for the same slot are intersected. Exact EOF is required:
+extra bytes, truncated rows, out-of-range fields and inconsistent counts
+are rejected. The input buffer grows by actual bytes read; minimum record
+sizes are verified before allocation, so an untrusted count cannot request
+a large array from a small frame.
 
-The assembly and C are development references only. The native
-workspace runner compiles the checked-in Cao emitter and runs it to reconstruct
-the solver. `verify.py` and `workspace.py` are external test harnesses, not
-part of the executable path.
+The search uses a dynamically allocated explicit decision stack, active
+reference counts, exclusion counts for every candidate and available
+counts per slot. Applying a candidate increments constraint exclusions;
+backtracking reverses exactly those changes. It tries the first active
+unassigned slot in candidate preference order. A complete assignment
+must cover every required use, and an independent Kahn walk rejects cyclic
+closures. Memory scales with actual rows, allowed indices and selected
+slots, rather than an n × m bitmask matrix or recursion depth.
+
+Success emits A7 followed by n little-endian u32 indices, FFFFFFFF for
+unreachable slots. Invalid input, unsatisfiable search, exhausted budget
+and allocation failure emit no choice: exit 1 malformed input/I/O, 2 no
+solution, 3 search budget exhausted, 4 allocation/resource failure. A
+write error can interrupt a receipt; the manager rejects nonzero status
+and incomplete output.
+The manager checks an exact ordinary-file receipt of 1+4n bytes, candidate
+ownership, reachability from roots, all original version constraints,
+required exports and the graph gate. It never silently falls back to Zig.
+
+CDP2 deliberately replaces CDP1 (old executables reject the new input;
+rebuild the matching solver and manager together). The disk CAO-DEPS-LOCK 1
+format and version preference are unchanged; existing locks need no migration.
+The development reference is `source/runtime/linux-workspace-solve.reference.c`.
+`verification/workspace-solver/build-reference.sh ZIG OUT` regenerates the
+architecture-specific Cao byte emitters. The SDK rebuild uses the Cao
+emitter to recreate the freestanding executable, not Zig/C/assembly or a
+host interpreter at runtime. This remains the established byte-emitter
+architecture, not an algorithm written in high-level Cao syntax.
 
 For ARM64 and RISC-V64, the corresponding distribution Cao compiles
 `source/runtime/linux-ARCH-workspace-solve.cao`; running that emitter
 recreates the solver. With a matching QEMU executable and blank PATH,
 the protocol harness can compare every answer and status to the x86-64
-reference executable, while also using the independent exhaustive oracle:
+CDP2 executable, while also using the independent exhaustive oracle:
 
     python3 verification/workspace-solver/verify.py /abs/cao-workspace-solve /abs/qemu-ARCH /abs/x64-solver
 
@@ -68,3 +97,5 @@ The workspace SDK must supply the matching compiler, native workspace
 profile, and locked-lib fixture. The verifier checks that both managers
 actually use the reconstructed inputs when solving, locking and building
 source applications. It is not a rebuild of the Zig manager itself.
+
+Capacity verification and machine receipts: [native solver capacity](../native-solver-capacity/README.md).

@@ -1,0 +1,395 @@
+{
+  "schema": "cao-native-cdp2-capacity-v1",
+  "parent": "b7b0829cb5520dadba5c007e0da73fea718774f2",
+  "direct_final_oracles": {
+    "x64": {
+      "oracle_cases": 400,
+      "satisfiable": 218,
+      "unsatisfiable": 182,
+      "invalid_frames": 115,
+      "fuzz_invalid": 298,
+      "fuzz_valid": 2,
+      "legacy_differential": true,
+      "direct_large": [
+        {
+          "slots": 17,
+          "chain_and_cycle": true,
+          "seconds": 0.00372
+        },
+        {
+          "slots": 49,
+          "chain_and_cycle": true,
+          "seconds": 0.00625
+        },
+        {
+          "slots": 256,
+          "chain_and_cycle": true,
+          "seconds": 0.00713
+        },
+        {
+          "slots": 1024,
+          "chain_and_cycle": true,
+          "seconds": 0.03729
+        },
+        {
+          "slots": 4096,
+          "chain_and_cycle": true,
+          "seconds": 0.06376
+        }
+      ],
+      "max_candidate_index": 4096,
+      "reconvergent_edges": 4071,
+      "deep_backtracking": true,
+      "budget_refused": true
+    },
+    "arm64": {
+      "oracle_cases": 400,
+      "satisfiable": 218,
+      "unsatisfiable": 182,
+      "invalid_frames": 115,
+      "fuzz_invalid": 298,
+      "fuzz_valid": 2,
+      "legacy_differential": false,
+      "direct_large": [
+        {
+          "slots": 17,
+          "chain_and_cycle": true,
+          "seconds": 0.00632
+        },
+        {
+          "slots": 49,
+          "chain_and_cycle": true,
+          "seconds": 0.00617
+        },
+        {
+          "slots": 256,
+          "chain_and_cycle": true,
+          "seconds": 0.01027
+        },
+        {
+          "slots": 1024,
+          "chain_and_cycle": true,
+          "seconds": 0.02431
+        },
+        {
+          "slots": 4096,
+          "chain_and_cycle": true,
+          "seconds": 0.16505
+        }
+      ],
+      "max_candidate_index": 4096,
+      "reconvergent_edges": 4071,
+      "deep_backtracking": true,
+      "budget_refused": true
+    },
+    "riscv64": {
+      "oracle_cases": 400,
+      "satisfiable": 218,
+      "unsatisfiable": 182,
+      "invalid_frames": 115,
+      "fuzz_invalid": 298,
+      "fuzz_valid": 2,
+      "legacy_differential": false,
+      "direct_large": [
+        {
+          "slots": 17,
+          "chain_and_cycle": true,
+          "seconds": 0.00557
+        },
+        {
+          "slots": 49,
+          "chain_and_cycle": true,
+          "seconds": 0.00506
+        },
+        {
+          "slots": 256,
+          "chain_and_cycle": true,
+          "seconds": 0.01071
+        },
+        {
+          "slots": 1024,
+          "chain_and_cycle": true,
+          "seconds": 0.01948
+        },
+        {
+          "slots": 4096,
+          "chain_and_cycle": true,
+          "seconds": 0.20595
+        }
+      ],
+      "max_candidate_index": 4096,
+      "reconvergent_edges": 4071,
+      "deep_backtracking": true,
+      "budget_refused": true
+    }
+  },
+  "full_native_profiles": [
+    {
+      "target": "x64",
+      "mode": "deep_workspace",
+      "selected_packages": 1024,
+      "eligible_registry_rows": 1088,
+      "eligible_owner_versions": 65,
+      "native_default_exact": true,
+      "lock_bytes": 157923,
+      "lock_sha256": "37b2c3713223c9abd0b9ccea871278e54089b1b98d535d7249d2e6fe48549257",
+      "exe_sha256": "900e56db8e2f71b52194a0bd209b4b9de432bd6d854e74ef7b5ca3c6346bf09b",
+      "output": "1",
+      "full_native_profile": true,
+      "cycle_backtrack": true,
+      "elapsed_s": {
+        "default_lock": 0.311,
+        "native_lock": 4.775,
+        "native_check": 5.692,
+        "native_exe": 5.513,
+        "run": 0.0,
+        "forced_cycle": 1.742,
+        "old_solver": 1.855,
+        "stale_lock": 5.032,
+        "run_unchanged": 0.001
+      },
+      "runtime": "native Linux x64"
+    },
+    {
+      "target": "arm64",
+      "mode": "deep_workspace",
+      "selected_packages": 1024,
+      "eligible_registry_rows": 1088,
+      "eligible_owner_versions": 65,
+      "native_default_exact": true,
+      "lock_bytes": 157923,
+      "lock_sha256": "37b2c3713223c9abd0b9ccea871278e54089b1b98d535d7249d2e6fe48549257",
+      "exe_sha256": "ad8092dc6989fd6cf2c07b96e4b0b75dc44016ef42d92f4e4fdb4aac45defeda",
+      "output": "1",
+      "full_native_profile": true,
+      "cycle_backtrack": true,
+      "elapsed_s": {
+        "default_lock": 4.07,
+        "native_lock": 132.613,
+        "native_check": 121.646,
+        "native_exe": 117.602,
+        "run": 0.017
+      },
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "riscv64",
+      "mode": "deep_workspace",
+      "selected_packages": 1024,
+      "eligible_registry_rows": 1088,
+      "eligible_owner_versions": 65,
+      "native_default_exact": true,
+      "lock_bytes": 157923,
+      "lock_sha256": "37b2c3713223c9abd0b9ccea871278e54089b1b98d535d7249d2e6fe48549257",
+      "exe_sha256": "4b980f047d1ef6cae8fa5b1dedfac77971fa330669feb0623666d0582e664866",
+      "output": "1",
+      "full_native_profile": true,
+      "cycle_backtrack": true,
+      "elapsed_s": {
+        "default_lock": 2.662,
+        "native_lock": 158.096,
+        "native_check": 148.468,
+        "native_exe": 144.309,
+        "run": 0.013
+      },
+      "runtime": "QEMU-user"
+    }
+  ],
+  "wide_owner_actual": {
+    "target": "x64",
+    "mode": "wide_owner",
+    "selected_packages": 2,
+    "eligible_registry_rows": 1025,
+    "eligible_owner_versions": 1024,
+    "native_default_exact": true,
+    "lock_bytes": 524,
+    "lock_sha256": "58e75d4688c6130e50d37db176a24006bf9b2b752cda82ad20299479c2f80832",
+    "exe_sha256": "900e56db8e2f71b52194a0bd209b4b9de432bd6d854e74ef7b5ca3c6346bf09b",
+    "output": "1",
+    "full_native_profile": true,
+    "cycle_backtrack": false,
+    "elapsed_s": {
+      "default_lock": 0.011,
+      "native_lock": 0.266,
+      "native_check": 0.024,
+      "native_exe": 0.146,
+      "run": 0.001
+    },
+    "runtime": "native Linux x64"
+  },
+  "receipt_rejection": {
+    "valid_receipt_exact_lock": true,
+    "invalid_receipts_refused": 10,
+    "missing_root": true,
+    "wrong_version": true,
+    "unreachable_extra": true,
+    "cyclic_receipt_refused": true
+  },
+  "default_mixed_abi": {
+    "schema": "cao-caolib-selected-graph-bound-v1",
+    "native_lock_stream": false,
+    "native_lock_only": false,
+    "native_graph_certificate": false,
+    "targets": [
+      {
+        "target": "x64",
+        "selected_packages": 1024,
+        "lock_bytes": 207948,
+        "lock_sha256": "7b9000cccb471e93f8938c3b36ebc4cce7e863f0bd94f6dc03dd0fd8ccd2d2a3",
+        "runtime_output_hex": "4406ffff",
+        "image_sha256": "766a691f2915785a958be394e6fe7a30141413faf93776f9e6fbb85a59da90c4",
+        "exact_locked_rebuild": true,
+        "duplicate_and_occupied_output_refused": true
+      },
+      {
+        "target": "arm64",
+        "selected_packages": 1024,
+        "lock_bytes": 207967,
+        "lock_sha256": "649b02308d48d052ff5f63d872136df797b049b34b995a9a5217473af84a9694",
+        "runtime_output_hex": "2a00",
+        "image_sha256": "505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b",
+        "exact_locked_rebuild": true,
+        "duplicate_and_occupied_output_refused": true
+      },
+      {
+        "target": "riscv64",
+        "selected_packages": 1024,
+        "lock_bytes": 207967,
+        "lock_sha256": "53bead7fd51a82f94c066f775e463adb0e79b5e48083bbdae2e9ed1ad1861927",
+        "runtime_output_hex": "2a00",
+        "image_sha256": "a243e8296ffafde8862afa7c904bb09107144eec4fd527fd0c363a84e62db4ee",
+        "exact_locked_rebuild": true,
+        "duplicate_and_occupied_output_refused": true
+      }
+    ]
+  },
+  "small_resolver_differential": {
+    "schema": "cao-iterative-resolver-differential-v1",
+    "cases": 100,
+    "succeeded": 34,
+    "refused": 66,
+    "native_profile": 3,
+    "native_solver": 3
+  },
+  "ordinary_and_strict_profiles": {
+    "x64": {
+      "ordinary_strict_and_stale": true,
+      "runtime": "native Linux"
+    },
+    "arm64": {
+      "ordinary_strict_and_stale": true,
+      "runtime": "QEMU-user"
+    },
+    "riscv64": {
+      "ordinary_strict_and_stale": true,
+      "runtime": "QEMU-user"
+    },
+    "win64": {
+      "ordinary_strict_and_stale": true,
+      "runtime": "PE32+ inspection only"
+    }
+  },
+  "native_solver_source_profiles": {
+    "x64": {
+      "fallback_version_strict_prerelease_and_bad_input": true
+    },
+    "arm64": {
+      "fallback_version_strict_prerelease_and_bad_input": true
+    },
+    "riscv64": {
+      "fallback_version_strict_prerelease_and_bad_input": true
+    }
+  },
+  "paired_builds": [
+    {
+      "target": "x64",
+      "manager_sha256": "0a45a07afe5d407ff6b109b8e48cbecb7a4373ccaa1c23728d228f21a226855d",
+      "manager_repeat_equal": true,
+      "solver_sha256": "e22092cc871761fc1076b15f05b5313498747fb0e1f1487a24cb12b95d72f8c8",
+      "solver_bytes": 3136,
+      "source_sha256": "23b64cadc423597cdcaf378ae25893dc805fec29434ad5db3b77271723d3e95f",
+      "matching_and_cross_Cao_emitter_equal": true,
+      "static_no_interp_dynamic": true,
+      "PT_LOAD_page_congruence": 4096
+    },
+    {
+      "target": "arm64",
+      "manager_sha256": "bbbea75384e814fa437c94d0786d6477b1f4ea5774317cb21f5ad2efef44a075",
+      "manager_repeat_equal": true,
+      "solver_sha256": "af911842e468b6b9ad8722f19a7b0751e8def1f67a408d178f32e7b4902bd097",
+      "solver_bytes": 3032,
+      "source_sha256": "285b58a102199fc011928a1a1007f9d6b9f269a400465e4c918843255045cba0",
+      "matching_and_cross_Cao_emitter_equal": true,
+      "static_no_interp_dynamic": true,
+      "PT_LOAD_page_congruence": 65536
+    },
+    {
+      "target": "riscv64",
+      "manager_sha256": "d2290bf23451ce66ab97d8352915114ec7df9404001f27686eb61b850cacf8e5",
+      "manager_repeat_equal": true,
+      "solver_sha256": "05f80bdd665b85b5688a2044d48ba8ccfedc6fc2947274a70cd46dad6530e1d2",
+      "solver_bytes": 2808,
+      "source_sha256": "7c4452d78def649128d9e821e93ff0dd18ce5fd7be03f74e5c8405c2e7f4dbd8",
+      "matching_and_cross_Cao_emitter_equal": true,
+      "static_no_interp_dynamic": true,
+      "PT_LOAD_page_congruence": 65536
+    },
+    {
+      "target": "win64",
+      "manager_sha256": "c73dcdd2301ef07f89ba24f74466ff2f409a1193508bc952e52ef6b2521eea24",
+      "manager_repeat_equal": true
+    }
+  ],
+  "native_suite": {
+    "ARM64": 9,
+    "RISCV64": 9,
+    "negative_cases_per_target": 6
+  },
+  "benchmark": {
+    "CDP1": {
+      "bytes": 2154,
+      "median_ms": 21.7559,
+      "trials": 7
+    },
+    "CDP2": {
+      "bytes": 308,
+      "median_ms": 11.8614,
+      "trials": 7
+    },
+    "condition": "same 16 slots/32 choices with final cyclic dependency; budget refusal; concurrent QEMU, process launch included"
+  },
+  "alignment_boundary": "64KiB congruent ELF PT_LOAD for ARM64 and RV64; QEMU-user host pages are 4KiB, not physical 64KiB kernel acceptance",
+  "development_reference_repeat_equal": true,
+  "x64_two_generation_workspace": {
+    "exact_files": 24,
+    "compiler_byte_identical_to_bootstrap": true,
+    "native_solver_byte_identical": true,
+    "G2_profile_fresh_lock_app_and_negative_tests": true,
+    "hashes": {
+      "cao": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+      "cao-integrity": "fb9ebdd9279d8fb0c60056283297a086abb517e176f31a94807c4b478c6a135b",
+      "cao-package-pack": "dee8b1def4c2b21e1e0d2125a66059f19cb664a2b2651bef31c0de2ab403b76a",
+      "cao-workspace-build": "c639a3f274ef39225b9c1a178285a9c50f8909a799c20dfa208df3b6d725ca2a",
+      "cao-workspace-range": "a34abc3e5a0eddb72a932446991e34b510fe783e531fd44f81d859e7faa2a3b4",
+      "cao-workspace-rebuild": "5596a18f4d462da493644e6b00c35f3625ea478b2828d407a7957332cf3b50e9",
+      "cao-workspace-registry": "c972e541f819852927e5eb92e78c6ecb9278ed762d370f50e33246e897d35e89",
+      "cao-workspace-replay": "e5fed148cb16d290a9d759f79e02117df725254a20a659cb16497c914ac4bbb0",
+      "cao-workspace-solve": "e22092cc871761fc1076b15f05b5313498747fb0e1f1487a24cb12b95d72f8c8",
+      "compose": "399fb8280e3460ee7f586e56ccc7f695dff2d1ef0c0ae99aac3e93065a9145ec",
+      "deps-scan": "e154a25224f2823e842b808c3b5c4f8f982f0db70cced8a9cccb15d450e51cf3",
+      "effects": "50525cc09015ab364679bcc5021bb539269801af1cae474920908ace13921647",
+      "emit-package-pack": "8a6daa6330e4f8bd698dbf11a24bd018aedd124bf96c5e2f2e2c81bfb8527815",
+      "emit-workspace-build": "6c66b13e1081f9c703128fd93c9ffa4f6e884335d194136b9a72bd087dee3c40",
+      "emit-workspace-integrity": "bb970689332d035b374aa07474a72ac85b7977e984918bafd59512627b4990e2",
+      "emit-workspace-range": "83aac0ebc554d01268e113c83a7b2a7426502174e5fd0cab35a2bfa65976d75a",
+      "emit-workspace-rebuild": "efcdce5b96db9153e295e0414031f18871ffe1bc597e93bbb06f206d4ecfcc64",
+      "emit-workspace-registry": "5b86efe24a2c74796ffa2c1ca071c18a05c3dec60b5ccbb21ea4ad4ed9d690bb",
+      "emit-workspace-replay": "99ad62141dee935c5f2688d818d657b276523ea973b5207a071b0f5ed03d36ea",
+      "emit-workspace-solve": "d84b92012b2d6308a9f1cbe8aa11ec3337e73cf1beb58e14de72285f901f54e5",
+      "graph": "a83e5870d703e0d125b6f58d76ee73b720ebee3342a523ee24aeda6c018c511a",
+      "lock-compare": "2ab1d50eff418abaf5d3c48db77b46e85b51eb42cea5bb5726adc973b1e16b86",
+      "lock-write": "3ab966b3a4da23af4d98eec06e307607f6529dd436dece427ca05255ea0d6441",
+      "versions": "2fc5b43b274cadf7954f6d3b6f929e7b3606d973d9cf9b0ce9b359a967726c20"
+    }
+  }
+}

@@ -162,7 +162,7 @@ CDG3 帧：魔数 `CDG3`，节点总数 n 和已移除数 p（各四字节大端
 帧大小 13 + 2n + 5e，宿主内存 O(n+e)，以实际行、边数及整数可表示范围检查，不设 48 点上限。
 草语言输入 EOF 与一个尾随零字节不可区分；宿主生成完整帧、检查普通回执文件及精确长度。
 CDG3 取代 CDG2；caolib 和图工具要配套重建，磁盘 CAO-DEPS-LOCK 1 不变。
-独立 CDP1 求解器和其他原生工作区图的容量不变。详见[验收](../native-graph-certificate/README.md)。
+当时独立 CDP1 求解器和其他原生工作区图的容量不变（CDP1 后续已由 CDP2 取代）。详见[验收](../native-graph-certificate/README.md)。
 
 ### 草语言源码组合
 `deps-build` 和拼接源码的 `deps-exe` 可在其他原生选项之前加

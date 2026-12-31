@@ -455,7 +455,7 @@ const Solver = struct {
         const removed = s.selected_by_name.remove(p.name);
         std.debug.assert(removed);
     }
-    fn allowedPin(s: *const Solver, p: *Candidate) bool {
+    fn allowedPin(s: *const Solver, p: *const Candidate) bool {
         if (s.pins == null) return true;
         const v = s.pin_versions.get(p.name) orelse return false;
         return eq(v, p.ver_raw);
@@ -777,22 +777,67 @@ const Solver = struct {
 };
 
 const NativePlan = struct {
-    const slots = 16;
-    const choices = 32;
-    names: [slots]B = undefined,
-    candidates: [choices]*Candidate = undefined,
-    owners: [choices]u8 = undefined,
-    n: usize = 0,
-    m: usize = 0,
+    names: std.ArrayList(B) = .empty,
+    by_name: std.StringHashMapUnmanaged(u32) = .empty,
+    candidates: std.ArrayList(*Candidate) = .empty,
+    offsets: std.ArrayList(u32) = .empty,
 
-    fn slot(p: *const NativePlan, name: B) ?usize {
-        for (p.names[0..p.n], 0..) |n, i| if (eq(n, name)) return i;
-        return null;
+    fn slot(p: *const NativePlan, name: B) ?u32 {
+        return p.by_name.get(name);
     }
-    fn bit(i: usize) u16 {
-        return @as(u16, 1) << @as(u4, @intCast(i));
+    fn append(p: *NativePlan, a: std.mem.Allocator, candidate: *Candidate) !void {
+        if (p.names.items.len == 0 or !eq(p.names.items[p.names.items.len - 1], candidate.name)) {
+            const owner = std.math.cast(u32, p.names.items.len) orelse return error.NativeSolverIndexOverflow;
+            if (owner == std.math.maxInt(u32)) return error.NativeSolverIndexOverflow;
+            const first = std.math.cast(u32, p.candidates.items.len) orelse return error.NativeSolverIndexOverflow;
+            const entry = try p.by_name.getOrPut(a, candidate.name);
+            if (entry.found_existing) return error.BadNativeSolverInput;
+            entry.value_ptr.* = owner;
+            try p.names.append(a, candidate.name);
+            try p.offsets.append(a, first);
+        }
+        if (p.candidates.items.len == std.math.maxInt(u32)) return error.NativeSolverIndexOverflow;
+        try p.candidates.append(a, candidate);
+    }
+    fn deinit(p: *NativePlan, a: std.mem.Allocator) void {
+        p.names.deinit(a);
+        p.by_name.deinit(a);
+        p.candidates.deinit(a);
+        p.offsets.deinit(a);
     }
 };
+
+fn appendSolverWord(a: std.mem.Allocator, frame: *std.ArrayList(u8), word: u32) !void {
+    var raw: [4]u8 = undefined;
+    std.mem.writeInt(u32, &raw, word, .little);
+    try frame.appendSlice(a, &raw);
+}
+
+// Batch the exact same native version queries used in search, rather than
+// launch a process per version in a wide group. Each memoized key retains
+// its independent existing workload guard.
+fn prefetchNativeVersions(s: *Solver, con: Constraint, candidates: anytype) !void {
+    const gate = s.version_gate orelse return;
+    var batch: [VersionGate.max_batch]VersionGate.Key = undefined;
+    var n: usize = 0;
+    for (candidates) |*item| {
+        const candidate: *const Candidate = if (@TypeOf(item.*) == Candidate) item else item.*;
+        if (!s.allowedPin(candidate)) continue;
+        const key = VersionGate.encode(con, candidate) orelse continue;
+        if (gate.memo.contains(key)) continue;
+        for (batch[0..n]) |prev| {
+            if (eq(&prev, &key)) break;
+        } else {
+            batch[n] = key;
+            n += 1;
+            if (n == batch.len) {
+                try gate.submit(s.c, batch[0..n]);
+                n = 0;
+            }
+        }
+    }
+    try gate.submit(s.c, batch[0..n]);
+}
 
 fn solveNative(s: *Solver, ws: Workspace, tool: B, parent: B) !void {
     const host = @import("builtin");
@@ -810,55 +855,75 @@ fn solveNative(s: *Solver, ws: Workspace, tool: B, parent: B) !void {
     const path = try cwd.realPathFileAlloc(c.io, tool, c.a);
     try checkExecutableTarget(c, path, machine);
     var plan: NativePlan = .{};
-    // Candidate ordering is the existing canonical registry ordering.
+    const allocator = c.a;
+    defer plan.deinit(allocator);
+    for (ws.req) |req| try prefetchNativeVersions(s, req.con, candidateRange(s.reg, req.name));
+    // Candidate ordering is existing canonical registry ordering. Eligible
+    // alternatives form contiguous ranges per package name.
     candidates: for (s.reg) |*p| {
         if (!s.allowedPin(p)) continue;
         for (ws.req) |req| if (eq(req.name, p.name) and !try s.matches(req.con, p)) continue :candidates;
         try materialize(s.c, p, s.deps_scan, s.registry);
         for (s.uses) |u| if (eq(u.name, p.name) and M.find(p.pkg.?, u.kind, u.item) == null) continue :candidates;
-        const owner = plan.slot(p.name) orelse blk: {
-            if (plan.n == NativePlan.slots) return error.NativeSolverSlotLimit;
-            plan.names[plan.n] = p.name;
-            plan.n += 1;
-            break :blk plan.n - 1;
-        };
-        if (plan.m == NativePlan.choices) return error.NativeSolverCandidateLimit;
-        plan.candidates[plan.m] = p;
-        plan.owners[plan.m] = @intCast(owner);
-        plan.m += 1;
+        try plan.append(allocator, p);
     }
-    var roots: u16 = 0;
-    var required: u16 = 0;
-    for (ws.req) |req| roots |= NativePlan.bit(plan.slot(req.name) orelse return error.UnresolvedDependencies);
-    for (s.uses) |u| required |= NativePlan.bit(plan.slot(u.name) orelse return error.UnresolvedDependencies);
-    var frame: [10 + NativePlan.choices * (3 + 4 * NativePlan.slots)]u8 = @splat(0);
-    @memcpy(frame[0..4], "CDP1");
-    frame[4] = @intCast(plan.n);
-    frame[5] = @intCast(plan.m);
-    std.mem.writeInt(u16, frame[6..8], roots, .little);
-    std.mem.writeInt(u16, frame[8..10], required, .little);
-    var pos: usize = 10;
-    for (plan.candidates[0..plan.m], plan.owners[0..plan.m]) |p, owner| {
-        frame[pos] = owner;
-        var needed: u16 = 0;
-        var masks: [NativePlan.slots]u32 = @splat(0);
+    const n = std.math.cast(u32, plan.names.items.len) orelse return error.NativeSolverIndexOverflow;
+    const m = std.math.cast(u32, plan.candidates.items.len) orelse return error.NativeSolverIndexOverflow;
+    if (n == 0 or m == 0) return error.UnresolvedDependencies;
+    try plan.offsets.append(allocator, m);
+    const roots = try allocator.alloc(bool, n);
+    defer allocator.free(roots);
+    @memset(roots, false);
+    const required = try allocator.alloc(bool, n);
+    defer allocator.free(required);
+    @memset(required, false);
+    for (ws.req) |req| roots[plan.slot(req.name) orelse return error.UnresolvedDependencies] = true;
+    for (s.uses) |u| required[plan.slot(u.name) orelse return error.UnresolvedDependencies] = true;
+    var root_count: u32 = 0;
+    var use_count: u32 = 0;
+    for (roots, required) |root, used| {
+        if (root) root_count += 1;
+        if (used) use_count += 1;
+    }
+    if (root_count == 0) return error.UnresolvedDependencies;
+    var frame: std.ArrayList(u8) = .empty;
+    defer frame.deinit(allocator);
+    try frame.appendSlice(allocator, "CDP2");
+    for ([_]u32{ n, m, root_count, use_count }) |word| try appendSolverWord(allocator, &frame, word);
+    for (roots, 0..) |root, slot| if (root) {
+        try appendSolverWord(allocator, &frame, @intCast(slot));
+    };
+    for (required, 0..) |used, slot| if (used) {
+        try appendSolverWord(allocator, &frame, @intCast(slot));
+    };
+    const offsets = plan.offsets.items;
+    for (0..n) |slot| try appendSolverWord(allocator, &frame, offsets[slot + 1] - offsets[slot]);
+    // Each dependency supplies a variable-length list of eligible indices,
+    // not a global candidate bitmask or dense slots × choices matrix.
+    for (plan.candidates.items) |p| {
+        const owner = plan.slot(p.name) orelse return error.BadNativeSolverInput;
+        const count = std.math.cast(u32, p.deps.len) orelse return error.NativeSolverIndexOverflow;
+        try appendSolverWord(allocator, &frame, count);
         for (p.deps) |req| {
-            const j = plan.slot(req.name) orelse {
-                needed |= NativePlan.bit(owner);
-                masks[owner] = 0;
-                break;
+            const slot = plan.slot(req.name) orelse {
+                // An absent dependency means this choice is impossible.
+                try appendSolverWord(allocator, &frame, owner);
+                try appendSolverWord(allocator, &frame, 0);
+                continue;
             };
+            try appendSolverWord(allocator, &frame, slot);
+            const count_at = frame.items.len;
+            try appendSolverWord(allocator, &frame, 0);
+            const first = offsets[slot];
+            const alternatives = plan.candidates.items[first..offsets[slot + 1]];
+            try prefetchNativeVersions(s, req.con, alternatives);
             var allowed: u32 = 0;
-            for (plan.candidates[0..plan.m], plan.owners[0..plan.m], 0..) |alt, alt_owner, i| {
-                if (alt_owner == j and try s.matches(req.con, alt))
-                    allowed |= @as(u32, 1) << @as(u5, @intCast(i));
-            }
-            if (needed & NativePlan.bit(j) == 0) masks[j] = allowed else masks[j] &= allowed;
-            needed |= NativePlan.bit(j);
+            for (alternatives, 0..) |alt, i| if (try s.matches(req.con, alt)) {
+                try appendSolverWord(allocator, &frame, first + @as(u32, @intCast(i)));
+                allowed += 1;
+            };
+            std.mem.writeInt(u32, frame.items[count_at..][0..4], allowed, .little);
         }
-        std.mem.writeInt(u16, frame[pos + 1 ..][0..2], needed, .little);
-        for (masks[0..plan.n], 0..) |mask, j| std.mem.writeInt(u32, frame[pos + 3 + 4 * j ..][0..4], mask, .little);
-        pos += 3 + 4 * plan.n;
     }
     var entropy: [16]u8 = undefined;
     try c.io.randomSecure(&entropy);
@@ -868,34 +933,58 @@ fn solveNative(s: *Solver, ws: Workspace, tool: B, parent: B) !void {
     defer cwd.deleteTree(c.io, stage) catch {};
     const input = try std.fs.path.join(c.a, &.{ stage, "input" });
     const output = try std.fs.path.join(c.a, &.{ stage, "output" });
-    try c.save(input, frame[0..pos]);
+    try c.save(input, frame.items);
     var env = std.process.Environ.Map.init(c.a);
     defer env.deinit();
     try env.put("PATH", "/nonexistent");
     c.where = path;
     try runWinStep(c, &env, s.workspace_runner, path, input, output);
-    const result = try c.read(output, plan.n + 1);
-    if (result.len != plan.n + 1 or result[0] != 0xa7) return error.BadNativeSolverReceipt;
-    var active = roots;
-    var chosen: u16 = 0;
-    for (result[1..], 0..) |index, owner| {
-        if (index == 255) continue;
-        if (index >= plan.m or plan.owners[index] != owner) return error.BadNativeSolverReceipt;
-        chosen |= NativePlan.bit(owner);
-        try s.select(plan.candidates[index]);
+    const result_len = try std.math.add(usize, 1, try std.math.mul(usize, n, 4));
+    const result = c.readPayloadWithin(output, result_len) catch return error.BadNativeSolverReceipt;
+    defer allocator.free(result);
+    c.where = path;
+    if (result.len != result_len or result[0] != 0xa7) return error.BadNativeSolverReceipt;
+    const chosen = try allocator.alloc(bool, n);
+    defer allocator.free(chosen);
+    @memset(chosen, false);
+    for (0..n) |owner| {
+        const index = std.mem.readInt(u32, result[1 + 4 * owner ..][0..4], .little);
+        if (index == std.math.maxInt(u32)) continue;
+        if (index < offsets[owner] or index >= offsets[owner + 1]) return error.BadNativeSolverReceipt;
+        chosen[owner] = true;
+        try s.select(plan.candidates.items[index]);
     }
-    // Check exactly the dependency closure of the roots, excluding extras.
-    for (0..plan.n) |_| {
-        for (s.selected.items) |p| {
-            if (active & NativePlan.bit(plan.slot(p.name).?) == 0) continue;
-            for (p.deps) |req| {
-                const dep = s.resolved(req.name) orelse return error.BadNativeSolverReceipt;
-                if (!try s.matches(req.con, dep)) return error.BadNativeSolverReceipt;
-                active |= NativePlan.bit(plan.slot(req.name).?);
+    // Independently check the exact reachability closure, all dependency
+    // constraints and required exports. Do not accept unsolicited packages.
+    const active = try allocator.dupe(bool, roots);
+    defer allocator.free(active);
+    const queue = try allocator.alloc(u32, n);
+    defer allocator.free(queue);
+    var tail: usize = 0;
+    for (roots, 0..) |root, slot| if (root) {
+        queue[tail] = @intCast(slot);
+        tail += 1;
+    };
+    var head: usize = 0;
+    while (head < tail) : (head += 1) {
+        const owner = queue[head];
+        if (!chosen[owner]) return error.BadNativeSolverReceipt;
+        const candidate = s.resolved(plan.names.items[owner]) orelse return error.BadNativeSolverReceipt;
+        for (candidate.deps) |req| {
+            const dep = s.resolved(req.name) orelse return error.BadNativeSolverReceipt;
+            if (!try s.matches(req.con, dep)) return error.BadNativeSolverReceipt;
+            const slot = plan.slot(req.name) orelse return error.BadNativeSolverReceipt;
+            if (!active[slot]) {
+                active[slot] = true;
+                queue[tail] = slot;
+                tail += 1;
             }
         }
     }
-    if (active != chosen or required & chosen != required or !try s.finish()) return error.BadNativeSolverReceipt;
+    for (active, chosen, required) |reachable, selected, used| {
+        if (reachable != selected or (used and !selected)) return error.BadNativeSolverReceipt;
+    }
+    if (!try s.finish()) return error.BadNativeSolverReceipt;
 }
 
 fn pinRows(c: *Ctx, raw: B, workspace: B) ![]Pin {

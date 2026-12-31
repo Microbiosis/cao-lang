@@ -38,7 +38,7 @@ Windows 原生入口及跨平台完整验收说明见 [平台状态](../../docs/
 
 **注册表容量：** 默认 caolib 和 Linux 同架构注册表扫描器使用实际输入大小与候选行数，不再固定为 128 候选或 64 KiB；候选身份及路径分别进行精确索引，审核去重的冲突规则不变。三架构真实 1,024 候选、85,885 字节注册表的原生门控锁、拼装及可执行程序均通过。本轮当时的默认 48 已选包限制已在后续升级中解除，当时原生 CDG2/CDL1、CDP1 和独立原生工作区仍有各自容量。详见[注册表容量验收](../../verification/caolib-registry-capacity/README.md)。
 
-**依赖图容量：** 默认 caolib 使用动态选择栈、名称/锁定版本索引和非递归图遍历，不再固定为 48 已选包或 64 KiB 依赖锁/离线注册表。三架构真实 1,024 已选包、212,300 字节依赖锁，锁定、检查、离线复制、重放计划、源码拼装及 ABI 应用均通过。旧 CAO-DEPS-LOCK 1 格式不变；锁须为普通文件并验证精确 EOF。独立的求解工作量 12,000 步、工作区/单包依赖/构建条目 128 行，及独立 CDP1 的 16 槽/32 候选仍明确拒绝超范围输入，无静默回退。原 CDG2 的 48 包边界和 CDL1 写出限制分别由 CDG3/CDL2 取代。详见[依赖图验收](../../verification/caolib-graph-capacity/README.md)。
+**依赖图容量：** 默认 caolib 使用动态选择栈、名称/锁定版本索引和非递归图遍历，不再固定为 48 已选包或 64 KiB 依赖锁/离线注册表。三架构真实 1,024 已选包、212,300 字节依赖锁，锁定、检查、离线复制、重放计划、源码拼装及 ABI 应用均通过。旧 CAO-DEPS-LOCK 1 格式不变；锁须为普通文件并验证精确 EOF。独立的求解工作量 12,000 步、工作区/单包依赖/构建条目 128 行仍明确拒绝超范围输入，无静默回退。独立 CDP1 的 16 槽/32 候选由 CDP2 取代，原 CDG2 的 48 包边界和 CDL1 写出限制分别由 CDG3/CDL2 取代。详见[依赖图验收](../../verification/caolib-graph-capacity/README.md)。
 
 deps-vendor 生成锁定的离线依赖目录。list、pack、verify 和 install 处理清单内源文件。库调用编译继续使用 [CaoLink ABI 锁](../link/README.md)，没有运行时兼容回退。
 
@@ -210,7 +210,7 @@ Linux x86-64 可用 `bash verification/library-effects/verify.sh` 构建和实�
 
 On Linux x86-64, ARM64 and RISC-V64, the source workspace profile can hand version
 selection and backtracking to the native solver by appending
-`--native-solver /absolute/path/cao-workspace-solve`. This bounded path
+`--native-solver /absolute/path/cao-workspace-solve`. This dynamically sized CDP2 path
 does not replace package discovery or build orchestration. The same absolute
 workspace runner, if supplied, also launches the same-architecture solver. See
 [the solver protocol and limits](../../verification/workspace-solver/README.md).
@@ -470,4 +470,6 @@ Linux x86-64 的 [声明式静态归档工作区](../../native-toolchain/driver/
 
 **原生锁写出 CDL2：** 纯草语言锁写出器采用类型标记流式行协议，取消 CDL1 的 48 包计数限制。管理器按实际字段计算精确输出长度并验证普通文件、EOF、回执和每行；CLC1 比较帧使用动态容量。旧 CDL1 写出器须重建，磁盘锁格式不变。该轮 CDG2 图门控仍限 48 包，后续 CDG3 已解除。详见[验收](../../verification/native-lock-stream/README.md)。
 
-**原生稀疏图证书 CDG3：** 按实际依赖构建反向索引和排列，在纯草语言门控独立验证全部边与最大循环残留闭包（不是宿主 DFS 的静默替代）；固定 48×48 矩阵移除。CDG2 工具须重建；磁盘锁格式不变。独立 CDP1 求解器仍待升级。详见[验收](../../verification/native-graph-certificate/README.md)。
+**原生稀疏图证书 CDG3：** 按实际依赖构建反向索引和排列，在纯草语言门控独立验证全部边与最大循环残留闭包（不是宿主 DFS 的静默替代）；固定 48×48 矩阵移除。CDG2 工具须重建；磁盘锁格式不变。当时独立 CDP1 求解器容量未变，后续由 CDP2 取代。详见[验收](../../verification/native-graph-certificate/README.md)。
+
+**独立版本求解器 CDP2：** 移除 CDP1 固定 16 槽/32 候选位掩码；按实际稀疏约束和每槽候选范围分配，原生独立迭代回溯、增量约束交集与循环检测。宿主独立验证完整依赖闭包、版本和回执；旧 CDP1 工具须重建，磁盘锁不变。100,000 原生搜索步与实际资源边界仍存在。详见[验收](../../verification/native-solver-capacity/README.md)。

@@ -22,7 +22,7 @@ Linux registry gate only at this milestone. The default caolib selected-graph
 limit (48 packages) was later removed in [the graph iteration](../caolib-graph-capacity/README.md).
 Explicit rows
 and target/ABI fields, 128 constraint batch, independent experimental
-CDP1 solver (16 slots and 32 candidates), and search guard are not removed.
+CDP1 solver (16 slots and 32 candidates), and search guard were not removed in this release. CDP1 was subsequently replaced by CDP2.
 Standalone x64 native replay/range and package authoring have separate limits.
 
 ## Reproduction
