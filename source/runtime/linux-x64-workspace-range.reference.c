@@ -11,7 +11,9 @@ static struct requirement {
     int parent;
 } *req;
 static unsigned req_capacity;
-static unsigned reqs,visits,loads;
+static unsigned reqs,alternate_attempts;
+#define RANGE_ALTERNATE_LIMIT 512U
+static unsigned *range_next;
 static int exhausted;
 #include "linux-workspace-version.reference.h"
 #ifdef CAO_ACTIVE_REGISTRY_VECTOR
@@ -122,8 +124,34 @@ static int better(unsigned a,unsigned b){
     int cmp=version_cmp(versions[a].core,versions[b].core);
     return cmp>0||(cmp==0&&rank(candidates[a].version,candidates[b].version)<0);
 }
-/* Explicit DFS stack. Bound search work (not graph width or depth), and
-   retain the existing deterministic lexical-name/version preference. */
+/* The registry is not required to be sorted. Organize candidate chains
+   by its existing exact-name hash groups, preserving physical row order.
+   No per-name candidate limit; zero is the end sentinel. */
+static int range_index(void){
+    unsigned *heads=role_alloc((name_mask+1)*sizeof *heads);
+    range_next=role_alloc((unsigned long)candidates_len*sizeof *range_next);
+    if(!heads||!range_next)return 0;
+    for(unsigned i=candidates_len;i;i--){
+        unsigned long group=candidates[i-1].group;
+        range_next[i-1]=heads[group];
+        heads[group]=i;
+    }
+    S(munmap,heads,(name_mask+1)*sizeof *heads,0);
+    return 1;
+}
+static unsigned range_first(const char *name){
+    unsigned long h=14695981039346656037UL;
+    for(const char *p=name;*p;p++){h^=(unsigned char)*p;h*=1099511628211UL;}
+    unsigned long slot=h&name_mask;
+    while(name_slots[slot]){
+        if(eq(candidates[name_slots[slot]-1].name,name))return name_slots[slot];
+        slot=(slot+1)&name_mask;
+    }
+    return 0;
+}
+/* Explicit DFS stack. Limit alternate candidate attempts, not first
+   descent or the number of real selected nodes/metadata loads. Retain
+   deterministic lexical-name/version preference and rollback semantics. */
 struct solve_frame {char need[65];int ceiling;unsigned cursor;};
 static int solve(int root,const char *tool){
     struct solve_frame *frames=role_alloc((unsigned long)candidates_len*sizeof *frames);
@@ -131,7 +159,6 @@ static int solve(int root,const char *tool){
     int okay=0,enter=1;
     while(!exhausted){
         if(enter){
-            if(++visits>12000){exhausted=1;break;}
             const char *need=0;int fits=1;
             for(unsigned i=0;i<reqs;i++){
                 struct requirement *r=req+i;
@@ -148,17 +175,20 @@ static int solve(int root,const char *tool){
         }
         struct solve_frame *f=frames+selected_len;
         int best=-1;
-        for(unsigned j=0;j<candidates_len;j++){
-            struct candidate *c=candidates+j;
-            if(!eq(c->name,f->need)||(f->ceiling>=0&&!better(f->ceiling,j))||
+        for(unsigned next=range_first(f->need);next;){
+            unsigned j=next-1;next=range_next[j];
+            if((f->ceiling>=0&&!better(f->ceiling,j))||
                (best>=0&&!better(j,best)))continue;
             int fits=1;
             for(unsigned i=0;i<reqs;i++)if(eq(req[i].name,f->need)&&!matches(req+i,j)){fits=0;break;}
             if(fits)best=j;
         }
         if(best<0)goto backtrack;
+        if(f->ceiling>=0){
+            if(alternate_attempts==RANGE_ALTERNATE_LIMIT){exhausted=1;break;}
+            alternate_attempts++;
+        }
         f->ceiling=best;
-        if(++loads>12000){exhausted=1;break;}
         unsigned slot=selected_len++;
         struct fresh_pin *b=fresh_pins+slot;
         b->c=candidates+best;selected_by_name[b->c->group]=slot+1;
@@ -208,7 +238,7 @@ __attribute__((used,noinline)) static long range_main(long argc,char **a){
     }
     if(!join(locked_snapshot,stage,"/metadata")||!join(digest,stage,"/digest")||
        !join(fresh_lock,stage,"/cao.resolved")||!join(fresh_plan,stage,"/plan")||
-       !read_workspace(a[4],a[2])||!solve(root,a[2]))goto out;
+       !read_workspace(a[4],a[2])||!range_index()||!solve(root,a[2]))goto out;
 #ifndef CAO_TARGET_REPLAY
     if(discover_mode!=object_only)goto out;
 #else

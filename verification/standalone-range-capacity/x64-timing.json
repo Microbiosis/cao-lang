@@ -1,0 +1,10 @@
+{
+  "target": "x64",
+  "selected": 4096,
+  "dependency_declarations": 8190,
+  "lock_bytes": 622814,
+  "lock_sha256": "a01034e6fe8023613020bd80827227891cdecf4747a0cc5eac844e4486ef2bfa",
+  "old_seconds": 9.719,
+  "new_seconds": 10.151,
+  "identical_output": true
+}

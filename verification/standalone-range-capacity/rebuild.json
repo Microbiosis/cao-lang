@@ -1,0 +1,96 @@
+{
+  "targets": [
+    {
+      "target": "x64",
+      "cao_source_sha256": "e537e6d7c2821dda7b34a53688c4a5d1cc0cda1e5d0a698682b4ffb07e2b4010",
+      "reference_sha256": "ec6b4f9a86462f6e0b827c6597fbe143a20d191733b01f98e1a5f4fd84e64f87",
+      "bytes": 21512,
+      "tools": {
+        "range": {
+          "sha256": "ec6b4f9a86462f6e0b827c6597fbe143a20d191733b01f98e1a5f4fd84e64f87",
+          "two_generations_identical": true
+        },
+        "replay": {
+          "sha256": "520df9a178c47521342085c2ca949da5aa5c8daddb6ccc696bc3ca5d7d8e8e31",
+          "two_generations_identical": true
+        },
+        "build": {
+          "sha256": "250b5b74329d3f7e1c0b8fb2b227a50653a49acb2b240db77f4ec52400b8dc58",
+          "two_generations_identical": true
+        },
+        "integrity": {
+          "sha256": "fb9ebdd9279d8fb0c60056283297a086abb517e176f31a94807c4b478c6a135b",
+          "two_generations_identical": true
+        }
+      },
+      "compiler": {
+        "sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+        "actual_self_rebuild": true
+      }
+    },
+    {
+      "target": "arm64",
+      "cao_source_sha256": "cd398d223d2c92cb607086bfe17a41a16fc1ae5fcb2dd255e6ac8825d18ce0bc",
+      "reference_sha256": "5a8c328a4c272bd1b52ef6cc4e2a134693a7a86df789846ae3207638fa0adadf",
+      "bytes": 20720,
+      "tools": {
+        "range": {
+          "sha256": "5a8c328a4c272bd1b52ef6cc4e2a134693a7a86df789846ae3207638fa0adadf",
+          "two_generations_identical": true
+        },
+        "replay": {
+          "sha256": "059019c1d5eaf53670b640cfb1241b51fe0728af5e01cb3ac7cb9126a6b48803",
+          "two_generations_identical": true
+        },
+        "build": {
+          "sha256": "3e5a05e416ea2cd380f419b12071c933ab1a3722958cbe8ef40ac21993e4402e",
+          "two_generations_identical": true
+        },
+        "integrity": {
+          "sha256": "d58e47beabe45e9e6fe599b21c687d3f504f599912981c0f73a7cf6c7dfa307d",
+          "two_generations_identical": true
+        }
+      },
+      "compiler": {
+        "sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+        "cross_emitted_matches_retained_target": true,
+        "actual_target_compiler_smoke": true,
+        "full_target_self_rebuild": false
+      },
+      "decoder_sha256": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65"
+    },
+    {
+      "target": "riscv64",
+      "cao_source_sha256": "702d7f3269c43ded582efb14cdf2da9419e69b22b14fe0d5b14da98feeeb6059",
+      "reference_sha256": "59d8e34f142510b93d993e165d0fe8c10233b4f81d4fc7386e6cba8e54c662e0",
+      "bytes": 16824,
+      "tools": {
+        "range": {
+          "sha256": "59d8e34f142510b93d993e165d0fe8c10233b4f81d4fc7386e6cba8e54c662e0",
+          "two_generations_identical": true
+        },
+        "replay": {
+          "sha256": "c7098b304f3cd80245643422b5872809231b8b1513b144ac91065ec6f912790c",
+          "two_generations_identical": true
+        },
+        "build": {
+          "sha256": "ab928bc5f7033aaff4ba4edd569c0d6f8a52f4bb86a68f165233d29f5a0cc5e6",
+          "two_generations_identical": true
+        },
+        "integrity": {
+          "sha256": "b794acfc1d3d970f0a916404d443c51f0bb0623075a9500c452704ddf58bb204",
+          "two_generations_identical": true
+        }
+      },
+      "compiler": {
+        "sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+        "cross_emitted_matches_retained_target": true,
+        "actual_target_compiler_smoke": true,
+        "full_target_self_rebuild": false
+      },
+      "decoder_sha256": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6"
+    }
+  ],
+  "prior_x64_native_source_rebuilt_exact_reference": true,
+  "prior_x64_sha256": "a71d321b102d26130b66ae61705c5f645f1cb5b6694012f28b0126b20817237c"
+}

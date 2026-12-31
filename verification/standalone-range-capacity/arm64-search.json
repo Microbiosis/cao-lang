@@ -1,0 +1,27 @@
+{
+  "target": "arm64",
+  "selected": 1024,
+  "dependency_declarations": 2046,
+  "lock_bytes": 155870,
+  "lock_sha256": "a02a292ce9cf19bba547e17fd02100f2f432d4643850568ab492682dc88f4719",
+  "range_seconds": 40.883,
+  "reviewed_seconds": 15.838,
+  "actual_app_stdout": "1\n",
+  "deep_cycle_backtracked": true,
+  "review_exact": true,
+  "511_alternate_retries": {
+    "accepted": true,
+    "seconds": 5.96
+  },
+  "512_alternate_retries": {
+    "accepted": true,
+    "seconds": 5.719
+  },
+  "513_alternate_retries": {
+    "accepted": false,
+    "seconds": 5.939
+  },
+  "occupied_unchanged": true,
+  "unsatisfied_refused": true,
+  "no_stage_leaks": true
+}

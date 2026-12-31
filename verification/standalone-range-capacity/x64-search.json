@@ -1,0 +1,28 @@
+{
+  "target": "x64",
+  "selected": 12002,
+  "dependency_declarations": 24002,
+  "lock_bytes": 1824526,
+  "lock_sha256": "24f6966a2c35b3a9cfefc71127ca039b7e78b091060c0dbf57cfc796d761cdc0",
+  "old_refusal_seconds": 17.137,
+  "range_seconds": 44.567,
+  "reviewed_seconds": 9.759,
+  "actual_app_stdout": "1\n",
+  "deep_cycle_backtracked": true,
+  "review_exact": true,
+  "511_alternate_retries": {
+    "accepted": true,
+    "seconds": 0.227
+  },
+  "512_alternate_retries": {
+    "accepted": true,
+    "seconds": 0.342
+  },
+  "513_alternate_retries": {
+    "accepted": false,
+    "seconds": 0.413
+  },
+  "occupied_unchanged": true,
+  "unsatisfied_refused": true,
+  "no_stage_leaks": true
+}
