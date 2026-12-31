@@ -1,0 +1,22 @@
+{
+  "target": "riscv64",
+  "mode": "deep_workspace",
+  "selected_packages": 1024,
+  "eligible_registry_rows": 1088,
+  "eligible_owner_versions": 65,
+  "native_default_exact": true,
+  "lock_bytes": 157923,
+  "lock_sha256": "37b2c3713223c9abd0b9ccea871278e54089b1b98d535d7249d2e6fe48549257",
+  "exe_sha256": "4b980f047d1ef6cae8fa5b1dedfac77971fa330669feb0623666d0582e664866",
+  "output": "1",
+  "full_native_profile": true,
+  "cycle_backtrack": true,
+  "elapsed_s": {
+    "default_lock": 1.913,
+    "native_lock": 101.975,
+    "native_check": 116.91,
+    "native_exe": 117.531,
+    "run": 0.01
+  },
+  "runtime": "QEMU-user"
+}

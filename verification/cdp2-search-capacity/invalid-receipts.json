@@ -1,0 +1,8 @@
+{
+  "valid_receipt_exact_lock": true,
+  "invalid_receipts_refused": 10,
+  "missing_root": true,
+  "wrong_version": true,
+  "unreachable_extra": true,
+  "cyclic_receipt_refused": true
+}

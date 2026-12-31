@@ -1,0 +1,37 @@
+{
+  "chain": {
+    "slots": 100001,
+    "input_bytes": 2000036,
+    "receipt_bytes": 400005,
+    "sha256": "944e2c04fead90e52bd8e38b69829dfedd83048192407e9d5fe7e0d42d01dddc",
+    "seconds": 0.0174,
+    "old_refusal_seconds": 10.5478
+  },
+  "all_roots": {
+    "slots": 100001,
+    "seconds": 0.0109
+  },
+  "deep_rollback": {
+    "slots": 100001,
+    "seconds": 0.0323
+  },
+  "retries_511": {
+    "status": 0,
+    "seconds": 0.0014
+  },
+  "retries_512": {
+    "status": 0,
+    "seconds": 0.0013
+  },
+  "retries_513": {
+    "status": 3,
+    "seconds": 0.0014
+  },
+  "blocked_prefix": {
+    "skipped": 4096,
+    "seconds": 0.0005
+  },
+  "invalidated_selection": {
+    "seconds": 0.0004
+  }
+}

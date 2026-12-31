@@ -15,8 +15,10 @@ The shared reference C file and its development generator are not called
 by the runtime or SDK rebuild. There is no interpreter, C bridge, or
 native host compiler dependency in the solver's execution. See
 [CDP2 protocol](../workspace-solver/README.md) for exact fields,
-result codes and migration. The 100,000-step guard, u32 index space and
-actual allocation limits remain. Default Zig resolver's separate guards
+result codes and migration. The original CDP2 release retained a 100,000-step guard. The later
+[indexed search upgrade](../cdp2-search-capacity/README.md) replaces it
+with a genuine alternate-candidate budget; u32 index space and actual
+allocation limits remain. Default Zig resolver's separate guards
 also remain; the independent native workspace SDK's own graph limits are
 not part of this change.
 

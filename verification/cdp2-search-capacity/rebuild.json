@@ -1,0 +1,75 @@
+{
+  "base": "b037f0243ccd4abb64664ed98b72452e5cf716e6",
+  "x64_compiler_G1_G2": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+  "targets": {
+    "x64": {
+      "solver_bytes": 3680,
+      "solver_sha256": "aedd4d0fd3c5562b94d3dee60bb90724a6adcc0b34017fd2c3c9af2c0129216b",
+      "G1_G2_exact_reference": true,
+      "runtime": "Linux x64",
+      "source_sha256": "af2bd76606e40056fd7f7fde433a02d316a3521a810a89f4e40317d9898e58b4"
+    },
+    "arm64": {
+      "solver_bytes": 3592,
+      "solver_sha256": "a1e6e3c013e42002877d058681df885094ef8ff4c7ebfc31e27fe59e5c722386",
+      "G1_G2_exact_reference": true,
+      "runtime": "Linux QEMU-user",
+      "source_sha256": "50f68d2811cf367949cdab588f6c1bccc0b67b3a7e8f825fdef3d5a986ea2f2e",
+      "decoder_G1_G2_sha256": "a91aa195601efe71dd6aba437103cacdce3bf8782c676ac61aee67f8722b5c65",
+      "cross_emitted_unchanged_target_compiler_sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+      "target_compiler_smoke": "1"
+    },
+    "riscv64": {
+      "solver_bytes": 3296,
+      "solver_sha256": "f4fb88b7bd619f0a985ba2c9c0854be675d59a160e44cf8cd0c28f6d2789ed08",
+      "G1_G2_exact_reference": true,
+      "runtime": "Linux QEMU-user",
+      "source_sha256": "daa482f0c7f7c6590b96de72346bd0fb0e3d1c2cbb74c8ce39e555040c86b768",
+      "decoder_G1_G2_sha256": "b9d695f6b4518ac09c71c119d80a80f9abe6047d82d3b2091af503162bebace6",
+      "cross_emitted_unchanged_target_compiler_sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+      "target_compiler_smoke": "1"
+    }
+  },
+  "managers": {
+    "x64": {
+      "sha256": "d9ad4aba2d5f64af987f2a8621cab94b5ee6c8f1369eba9428cc902c655f24b8",
+      "cross_rebuild_exact": true
+    },
+    "arm64": {
+      "sha256": "fa8608dc04d23ac133e9a51cdbc51958b637038b905edcafefb56937aae8f4ac",
+      "cross_rebuild_exact": true
+    },
+    "riscv64": {
+      "sha256": "87f654c682165d166207aeb122d09ec73d7182db44004c4fbb6dae54c47ed07f",
+      "cross_rebuild_exact": true
+    },
+    "win64": {
+      "sha256": "efed3eb03d0cf11057ea13ab80869af642761beb1cf8880065e9ebeb69ee485b",
+      "cross_rebuild_exact": true
+    }
+  },
+  "ordinary_workspace": {
+    "x64": [
+      "Native constraint parser rejects prerelease ranges in workspace and build metadata in transitive ranges.",
+      "Native parsed prerelease/build identity selects exact +prod over +debug and runs the application.",
+      "Native registry route rejects absent scanner, malformed rows, invalid version/path and duplicates before lock publication.",
+      "Strict effects: native selection retains write denial and permits it only with the workspace allowance.",
+      "Original registry under blank PATH: 1.1.0 rejected, 1.0.0 selected; byte-identical lock, app *, stale lock refused, renewed output +; absent solver and unsatisfiable graph do not publish a lock."
+    ],
+    "arm64": [
+      "Native constraint parser rejects prerelease ranges in workspace and build metadata in transitive ranges.",
+      "Native parsed prerelease/build identity selects exact +prod over +debug and runs the application.",
+      "Native registry route rejects absent scanner, malformed rows, invalid version/path and duplicates before lock publication.",
+      "Strict effects: native selection retains write denial and permits it only with the workspace allowance.",
+      "Original registry under blank PATH: 1.1.0 rejected, 1.0.0 selected; byte-identical lock, app *, stale lock refused, renewed output +; absent solver and unsatisfiable graph do not publish a lock."
+    ],
+    "riscv64": [
+      "Native constraint parser rejects prerelease ranges in workspace and build metadata in transitive ranges.",
+      "Native parsed prerelease/build identity selects exact +prod over +debug and runs the application.",
+      "Native registry route rejects absent scanner, malformed rows, invalid version/path and duplicates before lock publication.",
+      "Strict effects: native selection retains write denial and permits it only with the workspace allowance.",
+      "Original registry under blank PATH: 1.1.0 rejected, 1.0.0 selected; byte-identical lock, app *, stale lock refused, renewed output +; absent solver and unsatisfiable graph do not publish a lock."
+    ]
+  },
+  "previous_x64_solver_sha256": "e22092cc871761fc1076b15f05b5313498747fb0e1f1487a24cb12b95d72f8c8"
+}

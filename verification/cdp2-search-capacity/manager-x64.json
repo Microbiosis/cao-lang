@@ -1,0 +1,25 @@
+{
+  "target": "x64",
+  "mode": "deep_workspace",
+  "selected_packages": 1024,
+  "eligible_registry_rows": 1088,
+  "eligible_owner_versions": 65,
+  "native_default_exact": true,
+  "lock_bytes": 157923,
+  "lock_sha256": "37b2c3713223c9abd0b9ccea871278e54089b1b98d535d7249d2e6fe48549257",
+  "exe_sha256": "900e56db8e2f71b52194a0bd209b4b9de432bd6d854e74ef7b5ca3c6346bf09b",
+  "output": "1",
+  "full_native_profile": true,
+  "cycle_backtrack": true,
+  "elapsed_s": {
+    "default_lock": 0.239,
+    "native_lock": 3.799,
+    "native_check": 4.027,
+    "native_exe": 4.371,
+    "run": 0.0,
+    "forced_cycle": 1.364,
+    "stale_lock": 4.155,
+    "run_unchanged": 0.0
+  },
+  "runtime": "native Linux x64"
+}

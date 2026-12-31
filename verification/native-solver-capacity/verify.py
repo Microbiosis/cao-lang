@@ -3,13 +3,13 @@
 """Actual wide CDP2 workspace resolution, check, native executable, and negative paths."""
 import argparse,hashlib,json,subprocess,time
 from pathlib import Path
-p=argparse.ArgumentParser();p.add_argument('work',type=Path);p.add_argument('target',choices=('x64','arm64','riscv64'));p.add_argument('receipt',type=Path);p.add_argument('--legacy',type=Path);p.add_argument('--wide-owner',action='store_true');a=p.parse_args()
-root=Path(__file__).resolve().parents[2];work=a.work.resolve();t=a.target;assert not a.wide_owner or t=='x64'
+p=argparse.ArgumentParser();p.add_argument('work',type=Path);p.add_argument('target',choices=('x64','arm64','riscv64'));p.add_argument('receipt',type=Path);p.add_argument('--legacy',type=Path);p.add_argument('--wide-owner',action='store_true');p.add_argument('--count',type=int,default=1024);a=p.parse_args()
+root=Path(__file__).resolve().parents[2];work=a.work.resolve();t=a.target;assert not a.wide_owner or t=='x64';assert a.count>=3
 q=[work/'qemu/usr/bin'/('qemu-aarch64' if t=='arm64' else 'qemu-riscv64')] if t!='x64' else []
 manager=[*q,work/'managers'/('caolib-'+t)];solver=work/'rebuilt'/('solve-'+t)
 profile=['--native-workspace',work/'profile',*(['--native-lock-runner',q[0]] if q else []),'--native-solver',solver,'--native-registry',root/f'native-toolchain/experimental/linux-{t}/cao-workspace-registry']
 h=lambda b:hashlib.sha256(b).hexdigest()
-d=work/(('wide-' if a.wide_owner else 'full-')+t);d.mkdir();reg=d/'registry';reg.mkdir();ws=d/'workspace';lic=(root/'LICENSE').read_bytes()
+d=work/(('wide-' if a.wide_owner else 'full-')+t+('' if a.count==1024 else f'-{a.count}'));d.mkdir();reg=d/'registry';reg.mkdir();ws=d/'workspace';lic=(root/'LICENSE').read_bytes()
 rows=[];files={}
 def package(name,version,rel,src,deps=()):
  loc=reg/rel;(loc/'fragments').mkdir(parents=True)
@@ -29,7 +29,7 @@ if a.wide_owner:
  uses=['provider','guard']
  ws.write_text('CAO-WORKSPACE\t1\nrequire\tprovider\t^1.0.0\nrequire\tguard\t1.0.0\n'+''.join(f'use\t{n}\tfragment\titem\n' for n in uses))
 else:
- names=[f'node-{i:04}' for i in range(1024)];uses=[names[-1],names[0]];selected={n:'1.0.0' for n in names};selected[names[1]]='1.0.63'
+ width=max(4,len(str(a.count-1)));names=[f'node-{i:0{width}}' for i in range(a.count)];uses=[names[-1],names[0]];selected={n:'1.0.0' for n in names};selected[names[1]]='1.0.63'
  for i,n in enumerate(names):
   deps=((names[i+1],'^1.0.0' if i==0 else '1.0.0'),) if i+1<len(names) else ()
   package(n,'1.0.0',n,emit if i==0 else inc,deps)

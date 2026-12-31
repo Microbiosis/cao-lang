@@ -169,7 +169,7 @@ n=1024;rows=[(0,[(1,[2])]),(0,[(1,[2])])]+[(i,[(i+1,[i+2])] if i+1<n else []) fo
 # First choice has cyclic terminal dependency constraint; it can never win.
 rows[0]=(0,[(1,[2]),(0,[0])])
 assert run(n,1,rows)==(0,tuple([1,*range(2,n+1)]))
-result={'oracle_cases':400,'satisfiable':yes,'unsatisfiable':no,'invalid_frames':len(bad),'fuzz_invalid':fuzz_invalid,'fuzz_valid':fuzz_valid,'legacy_differential':bool(a.legacy_reference),'direct_large':large,'max_candidate_index':4096,'reconvergent_edges':edges,'deep_backtracking':True,'budget_refused':True}
+result={'oracle_cases':400,'satisfiable':yes,'unsatisfiable':no,'invalid_frames':len(bad),'fuzz_invalid':fuzz_invalid,'fuzz_valid':fuzz_valid,'legacy_differential':bool(a.legacy_reference),'reference_differential':reference is not None,'direct_large':large,'max_candidate_index':4096,'reconvergent_edges':edges,'deep_backtracking':True,'budget_refused':True}
 if a.receipt:
     import json;a.receipt.write_text(json.dumps(result,indent=2)+'\n')
 print(result,flush=True)

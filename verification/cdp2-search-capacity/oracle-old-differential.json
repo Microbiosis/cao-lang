@@ -1,0 +1,41 @@
+{
+  "oracle_cases": 400,
+  "satisfiable": 218,
+  "unsatisfiable": 182,
+  "invalid_frames": 115,
+  "fuzz_invalid": 298,
+  "fuzz_valid": 2,
+  "legacy_differential": false,
+  "reference_differential": true,
+  "direct_large": [
+    {
+      "slots": 17,
+      "chain_and_cycle": true,
+      "seconds": 0.00212
+    },
+    {
+      "slots": 49,
+      "chain_and_cycle": true,
+      "seconds": 0.00208
+    },
+    {
+      "slots": 256,
+      "chain_and_cycle": true,
+      "seconds": 0.00286
+    },
+    {
+      "slots": 1024,
+      "chain_and_cycle": true,
+      "seconds": 0.00699
+    },
+    {
+      "slots": 4096,
+      "chain_and_cycle": true,
+      "seconds": 0.03328
+    }
+  ],
+  "max_candidate_index": 4096,
+  "reconvergent_edges": 4071,
+  "deep_backtracking": true,
+  "budget_refused": true
+}

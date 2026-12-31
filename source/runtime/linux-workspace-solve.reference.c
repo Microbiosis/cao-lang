@@ -5,7 +5,7 @@ typedef unsigned int u32;
 typedef unsigned long U;
 #define NONE ((u32)~0u)
 #define MAX_U ((U)~0ul)
-#define STEPS 100000u
+#define RETRIES 512u
 #if defined(__x86_64__)
 enum { READ=0, WRITE=1, MMAP=9, MREMAP=25 };
 static long sc(long n,long a,long b,long c,long d,long e,long f) {
@@ -73,13 +73,35 @@ static int write_all(const void *p,U n) {
     return 0;
 }
 typedef struct {const u32 *begin,*end;} Row;
-typedef struct {u32 slot,next,chosen;} Choice;
+typedef struct {u32 slot,next,chosen;int attempted;} Choice;
 static u32 n,m,root_n,use_n;
 static const u32 *roots,*uses;
 static u32 *offsets,*selected,*available,*queue;
 static Row *rows;
 static U *active,*blocked,*indegree;
 static Choice *stack;
+// Ordered minimum of active unassigned slots and exact invalid-slot count.
+// Point updates cost O(log n); deterministic descent never scans every slot.
+static u32 *pending;
+static unsigned char *invalid;
+static U leaf,bad_count;
+static void refresh(u32 s) {
+    int bad=active[s]&&(!available[s]||(selected[s]!=NONE&&blocked[selected[s]]));
+    if(bad!=invalid[s]) {
+        if(bad)bad_count++;else bad_count--;
+        invalid[s]=(unsigned char)bad;
+    }
+    u32 next=active[s]&&selected[s]==NONE?s:NONE;
+    U k=leaf+s;
+    if(pending[k]==next)return;
+    pending[k]=next;
+    while(k>1) {
+        k/=2;
+        u32 a=pending[k*2],b=pending[k*2+1],v=a<b?a:b;
+        if(pending[k]==v)break;
+        pending[k]=v;
+    }
+}
 static int parse(const u32 *f,U len) {
     if(len<5||f[0]!=0x32504443u)return 1;
     n=f[1];m=f[2];root_n=f[3];use_n=f[4];
@@ -120,7 +142,12 @@ static int parse(const u32 *f,U len) {
     stack=alloc(n,sizeof *stack);
     if(!selected||!available||!active||!blocked||!indegree||!queue||!stack)return 4;
     for(u32 i=0;i<n;i++){selected[i]=NONE;available[i]=offsets[i+1]-offsets[i];}
-    for(u32 j=0;j<root_n;j++)active[roots[j]]=1;
+    leaf=1;
+    while(leaf<n)leaf*=2;
+    pending=alloc(leaf*2,sizeof *pending);invalid=alloc(n,sizeof *invalid);
+    if(!pending||!invalid)return 4;
+    for(U i=1;i<leaf*2;i++)pending[i]=NONE;
+    for(u32 j=0;j<root_n;j++){active[roots[j]]=1;refresh(roots[j]);}
     return 0;
 }
 // A candidate adds/removes each of its requirements, preserving the exact
@@ -137,6 +164,7 @@ static void apply(u32 i,int add) {
             if(add){if(!blocked[j]++)available[slot]--;}
             else {if(!--blocked[j])available[slot]++;}
         }
+        refresh(slot);
     }
 }
 static int complete(void) {
@@ -157,30 +185,29 @@ static int complete(void) {
     return tail==total;
 }
 static int search(void) {
-    U depth=0;u32 steps=0;
+    U depth=0;u32 retries=0;
     for(;;){
-        // First active unassigned slot, candidate order unchanged.
-        if(++steps>=STEPS)return 3;
-        u32 need=NONE;int valid=1;
-        for(u32 s=0;s<n;s++)if(active[s]){
-            if(!available[s]||(selected[s]!=NONE&&blocked[selected[s]])){valid=0;break;}
-            if(need==NONE&&selected[s]==NONE)need=s;
-        }
-        if(valid){
+        if(!bad_count){
+            u32 need=pending[1];
             if(need==NONE){if(complete())return 0;}
             else {
-                stack[depth++]=(Choice){need,offsets[need],NONE};
+                stack[depth++]=(Choice){need,offsets[need],NONE,0};
             }
         }
         // Iterative DFS: unwind only selected candidates, never the C stack.
         int advanced=0;
         while(depth){
             Choice *c=&stack[depth-1];
-            if(c->chosen!=NONE){apply(c->chosen,0);selected[c->slot]=NONE;c->chosen=NONE;}
+            if(c->chosen!=NONE){apply(c->chosen,0);selected[c->slot]=NONE;refresh(c->slot);c->chosen=NONE;}
             while(c->next<offsets[c->slot+1]){
                 u32 i=c->next++;
                 if(blocked[i])continue;
-                c->chosen=i;selected[c->slot]=i;apply(i,1);
+                // Count only another currently eligible candidate in this
+                // decision frame. Skipped exclusions and deterministic
+                // descent/unwind do not spend the alternate-branch budget.
+                if(c->attempted&&++retries>RETRIES)return 3;
+                c->attempted=1;
+                c->chosen=i;selected[c->slot]=i;refresh(c->slot);apply(i,1);
                 advanced=1;break;
             }
             if(advanced)break;

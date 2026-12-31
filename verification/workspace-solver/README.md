@@ -14,9 +14,10 @@ export restrictions, orders candidates, creates sparse version-eligibility
 lists, checks the result and drives locking and compilation. The source-rebuilt executable independently
 selects versions, propagates constraints, backtracks, and rejects cycles.
 This path does not silently fall back to Zig's search. CDP2 removes the
-16-name and 32-candidate fixed bitmask ceilings. The existing 100,000
-search-step budget remains, as do actual address-space/allocation and
-u32 index representation limits. The explicit profile reads every eligible
+16-name and 32-candidate fixed bitmask ceilings. A minimum-slot index removes repeated whole-slot scans. The former
+100,000 search-step ceiling is replaced with 512 genuine alternate
+candidate attempts; actual address-space/allocation and u32 index
+representation limits remain. The explicit profile reads every eligible
 manifest up front, so malformed unrelated candidates may stop operation.
 This is not a self-hosted package manager.
 
@@ -46,7 +47,11 @@ The search uses a dynamically allocated explicit decision stack, active
 reference counts, exclusion counts for every candidate and available
 counts per slot. Applying a candidate increments constraint exclusions;
 backtracking reverses exactly those changes. It tries the first active
-unassigned slot in candidate preference order. A complete assignment
+unassigned slot in candidate preference order, using a point-updated
+minimum tree and an exact count of invalid active slots. The first
+eligible candidate in each decision frame is free; a second or later
+eligible candidate costs one retry. Deterministic descent, unwind and
+blocked candidates do not count. The 513th alternate attempt fails. A complete assignment
 must cover every required use, and an independent Kahn walk rejects cyclic
 closures. Memory scales with actual rows, allowed indices and selected
 slots, rather than an n × m bitmask matrix or recursion depth.
@@ -54,7 +59,7 @@ slots, rather than an n × m bitmask matrix or recursion depth.
 Success emits A7 followed by n little-endian u32 indices, FFFFFFFF for
 unreachable slots. Invalid input, unsatisfiable search, exhausted budget
 and allocation failure emit no choice: exit 1 malformed input/I/O, 2 no
-solution, 3 search budget exhausted, 4 allocation/resource failure. A
+solution, 3 alternate-candidate budget exhausted, 4 allocation/resource failure. A
 write error can interrupt a receipt; the manager rejects nonzero status
 and incomplete output.
 The manager checks an exact ordinary-file receipt of 1+4n bytes, candidate

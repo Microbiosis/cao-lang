@@ -19,7 +19,8 @@ no fixed per-name or total candidate quota is introduced. The same
 selected-name lookup, manifest and dependency hashes, effect rules,
 graph certificate, CSP1 source snapshots, exact/reviewed lock and
 no-replace transaction remain mandatory. The optional CDP2 solver is
-independent and unchanged. The ordinary compiler, ABI, object-role
+independent and was unchanged by this range release; its subsequent
+[indexed search upgrade](../cdp2-search-capacity/README.md) is separate. The ordinary compiler, ABI, object-role
 plans, filesystem/allocator and format boundaries are unchanged.
 
 This change does not remove the need to examine constraints or

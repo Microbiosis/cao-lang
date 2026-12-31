@@ -1,0 +1,22 @@
+{
+  "target": "arm64",
+  "mode": "deep_workspace",
+  "selected_packages": 1024,
+  "eligible_registry_rows": 1088,
+  "eligible_owner_versions": 65,
+  "native_default_exact": true,
+  "lock_bytes": 157923,
+  "lock_sha256": "37b2c3713223c9abd0b9ccea871278e54089b1b98d535d7249d2e6fe48549257",
+  "exe_sha256": "ad8092dc6989fd6cf2c07b96e4b0b75dc44016ef42d92f4e4fdb4aac45defeda",
+  "output": "1",
+  "full_native_profile": true,
+  "cycle_backtrack": true,
+  "elapsed_s": {
+    "default_lock": 3.075,
+    "native_lock": 85.553,
+    "native_check": 95.286,
+    "native_exe": 96.495,
+    "run": 0.005
+  },
+  "runtime": "QEMU-user"
+}
