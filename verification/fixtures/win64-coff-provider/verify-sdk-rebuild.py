@@ -141,6 +141,15 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
         check=True, timeout=900,
     )
+    package_metadata_receipt = root / "win64-package-metadata.json"
+    subprocess.run(
+        [sys.executable, repo / "verification/win64-package-metadata/verify.py",
+         "--sdk", g2, "--receipt", package_metadata_receipt],
+        env={**empty, "PATH": os.environ.get("PATH", "")},
+        check=True, timeout=900,
+    )
+    package_metadata_result = json.loads(package_metadata_receipt.read_text())
+    assert package_metadata_result["native_windows_os_acceptance"] == native
     subprocess.run(
         [sys.executable, here / "verify-wide-cwb3.py"],
         env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
@@ -228,6 +237,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_emitter_rebuild_verified": True,
             "native_file_workspace_verified": True,
             "native_registry_resolution_verified": True,
+            "native_wide_package_metadata_verified": package_metadata_result,
             "native_unified_workspace_verified": True,
             "native_rel32_family_verified": True,
             "native_named_mixed_symbols_verified": True,

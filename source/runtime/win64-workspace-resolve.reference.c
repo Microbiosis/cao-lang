@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/* Native bounded registry/workspace lock resolution. Development reference;
+/* Native registry/workspace lock resolution. Development reference;
  * the distributed executable is reproduced from the corresponding Cao source. */
 #define CAO_WIN_STDLIB
 #ifdef CAO_WIN_RESOLVER_LIBRARY
@@ -18,10 +18,14 @@ typedef struct {char name[65],raw[66];struct parsed_version ver;U mode;int paren
 typedef struct {Candidate *c;char manifest[65],deps[65];B edge[MAXP],state;} Pin;
 typedef struct {char *name,*entry;char hash[65];int effect;} Use;
 typedef struct {char *name,*v;} Approved;
+typedef struct {B *p;Q cap,n;} MetaBuf;
+typedef struct {char *name;int kind,effect;} MetaEntry;
 typedef struct {
  const W *root; U nc,np,nr,nu,na,visits,loads;int exhausted,budget,reviewed,aslr;
  Candidate cs[MAXC];Req rs[MAXR];Pin ps[MAXP];Use use[MAXC];Approved approved[MAXP];
- char registry[ROW+1],workspace[ROW+1],manifest[ROW+1],deps[ROW+1],review[ROW+1],out[ROW+1],digest[65];
+ char registry[ROW+1],workspace[ROW+1],review[ROW+1],out[ROW+1],digest[65];
+ MetaBuf manifest,deps;MetaEntry *entries;Q entrycap;
+ Q *entry_index,indexcap,indexsize;
  B data[ROW+1],*objects;W path[PATHCAP];U outn,objectn,objectcap;
  B *composed;Q composedn,compose_cap,compose_limit;
 } State;
@@ -99,6 +103,45 @@ static int pkg_path(State *s,const char *base,const char *dir,const char *file,c
 static int pkg_file(State *s,const char *base,const char *dir,const char *file,const char *ext,B *buf,U cap){
  return pkg_path(s,base,dir,file,ext)?read_file(s->path,buf,cap):-1;
 }
+/* Reusable file snapshots: allocate on observed bytes, preserve exact EOF,
+   and reuse the peak buffers across candidate backtracking. Allocations
+   not reusable after growth are bounded by a geometric series. */
+static void *meta_alloc(Q n){return API(0x401098,void*,void*,Q,U,U)(0,n,0x3000,4);}
+static int meta_reserve(MetaBuf *b,Q need){
+ if(need<=b->cap)return 1;
+ Q cap=b->cap?b->cap:4096;
+ while(cap<need){if(cap>(~0ull>>1)){cap=need;break;}cap*=2;}
+ B *p=meta_alloc(cap);if(!p)return 0;
+ for(Q i=0;i<b->n;i++)p[i]=b->p[i];
+ b->p=p;b->cap=cap;return 1;
+}
+static int meta_file(State *s,const char *base,const char *file,MetaBuf *b){
+ b->n=0;
+ if(!pkg_path(s,base,0,file,0))return 0;
+ U a=attr(s->path);if(a==~0u)return last_error()==2?-2:0;
+ if(a&(0x10|0x400|0x40))return 0;
+ Q h=API(0x4010b8,Q,const W*,U,U,void*,U,U,void*)(s->path,0x80000000u,1,0,3,0x00200080u,0);
+ if(h==~0ull)return 0;
+ int ok=0;
+ if(!meta_reserve(b,4096))goto end;
+ for(;;){
+  if(b->n==b->cap-1){
+   B extra;U got=0;
+   if(!API(0x401088,int,Q,void*,U,U*,void*)(h,&extra,1,&got,0)||got>1)break;
+   if(!got){ok=1;break;}
+   if(b->n>=(~0ull>>3)||!meta_reserve(b,b->n+2))break;
+   b->p[b->n++]=extra;
+  }
+  Q free=b->cap-b->n-1;U want=free>65536?65536:(U)free,r=0;
+  if(!want||!API(0x401088,int,Q,void*,U,U*,void*)(h,b->p+b->n,want,&r,0)||r>want)break;
+  if(!r){ok=1;break;}
+  if((Q)r>(~0ull>>3)-b->n)break;
+  b->n+=r;
+ }
+ end:
+ if(!API(0x4010c0,int,Q)(h)||!ok)return 0;
+ b->p[b->n]=0;return 1;
+}
 // SHA compression shared constants from the bounded CWB3 verifier, without
 // using its u32 contiguous-length contract for arbitrary package payloads.
 static void payload_block(U h[8],const B *p){
@@ -112,6 +155,27 @@ static void payload_block(U h[8],const B *p){
   z=g;g=f;f=e;e=d+t;d=c;c=b;b=a;a=t+v;
  }
  h[0]+=a;h[1]+=b;h[2]+=c;h[3]+=d;h[4]+=e;h[5]+=f;h[6]+=g;h[7]+=z;
+}
+/* Text metadata has no u32 wire length. Hash the same snapshot that will
+   be parsed, using full SHA-256's 64-bit bit-length representation. */
+static int meta_rows(MetaBuf *b,char hash[65],Q *lines){
+ Q n=b->n;if(!n||n>(~0ull>>3)||b->p[n-1]!='\n')return 0;
+ Q count=0;for(Q i=0;i<n;i++){
+  B c=b->p[i];if((c<32&&c!='\t'&&c!='\n')||c>126)return 0;
+  if(c=='\n')count++;
+ }
+ if(lines)*lines=count;
+ U h[8]={0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
+ Q pos=0;for(;n-pos>=64;pos+=64)payload_block(h,b->p+pos);
+ B tail[64];U rem=(U)(n-pos);
+ for(U i=0;i<rem;i++)tail[i]=b->p[pos+i];tail[rem++]=0x80;
+ for(U i=rem;i<64;i++)tail[i]=0;
+ if(rem>56){payload_block(h,tail);for(U i=0;i<56;i++)tail[i]=0;}
+ for(U i=0;i<8;i++)tail[63-i]=(B)((n*8)>>(i*8));
+ payload_block(h,tail);
+ const char *digits="0123456789abcdef";
+ for(U i=0;i<64;i++)hash[i]=digits[(h[i/8]>>(28-4*(i%8)))&15];
+ hash[64]=0;return 1;
 }
 static int collect(State *s,const B *p,U n){
  if(s->composedn>s->compose_limit||n>s->compose_limit-s->composedn)return 0;
@@ -215,40 +279,72 @@ static int workspace(State *s,const W *file){
  }return s->nr&&s->nu;
 }
 static int kind(const char *p){return eq(p,"fragment")?0:eq(p,"tool")?1:eq(p,"example")?2:eq(p,"object")?3:eq(p,"object-source")?4:-1;}
+/* Exact kind/name index, sharing the duplicate namespace for raw and
+   source-emitted objects, but checking their actual kinds for effects. */
+static int keykind(int k){return k>=3?3:k;}
+static Q entry_hash(const char *name,int k){
+ Q h=14695981039346656037ull^(U)keykind(k);
+ while(*name){h^=(B)*name++;h*=1099511628211ull;}return h;
+}
+static int entry_prepare(State *s,Q count){
+ if(!count||count>~0ull/sizeof(MetaEntry)||count>~0ull/2)return 0;
+ if(count>s->entrycap){
+  Q cap=s->entrycap?s->entrycap:16;
+  while(cap<count){if(cap>~0ull/sizeof(MetaEntry)/2){cap=count;break;}cap*=2;}
+  MetaEntry *p=meta_alloc(cap*sizeof(MetaEntry));if(!p)return 0;s->entries=p;s->entrycap=cap;
+ }
+ Q cap=16;
+ while(cap<count*2){if(cap>~0ull/sizeof(Q)/2)return 0;cap*=2;}
+ if(cap>s->indexcap){Q *p=meta_alloc(cap*sizeof(Q));if(!p)return 0;s->entry_index=p;s->indexcap=cap;}
+ s->indexsize=cap;
+ for(Q i=0;i<cap;i++)s->entry_index[i]=0;
+ return 1;
+}
+static Q *entry_slot(State *s,const char *name,int k){
+ Q i=entry_hash(name,k)&(s->indexsize-1);
+ for(;;){
+  Q *slot=s->entry_index+i;
+  if(!*slot)return slot;
+  MetaEntry *e=s->entries+(*slot-1);
+  if(keykind(e->kind)==keykind(k)&&eq(e->name,name))return slot;
+  i=(i+1)&(s->indexsize-1);
+ }
+}
 static int load_pin(State *s,Pin *b,int slot){
- Candidate *c=b->c;int n=pkg_file(s,c->path,0,"cao.package",0,(B*)s->manifest,ROW);
- if(!rows(s->manifest,n,b->manifest))return 0;
- char *p=s->manifest,*r[4];if(!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||!eq(r[0],"package")||
+ Candidate *c=b->c;Q lines=0;
+ if(meta_file(s,c->path,"cao.package",&s->manifest)!=1||!meta_rows(&s->manifest,b->manifest,&lines)||lines<=3||!entry_prepare(s,lines-3))return 0;
+ char *p=(char*)s->manifest.p,*r[4];if(!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||!eq(r[0],"package")||
     !eq(r[1],c->name)||!eq(r[2],c->v)||!columns(row(&p),r,2)||!eq(r[0],"license")||!hash64(r[1])||!*p)return 0;
  if(!payload_hash(s,c->path,0,"LICENSE",0,r[1],0))return 0;
  const char *const dirs[]={"fragments","tools","examples","objects","objects"};
- char *entries[MAXC];int kinds[MAXC],seen[MAXC],object_effect[MAXC];U count=0;
+ Q count=0;
  for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)){s->use[u].hash[0]=0;s->use[u].effect=-1;}
  while(*p){
-  if(count==MAXC||!columns(row(&p),r,4)||!eq(r[0],"file")||!ident(r[2])||!safe_part(r[2],len(r[2]))||!hash64(r[3]))return 0;
+  if(count>=lines-3||!columns(row(&p),r,4)||!eq(r[0],"file")||!ident(r[2])||!safe_part(r[2],len(r[2]))||!hash64(r[3]))return 0;
   int k=kind(r[1]);if(k<0)return 0;
-  for(U i=0;i<count;i++)if((kinds[i]==k||(kinds[i]>=3&&k>=3))&&eq(entries[i],r[2]))return 0;
+  Q *index=entry_slot(s,r[2],k);if(*index)return 0;
   if(!payload_hash(s,c->path,dirs[k],r[2],k==3?".obj":".cao",r[3],0))return 0;
-  kinds[count]=k;entries[count]=r[2];object_effect[count]=-1;seen[count++]=0;
+  s->entries[count]=(MetaEntry){r[2],k,-1};*index=++count;
   if(!k)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&eq(s->use[u].entry,r[2]))copystr(s->use[u].hash,r[3]);
  }
+ if(count!=lines-3)return 0;
  for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&!s->use[u].hash[0])return 0;
- n=pkg_file(s,c->path,0,"cao.deps",0,(B*)s->deps,ROW);
- if(n==-2){copystr(b->deps,"-");goto policy;}
- if(!rows(s->deps,n,b->deps))return 0;
- p=s->deps;char *h=row(&p);int v2=eq(h,"CAO-DEPS\t2");
+ int status=meta_file(s,c->path,"cao.deps",&s->deps);
+ if(status==-2){copystr(b->deps,"-");goto policy;}
+ if(status!=1||!meta_rows(&s->deps,b->deps,0))return 0;
+ p=(char*)s->deps.p;char *h=row(&p);int v2=eq(h,"CAO-DEPS\t2");
  if(!v2&&!eq(h,"CAO-DEPS\t1"))return 0;
- for(U i=0;*p;i++){
-  if(i==MAXC)return 0;char *line=row(&p);
+ while(*p){
+  char *line=row(&p);
   if(v2&&eqn(line,"effect\t",7)){
    if(!columns(line,r,4))return 0;int k=kind(r[1]),mask=effects(r[3]);if(k<0||mask<0)return 0;
-   U j=0;while(j<count&&(kinds[j]!=k||!eq(entries[j],r[2])))j++;
-   if(j==count||seen[j])return 0;seen[j]=1;object_effect[j]=mask;
+   Q *index=entry_slot(s,r[2],k);if(!*index)return 0;
+   MetaEntry *e=s->entries+(*index-1);if(e->kind!=k||e->effect>=0)return 0;e->effect=mask;
    if(!k)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&eq(s->use[u].entry,r[2]))s->use[u].effect=mask;
   }else if(!columns(line,r,3)||!eq(r[0],"require")||!require(s,r[1],r[2],slot))return 0;
  }
 policy:
- if(s->budget>=0)for(U j=0;j<count;j++)if(kinds[j]>=3&&(object_effect[j]<0||(object_effect[j]&~s->budget)))return 0;
+ if(s->budget>=0)for(Q j=0;j<count;j++)if(s->entries[j].kind>=3&&(s->entries[j].effect<0||(s->entries[j].effect&~s->budget)))return 0;
  if(s->budget>=0)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&(s->use[u].effect<0||(s->use[u].effect&~s->budget)))return 0;
  return 1;
 }
@@ -401,9 +497,8 @@ static int compose_objects(State *s){
   int best=-1;
   for(U j=0;j<s->np;j++)if(!done[j]&&(best<0||rank(s->ps[j].c->name,s->ps[best].c->name)<0))best=j;
   Pin *b=s->ps+best;done[best]=1;
-  int n=pkg_file(s,b->c->path,0,"cao.package",0,(B*)s->manifest,ROW);
-  char digest[65];if(!rows(s->manifest,n,digest)||!eq(digest,b->manifest))return 0;
-  char *p=s->manifest,*r[4],*entry[CAO_WIN64_MAX_OBJECTS],*hash[CAO_WIN64_MAX_OBJECTS];B source[CAO_WIN64_MAX_OBJECTS];U k=0;
+  char digest[65];if(meta_file(s,b->c->path,"cao.package",&s->manifest)!=1||!meta_rows(&s->manifest,digest,0)||!eq(digest,b->manifest))return 0;
+  char *p=(char*)s->manifest.p,*r[4],*entry[CAO_WIN64_MAX_OBJECTS],*hash[CAO_WIN64_MAX_OBJECTS];B source[CAO_WIN64_MAX_OBJECTS];U k=0;
   if(!row(&p)||!row(&p)||!row(&p))return 0;
   while(*p){
    if(!columns(row(&p),r,4)||!eq(r[0],"file"))return 0;
