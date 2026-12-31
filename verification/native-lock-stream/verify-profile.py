@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Check complete native profile still uses the new serializer and fixed CDG2 boundary."""
+"""Check complete native profile still uses the new serializer and 48/49 CDG3 boundary."""
 import argparse, hashlib, json, subprocess, tempfile
 from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument('work',type=Path);p.add_argument('target');p.add_argument('receipt',type=Path);a=p.parse_args()
@@ -28,8 +28,5 @@ with tempfile.TemporaryDirectory() as tmp:
    else:dep.unlink(missing_ok=True)
   idx.write_text('CAO-REGISTRY\t1\n'+''.join(f'package\t{x}\t1.0.0\t{x}\n' for x in names[:count]))
   lock=d/f'lock-{count}'
-  if count==48:
-   base=d/'baseline';call(*m,'deps-lock',reg,ws,base);call(*m,'deps-lock',reg,ws,lock,*flags);assert lock.read_bytes()==base.read_bytes();call(*m,'deps-check',reg,ws,lock,*flags)
-  else:
-   r=call(*m,'deps-lock',reg,ws,lock,*flags,fail=True);assert b'NativeGraphPackageLimit' in r.stderr and not lock.exists(),r.stderr
-a.receipt.write_text(json.dumps({'target':t,'cdl2_profile_48':True,'cdg2_refused_49':True},indent=2)+'\n')
+  base=d/f'baseline-{count}';call(*m,'deps-lock',reg,ws,base);call(*m,'deps-lock',reg,ws,lock,*flags);assert lock.read_bytes()==base.read_bytes();call(*m,'deps-check',reg,ws,lock,*flags)
+a.receipt.write_text(json.dumps({'target':t,'cdl2_profile_48':True,'cdg3_profile_49':True},indent=2)+'\n')

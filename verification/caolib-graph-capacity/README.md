@@ -66,7 +66,7 @@ helper binary changes were needed in this slice.
   (34 accepted, 66 refused); successes have exact predecessor locks and the
   same diagnostic bytes for refusals. Native graph profile and experimental
   native solver also pass three real successful cases. All three target
-  historical CDL1/CDG2 profiles pass at 48 and explicitly refuse 49. For current reproduction rebuild the CDL2 writer; the current script expects CDL2 to accept 49 while CDG2 still refuses 49.
+  historical CDL1/CDG2 profiles pass at 48 and explicitly refuse 49. For current reproduction rebuild the CDL2 writer; the current script expects CDL2 and the successor CDG3 to accept 49.
 - x64 1,024-node reconvergent DAG with 4,085 dependency declarations:
   exact graph edges, 157,823-byte lock and deep-cycle rejection. Independent
   28-candidate/14-slot combinatorial graph hits the 12,000 search-work guard,

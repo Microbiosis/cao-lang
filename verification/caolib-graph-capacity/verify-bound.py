@@ -10,13 +10,15 @@ p.add_argument('managers',type=Path)
 p.add_argument('qemu',type=Path)
 p.add_argument('receipt',type=Path)
 p.add_argument('--lock-tools',type=Path)
+p.add_argument('--graph-tools',type=Path,help='CDG3 graph certificate tools, requires native lock writer')
 p.add_argument('--target',choices=('x64','arm64','riscv64'))
 p.add_argument('--lock-only-native',action='store_true',help='author with native writer, validate and build using default path')
 a=p.parse_args(); assert __debug__
+assert not a.graph_tools or a.lock_tools
 env={'PATH':'/nonexistent'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def run(*args,data=b'',fail=False):
- r=subprocess.run([str(v) for v in args],input=data,env=env,capture_output=True,timeout=600)
+ r=subprocess.run([str(v) for v in args],input=data,env=env,capture_output=True,timeout=1800)
  assert (r.returncode!=0)==fail,(args,r.returncode,r.stderr[-500:])
  return r.stdout
 def task(spec):
@@ -28,6 +30,10 @@ def task(spec):
   w=a.lock_tools.resolve()
   wf=['--native-lock-writer',w/('cdl2-'+t),*(['--native-lock-runner',q[0]] if q else [])]
   cf=[] if a.lock_only_native else ['--native-lock-compare',w/('clc1-'+t),*wf]
+  if a.graph_tools:
+   gf=['--native-graph-gate',a.graph_tools.resolve()/('graph-'+t)]
+   if cf:cf=[*gf,*cf]
+   wf=[*gf,*wf]
  with tempfile.TemporaryDirectory(prefix='cao-actual-wide-bound-') as td:
   d=Path(td); reg=d/'registry'; reg.mkdir(); lic=(root/'LICENSE').read_bytes()
   def package(name,version,rel,fragment,req=()):
@@ -82,4 +88,4 @@ def task(spec):
   return {'target':t,'selected_packages':1024,'lock_bytes':lock.stat().st_size,'lock_sha256':sha(lock.read_bytes()),'runtime_output_hex':desired.hex(),'image_sha256':digest,'exact_locked_rebuild':True,'duplicate_and_occupied_output_refused':True}
 with ThreadPoolExecutor(max_workers=3) as pool:
  results=list(pool.map(task,[x for x in [('x64',None,None),('arm64','aarch64','arm'),('riscv64','riscv64','rv')] if not a.target or x[0]==a.target]))
-a.receipt.write_text(json.dumps({'schema':'cao-caolib-selected-graph-bound-v1','native_lock_stream':bool(a.lock_tools),'native_lock_only':a.lock_only_native,'targets':results},indent=2)+'\n')
+a.receipt.write_text(json.dumps({'schema':'cao-caolib-selected-graph-bound-v1','native_lock_stream':bool(a.lock_tools),'native_lock_only':a.lock_only_native,'native_graph_certificate':bool(a.graph_tools),'targets':results},indent=2)+'\n')

@@ -12,8 +12,6 @@ const eq = struct {
 const fmt = std.fmt.allocPrint;
 const Dir = std.Io.Dir;
 const limit = 128;
-// Independent fixed native CDG2 graph protocol capacity.
-const native_package_limit = 48;
 const search_limit = 12000;
 
 const Constraint = struct {
@@ -511,18 +509,69 @@ const Solver = struct {
         const packages = s.selected.items;
         const n = packages.len;
         if (n == 0) return error.BadNativeGraphInput;
-        if (n > native_package_limit) return error.NativeGraphPackageLimit;
-        var edges: [native_package_limit][native_package_limit]bool = @splat(@splat(false));
+        const count = std.math.cast(u32, n) orelse return error.NativeGraphIndexOverflow;
+        const allocator = c.a;
+        // Build a sparse reverse index to propose a leaf-elimination order.
+        // This is only a witness: the native CDG3 executable independently
+        // checks every original edge in that order, including all residual rows.
+        var index: std.StringHashMapUnmanaged(usize) = .empty;
+        defer index.deinit(allocator);
+        for (packages, 0..) |pkg, i| try index.put(allocator, pkg.name, i);
+        const degree = try allocator.alloc(usize, n);
+        defer allocator.free(degree);
+        const offsets = try allocator.alloc(usize, try std.math.add(usize, n, 1));
+        defer allocator.free(offsets);
+        @memset(offsets, 0);
         for (packages, 0..) |pkg, i| {
+            degree[i] = pkg.deps.len;
             for (pkg.deps) |dep| {
-                for (packages, 0..) |other, j| {
-                    if (eq(dep.name, other.name)) {
-                        edges[i][j] = true;
-                        break;
-                    }
-                } else return error.BadNativeGraphInput;
+                const j = index.get(dep.name) orelse return error.BadNativeGraphInput;
+                offsets[j + 1] = try std.math.add(usize, offsets[j + 1], 1);
             }
         }
+        for (1..offsets.len) |i| offsets[i] = try std.math.add(usize, offsets[i], offsets[i - 1]);
+        const edge_count = offsets[n];
+        const parents = try allocator.alloc(usize, edge_count);
+        defer allocator.free(parents);
+        const cursor = try allocator.dupe(usize, offsets[0..n]);
+        defer allocator.free(cursor);
+        for (packages, 0..) |pkg, i| for (pkg.deps) |dep| {
+            const j = index.get(dep.name) orelse return error.BadNativeGraphInput;
+            parents[cursor[j]] = i;
+            cursor[j] += 1;
+        };
+        const order = try allocator.alloc(usize, n);
+        defer allocator.free(order);
+        var tail: usize = 0;
+        for (degree, 0..) |d, i| {
+            if (d == 0) {
+                order[tail] = i;
+                tail += 1;
+            }
+        }
+        var head: usize = 0;
+        while (head < tail) : (head += 1) {
+            const j = order[head];
+            for (parents[offsets[j]..offsets[j + 1]]) |i| {
+                if (degree[i] == 0) return error.BadNativeGraphInput;
+                degree[i] -= 1;
+                if (degree[i] == 0) {
+                    order[tail] = i;
+                    tail += 1;
+                }
+            }
+        }
+        const peeled = tail;
+        for (degree, 0..) |d, i| {
+            if (d != 0) {
+                order[tail] = i;
+                tail += 1;
+            }
+        }
+        if (tail != n) return error.BadNativeGraphInput;
+        const ranks = try allocator.alloc(u32, n);
+        defer allocator.free(ranks);
+        for (order, 0..) |i, rank| ranks[i] = @intCast(rank);
         const dir = Dir.cwd();
         var entropy: [16]u8 = undefined;
         try c.io.randomSecure(&entropy);
@@ -537,27 +586,45 @@ const Solver = struct {
         try env.put("PATH", "/nonexistent");
         s.graph_steps += 1;
         if (s.graph_steps > search_limit) return error.DependencySearchLimit;
-        var frame: [5 + native_package_limit * native_package_limit]u8 = undefined;
-        @memcpy(frame[0..4], "CDG2");
-        for (edges, 0..) |row, i| for (row, 0..) |edge, j| {
-            frame[4 + i * native_package_limit + j] = if (edge) 2 else 1;
-        };
-        frame[frame.len - 1] = 0xa5;
-        try c.save(in_path, &frame);
-        try runWinStep(c, &env, gate.runner, gate.exe, in_path, out_path);
-        const result = try c.read(out_path, native_package_limit + 1);
-        c.where = gate.exe;
-        if (result.len != native_package_limit + 1 or result[native_package_limit] != 0xa7)
-            return error.BadNativeGraphReceipt;
-        for (result[0..native_package_limit], 0..) |code, i| {
-            if (code != 1 and (code != 2 or i >= n)) return error.BadNativeGraphReceipt;
+        const row_bytes = try std.math.mul(usize, n, 2);
+        const edge_bytes = try std.math.mul(usize, edge_count, 5);
+        const frame_len = try std.math.add(usize, 13, try std.math.add(usize, row_bytes, edge_bytes));
+        const frame = try allocator.alloc(u8, frame_len);
+        defer allocator.free(frame);
+        @memcpy(frame[0..4], "CDG3");
+        std.mem.writeInt(u32, frame[4..8], count, .big);
+        std.mem.writeInt(u32, frame[8..12], @intCast(peeled), .big);
+        var pos: usize = 12;
+        for (order) |i| {
+            frame[pos] = 1;
+            pos += 1;
+            for (packages[i].deps) |dep| {
+                const j = index.get(dep.name) orelse return error.BadNativeGraphInput;
+                frame[pos] = 2;
+                std.mem.writeInt(u32, frame[pos + 1 ..][0..4], ranks[j], .big);
+                pos += 5;
+            }
+            frame[pos] = 3;
+            pos += 1;
         }
-        for (packages, 0..) |pkg, i| {
-            if (result[i] != 2) continue;
-            for (pkg.deps) |dep| {
-                for (packages, 0..) |other, j| {
-                    if (result[j] == 2 and eq(dep.name, other.name))
-                        return s.note(.{ .err = error.DependencyCycle, .need = dep });
+        if (pos != frame.len - 1) return error.BadNativeGraphInput;
+        frame[pos] = 0xa5;
+        try c.save(in_path, frame);
+        try runWinStep(c, &env, gate.runner, gate.exe, in_path, out_path);
+        const result = c.readPayloadWithin(out_path, 2) catch return error.BadNativeGraphReceipt;
+        defer allocator.free(result);
+        c.where = gate.exe;
+        if (result.len != 2 or result[1] != 0xa7 or
+            result[0] != @as(u8, if (peeled == n) 1 else 2))
+            return error.BadNativeGraphReceipt;
+        if (result[0] == 2) {
+            // Keep the former diagnostic order; a residual edge is a valid
+            // witness of membership in the maximal cyclic residual closure.
+            for (packages, 0..) |pkg, i| {
+                if (ranks[i] < peeled) continue;
+                for (pkg.deps) |dep| {
+                    const j = index.get(dep.name) orelse return error.BadNativeGraphInput;
+                    if (ranks[j] >= peeled) return s.note(.{ .err = error.DependencyCycle, .need = dep });
                 }
             }
             return error.BadNativeGraphReceipt;

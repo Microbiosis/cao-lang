@@ -9,7 +9,7 @@ and checks EOF, receipt and canonical row fields. The CLC1 comparator retains
 its byte-block protocol but no longer has a fixed 3 × 64 KiB host frame cap.
 The on-disk CAO-DEPS-LOCK 1 format is unchanged. An old CDL1 executable
 must be replaced with a rebuilt CDL2 writer (see workspace-lock README).
-CDG2 graph gate and CDP1 solver capacity are independent and unchanged.
+At this release CDG2 graph gate and CDP1 solver capacity were independent and unchanged; CDG2 has since been replaced by CDG3 (see ../native-graph-certificate/README.md).
 
 The stand-alone Cao byte-input instruction returns zero at EOF, so an
 extra zero immediately after the A5 terminator is indistinguishable from
@@ -34,7 +34,7 @@ Run verification/native-lock-stream/verify.py WORK TARGET RECEIPT for actual
 48, 49, 256 and 1,024-package lock/check/assembly/executable runs and
 negative inputs. The separate bound application regression supports
 verification/caolib-graph-capacity/verify-bound.py --lock-tools WORK.
-The full native-profile gate still refuses more than 48 selected packages.
+The CDG2 full native-profile gate at this release refused more than 48 selected packages. Current CDG3 profiles accept wider graphs.
 
 ## Verification results
 

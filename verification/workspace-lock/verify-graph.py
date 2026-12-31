@@ -3,6 +3,8 @@
 import argparse
 from pathlib import Path
 import random
+import struct
+import time
 import shutil
 import subprocess
 import tempfile
@@ -20,46 +22,88 @@ cli = [*runner, a.manager.resolve()]
 env = {"PATH": "/nonexistent"}
 
 def run(cmd, data=None):
-    return subprocess.run(cmd, input=data, capture_output=True, env=env, timeout=45)
+    return subprocess.run(cmd, input=data, capture_output=True, env=env, timeout=600)
 
-N=48
-def encode(edges):
-    n = len(edges)
-    return b"CDG2" + bytes(1 + int(i<n and j<n and edges[i][j])
-                           for i in range(N) for j in range(N)) + b"\xa5"
+def raw_frame(rows, peeled):
+    return b"CDG3" + struct.pack(">II", len(rows), peeled) + b"".join(
+        b"\x01" + b"".join(b"\x02" + struct.pack(">I", j) for j in row) + b"\x03"
+        for row in rows) + b"\xa5"
 
-def survivors(edges):
-    live = set(range(len(edges)))
+def oracle(rows):
+    # Independent simultaneous leaf removal, not the manager's reverse index.
+    live = set(range(len(rows)))
+    order = []
     while True:
-        pending = {i for i in live if any(edges[i][j] for j in live)}
+        pending = {i for i in live if any(j in live for j in rows[i])}
+        order.extend(sorted(live - pending))
         if pending == live:
-            return bytes(2 if i in live else 1 for i in range(N)) + b"\xa7"
+            break
         live = pending
+    peeled = len(order)
+    order.extend(sorted(live))
+    ranks = {i: rank for rank, i in enumerate(order)}
+    return [[ranks[j] for j in rows[i]] for i in order], peeled
+
+def encode(rows):
+    reordered, peeled = oracle(rows)
+    return raw_frame(reordered, peeled), bytes((1 if peeled == len(rows) else 2, 0xa7))
 
 rng = random.Random(184)
 cases=0
-for n in (1,2,3,4,10,24,48):
+for n in (1,2,3,4,10,24,48,49,128):
     cases_in = []
     for density in (3, 11, 32):
         for _ in range(4):
-            cases_in.append([[rng.randrange(density)==0 for _ in range(n)] for _ in range(n)])
-    chain = [[j==i+1 for j in range(n)] for i in range(n)]
-    cases_in.extend([chain, [list(row) for row in zip(*chain)]])
+            cases_in.append([[j for j in range(n) if rng.randrange(density)==0] for _ in range(n)])
+    chain = [[i+1] if i+1<n else [] for i in range(n)]
+    cases_in.extend([chain, [[i-1] if i else [] for i in range(n)]])
     ring = [row.copy() for row in chain]
-    ring[-1][0] = True
+    ring[-1] = [0]
     cases_in.append(ring)
-    for edges in cases_in:
-        r = run([*runner,graph],encode(edges))
-        assert (r.returncode,r.stdout)==(0,survivors(edges)),r
+    for rows in cases_in:
+        data, want = encode(rows)
+        r = run([*runner,graph],data)
+        assert (r.returncode,r.stdout)==(0,want),r
         cases+=1
-data=encode([[False]*N for _ in range(N)])
-for i in list(range(12)) + [N, N*N//2, len(data)-1,len(data)-2]:
-    r=run([*runner,graph],data[:i])
-    assert r.returncode==0 and not r.stdout
-for offset,byte in ((0,0),(3,49),(5,3),(6,0),(N*N+3,255),(N*N+4,1)):
-    r=run([*runner,graph],data[:offset]+bytes([byte])+data[offset+1:])
-    assert r.returncode==0 and not r.stdout
-print(f"{cases} full fixed-point oracle comparisons through 48 nodes; malformed and incomplete frames rejected")
+large=[]
+for n in (256,1024,4096):
+    rows = [[j for j in (i-1,i-5,i-17,i-31) if j>=0] for i in range(n)]
+    for cycle in (False,True):
+        if cycle: rows[0]=[0]
+        data,want=encode(rows)
+        start=time.monotonic()
+        r=run([*runner,graph],data)
+        assert (r.returncode,r.stdout)==(0,want),r
+        large.append((n,sum(map(len,rows)),len(data),cycle,round(time.monotonic()-start,3)))
+        print(large[-1],flush=True)
+# Independent exhaustive graph/partition/order checks for three vertices.
+# All 512 graphs; every candidate cut on one randomized permutation per graph.
+for mask in range(512):
+    rows=[[j for j in range(3) if mask & (1<<(i*3+j))] for i in range(3)]
+    order=list(range(3));rng.shuffle(order)
+    rank={i:j for j,i in enumerate(order)}
+    rankrows=[[rank[j] for j in rows[i]] for i in order]
+    expected_peel=oracle(rows)[1]
+    for peeled in range(4):
+        valid=all(all(j<i for j in row) if i<peeled else any(j>=peeled for j in row)
+                  for i,row in enumerate(rankrows))
+        if valid: assert peeled==expected_peel
+        # Full 2048-process check only on x64; QEMU cases tested above/below.
+        if not runner:
+            r=run([graph],raw_frame(rankrows,peeled))
+            assert r.returncode==0 and r.stdout==(bytes((1 if peeled==3 else 2,0xa7)) if valid else b""),r
+data=raw_frame([[],[0],[0,1]],3)
+bad=[data[:i] for i in range(len(data))]
+bad += [data[:offset]+bytes([byte])+data[offset+1:] for offset,byte in
+        ((0,0),(3,50),(7,0),(11,4),(12,4),(13,2),(15,4),(20,4),(len(data)-1,0))]
+# Explicit false certificates: wrong order, false residual, false DAG, invalid rank.
+bad += [raw_frame([[1],[]],2),raw_frame([[0]],1),raw_frame([[]],0),
+        raw_frame([[],[0]],1),raw_frame([[],[2]],2),raw_frame([[0xffffffff]],0),
+        raw_frame([],0), data+b"x", b"CDG2"+bytes([1])*2304+b"\xa5"]
+for frame in bad:
+    r=run([*runner,graph],frame)
+    assert r.returncode==0 and not r.stdout,(frame.hex(),r.stdout.hex())
+print(f"{cases} oracle comparisons, {len(large)} large sparse graphs, {len(bad)} malformed/false proofs rejected; exhaustive small partitions: {not runner}",flush=True)
 suffix=["--native-graph-gate",graph,"--native-version-gate",a.version.resolve(),
         "--native-lock-writer",a.writer.resolve()]
 if runner:
@@ -107,4 +151,4 @@ with tempfile.TemporaryDirectory() as tmp:
     w.write_text(template.format("2.4.0"))
     invoke("deps-lock",d,w,blocked,*suffix,ok=False,expected=b"DependencyCycle")
     assert not blocked.exists() and not list(d.glob(".caolib-graph-*"))
-print("Native peel rejected a cyclic highest version, selected the acyclic alternative, and ran its app; forced cycle left no lock.")
+print("Native graph certificate rejected a cyclic highest version, selected the acyclic alternative, and ran its app; forced cycle left no lock.")

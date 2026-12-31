@@ -1,0 +1,381 @@
+{
+  "schema": "cao-native-graph-certificate-v1",
+  "parent": "c17dd2e90f46c4e7d84b5649a365a405a8d9e7c4",
+  "full_native_profiles": [
+    {
+      "target": "x64",
+      "selected": 1024,
+      "lock_bytes": 212300,
+      "lock_sha256": "a10bcc40d138f19a7b6ac1298aa8cffc19526b84d05f77e5c38d4d50b013b83f",
+      "exe_sha256": "900e56db8e2f71b52194a0bd209b4b9de432bd6d854e74ef7b5ca3c6346bf09b",
+      "runtime": "native Linux x64",
+      "full_native_profile": true,
+      "output": "1",
+      "cycle_rejected": true,
+      "elapsed_s": {
+        "lock": 10.067,
+        "check": 9.271,
+        "exe": 10.133,
+        "run": 0.0,
+        "cycle": 0.778
+      }
+    },
+    {
+      "target": "arm64",
+      "selected": 1024,
+      "lock_bytes": 212300,
+      "lock_sha256": "a10bcc40d138f19a7b6ac1298aa8cffc19526b84d05f77e5c38d4d50b013b83f",
+      "exe_sha256": "ad8092dc6989fd6cf2c07b96e4b0b75dc44016ef42d92f4e4fdb4aac45defeda",
+      "runtime": "QEMU-user",
+      "full_native_profile": true,
+      "output": "1",
+      "cycle_rejected": true,
+      "elapsed_s": {
+        "lock": 247.808,
+        "check": 243.308,
+        "exe": 232.326,
+        "run": 0.009,
+        "cycle": 4.096
+      }
+    },
+    {
+      "target": "riscv64",
+      "selected": 1024,
+      "lock_bytes": 212300,
+      "lock_sha256": "a10bcc40d138f19a7b6ac1298aa8cffc19526b84d05f77e5c38d4d50b013b83f",
+      "exe_sha256": "4b980f047d1ef6cae8fa5b1dedfac77971fa330669feb0623666d0582e664866",
+      "runtime": "QEMU-user",
+      "full_native_profile": true,
+      "output": "1",
+      "cycle_rejected": true,
+      "elapsed_s": {
+        "lock": 313.533,
+        "check": 296.894,
+        "exe": 284.216,
+        "run": 0.005,
+        "cycle": 1.714
+      }
+    }
+  ],
+  "fresh_x64_profile": {
+    "target": "x64",
+    "selected": 1024,
+    "lock_bytes": 212300,
+    "lock_sha256": "a10bcc40d138f19a7b6ac1298aa8cffc19526b84d05f77e5c38d4d50b013b83f",
+    "exe_sha256": "900e56db8e2f71b52194a0bd209b4b9de432bd6d854e74ef7b5ca3c6346bf09b",
+    "runtime": "native Linux x64",
+    "full_native_profile": true,
+    "output": "1",
+    "cycle_rejected": true,
+    "elapsed_s": {
+      "lock": 10.716,
+      "check": 11.172,
+      "exe": 11.072,
+      "run": 0.001,
+      "cycle": 0.718
+    }
+  },
+  "bound_abi": [
+    {
+      "schema": "cao-caolib-selected-graph-bound-v1",
+      "native_lock_stream": true,
+      "native_lock_only": false,
+      "native_graph_certificate": true,
+      "targets": [
+        {
+          "target": "x64",
+          "selected_packages": 1024,
+          "lock_bytes": 207948,
+          "lock_sha256": "7b9000cccb471e93f8938c3b36ebc4cce7e863f0bd94f6dc03dd0fd8ccd2d2a3",
+          "runtime_output_hex": "4406ffff",
+          "image_sha256": "766a691f2915785a958be394e6fe7a30141413faf93776f9e6fbb85a59da90c4",
+          "exact_locked_rebuild": true,
+          "duplicate_and_occupied_output_refused": true
+        }
+      ]
+    },
+    {
+      "schema": "cao-caolib-selected-graph-bound-v1",
+      "native_lock_stream": true,
+      "native_lock_only": true,
+      "native_graph_certificate": true,
+      "targets": [
+        {
+          "target": "arm64",
+          "selected_packages": 1024,
+          "lock_bytes": 207967,
+          "lock_sha256": "649b02308d48d052ff5f63d872136df797b049b34b995a9a5217473af84a9694",
+          "runtime_output_hex": "2a00",
+          "image_sha256": "505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b",
+          "exact_locked_rebuild": true,
+          "duplicate_and_occupied_output_refused": true
+        }
+      ]
+    },
+    {
+      "schema": "cao-caolib-selected-graph-bound-v1",
+      "native_lock_stream": true,
+      "native_lock_only": true,
+      "native_graph_certificate": true,
+      "targets": [
+        {
+          "target": "riscv64",
+          "selected_packages": 1024,
+          "lock_bytes": 207967,
+          "lock_sha256": "53bead7fd51a82f94c066f775e463adb0e79b5e48083bbdae2e9ed1ad1861927",
+          "runtime_output_hex": "2a00",
+          "image_sha256": "a243e8296ffafde8862afa7c904bb09107144eec4fd527fd0c363a84e62db4ee",
+          "exact_locked_rebuild": true,
+          "duplicate_and_occupied_output_refused": true
+        }
+      ]
+    }
+  ],
+  "direct_graph_oracle": {
+    "x64": {
+      "comparisons": 135,
+      "malformed_and_false_proof_refusals": 52,
+      "large": [
+        {
+          "nodes": 256,
+          "edges": 970,
+          "bytes": 5375,
+          "cycle": false,
+          "elapsed_s": 0.331
+        },
+        {
+          "nodes": 256,
+          "edges": 971,
+          "bytes": 5380,
+          "cycle": true,
+          "elapsed_s": 0.017
+        },
+        {
+          "nodes": 1024,
+          "edges": 4042,
+          "bytes": 22271,
+          "cycle": false,
+          "elapsed_s": 1.361
+        },
+        {
+          "nodes": 1024,
+          "edges": 4043,
+          "bytes": 22276,
+          "cycle": true,
+          "elapsed_s": 0.036
+        },
+        {
+          "nodes": 4096,
+          "edges": 16330,
+          "bytes": 89855,
+          "cycle": false,
+          "elapsed_s": 5.478
+        },
+        {
+          "nodes": 4096,
+          "edges": 16331,
+          "bytes": 89860,
+          "cycle": true,
+          "elapsed_s": 0.21
+        }
+      ],
+      "higher_cycle_backtrack_and_application": true,
+      "exhaustive_3_node_graphs_and_4_cuts": 2048
+    },
+    "arm64": {
+      "comparisons": 135,
+      "malformed_and_false_proof_refusals": 52,
+      "large": [
+        {
+          "nodes": 256,
+          "edges": 970,
+          "bytes": 5375,
+          "cycle": false,
+          "elapsed_s": 10.641
+        },
+        {
+          "nodes": 256,
+          "edges": 971,
+          "bytes": 5380,
+          "cycle": true,
+          "elapsed_s": 0.513
+        },
+        {
+          "nodes": 1024,
+          "edges": 4042,
+          "bytes": 22271,
+          "cycle": false,
+          "elapsed_s": 38.624
+        },
+        {
+          "nodes": 1024,
+          "edges": 4043,
+          "bytes": 22276,
+          "cycle": true,
+          "elapsed_s": 1.014
+        },
+        {
+          "nodes": 4096,
+          "edges": 16330,
+          "bytes": 89855,
+          "cycle": false,
+          "elapsed_s": 159.878
+        },
+        {
+          "nodes": 4096,
+          "edges": 16331,
+          "bytes": 89860,
+          "cycle": true,
+          "elapsed_s": 5.212
+        }
+      ],
+      "higher_cycle_backtrack_and_application": true,
+      "exhaustive_3_node_graphs_and_4_cuts": 0
+    },
+    "riscv64": {
+      "comparisons": 135,
+      "malformed_and_false_proof_refusals": 52,
+      "large": [
+        {
+          "nodes": 256,
+          "edges": 970,
+          "bytes": 5375,
+          "cycle": false,
+          "elapsed_s": 10.774
+        },
+        {
+          "nodes": 256,
+          "edges": 971,
+          "bytes": 5380,
+          "cycle": true,
+          "elapsed_s": 0.464
+        },
+        {
+          "nodes": 1024,
+          "edges": 4042,
+          "bytes": 22271,
+          "cycle": false,
+          "elapsed_s": 45.501
+        },
+        {
+          "nodes": 1024,
+          "edges": 4043,
+          "bytes": 22276,
+          "cycle": true,
+          "elapsed_s": 0.939
+        },
+        {
+          "nodes": 4096,
+          "edges": 16330,
+          "bytes": 89855,
+          "cycle": false,
+          "elapsed_s": 172.818
+        },
+        {
+          "nodes": 4096,
+          "edges": 16331,
+          "bytes": 89860,
+          "cycle": true,
+          "elapsed_s": 4.123
+        }
+      ],
+      "higher_cycle_backtrack_and_application": true,
+      "exhaustive_3_node_graphs_and_4_cuts": 0
+    }
+  },
+  "actual_reconvergent_graph": {
+    "selected": 1024,
+    "edges": 4071,
+    "image_output": "1",
+    "native_default_lock_equal": true,
+    "higher_cycle_backtrack": true,
+    "forced_cycle_rejected": true,
+    "cdg2_helper_rejected": true
+  },
+  "small_differential": {
+    "schema": "cao-iterative-resolver-differential-v1",
+    "cases": 100,
+    "succeeded": 34,
+    "refused": 66,
+    "native_profile": 3,
+    "native_solver": 0
+  },
+  "ordinary": {
+    "x64": {
+      "source_package_strict_and_ordinary": true,
+      "invalid_inputs_refused": true,
+      "native_workspace_profile": true,
+      "exe": "stdout 2"
+    },
+    "arm64": {
+      "source_package_strict_and_ordinary": true,
+      "invalid_inputs_refused": true,
+      "native_workspace_profile": true,
+      "exe": "stdout 2"
+    },
+    "riscv64": {
+      "source_package_strict_and_ordinary": true,
+      "invalid_inputs_refused": true,
+      "native_workspace_profile": true,
+      "exe": "stdout 2"
+    },
+    "win64-cross": {
+      "source_package_strict_and_ordinary": true,
+      "invalid_inputs_refused": true,
+      "native_workspace_profile": true,
+      "exe": "PE32+ inspection only"
+    }
+  },
+  "paired_builds": [
+    {
+      "target": "x64",
+      "manager_and_graph_paired_equal": true,
+      "graph_compiler": "x64 bootstrap twice",
+      "hashes": {
+        "caolib": "7abf51083320c5b0e64da499e60059be74d412e8d0a452afa637033f5194f573",
+        "graph": "a83e5870d703e0d125b6f58d76ee73b720ebee3342a523ee24aeda6c018c511a"
+      }
+    },
+    {
+      "target": "arm64",
+      "manager_and_graph_paired_equal": true,
+      "graph_compiler": "matching QEMU bootstrap versus x64 cross",
+      "hashes": {
+        "caolib": "343f49dbdd06c93d2c9067cc3697e4ae23645c2dae5a685be98ec640eeae068a",
+        "graph": "3323e68f1307ac069741f619964c48f67d141dc298ae3e2b4d0bd35f8a1e3d03"
+      }
+    },
+    {
+      "target": "riscv64",
+      "manager_and_graph_paired_equal": true,
+      "graph_compiler": "matching QEMU bootstrap versus x64 cross",
+      "hashes": {
+        "caolib": "6b279531cf5251ab16f2dbd739ddab06a342c9f5b6bf1562c56cdb5ce4b4c18a",
+        "graph": "bc4696edc08b5aa56b72a43746771f901197c7e4fb5ab0a757e15cbbc434f0b3"
+      }
+    },
+    {
+      "target": "win64",
+      "manager_and_graph_paired_equal": true,
+      "graph_compiler": "x64 bootstrap twice",
+      "hashes": {
+        "caolib": "c73dcdd2301ef07f89ba24f74466ff2f409a1193508bc952e52ef6b2521eea24",
+        "graph": "a624c6ea9398b34af7559149170491b14a5bfc3e4be24ca4981891775cfd183c"
+      }
+    }
+  ],
+  "small_frame_benchmark": {
+    "nodes": 48,
+    "edges": 138,
+    "trials": 7,
+    "concurrent_qemu": true,
+    "cdg2_bytes": 2309,
+    "cdg2_median_ms": 2.043823,
+    "cdg3_bytes": 799,
+    "cdg3_median_ms": 11.028315
+  },
+  "reruns": [
+    "ARM/RV lock/check had already passed; first exe invocation rejected redundant --runner flag before build. Reused exact verified lock bytes and invoked corrected native-workspace profile.",
+    "RISC-V first 4096-node DAG run timed out at 180s; repeated whole oracle with 600s harness timeout and all tests passed."
+  ]
+}
