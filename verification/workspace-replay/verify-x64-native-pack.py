@@ -146,7 +146,7 @@ with tempfile.TemporaryDirectory(prefix='cao native pack ') as ts:
     (missing/'cao-package-pack').unlink();shutil.copy2(b/'cao-package-pack',missing/'cao-package-pack')
     (missing/'cao-integrity').unlink();refuse(sdk=missing)
     shutil.copy2(repo/'bootstrap/linux-arm64/cao',missing/'cao-integrity');refuse(sdk=missing)
-    # Boundary: 128 sources pass; 129 must fail without publishing.
+    # Boundary: both 128 and 129 sources succeed; a late duplicate fails.
     maxpkg=newpkg('maxpkg','maxpkg','1.0.0','草·')
     head='CAO-INDEX\t1\npackage\tmaxpkg\t1.0.0\n'
     rows=[]
@@ -156,7 +156,10 @@ with tempfile.TemporaryDirectory(prefix='cao native pack ') as ts:
         rows.append(f'file\tfragment\t{name}\n')
     (maxpkg/'cao.index').write_text(head+''.join(rows[:128]))
     verify_manifest(maxpkg)
-    (maxpkg/'cao.index').write_text(head+''.join(rows));refuse(pkg=maxpkg)
+    (maxpkg/'cao.index').write_text(head+''.join(rows))
+    wide=root/'wide.package';pack(b,maxpkg,maxpkg/'cao.index',wide)
+    assert wide.read_bytes().count(b'file\tfragment\t')==129
+    (maxpkg/'cao.index').write_text(head+''.join(rows)+rows[-1]);refuse(pkg=maxpkg)
     # No-overwrite publication under a real race.
     dest=root/'race'
     def competing(sdk):
@@ -166,4 +169,4 @@ with tempfile.TemporaryDirectory(prefix='cao native pack ') as ts:
     with ThreadPoolExecutor(2) as pool:returns=list(pool.map(competing,sdks))
     assert sorted(returns)==[0,1] and dest.read_bytes()==canonical
     assert not list(root.rglob('*.cao-replay.*'))
-    print(f'Manifest parity for 5 package authorings, complete token set/mixed kinds, SemVer, 128 entries, size boundary; {refusals} explicit refusals; concurrent publication only one winner.',flush=True)
+    print(f'Manifest parity for 5 package authorings, complete token set/mixed kinds, SemVer, 128/129 entries, malformed metadata; {refusals} explicit refusals; concurrent publication only one winner.',flush=True)

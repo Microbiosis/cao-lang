@@ -279,7 +279,7 @@ static int columns(char *s,char **r,int n) {
     }
     return 0;
 }
-static char *read_rows(int root,const char *p,char *buf,unsigned cap) {
+static __attribute__((unused)) char *read_rows(int root,const char *p,char *buf,unsigned cap) {
     int fd=regular(root,p);
     if(fd<0)return 0;
     int n=f_read(fd,buf,cap);S(close,fd,0,0);
@@ -398,6 +398,54 @@ bad:
     if(buf)S(munmap,buf,n+1,0);
     S(close,fd,0,0);return 0;
 }
+/* Metadata identity index: exact (kind,name) keys, in original row order.
+   Size is derived from the validated LF table; no per-package row quota. */
+struct meta_entry { const char *name; unsigned kind, seen; };
+struct meta_index { struct meta_entry *entries; unsigned *slots; unsigned count,capacity; unsigned long slot_count; };
+static unsigned meta_kind(const char *s){
+    return eq(s,"fragment")?0:eq(s,"tool")?1:eq(s,"example")?2:3;
+}
+static void meta_release(struct meta_index *m){
+    if(m->entries)S(munmap,m->entries,(unsigned long)m->capacity*sizeof *m->entries,0);
+    if(m->slots)S(munmap,m->slots,m->slot_count*sizeof *m->slots,0);
+}
+static int meta_init(struct meta_index *m,const char *data,unsigned long size){
+    if(!data)return 0;
+    unsigned long count=0;
+    for(unsigned long i=0;i<size;i++)if(data[i]=='\n'){if(count==0x7fffffffU)return 0;count++;}
+    if(!count||count>~0UL/sizeof *m->entries)return 0;
+    m->capacity=count;m->slot_count=2;
+    while(m->slot_count<2UL*count)m->slot_count*=2;
+    if(m->slot_count>~0UL/sizeof *m->slots)return 0;
+    m->entries=role_alloc((unsigned long)count*sizeof *m->entries);
+    m->slots=role_alloc(m->slot_count*sizeof *m->slots);
+    return m->entries&&m->slots;
+}
+static unsigned long meta_slot(const struct meta_index *m,unsigned kind,const char *name){
+    unsigned long hash=14695981039346656037UL^kind,mask=m->slot_count-1;
+    for(const char *p=name;*p;p++){hash^=(unsigned char)*p;hash*=1099511628211UL;}
+    unsigned long at=hash&mask;
+    while(m->slots[at]){
+        const struct meta_entry *e=m->entries+m->slots[at]-1;
+        if(e->kind==kind&&eq(e->name,name))break;
+        at=(at+1)&mask;
+    }
+    return at;
+}
+static int meta_insert(struct meta_index *m,unsigned kind,const char *name){
+    if(kind>=3||m->count>=m->capacity)return 0;
+    unsigned long at=meta_slot(m,kind,name);
+    if(m->slots[at])return 0;
+    m->entries[m->count]=(struct meta_entry){name,kind,0};
+    m->slots[at]=++m->count;
+    return 1;
+}
+static __attribute__((unused)) int meta_effect(struct meta_index *m,unsigned kind,const char *name){
+    if(kind>=3)return 0;
+    unsigned entry=m->slots[meta_slot(m,kind,name)];
+    if(!entry||m->entries[entry-1].seen)return 0;
+    m->entries[entry-1].seen=1;return 1;
+}
 #ifdef CAO_ACTIVE_REGISTRY_VECTOR
 static char *read_registry_rows(int root,unsigned *rows){
     unsigned count;
@@ -409,7 +457,6 @@ static char *read_registry_rows(int root,unsigned *rows){
 static char *read_dependency_lock(int root,const char *path,unsigned long *length){
     return read_table(root,path,0,length);
 }
-static char discovery_rows[65537];
 static struct {char *package,*entry;char hash[65];} requested[128];
 static unsigned requested_count;
 static int ident(const char *s);
@@ -564,17 +611,17 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
     unsigned long size=0;
     if(!snapshot(regular(dir,"cao.package"),locked_snapshot,&size)||
        !verify_hash(tool,locked_snapshot,hash))return 0;
-    char *p=read_rows(AT_FDCWD,locked_snapshot,discovery_rows,sizeof discovery_rows),*r[4];
-    if(REMOVE_FILE(locked_snapshot)!=0||!p||!eq(row(&p),"CAO-PACKAGE\t1")||
+    unsigned long len=0;
+    char *buf=read_table(AT_FDCWD,locked_snapshot,0,&len),*p=buf,*r[4];
+    struct meta_index idx={0};int ok=0;
+    if(REMOVE_FILE(locked_snapshot)!=0||!p||!meta_init(&idx,buf,len)||!eq(row(&p),"CAO-PACKAGE\t1")||
        !columns(row(&p),r,3)||!eq(r[0],"package")||!eq(r[1],name)||!eq(r[2],version)||
-       !ident(name)||!columns(row(&p),r,2)||!eq(r[0],"license")||!hex64(r[1])||!*p)return 0;
-    char *kinds[128],*entries[128];
-    for(unsigned n=0;*p;n++){
-        if(n==128||!columns(row(&p),r,4)||!eq(r[0],"file")||
+       !ident(name)||!columns(row(&p),r,2)||!eq(r[0],"license")||!hex64(r[1])||!*p)goto out;
+    while(*p){
+        if(!columns(row(&p),r,4)||!eq(r[0],"file")||
            !(eq(r[1],"fragment")||eq(r[1],"tool")||eq(r[1],"example"))||
-           !ident(r[2])||!hex64(r[3]))return 0;
-        for(unsigned j=0;j<n;j++)if(eq(kinds[j],r[1])&&eq(entries[j],r[2]))return 0;
-        kinds[n]=r[1];entries[n]=r[2];
+           !ident(r[2])||!hex64(r[3]))goto out;
+        if(!meta_insert(&idx,meta_kind(r[1]),r[2]))goto out;
         if(!eq(r[1],"fragment"))continue;
         int explicit=0;
         for(unsigned j=0;j<requested_count;j++){
@@ -586,9 +633,9 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
 #ifdef CAO_TARGET_REPLAY
         if(!discover_mode||explicit||!same(r[2],"obj-",4)||!r[2][4])continue;
 #ifdef CAO_ACTIVE_ROLE_VECTOR
-        if(!reserve_discovered())return 0;
+        if(!reserve_discovered())goto out;
 #else
-        if(discovered_count>=OBJECT_CAP)return 0;
+        if(discovered_count>=OBJECT_CAP)goto out;
 #endif
         unsigned j=discovered_count++;
         // Insertion ordering by (package, fragment), independent of manifest
@@ -597,7 +644,7 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
             struct discovered_object *prev=discovered+j-1;
             int cmp=string_rank(prev->package,name);
             if(cmp<0||(cmp==0&&string_rank(prev->entry,r[2])<0))break;
-            if(cmp==0&&eq(prev->entry,r[2]))return 0;
+            if(cmp==0&&eq(prev->entry,r[2]))goto out;
             string_copy(discovered[j].package,prev->package);
             string_copy(discovered[j].entry,prev->entry);
             string_copy(discovered[j].hash,prev->hash);j--;
@@ -615,14 +662,14 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
         else
 #endif
         if(!same(r[2],"obj-",4)||!r[2][4])continue;
-        if(*count>=cap)return 0;
+        if(*count>=cap)goto out;
         unsigned j=(*count)++;
         // Each group is canonical by (package, fragment).
         while(j){
             struct discovered_object *prev=list+j-1;
             int cmp=string_rank(prev->package,name);
             if(cmp<0||(cmp==0&&string_rank(prev->entry,r[2])<0))break;
-            if(cmp==0&&eq(prev->entry,r[2]))return 0;
+            if(cmp==0&&eq(prev->entry,r[2]))goto out;
             list[j]=*prev;j--;
         }
         string_copy(list[j].package,name);
@@ -631,7 +678,10 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
 #endif
 
     }
-    return 1;
+    ok=1;
+out:
+    meta_release(&idx);if(buf)S(munmap,buf,len+1,0);
+    return ok;
 }
 static int requested_complete(void){
     for(unsigned i=0;i<requested_count;i++)if(!hex64(requested[i].hash))return 0;
@@ -906,7 +956,7 @@ static struct raw_use raw_use_explicit[128],*raw_use=raw_use_explicit;
 static struct raw_use {char *name,*entry;char digest[65];} raw_use[128];
 #endif
 static unsigned use_len;
-static char scan[65537], fresh_lock[4096], fresh_plan[4096], workspace_digest[65];
+static char fresh_lock[4096], fresh_plan[4096], workspace_digest[65];
 static int ident(const char *s) {
     if(*s<'a'||*s>'z')return 0;
     for(int j=0;*s;s++,j++)
@@ -953,13 +1003,6 @@ static int lock_fresh_hash(const char *tool) {
     int n=f_read(fd,sum,sizeof sum);S(close,fd,0,0);
     return REMOVE_FILE(digest)==0 && n==65 && sum[64]=='\n' &&
            (sum[64]=0,hex64(sum));
-}
-static char *fresh_read(int fd,const char *tool,char *out,char *buffer) {
-    unsigned long size=0;
-    if(!snapshot(fd,locked_snapshot,&size)||!lock_fresh_hash(tool))return 0;
-    for(int i=0;i<65;i++)out[i]=sum[i];
-    char *p=read_rows(AT_FDCWD,locked_snapshot,buffer,65537);
-    return REMOVE_FILE(locked_snapshot)==0?p:0;
 }
 static char *fresh_read_dynamic(int fd,const char *tool,char *out,unsigned long *len){
     unsigned long size=0;
@@ -1078,30 +1121,37 @@ static int workspace_exact(const char *path,const char *tool) {
     }
     return selected_len&&use_len;
 }
-static int fresh_package(struct fresh_pin *b,int dir,const char *tool) {
-    char *p=fresh_read(regular(dir,"cao.package"),tool,b->manifest,scan),*r[4];
-    if(!p||!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||
+static int fresh_manifest(struct fresh_pin *b,int dir,const char *tool,int reset){
+    unsigned long len=0;
+    char *buf=fresh_read_dynamic(regular(dir,"cao.package"),tool,b->manifest,&len),*p=buf,*r[4];
+    struct meta_index idx={0};int ok=0;
+    if(!p||!meta_init(&idx,buf,len)||!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||
        !eq(r[0],"package")||!eq(r[1],b->c->name)||!eq(r[2],b->c->version)||
-       !columns(row(&p),r,2)||!eq(r[0],"license")||!hex64(r[1])||!*p)return 0;
-    char *kinds[128],*entries[128];
-    for(int n=0;*p;n++) {
-        if(n==128||!columns(row(&p),r,4)||!eq(r[0],"file")||
-           !(eq(r[1],"fragment")||eq(r[1],"tool")||eq(r[1],"example"))||
-           !ident(r[2])||!hex64(r[3]))return 0;
-        for(int j=0;j<n;j++)if(eq(kinds[j],r[1])&&eq(entries[j],r[2]))return 0;
-        kinds[n]=r[1];entries[n]=r[2];
-        if(eq(r[1],"fragment"))
-            for(unsigned u=0;u<use_len;u++)
-                if(eq(raw_use[u].name,b->c->name)&&eq(raw_use[u].entry,r[2]))
-                    for(int j=0;j<65;j++)raw_use[u].digest[j]=r[3][j];
+       !columns(row(&p),r,2)||!eq(r[0],"license")||!hex64(r[1])||!*p)goto out;
+    if(reset)for(unsigned u=0;u<use_len;u++)if(eq(raw_use[u].name,b->c->name))raw_use[u].digest[0]=0;
+    while(*p){
+        if(!columns(row(&p),r,4)||!eq(r[0],"file")||!ident(r[2])||!hex64(r[3])||
+           !meta_insert(&idx,meta_kind(r[1]),r[2]))goto out;
+        if(eq(r[1],"fragment"))for(unsigned u=0;u<use_len;u++)
+            if(eq(raw_use[u].name,b->c->name)&&eq(raw_use[u].entry,r[2]))
+                for(int j=0;j<65;j++)raw_use[u].digest[j]=r[3][j];
     }
+    for(unsigned u=0;u<use_len;u++)
+        if(eq(raw_use[u].name,b->c->name)&&!raw_use[u].digest[0])goto out;
+    ok=1;
+out:
+    meta_release(&idx);if(buf)S(munmap,buf,len+1,0);
+    return ok;
+}
+static int fresh_package(struct fresh_pin *b,int dir,const char *tool) {
+    if(!fresh_manifest(b,dir,tool,0))return 0;
     int d=S(openat,dir,"cao.deps",O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
     if(d==-2){b->deps[0]='-';return 1;}
     if(d<0)return 0;
     S(close,d,0,0);
     unsigned long len=0;
     char *buf=fresh_read_dynamic(regular(dir,"cao.deps"),tool,b->deps,&len);
-    p=buf;int ok=0;
+    char *p=buf,*r[4];int ok=0;
     if(!p)goto out;
     char *head=row(&p);
     int v2=eq(head,"CAO-DEPS\t2");

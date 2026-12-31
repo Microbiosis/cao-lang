@@ -3,11 +3,9 @@
 #define CAO_REPLAY_REFERENCE_LIBRARY
 #include "linux-x64-workspace-replay.reference.c"
 #include "linux-workspace-version.reference.h"
-enum { PKG_MAX=65536, PKG_ROWS=128 };
-static char input[PKG_MAX+1], source[PKG_MAX+1], candidate[4096], helper[4096];
-static char *entries[PKG_ROWS];static unsigned kinds[PKG_ROWS], source_len;
+static char candidate[4096], helper[4096];
 static int snap_live;
-static char deps_input[PKG_MAX+1], target_file[4096], target_dir[4096];
+static char target_file[4096], target_dir[4096];
 static const char *const labels[]={"fragment","tool","example"};
 static const char *const folders[]={"fragments","tools","examples"};
 static const char *const tokens[]={"草·","草艹","艹草","艹艹","？草","？？","·草","·艹","？艹","··",
@@ -74,26 +72,16 @@ static int check_helper(const char *sdk){
 }
 // Validation and hashing consume one exact read; the digest helper reads
 // only the immutable private copy, rather than the package's live file.
-static int read_hash(int root,const char *name,unsigned limit,int cao){
-    // Metadata still has its independent grammar/row limits, while source
-    // payloads are streamed and bounded only by the actual SHA length.
+static int read_hash(int root,const char *name,int cao){
+    // Both metadata and source are streamed into a private snapshot.
     if(snap_live){if(REMOVE_FILE(snap)!=0)return 0;snap_live=0;}
     int fd=regular(root,name);
     if(fd<0)return 0;
     int out=create(snap);
     if(out<0){S(close,fd,0,0);return 0;}
     snap_live=1;
-    int ok;
-    if(cao){
-        unsigned long n=0;
-        ok=cao==1?snapshot_source(fd,out):copy(fd,out,&n)&&n&&n<=(~0UL>>3);
-        source_len=0;
-    }else{
-        if(limit>PKG_MAX){S(close,fd,0,0);S(close,out,0,0);return 0;}
-        int n=f_read(fd,source,limit+1);
-        ok=n>0&&(unsigned)n<=limit&&write_full(out,source,(unsigned)n);
-        source_len=ok?(unsigned)n:0;
-    }
+    unsigned long n=0;
+    int ok=cao==1?snapshot_source(fd,out):copy(fd,out,&n)&&n&&n<=(~0UL>>3);
     if(S(close,fd,0,0)<0)ok=0;
     if(S(close,out,0,0)<0||!ok)return 0;
     fd=create(digest);
@@ -109,27 +97,10 @@ static int read_hash(int root,const char *name,unsigned limit,int cao){
     sum[64]=0;
     return hex64(sum);
 }
-// Install exactly the private snapshot which validation and hashing consumed.
-// Metadata-only registry authoring can also write its ordinary bounded buffer.
+// Install exactly the private snapshot consumed by hashing and validation.
 static int save_source(const char *path) {
-    if(snap_live){
-        if(sc(__NR_renameat2,AT_FDCWD,(long)snap,AT_FDCWD,(long)path,1)!=0)return 0;
-        snap_live=0;return 1;
-    }
-    int fd=create(path);
-    if(fd<0)return 0;
-    int ok=write_full(fd,source,source_len);
-    return S(close,fd,0,0)==0&&ok;
-}
-static char *copy_rows(char *out) {
-    if(!source_len||source_len>PKG_MAX||source[source_len-1]!='\n')return 0;
-    for(unsigned i=0;i<source_len;i++){
-        char c=source[i];
-        if((unsigned char)c<32&&c!='\n'&&c!='\t')return 0;
-        out[i]=c;
-    }
-    out[source_len]=0;
-    return out;
+    if(!snap_live||sc(__NR_renameat2,AT_FDCWD,(long)snap,AT_FDCWD,(long)path,1)!=0)return 0;
+    snap_live=0;return 1;
 }
 static int child_name(char *name,const char *entry) {
     unsigned n=length(entry);
@@ -144,31 +115,29 @@ static int install_path(unsigned k,const char *entry) {
     char name[70];
     return k<3&&child_name(name,entry)&&join(target_dir,stage,paths[k])&&join(target_file,target_dir,name);
 }
-static int validate_deps(unsigned count) {
-    char *p=copy_rows(deps_input);
-    if(!p)return 0;
+static int validate_deps(struct meta_index *idx) {
+    unsigned long len=0;char *buf=read_table(AT_FDCWD,snap,0,&len),*p=buf;int ok=0;
+    if(!p)goto out;
     char *header=row(&p),*r[4];
     int v2=eq(header,"CAO-DEPS\t2");
-    if(!v2&&!eq(header,"CAO-DEPS\t1"))return 0;
-    unsigned char seen[PKG_ROWS]={0};
-    for(unsigned n=0;*p;n++){
-        if(n==PKG_ROWS)return 0;
+    if(!v2&&!eq(header,"CAO-DEPS\t1"))goto out;
+    while(*p){
         char *line=row(&p);
         if(v2&&same(line,"effect\t",7)){
-            if(!columns(line,r,4)||!eq(r[0],"effect")||!ident(r[2])||effect_mask(r[3])<0)return 0;
-            unsigned j=0;
-            while(j<count&&(!eq(labels[kinds[j]],r[1])||!eq(entries[j],r[2])))j++;
-            if(j==count||seen[j])return 0;
-            seen[j]=1;
+            if(!columns(line,r,4)||!eq(r[0],"effect")||!ident(r[2])||effect_mask(r[3])<0)goto out;
+            if(!meta_effect(idx,meta_kind(r[1]),r[2]))goto out;
         }else{
-            if(!columns(line,r,3)||!eq(r[0],"require")||!ident(r[1]))return 0;
+            if(!columns(line,r,3)||!eq(r[0],"require")||!ident(r[1]))goto out;
             const char *v=r[2];
             unsigned range=*v=='^'||*v=='~';
             struct parsed_version parsed;
-            if(length(v)>64+range||!parse_version(v+range,&parsed)||(range&&(parsed.pre||parsed.build)))return 0;
+            if(length(v)>64+range||!parse_version(v+range,&parsed)||(range&&(parsed.pre||parsed.build)))goto out;
         }
     }
-    return 1;
+    ok=1;
+out:
+    if(buf)S(munmap,buf,len+1,0);
+    return ok;
 }
 static int package_mkdir(const char *p){
 #ifdef CAO_TARGET_REPLAY
@@ -195,35 +164,35 @@ static long install(long argc,char **a) {
     if(root<0)return 1;
     if(!set_stage(a[4])){S(close,root,0,0);return 1;}
     const char *const dirs[]={"/fragments","/tools","/examples"};
-    unsigned made=0,count=0;int ok=0;
+    unsigned made=0;int ok=0;
+    struct meta_index idx={0};unsigned long len=0;char *buf=0;
     if(!join(snap,stage,"/source")||!join(digest,stage,"/digest"))goto cleanup;
-    if(!read_hash(root,"cao.package",PKG_MAX,0)||!eq(sum,a[5]))goto cleanup;
-    struct parsed_version ver;char *r[4],*p=copy_rows(input);
-    if(!p||!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||
+    if(!read_hash(root,"cao.package",0)||!eq(sum,a[5]))goto cleanup;
+    struct parsed_version ver;char *r[4];
+    buf=read_table(AT_FDCWD,snap,0,&len);char *p=buf;
+    if(!p||!meta_init(&idx,buf,len)||!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||
        !eq(r[0],"package")||!ident(r[1])||length(r[2])>64||!parse_version(r[2],&ver)||
        !columns(row(&p),r,2)||!eq(r[0],"license")||!hex64(r[1])||!*p)goto cleanup;
     const char *license=r[1];
     if(!join(candidate,stage,"/cao.package")||!save_source(candidate))goto cleanup;
-    if(!read_hash(root,"LICENSE",0,2)||!eq(sum,license)||
+    if(!read_hash(root,"LICENSE",2)||!eq(sum,license)||
        !join(candidate,stage,"/LICENSE")||!save_source(candidate))goto cleanup;
     for(;made<3;made++)
         if(!join(target_dir,stage,dirs[made])||!package_mkdir(target_dir))goto cleanup;
     while(*p){
-        if(count==PKG_ROWS||!columns(row(&p),r,4)||!eq(r[0],"file")||!ident(r[2])||!hex64(r[3]))goto cleanup;
-        unsigned k=0;while(k<3&&!eq(r[1],labels[k]))k++;
-        if(k==3)goto cleanup;
-        for(unsigned j=0;j<count;j++)if(kinds[j]==k&&eq(entries[j],r[2]))goto cleanup;
-        entries[count]=r[2];kinds[count++]=k;
+        if(!columns(row(&p),r,4)||!eq(r[0],"file")||!ident(r[2])||!hex64(r[3]))goto cleanup;
+        unsigned k=meta_kind(r[1]);
+        if(!meta_insert(&idx,k,r[2]))goto cleanup;
         int dir=S(openat,root,folders[k],DIRFLAGS);
         if(dir<0)goto cleanup;
         char name[70];child_name(name,r[2]);
-        int good=read_hash(dir,name+1,0,1);
+        int good=read_hash(dir,name+1,1);
         S(close,dir,0,0);
         if(!good||!eq(sum,r[3])||!install_path(k,r[2])||!save_source(target_file))goto cleanup;
     }
     if(eq(a[6],"-")){
         if(!package_deps_absent(root))goto cleanup;
-    }else if(!read_hash(root,"cao.deps",PKG_MAX,0)||!eq(sum,a[6])||!validate_deps(count)||
+    }else if(!read_hash(root,"cao.deps",0)||!eq(sum,a[6])||!validate_deps(&idx)||
              !join(candidate,stage,"/cao.deps")||!save_source(candidate))goto cleanup;
     if(sc(__NR_renameat2,AT_FDCWD,(long)stage,AT_FDCWD,(long)a[4],1)==0)ok=1;
 cleanup:
@@ -231,12 +200,13 @@ cleanup:
     if(!ok){
         if(*snap)REMOVE_FILE(snap);
         if(*digest)REMOVE_FILE(digest);
-        for(unsigned i=0;i<count;i++)if(install_path(kinds[i],entries[i]))REMOVE_FILE(target_file);
+        for(unsigned i=0;i<idx.count;i++)if(install_path(idx.entries[i].kind,idx.entries[i].name))REMOVE_FILE(target_file);
         for(unsigned i=0;i<made;i++)if(join(target_dir,stage,dirs[i]))REMOVE_DIR(target_dir);
         const char *const fixed[]={"/cao.package","/LICENSE","/cao.deps"};
         for(unsigned i=0;i<3;i++)if(join(candidate,stage,fixed[i]))REMOVE_FILE(candidate);
         REMOVE_DIR(stage);
     }
+    meta_release(&idx);if(buf)S(munmap,buf,len+1,0);
     return !ok;
 }
 static char pack_tool[4096], build_tool[4096], reg_index[4096], reg_package[4096], reg_build[4096], reg_workspace[4096];
@@ -384,13 +354,15 @@ static int local_registry(long argc,char **a){
         int fd=S(openat,AT_FDCWD,reg_package,DIRFLAGS);
         if(fd<0)goto done;
         int measured=walk_private(fd,0,0,&total);
-        char *p=measured?read_rows(fd,"cao.package",input,sizeof input):0,*r[3];
+        unsigned long len=0;
+        char *buf=measured?read_table(fd,"cao.package",0,&len):0,*p=buf,*r[3];
         S(close,fd,0,0);
         struct parsed_version v;
-        if(!p||!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||
-           !eq(r[0],"package")||!ident(r[1])||length(r[2])>64||!parse_version(r[2],&v))goto done;
-        if(!add_registry_key(count,r[1],r[2],a[i]))goto done;
-        if(!record(out,(const char*[]){"package",r[1],r[2],alias+1},4))goto done;
+        int good=p&&eq(row(&p),"CAO-PACKAGE\t1")&&columns(row(&p),r,3)&&
+           eq(r[0],"package")&&ident(r[1])&&length(r[2])<=64&&parse_version(r[2],&v)&&
+           add_registry_key(count,r[1],r[2],a[i])&&record(out,(const char*[]){"package",r[1],r[2],alias+1},4);
+        if(buf)S(munmap,buf,len+1,0);
+        if(!good)goto done;
     }
     if(S(close,out,0,0)<0){out=-1;goto done;}out=-1;
     if(sc(__NR_renameat2,AT_FDCWD,(long)stage,AT_FDCWD,(long)a[3],1)==0)ok=1;
@@ -453,31 +425,30 @@ __attribute__((used,noinline)) static long pack_main(long argc,char **a){
     for(int i=1;i<argc;i++)if(a[i][0]!='/')return 1;
     if(!check_helper(a[1]))return 1;
     struct parsed_version ver;char *r[3];
-    char *p=read_rows(AT_FDCWD,a[3],input,sizeof input);
-    if(!p||!eq(row(&p),"CAO-INDEX\t1")||!columns(row(&p),r,3)||
+    unsigned long len=0;char *buf=read_table(AT_FDCWD,a[3],0,&len),*p=buf;
+    struct meta_index idx={0};
+    if(!p||!meta_init(&idx,buf,len)||!eq(row(&p),"CAO-INDEX\t1")||!columns(row(&p),r,3)||
         !eq(r[0],"package")||!ident(r[1])||length(r[2])>64||!parse_version(r[2],&ver)||!*p)return 1;
     int root=S(openat,AT_FDCWD,a[2],DIRFLAGS);
     if(root<0)return 1;
     int out=-1,ok=0;
     if(!set_stage(a[4])){S(close,root,0,0);return 1;}
     if(!join(candidate,stage,"/candidate")||!join(snap,stage,"/source")||!join(digest,stage,"/digest"))goto done;
-    if(!read_hash(root,"LICENSE",0,2))goto done;
+    if(!read_hash(root,"LICENSE",2))goto done;
     out=create(candidate);
     if(out<0||!write_text(out,"CAO-PACKAGE\t1\n")||
         !record(out,(const char*[]){"package",r[1],r[2]},3)||
         !record(out,(const char*[]){"license",sum},2))goto done;
-    for(unsigned count=0;*p;count++){
-        if(count==PKG_ROWS||!columns(row(&p),r,3)||!eq(r[0],"file")||!ident(r[2]))goto done;
-        unsigned k=0;while(k<3&&!eq(r[1],labels[k]))k++;
-        if(k==3)goto done;
-        for(unsigned j=0;j<count;j++)if(kinds[j]==k&&eq(entries[j],r[2]))goto done;
-        entries[count]=r[2];kinds[count]=k;
+    while(*p){
+        if(!columns(row(&p),r,3)||!eq(r[0],"file")||!ident(r[2]))goto done;
+        unsigned k=meta_kind(r[1]);
+        if(!meta_insert(&idx,k,r[2]))goto done;
         int dir=S(openat,root,folders[k],DIRFLAGS);
         if(dir<0)goto done;
         char name[69];unsigned l=length(r[2]);
         for(unsigned j=0;j<l;j++)name[j]=r[2][j];
         for(unsigned j=0;j<5;j++)name[l+j]=".cao"[j];
-        int good=read_hash(dir,name,0,1);
+        int good=read_hash(dir,name,1);
         S(close,dir,0,0);
         if(!good||!record(out,(const char*[]){"file",labels[k],r[2],sum},4))goto done;
     }
@@ -491,6 +462,7 @@ done:
     if(*snap)REMOVE_FILE(snap);
     if(*digest)REMOVE_FILE(digest);
     REMOVE_DIR(stage);
+    meta_release(&idx);if(buf)S(munmap,buf,len+1,0);
     return !ok;
 }
 #if defined(__aarch64__)

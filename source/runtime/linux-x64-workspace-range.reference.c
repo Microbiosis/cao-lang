@@ -83,31 +83,14 @@ static int read_workspace(const char *path,const char *tool){
 // Reuse the canonical package entry reader. This variant receives unsolved
 // dependency rows and appends constraints instead of selecting exact pins.
 static int load_pin(struct fresh_pin *b,int dir,const char *tool,int parent){
-    char *p=fresh_read(regular(dir,"cao.package"),tool,b->manifest,scan),*r[4];
-    if(!p||!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||
-       !eq(r[0],"package")||!eq(r[1],b->c->name)||!eq(r[2],b->c->version)||
-       !columns(row(&p),r,2)||!eq(r[0],"license")||!hex64(r[1])||!*p)return 0;
-    char *kinds[128],*entries[128];
-    for(unsigned u=0;u<use_len;u++)if(eq(raw_use[u].name,b->c->name))raw_use[u].digest[0]=0;
-    for(int n=0;*p;n++){
-        if(n==128||!columns(row(&p),r,4)||!eq(r[0],"file")||
-           !(eq(r[1],"fragment")||eq(r[1],"tool")||eq(r[1],"example"))||
-           !ident(r[2])||!hex64(r[3]))return 0;
-        for(int j=0;j<n;j++)if(eq(kinds[j],r[1])&&eq(entries[j],r[2]))return 0;
-        kinds[n]=r[1];entries[n]=r[2];
-        if(eq(r[1],"fragment"))for(unsigned u=0;u<use_len;u++)
-            if(eq(raw_use[u].name,b->c->name)&&eq(raw_use[u].entry,r[2]))
-                for(int j=0;j<65;j++)raw_use[u].digest[j]=r[3][j];
-    }
-    for(unsigned u=0;u<use_len;u++)
-        if(eq(raw_use[u].name,b->c->name)&&!raw_use[u].digest[0])return 0;
+    if(!fresh_manifest(b,dir,tool,1))return 0;
     int d=S(openat,dir,"cao.deps",O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
     if(d==-2){b->deps[0]='-';b->deps[1]=0;return 1;}
     if(d<0)return 0;
     S(close,d,0,0);
     unsigned long len=0;
     char *buf=fresh_read_dynamic(regular(dir,"cao.deps"),tool,b->deps,&len);
-    p=buf;int ok=0;
+    char *p=buf,*r[4];int ok=0;
     if(!p)goto out;
     char *head=row(&p);
     int v2=eq(head,"CAO-DEPS\t2");
