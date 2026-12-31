@@ -199,28 +199,41 @@ fn nativeConstraints(c: *Ctx, tool: RegistryGate, reqs: []Req) !void {
 
 fn readRegistry(c: *Ctx, root: B, inspect_duplicates: bool, gate: ?RegistryGate) ![]Candidate {
     const path = try std.fs.path.join(c.a, &.{ root, "cao.registry" });
-    const raw = try c.read(path, M.manifest_limit);
-    var fields: B = if (gate) |tool| try scanRegistry(c, tool, raw, raw.len + limit * 26, 0xa9) else "";
+    // Registry candidates are not simultaneously selected packages. Size the
+    // snapshot and receipt from the actual file and keep two exact-key indices.
+    const raw = try c.readPayload(path);
+    var lines = try M.records(raw, "CAO-REGISTRY\t1");
+    const rows = std.mem.count(u8, raw, "\n") - 1;
+    const cap = try std.math.add(usize, raw.len, try std.math.mul(usize, rows, 26));
+    var fields: B = if (gate) |tool| try scanRegistry(c, tool, raw, cap, 0xa9) else "";
     c.where = path;
-    var lines = if (gate == null) try M.records(raw, "CAO-REGISTRY\t1") else null;
     var reg: std.ArrayList(Candidate) = .empty;
-    while (true) {
-        const r: [4]B = if (lines) |*it|
-            try M.columns(4, it.next() orelse break)
-        else blk: {
-            if (fields.len == 0) break;
-            break :blk .{ "package", try nextScanField(&fields), try nextScanField(&fields), try nextScanField(&fields) };
-        };
-        if (reg.items.len == limit) return error.TooManyRegistryEntries;
+    var identities: std.StringHashMap(void) = .init(c.a);
+    defer identities.deinit();
+    var paths: std.StringHashMap(B) = .init(c.a);
+    defer paths.deinit();
+    while (lines.next()) |line| {
+        const r = try M.columns(4, line);
         if (!eq(r[0], "package") or !component(r[1]) or !safeRel(r[3]) or r[2].len > 64) return error.BadRegistryEntry;
-        const v = if (gate != null) try nativeRegistryVersion(r[2], &fields) else V.parse(r[2]) catch return error.BadRegistryVersion;
-        if (gate == null) for (reg.items) |e| {
-            const same = eq(e.name, r[1]) and eq(e.ver_raw, r[2]);
-            if (!inspect_duplicates and (same or eq(e.rel, r[3]))) return error.DuplicateRegistryEntry;
-            if (inspect_duplicates and !same and eq(e.rel, r[3])) return error.RegistryPathConflict;
-        };
+        const v = if (gate != null) blk: {
+            for (r[1..]) |expected| {
+                if (!eq(expected, try nextScanField(&fields))) return error.BadNativeRegistryReceipt;
+            }
+            break :blk try nativeRegistryVersion(r[2], &fields);
+        } else V.parse(r[2]) catch return error.BadRegistryVersion;
+        // Validated names and versions cannot contain TAB: exact key, no
+        // ambiguous concatenations and no hash-only equality.
+        const identity = try std.mem.concat(c.a, u8, &.{ r[1], "\t", r[2] });
+        const id = try identities.getOrPut(identity);
+        if (!inspect_duplicates and id.found_existing) return error.DuplicateRegistryEntry;
+        const rel = try paths.getOrPut(r[3]);
+        if (rel.found_existing) {
+            if (!inspect_duplicates) return error.DuplicateRegistryEntry;
+            if (!eq(rel.value_ptr.*, identity)) return error.RegistryPathConflict;
+        } else rel.value_ptr.* = identity;
         try reg.append(c.a, .{ .name = r[1], .ver_raw = r[2], .ver = v, .rel = r[3], .root = try std.fs.path.join(c.a, &.{ root, r[3] }) });
     }
+    if (fields.len != 0) return error.BadNativeRegistryReceipt;
     std.mem.sort(Candidate, reg.items, {}, before);
     return reg.items;
 }

@@ -1,0 +1,35 @@
+{
+  "schema": "cao-native-registry-receipt-binding-v1",
+  "cases": [
+    {
+      "case": "valid",
+      "accepted": true,
+      "no_partial_lock": true
+    },
+    {
+      "case": "missing",
+      "accepted": false,
+      "no_partial_lock": true
+    },
+    {
+      "case": "reordered",
+      "accepted": false,
+      "no_partial_lock": true
+    },
+    {
+      "case": "extra",
+      "accepted": false,
+      "no_partial_lock": true
+    },
+    {
+      "case": "wrong-path",
+      "accepted": false,
+      "no_partial_lock": true
+    },
+    {
+      "case": "truncated-typed",
+      "accepted": false,
+      "no_partial_lock": true
+    }
+  ]
+}

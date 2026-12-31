@@ -36,6 +36,8 @@ Windows 原生入口及跨平台完整验收说明见 [平台状态](../../docs/
 
 **源码包大小：** caolib 不再使用 256 KiB 单片源码、64 KiB 许可证或 4 MiB 拼装/格式转换的固定字节额度。按已打开普通文件的实际大小读取并校验 EOF，使用同一份快照验证语法与 SHA；组合与导出逐片写入私有文件，按锁定顺序发布。CCB1 组合回执还核对拼接内容摘要、实际字节数和尾标。Linux 原生包签发、安装、注册表和重放均采用分块私有快照及流式 SHA，不再额外限定源文件或整个注册表的固定字节额度。Win64 原生依赖解析与独立 compose 对软件包内容流式哈希并按实际大小增长缓冲区；CWB3/CMX1、普通编译器、对象/归档及依赖图、清单行数的真实协议与资源边界仍独立检查。大文件不等于无限内存/磁盘或不限目标格式。
 
+**注册表容量：** 默认 caolib 和 Linux 同架构注册表扫描器使用实际输入大小与候选行数，不再固定为 128 候选或 64 KiB；候选身份及路径分别进行精确索引，审核去重的冲突规则不变。三架构真实 1,024 候选、85,885 字节注册表的原生门控锁、拼装及可执行程序均通过。48 已选包、依赖行数、求解工作量及可选原生 CDP1 求解器的独立容量仍保留。详见[注册表容量验收](../../verification/caolib-registry-capacity/README.md)。
+
 deps-vendor 生成锁定的离线依赖目录。list、pack、verify 和 install 处理清单内源文件。库调用编译继续使用 [CaoLink ABI 锁](../link/README.md)，没有运行时兼容回退。
 
 [集合运算](SET-OPERATIONS.md) · [注册表去重](REGISTRY-DEDUP.md)
@@ -340,8 +342,9 @@ change precedence; equal numeric cores use ascending raw version text.
 Malformed version tags are rejected. Bounds: 48 selected packages, 2048 live
 requirements, and 512 candidate materializations. Linux x86-64 retains 128
 registry rows; ARM64/RISC-V64 native workspace range resolution and reviewed
-replay use actual registry size, while the separate caolib and registry scanner
-still retain their own bounds. Format-2 declaration checks
+replay use actual registry size. The separate caolib registry and Linux
+registry scanner now also use actual input size; constraints and selected
+graph limits are independent. Format-2 declaration checks
 still run before publication.
 
 ### Linux x86-64：原生静态构建直接选取归档成员

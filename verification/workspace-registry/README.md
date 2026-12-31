@@ -1,11 +1,14 @@
-# Native registry preflight on ARM64 and RISC-V64
+# Native registry preflight on Linux x64, ARM64 and RISC-V64
 
-The two Linux registry executables accept the same standard-input protocol as
-the x86-64 helper. A `CAO-REGISTRY<TAB>1` frame produces typed SemVer records
+The three Linux registry executables share the same standard-input protocol and
+freestanding development reference. A `CAO-REGISTRY<TAB>1` frame produces typed SemVer records
 and an A9 receipt. A CAC1 frame produces typed constraints and an AA receipt.
-The entire input is validated before any records are written. Limits are
-64 KiB of input, 128 rows, 64-byte version fields, and 192-byte paths, with
-duplicate entries/paths, ambiguous path components and malformed tags refused.
+The entire input is validated before any records are written. The input grows
+with the actual stream, and registry candidates and exact identity/path indices
+are allocated from the actual complete row count. The former 64 KiB/128 registry
+limits are removed; CAC1 still permits at most 128 constraints. Version fields
+remain at most 64 bytes and paths 192 bytes. Duplicate entries/paths, ambiguous
+path components and malformed tags are refused. See [capacity acceptance](../caolib-registry-capacity/README.md).
 
 Run from a checkout with an existing Linux workspace acceptance bundle and
 QEMU user-mode binaries:
@@ -17,7 +20,7 @@ emitter in empty PATH. Its bytes must match the checked-in executable. The
 test runs the full registry/constraint suite against the rebuilt helper,
 compares the receipts to the x86-64 helper for a tagged workspace, and
 compiles and runs the canonical source from host caolib with the target
-Cao compiler. Host caolib itself only accepts an x86-64 registry process. The application must print `*`.
+Cao compiler. Host caolib only accepts a registry process matching the manager architecture. The application must print `*`.
 
 This migrates registry and constraint preflight, not the entire package
 manager. The integration harness uses host caolib and QEMU; it is not

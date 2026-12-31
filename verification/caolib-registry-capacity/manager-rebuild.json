@@ -1,0 +1,63 @@
+{
+  "schema": "cao-caolib-registry-manager-rebuild-v1",
+  "targets": [
+    {
+      "target": "x64",
+      "zig_target": "x86_64-linux-musl",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "sha256": "4c01c8f6b09efcfc8e6ee12d3b2210b718a4068c60bcec7e5295c11fe3d479dd",
+      "bytes": 353096,
+      "independent_cache_rebuild_equal": true,
+      "runtime": "native Linux x64"
+    },
+    {
+      "target": "arm64",
+      "zig_target": "aarch64-linux-musl",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "sha256": "a15b45cdd6761cbf0eaa56995b698f314ff7c8f0d7d596675cbe857bc9894505",
+      "bytes": 315936,
+      "independent_cache_rebuild_equal": true,
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "riscv64",
+      "zig_target": "riscv64-linux-musl",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "sha256": "ef8b11a4ad011938997262822fc4e24be7ff9c776cbe750b1f9ca0e6d9852455",
+      "bytes": 303560,
+      "independent_cache_rebuild_equal": true,
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "win64",
+      "zig_target": "x86_64-windows-gnu",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "sha256": "30adcefab1b37858cd4fdbaae70560710721d91a6ef5d85d55ebf341300dac66",
+      "bytes": 632832,
+      "independent_cache_rebuild_equal": true,
+      "runtime": "cross-built PE only"
+    }
+  ],
+  "x64_scanner_whole_source": {
+    "g1": "c972e541f819852927e5eb92e78c6ecb9278ed762d370f50e33246e897d35e89",
+    "g2": "c972e541f819852927e5eb92e78c6ecb9278ed762d370f50e33246e897d35e89",
+    "matches_distribution": true
+  },
+  "compiler_and_other_sdk_tools_unchanged": true
+}

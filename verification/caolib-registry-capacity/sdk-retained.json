@@ -1,0 +1,10 @@
+{
+  "schema": "cao-registry-retained-sdk-v1",
+  "parent": "f87e4d9093e7b07784bebb34689b2d2aa4231c5f",
+  "prior_manifest_entries": 2409,
+  "unchanged_prior_entries_verified": 2392,
+  "unchanged_compiler_and_sdk_paths_verified": 157,
+  "changed_or_deleted_existing_entries": 17,
+  "windows_physical_run": false,
+  "arm_rv_hardware_run": false
+}

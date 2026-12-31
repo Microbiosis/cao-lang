@@ -1,0 +1,146 @@
+{
+  "schema": "cao-registry-scan-same-workload-v1",
+  "targets": [
+    {
+      "target": "x64",
+      "registry_rows": 128,
+      "input_bytes": 10657,
+      "receipt_sha256": "c8978ae54bcac25a0f69f20156c1433adcee5e400fe92beed1810083a79bbbe8",
+      "prior_ms": [
+        23.076326,
+        4.041379,
+        3.086268,
+        4.682224,
+        3.477788,
+        0.865184,
+        3.032868
+      ],
+      "new_ms": [
+        2.815492,
+        2.100138,
+        5.123778,
+        6.779477,
+        3.845443,
+        3.722795,
+        3.834734
+      ],
+      "median_prior_ms": 3.477788,
+      "median_new_ms": 3.834734,
+      "prior_max_rss_kib": [
+        14080,
+        14080,
+        14080,
+        14080,
+        14080,
+        14080,
+        14080
+      ],
+      "new_max_rss_kib": [
+        14080,
+        14080,
+        14080,
+        14080,
+        14080,
+        14080,
+        14080
+      ],
+      "median_prior_max_rss_kib": 14080,
+      "median_new_max_rss_kib": 14080,
+      "runtime": "native x64"
+    },
+    {
+      "target": "arm64",
+      "registry_rows": 128,
+      "input_bytes": 10657,
+      "receipt_sha256": "c8978ae54bcac25a0f69f20156c1433adcee5e400fe92beed1810083a79bbbe8",
+      "prior_ms": [
+        51.618964,
+        12.777767,
+        37.412062,
+        11.215743,
+        49.707068,
+        12.202313,
+        18.309586
+      ],
+      "new_ms": [
+        31.380761,
+        22.678856,
+        18.801995,
+        14.119901,
+        14.654658,
+        11.629234,
+        42.00512
+      ],
+      "median_prior_ms": 18.309586,
+      "median_new_ms": 18.801995,
+      "prior_max_rss_kib": [
+        14208,
+        14208,
+        14208,
+        14208,
+        14208,
+        14208,
+        14208
+      ],
+      "new_max_rss_kib": [
+        14208,
+        14208,
+        14208,
+        14208,
+        14208,
+        14208,
+        14208
+      ],
+      "median_prior_max_rss_kib": 14208,
+      "median_new_max_rss_kib": 14208,
+      "runtime": "QEMU user"
+    },
+    {
+      "target": "riscv64",
+      "registry_rows": 128,
+      "input_bytes": 10657,
+      "receipt_sha256": "c8978ae54bcac25a0f69f20156c1433adcee5e400fe92beed1810083a79bbbe8",
+      "prior_ms": [
+        13.391041,
+        35.19187,
+        27.486115,
+        37.697965,
+        10.135057,
+        11.10671,
+        26.069713
+      ],
+      "new_ms": [
+        26.868212,
+        29.791425,
+        19.864627,
+        6.001135,
+        30.709218,
+        13.538225,
+        10.756887
+      ],
+      "median_prior_ms": 26.069713,
+      "median_new_ms": 19.864627,
+      "prior_max_rss_kib": [
+        14208,
+        14208,
+        14208,
+        14208,
+        14208,
+        14208,
+        14208
+      ],
+      "new_max_rss_kib": [
+        14208,
+        14208,
+        14208,
+        14208,
+        14208,
+        14208,
+        14208
+      ],
+      "median_prior_max_rss_kib": 14208,
+      "median_new_max_rss_kib": 14208,
+      "runtime": "QEMU user"
+    }
+  ]
+}

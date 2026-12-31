@@ -27,7 +27,20 @@ assert run(header) == (0, b'\xa9')
 assert run(header+row) == (0, record(b'alpha', b'1.0.0-beta.1+3', b'local/alpha') + b'\xa9')
 many = [f'package\tp{i}\t1.0.0\tlocal/p{i}\n'.encode() for i in range(129)]
 assert run(header+b''.join(many[:128]))[0] == 0
-assert run(header+b''.join(many)) == (1,b'')
+assert run(header+b''.join(many)) == (0,b''.join(record(f'p{i}'.encode(),b'1.0.0',f'local/p{i}'.encode()) for i in range(129))+b'\xa9')
+wide=[(f'provider',f'1.0.{i}',f'path-{i:04d}-'+'x'*48) for i in range(1024)]
+raw=header+b''.join(('\t'.join(('package',*r))+'\n').encode() for r in wide)
+expect=b''.join(record(*(v.encode() for v in r)) for r in wide)+b'\xa9'
+assert len(raw)>65536 and run(raw)==(0,expect)
+assert run(raw+b'package\tprovider\t1.0.0\tother\n')==(1,b'')
+assert run(raw+('\t'.join(('package','other','2.0.0',wide[0][2]))+'\n').encode())==(1,b'')
+assert run(raw[:-1])==(1,b'')
+# Scanner-only wide stream, beyond one MiB. Not a package graph capacity claim.
+huge=[(b'pkg',f'1.0.{i}'.encode(),f'p-{i:05d}-'.encode()+b'z'*48) for i in range(16384)]
+large=header+b''.join(b'package\t'+b'\t'.join(r)+b'\n' for r in huge)
+large_receipt=b''.join(record(*r) for r in huge)+b'\xa9'
+assert len(large)>1048576 and run(large)==(0,large_receipt)
+assert run(large+b'package\tpkg\t1.0.16383\tunique\n')==(1,b'')
 maxrow = b'package\t'+b'a'*64+b'\t'+b'1.2.3+'+b'v'*58+b'\t'+(b'p'*63+b'/')*2+b'p'*64+b'\n'
 assert run(header+maxrow)[0] == 0
 assert run(header+b'package\ta\t1.0.0\t'+b'a'*65+b'\n') == (1,b'')
@@ -73,7 +86,7 @@ for _ in range(160):
     expected = (1,b'') if len(version)>64 else (0,record(b'alpha',version,b'local/alpha')+b'\xa9')
     assert run(src) == expected, version
 print(f'SemVer: 160 seeded typed cases, {len(versions)} typed boundaries and {len(invalid)} invalid versions tested.')
-print(f'Native registry: 100 deterministic registry cases, {len(bad)} framing negatives, 128-row and field limits.')
+print(f'Native registry: 100 deterministic registry cases, {len(bad)} framing negatives, 128/129/1,024/16,384 registry rows, exact wide receipts and field limits.')
 
 def constraint_record(raw):
     mode = {94:1,126:2}.get(raw[0],0)

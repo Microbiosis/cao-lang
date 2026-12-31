@@ -1,0 +1,3 @@
+SemVer: 160 seeded typed cases, 8 typed boundaries and 18 invalid versions tested.
+Native registry: 100 deterministic registry cases, 85 framing negatives, 128/129/1,024/16,384 registry rows, exact wide receipts and field limits.
+Constraint receipt: 128 batch sizes, 15 invalid constraints, oversize and truncated batch refused.

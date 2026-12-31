@@ -1,0 +1,203 @@
+{
+  "schema": "cao-caolib-registry-capacity-v1",
+  "targets": [
+    {
+      "target": "x64",
+      "profiles": [
+        {
+          "rows": 128,
+          "bytes": 10597,
+          "provider": "1.0.127",
+          "prior_refused": false,
+          "output": "128",
+          "lock_sha256": "dc00d760454b99aa0073d263f8b1be38f1c35e6dc9928c63bdf9182cfbc8ed84",
+          "image_sha256": "22686b8e72b4cc0bee482bd8f6a33853b53f552755b2644e0c5a5df20eb710d5",
+          "elapsed_ms": 5.72,
+          "prior_elapsed_ms": 6.308
+        },
+        {
+          "rows": 129,
+          "bytes": 10681,
+          "provider": "1.0.128",
+          "prior_refused": true,
+          "output": "129",
+          "lock_sha256": "07078b69c04f9d80d0c9b5eeb7aac76798c9ca28fe2c98c6462a2511d4d4e49a",
+          "image_sha256": "0be64ef2f8d2cf9002db110f7865134a7aceb98513829a884e3cfa3ec3792d80",
+          "elapsed_ms": 1.866,
+          "prior_elapsed_ms": 3.508
+        },
+        {
+          "rows": 1024,
+          "bytes": 85885,
+          "provider": "1.0.1023",
+          "prior_refused": true,
+          "output": "4",
+          "lock_sha256": "b451fffd1226beca8204e6ec8578a5f8f6c4d4bc262a0bb0315d7843cf3d9539",
+          "image_sha256": "8af7cc9b023f93947eb3c7a3770243a446228c6132ed1dd56bc1469871357c8d",
+          "elapsed_ms": 11.24,
+          "prior_elapsed_ms": 0.848
+        }
+      ],
+      "strict_negative": 8,
+      "audit_duplicate": true,
+      "audit_path_conflict": true,
+      "audit_payload_conflict": true,
+      "dedup": true,
+      "native_gate": {
+        "profiles": [
+          {
+            "rows": 128,
+            "old_gate_refused": false,
+            "lock_source_executable": true
+          },
+          {
+            "rows": 129,
+            "old_gate_refused": true,
+            "lock_source_executable": true
+          },
+          {
+            "rows": 1024,
+            "old_gate_refused": true,
+            "lock_source_executable": true
+          }
+        ],
+        "duplicate_refused": true,
+        "scanner_sha256": "c972e541f819852927e5eb92e78c6ecb9278ed762d370f50e33246e897d35e89",
+        "previous_scanner_sha256": "817420f95a79258eb8665bcb42cfb2ab41635c0acc62d58a5fb18ad152ed8580"
+      },
+      "runtime": "native Linux x64"
+    },
+    {
+      "target": "arm64",
+      "profiles": [
+        {
+          "rows": 128,
+          "bytes": 10597,
+          "provider": "1.0.127",
+          "prior_refused": false,
+          "output": "128",
+          "lock_sha256": "dc00d760454b99aa0073d263f8b1be38f1c35e6dc9928c63bdf9182cfbc8ed84",
+          "image_sha256": "f823cc82b2fc16caad5ee7317eb1fdd30244af1db40df0f6726ca42e31190ef7",
+          "elapsed_ms": 45.757,
+          "prior_elapsed_ms": 53.81
+        },
+        {
+          "rows": 129,
+          "bytes": 10681,
+          "provider": "1.0.128",
+          "prior_refused": true,
+          "output": "129",
+          "lock_sha256": "07078b69c04f9d80d0c9b5eeb7aac76798c9ca28fe2c98c6462a2511d4d4e49a",
+          "image_sha256": "014cb08f1c35af68a266dcc96a1662bb02062de693559bf3ec214fa87ca6efa8",
+          "elapsed_ms": 41.668,
+          "prior_elapsed_ms": 23.158
+        },
+        {
+          "rows": 1024,
+          "bytes": 85885,
+          "provider": "1.0.1023",
+          "prior_refused": true,
+          "output": "4",
+          "lock_sha256": "b451fffd1226beca8204e6ec8578a5f8f6c4d4bc262a0bb0315d7843cf3d9539",
+          "image_sha256": "3fcc0491869b71740cbc5600b712211bcc80b9bf9a29313eaced36532405c139",
+          "elapsed_ms": 75.773,
+          "prior_elapsed_ms": 16.259
+        }
+      ],
+      "strict_negative": 8,
+      "audit_duplicate": true,
+      "audit_path_conflict": true,
+      "audit_payload_conflict": true,
+      "dedup": false,
+      "native_gate": {
+        "profiles": [
+          {
+            "rows": 128,
+            "old_gate_refused": false,
+            "lock_source_executable": true
+          },
+          {
+            "rows": 129,
+            "old_gate_refused": true,
+            "lock_source_executable": true
+          },
+          {
+            "rows": 1024,
+            "old_gate_refused": true,
+            "lock_source_executable": true
+          }
+        ],
+        "duplicate_refused": true,
+        "scanner_sha256": "e14853fab4fb3fe953b9db67bbe07d10f40d9da204a83bfd2deb3db602db14aa",
+        "previous_scanner_sha256": "2186070cab2f27a1e10fc266a09015efe4aeefcc1715bdb7156dd3d5650eaf0d"
+      },
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "riscv64",
+      "profiles": [
+        {
+          "rows": 128,
+          "bytes": 10597,
+          "provider": "1.0.127",
+          "prior_refused": false,
+          "output": "128",
+          "lock_sha256": "dc00d760454b99aa0073d263f8b1be38f1c35e6dc9928c63bdf9182cfbc8ed84",
+          "image_sha256": "78942addd0181603f4fbb1150052567939da674a578342e5135d30065901ab2b",
+          "elapsed_ms": 26.655,
+          "prior_elapsed_ms": 47.952
+        },
+        {
+          "rows": 129,
+          "bytes": 10681,
+          "provider": "1.0.128",
+          "prior_refused": true,
+          "output": "129",
+          "lock_sha256": "07078b69c04f9d80d0c9b5eeb7aac76798c9ca28fe2c98c6462a2511d4d4e49a",
+          "image_sha256": "45a2d360c133de7d193187cdd58a57b010173b7d9f5a3678b6e9e61909178771",
+          "elapsed_ms": 26.423,
+          "prior_elapsed_ms": 17.884
+        },
+        {
+          "rows": 1024,
+          "bytes": 85885,
+          "provider": "1.0.1023",
+          "prior_refused": true,
+          "output": "4",
+          "lock_sha256": "b451fffd1226beca8204e6ec8578a5f8f6c4d4bc262a0bb0315d7843cf3d9539",
+          "image_sha256": "2f313064cbb01a92f9fb91a4a3274a863c7c1b3dbbbbb7244764234f5de1ddf4",
+          "elapsed_ms": 46.412,
+          "prior_elapsed_ms": 13.101
+        }
+      ],
+      "strict_negative": 8,
+      "audit_duplicate": true,
+      "audit_path_conflict": true,
+      "audit_payload_conflict": true,
+      "dedup": false,
+      "native_gate": {
+        "profiles": [
+          {
+            "rows": 128,
+            "old_gate_refused": false,
+            "lock_source_executable": true
+          },
+          {
+            "rows": 129,
+            "old_gate_refused": true,
+            "lock_source_executable": true
+          },
+          {
+            "rows": 1024,
+            "old_gate_refused": true,
+            "lock_source_executable": true
+          }
+        ],
+        "duplicate_refused": true,
+        "scanner_sha256": "d90bf7c9ca95e34a7f88bafd3845b6c48bdff86670debe1c521b454a232e1d96",
+        "previous_scanner_sha256": "a3defe9a6ceb7782539aca7327f7d6749c1793545bc01ea7167661380376447f"
+      },
+      "runtime": "QEMU-user"
+    }
+  ]
+}

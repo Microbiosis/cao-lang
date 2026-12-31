@@ -14,7 +14,8 @@ path checks and lock, graph, version and output contracts remain unchanged.
 Scope: native Linux ARM64/RISC-V64 workspace range/fresh resolution, exact
 lock author, and reviewed lock registry input only. The 48 selected-package
 graph, explicit workspace/dependency/manifest rows, separate manager
-registry scanner and Zig registry path still require separate capacity work.
+registry scanner and Zig registry path were independent at this milestone.
+The latter two were addressed in a [subsequent iteration](../caolib-registry-capacity/README.md).
 This change does not claim to remove every package-management limit.
 
 The verifier creates real package directories with 1,022 provider versions,

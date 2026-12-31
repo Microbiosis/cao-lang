@@ -1,0 +1,78 @@
+{
+  "schema": "cao-registry-scanner-dual-v1",
+  "products": [
+    {
+      "target": "x64",
+      "generation": 1,
+      "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+      "source_sha256": "9020ac2e3d1664e65eb67619c6d205f8ad3f09825a615169c6bcbc342399095a",
+      "chunks": 5,
+      "chunk_bytes": 800,
+      "binary_sha256": "c972e541f819852927e5eb92e78c6ecb9278ed762d370f50e33246e897d35e89",
+      "bytes": 3936,
+      "direct_native_decoder_matches": false,
+      "runtime": "native Linux x64"
+    },
+    {
+      "target": "x64",
+      "generation": 2,
+      "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+      "source_sha256": "9020ac2e3d1664e65eb67619c6d205f8ad3f09825a615169c6bcbc342399095a",
+      "chunks": 5,
+      "chunk_bytes": 800,
+      "binary_sha256": "c972e541f819852927e5eb92e78c6ecb9278ed762d370f50e33246e897d35e89",
+      "bytes": 3936,
+      "direct_native_decoder_matches": false,
+      "runtime": "native Linux x64"
+    },
+    {
+      "target": "arm64",
+      "generation": 1,
+      "compiler_sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+      "source_sha256": "43565d84c1d590474ab05439fa3878b90efe89cec675a37b9c2c4ef92c434a93",
+      "chunks": 6,
+      "chunk_bytes": 800,
+      "binary_sha256": "e14853fab4fb3fe953b9db67bbe07d10f40d9da204a83bfd2deb3db602db14aa",
+      "bytes": 4064,
+      "direct_native_decoder_matches": true,
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "arm64",
+      "generation": 2,
+      "compiler_sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+      "source_sha256": "43565d84c1d590474ab05439fa3878b90efe89cec675a37b9c2c4ef92c434a93",
+      "chunks": 6,
+      "chunk_bytes": 800,
+      "binary_sha256": "e14853fab4fb3fe953b9db67bbe07d10f40d9da204a83bfd2deb3db602db14aa",
+      "bytes": 4064,
+      "direct_native_decoder_matches": true,
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "riscv64",
+      "generation": 1,
+      "compiler_sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+      "source_sha256": "d3151e6e2a2b02799a8874d4bedd1f24b7d3b84a0be64f49dd07fd88be2d5e2d",
+      "chunks": 5,
+      "chunk_bytes": 800,
+      "binary_sha256": "d90bf7c9ca95e34a7f88bafd3845b6c48bdff86670debe1c521b454a232e1d96",
+      "bytes": 3768,
+      "direct_native_decoder_matches": true,
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "riscv64",
+      "generation": 2,
+      "compiler_sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+      "source_sha256": "d3151e6e2a2b02799a8874d4bedd1f24b7d3b84a0be64f49dd07fd88be2d5e2d",
+      "chunks": 5,
+      "chunk_bytes": 800,
+      "binary_sha256": "d90bf7c9ca95e34a7f88bafd3845b6c48bdff86670debe1c521b454a232e1d96",
+      "bytes": 3768,
+      "direct_native_decoder_matches": true,
+      "runtime": "QEMU-user"
+    }
+  ],
+  "empty_path": true
+}
