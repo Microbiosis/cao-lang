@@ -107,14 +107,13 @@ fn display(c: *Ctx, op: Mode, a: M.Package, b: M.Package, result: []Row) !void {
 }
 fn ensureNoDependencies(c: *Ctx, root: B) !void {
     const path = try std.fs.path.join(c.a, &.{ root, "cao.deps" });
-    const raw = c.read(path, M.manifest_limit) catch |err| if (err == error.FileNotFound) return else return err;
+    const raw = c.readPayload(path) catch |err| if (err == error.FileNotFound) return else return err;
     var it = try M.records(raw, "CAO-DEPS\t1");
     if (it.next() != null) return error.PackageDependenciesRequireExplicitPlan;
 }
 fn materialize(c: *Ctx, ar: B, br: B, result: []Row, license: B, name: B, version: B, dest: B) !void {
     c.where = dest;
     if (result.len == 0) return error.EmptyResult;
-    if (result.len > 128) return error.TooManyEntries;
     if (!M.ident(name) or isDevice(name)) return error.BadPackage;
     if (version.len > 64) return error.BadVersion;
     _ = std.SemanticVersion.parse(version) catch return error.BadVersion;

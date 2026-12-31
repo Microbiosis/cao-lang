@@ -1,0 +1,1 @@
+128 entries exact predecessor; 129 succeeds, prior rejected; symlink index refused

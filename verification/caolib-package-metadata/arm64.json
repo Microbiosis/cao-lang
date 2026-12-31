@@ -1,0 +1,17 @@
+{
+  "target": "arm64",
+  "entries": 1025,
+  "requirements": 1024,
+  "index_bytes": 77247,
+  "manifest_bytes": 143947,
+  "deps_bytes": 163251,
+  "lock_bytes": 148000,
+  "lock_sha256": "fff2d7c40ed06bd79c67a7f1f0b96ef66afc2ba64ea5cc8ff9e4d2717ca782a0",
+  "app_output": "2\\n",
+  "set_pack": true,
+  "registry_dedup": true,
+  "offline_replay": true,
+  "native_profile": true,
+  "refusals": 17,
+  "seconds": 677.87
+}

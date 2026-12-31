@@ -11,7 +11,6 @@ const eq = struct {
     }
 }.f;
 pub const manifest_limit = 64 * 1024;
-const row_limit = 128;
 const usage =
     \\caolib 2.0.0 - offline Cao library manager
     \\  caolib list   <library-dir>
@@ -57,7 +56,25 @@ const usage =
 ;
 pub const Kind = enum { fragment, tool, example };
 pub const Entry = struct { kind: Kind, name: Bytes, hash: Bytes };
-pub const Package = struct { name: Bytes, version: Bytes, raw: Bytes = "", license_hash: Bytes, rows: std.ArrayList(Entry) = .empty };
+// Separate exact-name indices preserve the kind/name identity and original
+// manifest order. Hash collisions are resolved by full string comparison.
+pub const EntryIndex = [3]std.StringHashMapUnmanaged(usize);
+pub const empty_entry_index: EntryIndex = @splat(.empty);
+pub const Package = struct {
+    name: Bytes,
+    version: Bytes,
+    raw: Bytes = "",
+    license_hash: Bytes,
+    rows: std.ArrayList(Entry) = .empty,
+    index: EntryIndex = empty_entry_index,
+
+    fn append(pkg: *Package, allocator: A, entry: Entry) !void {
+        const slot = try pkg.index[@intFromEnum(entry.kind)].getOrPut(allocator, entry.name);
+        if (slot.found_existing) return error.DuplicateEntry;
+        slot.value_ptr.* = pkg.rows.items.len;
+        try pkg.rows.append(allocator, entry);
+    }
+};
 pub const Context = struct {
     io: IO,
     a: A,
@@ -139,12 +156,12 @@ pub fn records(data: Bytes, magic: Bytes) !std.mem.SplitIterator(u8, .scalar) {
     return lines;
 }
 pub fn find(pkg: Package, kind: Kind, name: Bytes) ?Entry {
-    for (pkg.rows.items) |row| if (row.kind == kind and eq(row.name, name)) return row;
-    return null;
+    const i = pkg.index[@intFromEnum(kind)].get(name) orelse return null;
+    return pkg.rows.items[i];
 }
 pub fn package(c: *Context, root: Bytes) !Package {
     const path = try std.fs.path.join(c.a, &.{ root, "cao.package" });
-    const raw = try c.read(path, manifest_limit);
+    const raw = try c.readPayload(path);
     var lines = try records(raw, "CAO-PACKAGE\t1");
     const head = try columns(3, lines.next() orelse return error.BadPackage);
     if (!eq(head[0], "package") or !ident(head[1])) return error.BadPackage;
@@ -154,12 +171,10 @@ pub fn package(c: *Context, root: Bytes) !Package {
     if (!eq(license[0], "license") or !isHash(license[1])) return error.BadLicense;
     var pkg = Package{ .name = head[1], .version = head[2], .raw = raw, .license_hash = license[1] };
     while (lines.next()) |line| {
-        if (pkg.rows.items.len >= row_limit) return error.TooManyRows;
         const row = try columns(4, line);
         const kind = std.meta.stringToEnum(Kind, row[1]) orelse return error.UnknownKind;
         if (!eq(row[0], "file") or !ident(row[2]) or !isHash(row[3])) return error.BadEntry;
-        if (find(pkg, kind, row[2]) != null) return error.DuplicateEntry;
-        try pkg.rows.append(c.a, .{ .kind = kind, .name = row[2], .hash = row[3] });
+        try pkg.append(c.a, .{ .kind = kind, .name = row[2], .hash = row[3] });
     }
     if (pkg.rows.items.len == 0) return error.EmptyPackage;
     return pkg;
@@ -245,7 +260,7 @@ pub fn licenseBytes(c: *Context, root: Bytes, expected: ?Bytes) !Bytes {
     return data;
 }
 pub fn pack(c: *Context, root: Bytes, index: Bytes, dest: Bytes) !void {
-    var lines = try records(try c.read(index, manifest_limit), "CAO-INDEX\t1");
+    var lines = try records(try c.readPayload(index), "CAO-INDEX\t1");
     const head = try columns(3, lines.next() orelse return error.BadPackage);
     if (!eq(head[0], "package") or !ident(head[1])) return error.BadPackage;
     if (head[2].len > 64) return error.BadVersion;
@@ -258,20 +273,17 @@ pub fn pack(c: *Context, root: Bytes, index: Bytes, dest: Bytes) !void {
     try result.appendSlice(c.a, try fmt(c.a, "CAO-PACKAGE\t1\npackage\t{s}\t{s}\nlicense\t{s}\n", .{ pkg.name, pkg.version, pkg.license_hash }));
     while (lines.next()) |line| {
         c.where = index;
-        if (pkg.rows.items.len >= row_limit) return error.TooManyRows;
         const row = try columns(3, line);
         const kind = std.meta.stringToEnum(Kind, row[1]) orelse return error.UnknownKind;
         if (!eq(row[0], "file") or !ident(row[2])) return error.BadEntry;
-        if (find(pkg, kind, row[2]) != null) return error.DuplicateEntry;
         const e = Entry{ .kind = kind, .name = row[2], .hash = "" };
+        try pkg.append(c.a, e);
         const data = try load(c, try entryPath(c.*, root, e), null);
         const checksum = hash(data);
         c.a.free(data);
         try result.appendSlice(c.a, try fmt(c.a, "file\t{s}\t{s}\t{s}\n", .{ @tagName(kind), e.name, &checksum }));
-        try pkg.rows.append(c.a, e);
     }
     if (pkg.rows.items.len == 0) return error.EmptyPackage;
-    if (result.items.len > manifest_limit) return error.ManifestTooLarge;
     try c.save(dest, result.items);
 }
 pub fn install(c: *Context, root: Bytes, dest: Bytes) !void {

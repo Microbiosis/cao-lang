@@ -1,0 +1,16 @@
+{
+  "target": "x64",
+  "entries": 4097,
+  "requirements": 1024,
+  "index_bytes": 308671,
+  "manifest_bytes": 575051,
+  "deps_bytes": 416179,
+  "lock_bytes": 148000,
+  "lock_sha256": "a68b2327a5ce9586e6cb81f62dccd0570269c686932ce88af7a8e5d43f1b6ebd",
+  "app_output": "2\\n",
+  "set_pack": true,
+  "offline_replay": true,
+  "native_profile": true,
+  "refusals": 17,
+  "seconds": 62.27
+}

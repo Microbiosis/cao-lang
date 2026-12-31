@@ -1,0 +1,8 @@
+{
+  "schema": "cao-iterative-resolver-differential-v1",
+  "cases": 100,
+  "succeeded": 34,
+  "refused": 66,
+  "native_profile": 3,
+  "native_solver": 0
+}

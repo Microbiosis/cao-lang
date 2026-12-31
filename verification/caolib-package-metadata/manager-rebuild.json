@@ -1,0 +1,98 @@
+{
+  "schema": "cao-manager-metadata-rebuild-v1",
+  "products": [
+    {
+      "target": "x64",
+      "zig_target": "x86_64-linux-musl",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "sha256": "73401a1cfb876a58bb720e39c800114ba86b3355420e711d88a2e9f4db9d47d8",
+      "bytes": 376208,
+      "independent_rebuild_equal": true,
+      "runtime": "native Linux x64"
+    },
+    {
+      "target": "arm64",
+      "zig_target": "aarch64-linux-musl",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "sha256": "fc7f88dfc99b955e32e26a7ff4709389e1e14413739f28ee2207c541f9e6b2df",
+      "bytes": 333448,
+      "independent_rebuild_equal": true,
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "riscv64",
+      "zig_target": "riscv64-linux-musl",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "sha256": "c5bca6a3d410e37737aa84478007a75ca37f9ef5ab0131b32ef2a21c21eaf6af",
+      "bytes": 323488,
+      "independent_rebuild_equal": true,
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "win64",
+      "zig_target": "x86_64-windows-gnu",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "sha256": "4e51b9bc6d74e59d55506c468e3e207096c848e1c0518116bd067156cb212439",
+      "bytes": 646144,
+      "independent_rebuild_equal": true,
+      "runtime": "cross-built PE only"
+    }
+  ],
+  "unchanged_profile_cross_compiled": [
+    {
+      "target": "x64",
+      "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+      "helpers": {
+        "compose": "399fb8280e3460ee7f586e56ccc7f695dff2d1ef0c0ae99aac3e93065a9145ec",
+        "deps-scan": "e154a25224f2823e842b808c3b5c4f8f982f0db70cced8a9cccb15d450e51cf3",
+        "effects": "50525cc09015ab364679bcc5021bb539269801af1cae474920908ace13921647",
+        "graph": "a83e5870d703e0d125b6f58d76ee73b720ebee3342a523ee24aeda6c018c511a",
+        "lock-compare": "2ab1d50eff418abaf5d3c48db77b46e85b51eb42cea5bb5726adc973b1e16b86",
+        "lock-write": "3ab966b3a4da23af4d98eec06e307607f6529dd436dece427ca05255ea0d6441",
+        "versions": "2fc5b43b274cadf7954f6d3b6f929e7b3606d973d9cf9b0ce9b359a967726c20"
+      }
+    },
+    {
+      "target": "arm64",
+      "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+      "helpers": {
+        "compose": "33ce309170234e4c3b13f2cd9f5ea333984be440ccc3a0c57bf1ead230a42985",
+        "deps-scan": "9ae737bbcb54cb7fd762c9569b5f826c153b53fe3a58596e5056126ec0917ddc",
+        "effects": "a5bc0c2d268cd23ff6b0a29adcb6139fde3d7d0bba15c534a2ddcb1e585b77e5",
+        "graph": "3323e68f1307ac069741f619964c48f67d141dc298ae3e2b4d0bd35f8a1e3d03",
+        "lock-compare": "08cda145338c6554fb3be6269e7e334766387b3bd1e5ed55944526a72f96efac",
+        "lock-write": "36f4682ad2342a439ec6c0201e950a7553727460a5c75da96e0f7f89611028ed",
+        "versions": "bc8cf773cf62e5c95dc72497a95122339ab7ad842236bfd09d0909b820de433d"
+      }
+    },
+    {
+      "target": "riscv64",
+      "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+      "helpers": {
+        "compose": "6c29290db1b3b21184c21586bc62e4163303bf877eff7d205148cb8cdfd31423",
+        "deps-scan": "288f1f3f17c72e1872cc5f57f081a962643f659d4527d62be7625db9be5e0e75",
+        "effects": "a952adf04b51bb6790b5936b8e02d233e95cf658eb3176ac3ce3d78af9991362",
+        "graph": "bc4696edc08b5aa56b72a43746771f901197c7e4fb5ab0a757e15cbbc434f0b3",
+        "lock-compare": "0d89b4e2a12f2eeebce15812bf11d58cc9c0dfd4c576ebe819d5b44cf52874b4",
+        "lock-write": "03030d5377d0ac6ed54b5f72a653848ba29522cfb6d006b0a4909d1cb821abe4",
+        "versions": "ddfc568a717a289ad16915627d26228257a323cb77f5c2a584c5bff9ee534a26"
+      }
+    }
+  ]
+}

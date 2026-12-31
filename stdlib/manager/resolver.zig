@@ -54,6 +54,7 @@ const Candidate = struct {
     deps_raw: ?B = null,
     deps: []Req = &.{},
     effects: []Effects.Rule = &.{},
+    effect_index: M.EntryIndex = M.empty_entry_index,
 };
 const Pin = struct { name: B, version: B, manifest: B, deps: B };
 
@@ -167,7 +168,17 @@ fn nativeRegistryVersion(raw: B, fields: *B) !V {
 
 fn nativeConstraints(c: *Ctx, tool: RegistryGate, reqs: []Req) !void {
     if (reqs.len == 0) return;
-    if (reqs.len > limit) return error.TooManyDependencyRows;
+    // The native constraint helper is invoked in bounded batches; the
+    // manifest and its selected graph are not limited by a frame size.
+    if (reqs.len > limit) {
+        var start: usize = 0;
+        while (start < reqs.len) {
+            const count = @min(limit, reqs.len - start);
+            try nativeConstraints(c, tool, reqs[start..][0..count]);
+            start += count;
+        }
+        return;
+    }
     var input: std.ArrayList(u8) = .empty;
     defer input.deinit(c.a);
     try input.appendSlice(c.a, "CAC1\n");
@@ -244,7 +255,7 @@ const DepsScan = struct {
 
 fn scanDeps(c: *Ctx, gate: DepsScan, path: B, text: B) !B {
     c.where = path;
-    if (text.len > M.manifest_limit or std.mem.indexOfAny(u8, text, "\x00\xff") != null)
+    if (std.mem.indexOfAny(u8, text, "\x00\xff") != null)
         return error.BadDependencyManifest;
     const cwd = Dir.cwd();
     var entropy: [16]u8 = undefined;
@@ -262,9 +273,10 @@ fn scanDeps(c: *Ctx, gate: DepsScan, path: B, text: B) !B {
     defer env.deinit();
     try env.put("PATH", if (@import("builtin").os.tag == .windows) "C:\\nonexistent" else "/nonexistent");
     try runWinStep(c, &env, gate.runner, gate.exe, input, output);
-    const raw = try c.read(output, text.len + 1);
+    const cap = try std.math.add(usize, text.len, 1);
+    const raw = try c.read(output, cap);
     c.where = path;
-    if (raw.len == 0 or raw.len > text.len + 1 or raw[raw.len - 1] != 0xa7)
+    if (raw.len == 0 or raw.len > cap or raw[raw.len - 1] != 0xa7)
         return error.BadDependencyManifest;
     return raw[0 .. raw.len - 1];
 }
@@ -276,12 +288,12 @@ fn nextScanField(scan: *B) !B {
     scan.* = scan.*[end + 1 ..];
     return value;
 }
-fn addEffect(c: *Ctx, pkg: M.Package, effects: *std.ArrayList(Effects.Rule), row: [4]B) !void {
+fn addEffect(c: *Ctx, pkg: M.Package, effects: *std.ArrayList(Effects.Rule), index: *M.EntryIndex, row: [4]B) !void {
     const kind = std.meta.stringToEnum(M.Kind, row[1]) orelse return error.UnknownKind;
     if (M.find(pkg, kind, row[2]) == null) return error.UnknownEffectEntry;
-    for (effects.items) |rule| {
-        if (rule.kind == kind and eq(rule.entry, row[2])) return error.DuplicateEffectEntry;
-    }
+    const slot = try index[@intFromEnum(kind)].getOrPut(c.a, row[2]);
+    if (slot.found_existing) return error.DuplicateEffectEntry;
+    slot.value_ptr.* = effects.items.len;
     try effects.append(c.a, .{ .kind = kind, .entry = row[2], .mask = try Effects.parse(row[3]) });
 }
 fn materialize(c: *Ctx, p: *Candidate, scanner: ?DepsScan, registry: ?RegistryGate) !void {
@@ -289,20 +301,20 @@ fn materialize(c: *Ctx, p: *Candidate, scanner: ?DepsScan, registry: ?RegistryGa
     const pkg = try M.package(c, p.root);
     if (!eq(pkg.name, p.name) or !eq(pkg.version, p.ver_raw)) return error.RegistryManifestMismatch;
     const path = try std.fs.path.join(c.a, &.{ p.root, "cao.deps" });
-    const raw: ?B = c.read(path, M.manifest_limit) catch |e| if (e == error.FileNotFound) null else return e;
+    const raw: ?B = c.readPayload(path) catch |e| if (e == error.FileNotFound) null else return e;
     var deps: std.ArrayList(Req) = .empty;
     var effects: std.ArrayList(Effects.Rule) = .empty;
+    var effect_index = M.empty_entry_index;
     if (raw) |source| {
         const from = try fmt(c.a, "{s}@{s}", .{ p.name, p.ver_raw });
         if (scanner) |gate| {
             var rows = try scanDeps(c, gate, path, source);
             while (rows.len != 0) {
-                if (deps.items.len + effects.items.len == limit) return error.TooManyDependencyRows;
                 const kind = rows[0];
                 rows = rows[1..];
                 switch (kind) {
                     1 => try deps.append(c.a, try reqRow(.{ "require", try nextScanField(&rows), try nextScanField(&rows) }, from, registry != null)),
-                    2 => try addEffect(c, pkg, &effects, .{ "effect", try nextScanField(&rows), try nextScanField(&rows), try nextScanField(&rows) }),
+                    2 => try addEffect(c, pkg, &effects, &effect_index, .{ "effect", try nextScanField(&rows), try nextScanField(&rows), try nextScanField(&rows) }),
                     else => return error.BadNativeDepsReceipt,
                 }
             }
@@ -310,9 +322,8 @@ fn materialize(c: *Ctx, p: *Candidate, scanner: ?DepsScan, registry: ?RegistryGa
             const declared = std.mem.startsWith(u8, source, "CAO-DEPS\t2\n");
             var it = try M.records(source, if (declared) "CAO-DEPS\t2" else "CAO-DEPS\t1");
             while (it.next()) |line| {
-                if (deps.items.len + effects.items.len == limit) return error.TooManyDependencyRows;
                 if (declared and std.mem.startsWith(u8, line, "effect\t")) {
-                    try addEffect(c, pkg, &effects, try M.columns(4, line));
+                    try addEffect(c, pkg, &effects, &effect_index, try M.columns(4, line));
                 } else try deps.append(c.a, try reqRow(try M.columns(3, line), from, registry != null));
             }
         }
@@ -322,6 +333,7 @@ fn materialize(c: *Ctx, p: *Candidate, scanner: ?DepsScan, registry: ?RegistryGa
     p.deps_raw = raw;
     p.deps = deps.items;
     p.effects = effects.items;
+    p.effect_index = effect_index;
 }
 
 const VersionGate = struct {
@@ -1834,7 +1846,7 @@ fn vendor(s: *Solver, ws: Workspace, locked: B, dest: B) !void {
             return err;
         };
         const copied_manifest = try std.fs.path.join(c.a, &.{ target, "cao.package" });
-        if (!eq(try c.read(copied_manifest, M.manifest_limit), p.pkg.?.raw)) return error.LockedManifestMismatch;
+        if (!eq(try c.readPayload(copied_manifest), p.pkg.?.raw)) return error.LockedManifestMismatch;
         if (p.deps_raw) |raw| try c.save(try std.fs.path.join(c.a, &.{ target, "cao.deps" }), raw);
         try idx.appendSlice(c.a, try fmt(c.a, "package\t{s}\t{s}\t{s}\n", .{ p.name, p.ver_raw, p.name }));
     }
@@ -1849,13 +1861,11 @@ fn checkEffects(s: *Solver, ws: Workspace) !void {
     const c = s.c;
     for (ws.uses) |u| {
         const pkg = s.resolved(u.name).?;
-        const mask = for (pkg.effects) |rule| {
-            if (rule.kind == u.kind and eq(rule.entry, u.item)) break rule.mask;
-        } else {
+        const i = pkg.effect_index[@intFromEnum(u.kind)].get(u.item) orelse {
             c.where = try fmt(c.a, "{s}@{s}/{s}/{s}", .{ pkg.name, pkg.ver_raw, @tagName(u.kind), u.item });
             return error.MissingEffectDeclaration;
         };
-        if (Effects.missing(mask, budget)) |name| {
+        if (Effects.missing(pkg.effects[i].mask, budget)) |name| {
             c.where = try fmt(c.a, "{s}@{s}/{s}/{s} requires {s}", .{ pkg.name, pkg.ver_raw, @tagName(u.kind), u.item, name });
             return error.EffectNotAllowed;
         }
@@ -1876,9 +1886,7 @@ fn nativeEffectCheck(s: *Solver, ws: Workspace, path: B, runner: ?B, env: *const
     frame[5] = @intCast(ws.uses.len + 1);
     for (ws.uses, 0..) |u, i| {
         const pkg = s.resolved(u.name).?;
-        frame[6 + i] = for (pkg.effects) |rule| {
-            if (rule.kind == u.kind and eq(rule.entry, u.item)) break rule.mask + 1;
-        } else 9;
+        frame[6 + i] = if (pkg.effect_index[@intFromEnum(u.kind)].get(u.item)) |j| pkg.effects[j].mask + 1 else 9;
     }
     frame[6 + ws.uses.len] = 0xa5;
     const in_path = try std.fs.path.join(c.a, &.{ stage, "effect-input" });
@@ -2225,7 +2233,7 @@ fn saveCleanRegistry(c: *Ctx, audit: Audit, dest: B) !void {
             return err;
         };
         const man = try std.fs.path.join(c.a, &.{ target, "cao.package" });
-        if (!eq(try c.read(man, M.manifest_limit), p.pkg.?.raw)) return error.LockedManifestMismatch;
+        if (!eq(try c.readPayload(man), p.pkg.?.raw)) return error.LockedManifestMismatch;
         if (p.deps_raw) |raw| try c.save(try std.fs.path.join(c.a, &.{ target, "cao.deps" }), raw);
         try idx.appendSlice(c.a, try fmt(c.a, "package\t{s}\t{s}\t{s}\n", .{ p.name, p.ver_raw, rel }));
     }
