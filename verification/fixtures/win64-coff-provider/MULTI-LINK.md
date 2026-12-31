@@ -1,7 +1,7 @@
 # Native multi-object AMD64 COFF linking
 
 `cao-coff-multi-link.exe` reads a binary CMX1 packet on stdin:
-four bytes CMX1, little-endian u32 object count (2–16), then a
+four bytes CMX1, little-endian u32 object count (at least 2), then a
 little-endian u32 byte length and exact COFF bytes for each object.
 The aggregate input is bounded by the u32 packet representation and actual allocation/IO resources, not a fixed 1 MiB buffer. There is no trailing data.
 The native tool validates each object and resolves named definitions and
@@ -85,7 +85,7 @@ No external linker, packer, or compiler is called in these build paths.
 This is a Windows native resolver profile for existing COFF binaries and
 canonical Cao byte-emitter sources; it does not compile arbitrary provider source, install binary packages via
 the Zig manager, or imply that Linux package readers accept this extension.
-The 2–16 object and fixed scalar-pair ABI limits still apply; the historical 1 MiB aggregate input limit has been removed. Four/eight independent objects, transitive package selection,
+The fixed scalar-pair ABI and actual frame/image bounds still apply; the historical 1 MiB aggregate input limit has been removed. Four/eight independent objects, transitive package selection,
 version upgrade 28→29, old-lock reproduction, and malformed/damaged input
 refusals are tested with the Linux Win64 ABI fixture. The older Windows OS
 receipt does not cover these changed executables; repeat a real OS
@@ -234,7 +234,7 @@ The checked-in `static-recursive.lib` was created with LLVM 19 `llvm-lib` from t
 
 ## Extended PE import directory (four to six imports)
 
-The native multi-object linker accepts up to six named or ordinal function/data imports, with at least two and at most eight total selected COFF objects plus imports. The established CWP4/CWP5 carriers are unchanged; import records, ordinal markers and IAT/ILT slots retain their format. For one to three imports the original PE layout is retained. For four to six, the import descriptor directory starts at RVA 0x1348, including both built-in descriptors and the terminator. Names occupy the vacated 128-byte descriptor area at RVA 0x1000; repeated DLL names share one string. New IAT slots start at 0x1120 and ILT slots at 0x11a0, in 16-byte pairs. Oversized name pools, malformed records and excess imports fail before publication. Runtime resolution is by the host Windows loader.
+The native multi-object linker accepts up to six named or ordinal function/data imports, with at least two selected ordinary COFF objects; selected imports have their own separate directory limit. The established CWP4/CWP5 carriers are unchanged; import records, ordinal markers and IAT/ILT slots retain their format. For one to three imports the original PE layout is retained. For four to six, the import descriptor directory starts at RVA 0x1348, including both built-in descriptors and the terminator. Names occupy the vacated 128-byte descriptor area at RVA 0x1000; repeated DLL names share one string. New IAT slots start at 0x1120 and ILT slots at 0x11a0, in 16-byte pairs. Oversized name pools, malformed records and excess imports fail before publication. Runtime resolution is by the host Windows loader.
 
 The public native managed workflow accepts locked short-import archives and ordinary objects in this profile. CWP5 additionally supports actual DIR64 sites. Verification: `python -B verification/fixtures/win64-coff-provider/verify-imports.py` and [two-generation SDK receipt](../../windows-x64-coff-wide-import-abi-acceptance.json). The Linux harness validates Win64 calls and relocated PE images at three load bases, not Windows OS loading.
 
@@ -259,10 +259,10 @@ three entry points. See the [double-generation SDK receipt](../../windows-x64-co
 The Linux Win64 ABI harness is not an actual Windows OS test.
 
 
-### Sixteen live inputs in one closure
+### Historical sixteen live inputs in one closure
 
-The packet entry cap and expanded link cohort cap are both sixteen,
-shared by the linker and native workspace resolver. Expanded ordinary
+At that historical release the packet entry cap and expanded link cohort cap were both sixteen,
+shared by the linker and native workspace resolver. At that point expanded ordinary
 COFF objects and selected short-import records count together; the
 separate six-import limit and 16 sections per object remain; the historical
 1 MiB aggregate input cap has since been removed. Archive selection still follows unresolved strong externals
@@ -277,7 +277,7 @@ upgrade both change execution 40 → 41; original locks reproduce 40.
 Another graph combines thirteen actual COFF objects and three resolved
 DLL import records. Explicit/archived inputs yield the same program
 and execute the imported functions. A seventeenth entry or expanded
-member is refused before publishing output; invalid/tampered locks also
+member was refused before publishing output; invalid/tampered locks also
 fail. See [dual-generation SDK acceptance](../../windows-x64-coff-sixteen-sdk-acceptance.json).
 The run is Linux Win64 ABI, not a Windows OS test.
 
@@ -439,3 +439,19 @@ under native x64 or QEMU. The Windows manager remains a cross-built PE,
 not a native OS run. [Full x64/Win64 regression](../../workspace-replay/win-wide-cmx-sdk-regression.json)
 includes 53,568 integer and linalg comparisons, old package/lock paths
 and the separate narrow COPY checks.
+
+
+### Dynamic object cohort capacity
+
+The fixed sixteen-entry and combined selected-object/import quota is
+removed. Top-level CMX1/2 count is checked against actual frame length
+(at least 24 bytes per length-prefixed record), and each validated
+ordinary object is appended to a geometric vector, including objects
+extracted recursively from archives. Section-order storage uses the
+actual selected section count. The managed resolver collects the
+selected manifest rows dynamically and sorts by object entry name before
+checking each private payload snapshot and appending to the exact CMX
+packet. Old packet and CWB3 formats, ordering and approval rules remain.
+The independent six-import directory, archive candidate, per-object
+section/symbol/relocation limits, 64 KiB linked image and fixed ABI
+remain. See [current capacity acceptance](../../win64-object-cohort-capacity/README.md).

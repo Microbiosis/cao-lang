@@ -89,11 +89,12 @@ with tempfile.TemporaryDirectory() as td:
     d=Path(td);runner=[]
     if not native:
         h=d/'harness';sp.run(['cc','-O2','-fPIE','-pie',here/'pe-abi-harness.c','-o',h],check=True);runner=[h]
-    def run(exe,*args,data=b''):
+    def run(exe,*args,data=b'',extra=None):
+        child_env={**env,**(extra or {})}
         if native:
             with tempfile.TemporaryFile() as stream:
-                stream.write(data);stream.seek(0);return sp.run([*runner,exe,*args],stdin=stream,env=env,capture_output=True,timeout=60)
-        return sp.run([*runner,exe,*args],input=data,env=env,capture_output=True,timeout=60)
+                stream.write(data);stream.seek(0);return sp.run([*runner,exe,*args],stdin=stream,env=child_env,capture_output=True,timeout=60)
+        return sp.run([*runner,exe,*args],input=data,env=child_env,capture_output=True,timeout=60)
     link=dist/'cao-coff-multi-link.exe'
     peel=dist/'cao-coff-pe-link.exe'
     def check(objects,want,label):
@@ -227,7 +228,7 @@ with tempfile.TemporaryDirectory() as td:
         command('--fresh-managed',mgr,spec,aa,*paths,want=1)
         assert not any(x.exists() for x in paths)
     # Changed bytes, missing object, wrong target, duplicate symbol,
-    # count limit, and effect outside approved policy.
+    # effect outside approved policy.
     rawpath=mgr/'storage-1.1.0'/'objects'/'a-counter.obj'
     registry([e for e in entries if not e.startswith('package\tstorage\t')]+[upgraded])
     rawpath.write_bytes(counter(9));refuse_managed()
@@ -235,14 +236,13 @@ with tempfile.TemporaryDirectory() as td:
     for objects,effect in [
         ([('a-counter',b'\x7fELF'+counter(8)[4:]),('z-zero',bss)],'pure'),
         ([('a-counter',counter(8)),('dup',counter(9)),('z-zero',bss)],'pure'),
-        ([('a-counter',counter(8)),('z-zero',bss)]+[(f'extra-{i}',obj([(b'.text',b'\xc3',1,[])],[(f'overflow_{i}'.encode(),0,1,0x20,2)])) for i in range(13)],'pure'),
         ([('a-counter',counter(8)),('z-zero',bss)],'write'),
     ]:
         package('storage','1.1.0',objects,effect=effect)
         # Remove the old candidate so solver cannot legitimately backtrack.
         registry([e for e in entries if not e.startswith('package\tstorage\t')]+[upgraded])
         refuse_managed()
-    # Reach the eight-member native limit through separate manifest entries.
+    # Reach eight members through separate manifest entries.
     package('storage','1.1.0',[('z-zero',bss),('a-counter',counter(8))]+[(f'extra-{i}',x) for i,x in enumerate(padding[:4])],effect='pure')
     manydep=d/'manydep';manylock=d/'manylock';manyexe=d/'many.exe'
     command('--fresh-managed',mgr,spec,aa,manydep,manylock,manyexe)
@@ -253,7 +253,7 @@ with tempfile.TemporaryDirectory() as td:
     bad_review=d/'managed-bad-review'
     command('--reviewed-managed',mgr,spec,aa,mdep2,mlock2,bad_review,want=1)
     assert not bad_review.exists()
-    print('Managed independent COFF objects: four/eight objects, transitive pins, deterministic order, 28->29, old approved lock and frozen replay; seven negative cases',flush=True)
+    print('Managed independent COFF objects: four/eight objects, transitive pins, deterministic order, 28->29, old approved lock and frozen replay; six negative cases',flush=True)
     # Source-only COFF packages: a bounded Cao byte-emitter grammar, not
     # arbitrary high-level COFF compilation, and no external process.
     def emitter(raw):
@@ -1061,10 +1061,31 @@ with tempfile.TemporaryDirectory() as td:
     # A second independently packed archive can provide the rest of the chain.
     assert archive_exec((app,ar(*reversed(live[:7])),ar(*reversed(live[7:]))),63,'sixteen-two-archives')==exact
     extra=make_chain(16,7)
-    for packet in (frame(app,*extra),frame(app,ar(*reversed(extra))),frame(app,*live[:-1],live[-2])):
+    sevent=archive_exec((app,*extra),64,'seventeen-direct-live')
+    assert archive_exec((app,ar(*reversed(extra))),64,'seventeen-archive-live')==sevent
+    wide=make_chain(64,7)
+    wide_exact=archive_exec((app,*wide),112,'sixty-five-direct-live')
+    assert archive_exec((app,ar(*reversed(wide))),112,'sixty-five-archive-live')==wide_exact
+    assert archive_exec((app,ar(*reversed(wide[:32])),ar(*reversed(wide[32:]))),112,'sixty-five-two-archives')==wide_exact
+    larger=make_chain(128,7)
+    larger_exact=archive_exec((app,*larger),176,'129-direct-live')
+    assert archive_exec((app,ar(*reversed(larger))),176,'129-archive-live')==larger_exact
+    if os.environ.get('CAO_WIN64_PRIOR_MULTI'):
+        prior=Path(os.environ['CAO_WIN64_PRIOR_MULTI']).resolve()
+        baseline=run(prior,data=frame(app,*live));assert baseline.returncode==0 and baseline.stdout==run(link,data=frame(app,*live)).stdout
+        assert run(prior,data=frame(app,*extra)).returncode==1
+        assert run(prior,data=frame(app,ar(*reversed(extra)))).returncode==1
+    if not native:
+        fault={'CAO_PE_ALLOC_FAIL_ABOVE':'1048576'}
+        assert run(link,data=frame(app,*live),extra=fault).returncode==0
+        for pkt in (frame(app,*wide),frame(app,ar(*reversed(wide)))):
+            denied=run(link,data=pkt,extra=fault)
+            assert denied.returncode==1 and not denied.stdout
+    for packet in (frame(app,*wide[:-1]),frame(app,*wide[:-1],wide[-2]),
+                   b'CMX1'+struct.pack('<I',0xffffffff)+frame(app,*extra)[8:]):
         for wide_tool in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
             r=run(wide_tool,data=packet);assert r.returncode==1 and not r.stdout
-    # Exercise the formal native registry-to-build path at the same ceiling,
+    # Exercise the formal native registry-to-build path at the former boundary,
     # mixing object-source and prebuilt entries and transitive package edges.
     # Sources and entries sort lexically in deterministic canonical order.
     graph=[
@@ -1111,15 +1132,48 @@ with tempfile.TemporaryDirectory() as td:
     command('--fresh-managed',mgr,wide_ws,aa,bd,bl,be)
     assert run(be).returncode==41
     ar_old=d/'wide-ar-old.exe';command('--replay',al,ar_old);assert ar_old.read_bytes()==ae.read_bytes() and run(ar_old).returncode==40
-    # Restore the original entry dependency before exercising the 17th member.
+    # Restore the original entry dependency before exercising wide managed input.
     package('wide-entry','1.0.0',source_objects=[('entry',emitter(app))],deps=[('wide-middle','1.0.0')],effect='pure')
-    # Entire expanded cohort remains bounded; adding a seventeenth member
-    # with a unique valid definition must fail without partial outputs.
-    more=package('wide-leaf','1.2.0',source_objects=[(f'part-{i:02}',emitter(x)) for i,x in enumerate(upgraded_live[7:]+[padding[0]])],effect='pure')
-    registry(graph+[higher,more])
+    # The 65-object chain exercises one package's dynamic entry vector,
+    # mixed raw and Cao source input, lexical sorting, and private lock replay.
+    wide_graph=[graph[0],
+        package('wide-entry','1.0.0',source_objects=[('entry',emitter(app))],deps=[('wide-all','1.0.0')],effect='pure'),
+        package('wide-all','1.0.0',[(f'part-{i:03}',wide[i]) for i in reversed(range(32))],
+                source_objects=[(f'part-{i:03}',emitter(wide[i])) for i in reversed(range(32,64))],effect='pure')]
+    registry(wide_graph)
+    xd,xl,xe=d/'wide65.dep',d/'wide65.lock',d/'wide65.exe'
+    command('--fresh-managed',mgr,wide_ws,aa,xd,xl,xe)
+    assert run(xe).returncode==89 and xl.read_bytes().endswith(frame(wide[0],*wide[1:],app))
+    registry(wide_graph[::-1])
+    xreview=d/'wide65-reviewed.exe';command('--reviewed-managed',mgr,wide_ws,aa,xd,xl,xreview)
+    xreplay=d/'wide65-replay.exe';command('--replay',xl,xreplay)
+    assert xe.read_bytes()==xreview.read_bytes()==xreplay.read_bytes() and run(xreplay).returncode==89
+    if os.environ.get('CAO_WIN64_PRIOR_BUILD'):
+        rejected=[d/'old65-dep',d/'old65-lock',d/'old65.exe']
+        assert run(Path(os.environ['CAO_WIN64_PRIOR_BUILD']).resolve(),'--fresh-managed',mgr,wide_ws,aa,*rejected).returncode==1
+        assert not any(p.exists() for p in rejected)
+    # A late dependency object is tampered after approval: no output.
+    late=mgr/'wide-all-1.0.0'/'objects'/'part-063.cao'
+    saved=late.read_bytes();late.write_bytes(saved+b'X')
     denied=[d/'wide-denied.dep',d/'wide-denied.lock',d/'wide-denied.exe']
     command('--fresh-managed',mgr,wide_ws,aa,*denied,want=1)
     assert not any(p.exists() for p in denied)
+    late.write_bytes(saved)
+    if not native:
+        fault={'CAO_PE_ALLOC_FAIL_ABOVE':'1048576'}
+        denied=run(tool,'--fresh-managed',mgr,wide_ws,aa,*denied,extra=fault)
+        assert denied.returncode==1 and not denied.stdout
+        assert not any((d/name).exists() for name in ('wide-denied.dep','wide-denied.lock','wide-denied.exe'))
+    # Managed source archive expands the 65-object cohort in the linker.
+    wide_ar=[wide_graph[0],wide_graph[1],
+        package('wide-all','1.0.0',effect='pure',source_objects=[('archive',emitter(ar(*reversed(wide))))])]
+    registry(wide_ar)
+    ard,arl,are=d/'wide65-archive.dep',d/'wide65-archive.lock',d/'wide65-archive.exe'
+    command('--fresh-managed',mgr,wide_ws,aa,ard,arl,are)
+    assert run(are).returncode==89 and arl.read_bytes().endswith(frame(ar(*reversed(wide)),app))
+    arrev=d/'wide65-archive-review.exe';command('--reviewed-managed',mgr,wide_ws,aa,ard,arl,arrev)
+    arr=d/'wide65-archive-replay.exe';command('--replay',arl,arr)
+    assert are.read_bytes()==arrev.read_bytes()==arr.read_bytes() and run(arr).returncode==89
     bad=d/'wide-tampered.lock';raw=bytearray(wl.read_bytes());raw[-1]^=1;bad.write_bytes(raw)
     failed=d/'wide-tampered.exe';command('--replay',bad,failed,want=1);assert not failed.exists()
-    print('16 live COFF objects: 3 direct/archive routes, managed mixed, single-package and archive chain 40->41, old locks retained; 9 invalid entry checks and 2 managed refusals',flush=True)
+    print('16/17/65/129 live COFF objects: actual direct/archive 63/64/112/176; 65-object mixed single-package and archive managed fresh/reviewed/replay 89; old 16-object lock upgrade 40->41; 9 invalid entry checks and 2 managed refusals',flush=True)

@@ -107,6 +107,18 @@ with tempfile.TemporaryDirectory() as td:
         pos+=size
     assert relocs==sites and len(pages)>=2 and pos==len(rel)
     execheck(pe,66,'rebased-direct')
+    # 65 live objects through CMX2, with all the same DIR64 claims.
+    names=[b'combine_arguments']+[f'aslrhop{i:03}'.encode() for i in range(1,60)]+[b'final_chain_entry']
+    wrappers=[obj([(b'.text',bytes.fromhex('e900000000'),3,[(1,1,4)])],
+        [(names[i],0,1,0x20,2),(names[i+1],0,0,0x20,2)]) for i in range(60)]
+    renamed=helper().replace(b'combine_arguments\0',names[-1]+b'\0')
+    assert len(renamed)==len(helper()) and renamed!=helper()
+    wide_packet=frame(app,*wrappers,renamed,storage(7),ptr,constant)
+    wide_carrier=ok('cao-coff-multi-link.exe',wide_packet)
+    assert wide_carrier[:4]==b'CWP3' and ok('cao-coff-provider.exe',wide_packet)==wide_carrier
+    wide_pe=ok('cao-coff-pe-link.exe',wide_carrier)
+    assert ok('cao-coff-build.exe',wide_packet)==wide_pe
+    execheck(wide_pe,66,'65-rebased-direct')
     # Read-only image without RW contributes a separate relocation section too.
     simple=obj([(b'.text',bytes.fromhex('8d0411c3'),5,[])],[(b'combine_arguments',0,1,0x20,2)])
     ro=ok('cao-coff-build.exe',frame(app,simple));assert struct.unpack_from('<H',ro,0x86)[0]==3
@@ -171,4 +183,4 @@ with tempfile.TemporaryDirectory() as td:
     cmd('--reviewed-managed',registry,fixedws,aa,dep,lk,stale,want=1);assert not stale.exists()
     cmd('--fresh-managed',registry,ws,aa,dep2,lk2,out2,want=1)
     assert run(out2).returncode==44
-    print('CMX2/CWP3 DIR64 code and RO/RW data, actual indirect function/data/BSS, scalar and RVA excluded; managed 43->44 old43, 21 refusals including stale/occupied. '+('Windows OS execution' if native else 'Linux Win64 ABI harness: 3 load bases, not Windows OS'))
+    print('65 live CMX2 objects at all test load bases; CMX2/CWP3 DIR64 code and RO/RW data, actual indirect function/data/BSS, scalar and RVA excluded; managed 43->44 old43, 21 refusals including stale/occupied. '+('Windows OS execution' if native else 'Linux Win64 ABI harness: 3 load bases, not Windows OS'))

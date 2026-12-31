@@ -1,0 +1,25 @@
+Linux x64 exact G1/G2 compiler and cross-target output hashes:
+dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26  work/g1/cao
+dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26  work/g2/cao
+9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15  work/cross/linux-arm64
+3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85  work/cross/linux-riscv64
+6bb0e32170f1e6592d822b97873fe53edd0556c07d877ae3dc9ee83062cf5ecd  work/cross/win64
+Four independent caolib builds matched distribution:
+d9ad4aba2d5f64af987f2a8621cab94b5ee6c8f1369eba9428cc902c655f24b8  work/manager/x86_64-linux-musl
+fa8608dc04d23ac133e9a51cdbc51958b637038b905edcafefb56937aae8f4ac  work/manager/aarch64-linux-musl
+87f654c682165d166207aeb122d09ec73d7182db44004c4fbb6dae54c47ed07f  work/manager/riscv64-linux-musl
+efed3eb03d0cf11057ea13ab80869af642761beb1cf8880065e9ebeb69ee485b  work/manager/x86_64-windows-gnu
+x64 actual Cao-source reconstructed SDK:
+x64 SDK: lock exact/range/replay, 2 -> 3, byte-identical replays and caolib lock parity; eight workspace refusals, eleven digest cases and four digest refusals; no caolib available in isolated SDK.
+ARM/RV matching ISA QEMU native fresh workspace/integrity:
+arm64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 42 -> 43; five refusals
+riscv64 QEMU isolated SDK first dependency and CBL3 locks; ^1.0.0 upgrade 1.0.0 -> 1.1.0, 42 -> 43; five refusals
+Matching ISA QEMU compiler G1/G2 byte-identical, G2 emitted app stdout:
+linux-arm64
+1
+9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15  work/armrv-core/linux-arm64/g1
+9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15  work/armrv-core/linux-arm64/g2
+linux-riscv64
+1
+3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85  work/armrv-core/linux-riscv64/g1
+3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85  work/armrv-core/linux-riscv64/g2

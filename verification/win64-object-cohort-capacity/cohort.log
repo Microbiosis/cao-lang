@@ -1,0 +1,16 @@
+10 actual linked app checks, 6 permutations, 2/3/4/8 objects, replacement 55->63; 422 truncations and 10 invalid cases rejected
+Mixed multi-object .data/.bss and code linked; native workspace fresh/reviewed/replay, 28->29 upgrade, stale/missing refusal, exact lock replay passed
+Managed independent COFF objects: four/eight objects, transitive pins, deterministic order, 28->29, old approved lock and frozen replay; six negative cases
+Managed Cao COFF emitters: source-only four objects, mixed eight, exact prebuilt parity, 28->29, old lock, eight refusals
+Fixed-base COFF ADDR64/ADDR32/ADDR32NB, six objects, split/direct exact, managed source 41->42 old41, 10 invalid packets in 3 entries and stale-lock refusal
+COFF SEARCH_ALIAS weak function/data, strong override, source packages 26->32 old26, 11 invalid packets in 3 entries, stale lock refused
+COFF grouped sections: 16 per object, long names and aux, lexical layout, source packages 40->41 old40; 9 invalid packets in 3 entries
+COFF COMDAT non-associative selection 1/2/3/4 (raw exact), retained reference remap, data selection, source packages 26->27 old26, 14 invalid packets in 3 entries
+COFF associative COMDAT (5): transitive parent graph, selected pointer/data cohort, retained references, source packages 26->27 old26, 8 invalid packets in 3 entries
+COFF semantic EXACT_MATCH with global/local relocation, LARGEST and associated cohort replacement, source packages 32->27 old32, 6 invalid packets in 3 entries
+COFF NEWEST (7) locked timestamp and cohort; SECTION/SECREL output section indices/offsets, native packages 32->27 old32 and 37->33 old37; 8 invalid packets in 3 entries
+COFF MOV immediate ADDR64/ADDR32/RVA and ABS scalar symbols, decorated names; five independent objects; managed 54->56 old54; 11 invalid packets in 3 entries
+COFF archive COMDAT selected members: canonical selection 1/2/3/4/6/7 and transitive association 5, two archives, 18 invalid entry checks, managed 32->33 old32
+G1/G2 native rebuilder and linker outputs match distribution; each generation links the same image in empty PATH
+Linux Win64 ABI harness, not Windows OS
+16/17/65/129 live COFF objects: actual direct/archive 63/64/112/176; 65-object mixed single-package and archive managed fresh/reviewed/replay 89; old 16-object lock upgrade 40->41; 9 invalid entry checks and 2 managed refusals

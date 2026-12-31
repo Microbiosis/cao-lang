@@ -1,0 +1,7 @@
+Named IMPORT_DATA + IMPORT_CODE: IAT data write/read across objects, locked and managed 42->43 old42; 13 data-specific refusals.
+CMX1/CWP4 three named imports across two DLLs, real indirect calls and pointers, managed 42->43 old42, 53 refusals. Linux Win64 ABI fixture imports, not Windows OS
+Ordinal IMPORT_CODE/DATA: named+ordinal, direct alias thunk, DIR64 three Linux bases or native OS, managed upgrade/replay, 19 refusals.
+Native import archives: real LLVM dual-index and descriptor members, unused import selection, ordinal DIR64, full archive lock/replay, upgrade 42->43; 19 refusals.
+Ordinary COFF archives: real LLVM .lib; recursively selected members, mixed short imports, explicit precedence, source-managed upgrade 42->43 and old lock, 16 refusals.
+Wide import directory: 4/5/6 named imports, six mixed function/data + DIR64 at three Linux bases, source-archive managed 42->43 old42; 14 refusals.
+16/65 live COFF/import entries: explicit and recursively selected archives, actual import calls return 42

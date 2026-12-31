@@ -7,7 +7,6 @@ typedef long long I;
 #define CAO_WIN_FRAME_NO_ENTRY
 #include "win64-coff-frame.reference.h"
 #include "win64-coff-limits.reference.h"
-#define MAXOBJ CAO_WIN64_MAX_OBJECTS
 #define MAXSYM 256
 #define MAXSEC 16
 #define MAXIMG 65536u
@@ -25,7 +24,21 @@ typedef struct {B name[64]; U section,value,cls,type,aux,alias,common_off;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
 typedef struct {const B *raw; U len,used;} ArchiveObj;
-typedef struct {Obj scratch,objs[MAXOBJ]; B image[MAXIMG+24+4096]; U count,size,entry,nimp,narch,nstatic,arrecords; ArchiveObj statics[MAXARCHMEM]; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
+typedef struct {Obj scratch,*objs; U capacity; B image[MAXIMG+24+4096]; U count,size,entry,nimp,narch,nstatic,arrecords; ArchiveObj statics[MAXARCHMEM]; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
+/* Grow only as qualified object records are encountered, including
+ * archive extraction. Old buffers live until process exit (geometric
+ * total); no pointer into objs survives an insertion. */
+static int reserve_object(State*m){
+ if(m->count<m->capacity)return 1;
+ if(m->count==~0u)return 0;
+ U cap=m->capacity?m->capacity:4;
+ if(cap<=m->count)cap=cap>~0u/2?m->count+1:cap*2;
+ Q bytes=(Q)cap*sizeof(Obj);
+ Obj *next=API(0x401098,Obj*,void*,Q,U,U)(0,bytes,0x3000,4);
+ if(!next)return 0;
+ for(U i=0;i<m->count;i++)next[i]=m->objs[i];
+ m->objs=next;m->capacity=cap;return 1;
+}
 static U u16(const B*p){return p[0]|((U)p[1]<<8);}
 static U u32(const B*p){return u16(p)|(u16(p+2)<<16);}
 static Q u64(const B*p){return u32(p)|((Q)u32(p+4)<<32);}
@@ -503,7 +516,7 @@ static int archive_static_select(State*m){
     }
    }
    if(!demand)continue;
-   if(m->count+m->nimp>=MAXOBJ)return 0;
+   if(!reserve_object(m))return 0;
    m->objs[m->count++]=m->scratch;a->used=1;changed=1;
    if(!select_comdats(m))return 0;
   }
@@ -523,7 +536,7 @@ static int archive_select(State*m){
   }
   if(demand&&!import_add(m,q))return 0;
  }
- return m->count+m->nimp<=MAXOBJ;
+ return 1;
 }
 static int unwind_rows(Obj*o,Sec*q,B*dest){
  for(U at=0;at<q->len;at+=12){
@@ -548,20 +561,25 @@ static int unwind_rows(Obj*o,Sec*q,B*dest){
 }
 static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x32584d43))return 0;
  U aslr=u32(p)==0x32584d43,sites[256],nsite=0;
- U total=u32(p+4);if(total<2||total>MAXOBJ)return 0;
+ U total=u32(p+4);if(total<2||total>CAO_WIN64_PACKET_COUNT_MAX||total>(n-8)/24)return 0;
  U at=8;
  for(U i=0;i<total;i++){
   if(!range(at,4,n))return 0;U z=u32(p+at);at+=4;
   if(!range(at,z,n)||z<20)return 0;
   if(z>=8&&eq(p+at,(const B*)"!<arch>\n",8)){if(!archive_read(m,p+at,z))return 0;}
   else if(!u16(p+at)&&u16(p+at+2)==0xffff){if(!import_parse(m,p+at,z))return 0;}
-  else {if(!parse(&m->objs[m->count],p+at,z))return 0;m->count++;}
+  else {if(!reserve_object(m)||!parse(&m->objs[m->count],p+at,z))return 0;m->count++;}
   at+=z;
  }
  if(at!=n||!m->count||!select_comdats(m)||!archive_static_select(m)||m->count<2||!archive_select(m))return 0;
  // Stable global grouping by base kind then lexical full section name.
  // Equal names preserve object/section input order.
- U writable=0,nsort=0,unwind=0,code_end=0,xs=0,xn=0,ps=0;Sec*ordered[MAXOBJ*MAXSEC];
+ U writable=0,nsort=0,unwind=0,code_end=0,xs=0,xn=0,ps=0;
+ Q sections=0;
+ for(U i=0;i<m->count;i++)sections+=m->objs[i].nsec;
+ if(!sections||sections>~0u)return 0;
+ Sec**ordered=API(0x401098,Sec**,void*,Q,U,U)(0,sections*sizeof(*ordered),0x3000,4);
+ if(!ordered)return 0;
  for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsec;j++){
   Sec*q=&m->objs[i].s[j];if(q->drop)continue;if(q->kind>=3)writable=1;if(q->unwind)unwind=1;
   U k=nsort++;while(k&&section_less(q,ordered[k-1])){ordered[k]=ordered[k-1];k--;}ordered[k]=q;

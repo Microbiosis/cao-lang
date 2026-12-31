@@ -141,7 +141,7 @@ cao-workspace-build.exe --reviewed-managed REGISTRY WORKSPACE ABI DEPS_LOCK CWB3
 `file object ENTRY SHA256`（四列以 Tab 分隔），对象位于 `objects/ENTRY.obj`。
 也可声明 `file object-source ENTRY SHA256`，对应 `objects/ENTRY.cao` 中的七指令 Cao 字节发射源码。管理器在进程内核验源码哈希、解码 COFF，并锁定实际生成的对象字节，不调用外部编译器或执行发射程序。只收集选中依赖包的声明对象，按包名和对象名排序，将实际字节和清单哈希绑定到两份锁。同包不得以预构建对象和源码重复声明同名入口。
 格式 2 还要求每个对象以对应类型 `effect object ENTRY MASK` 或 `effect object-source ENTRY MASK` 声明效果并符合允许集合，不推断机器码实际效果。
-当前支持预构建和源码发射的 AMD64 COFF 对象与归档（2–16 个、整包 U32 长度及实际资源边界、固定标量对 ABI；展开后的对象与选取的短导入合计不超过 16 项）。历史 CMX1/CMX2 1 MiB 输入、对象发射源码的固定额度已从原生管理入口移除；
+当前支持预构建和源码发射的 AMD64 COFF 对象与归档（至少 2 个顶层记录，按实际整包 U32 长度及资源限制扩展、固定标量对 ABI；展开后的普通对象动态分配，短导入目录仍独立限 6 项）。历史 CMX1/CMX2 1 MiB 输入、对象发射源码的固定额度已从原生管理入口移除；
 不是任意源代码的 COFF 编译路径，也不是 Zig caolib 的跨平台包安装扩展。
 独立源码、预构建对象与静态归档的十六对象调用链、混合短导入、版本升级与旧锁复建已通过 Linux Win64 ABI 实跑，待新版真实 Windows OS 验收。
 

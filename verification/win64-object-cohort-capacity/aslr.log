@@ -1,0 +1,1 @@
+65 live CMX2 objects at all test load bases; CMX2/CWP3 DIR64 code and RO/RW data, actual indirect function/data/BSS, scalar and RVA excluded; managed 43->44 old43, 21 refusals including stale/occupied. Linux Win64 ABI harness: 3 load bases, not Windows OS

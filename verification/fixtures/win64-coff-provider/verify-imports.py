@@ -552,7 +552,7 @@ with tempfile.TemporaryDirectory() as td:
 
     # A live combined 16-entry graph: app + eleven wrappers + actual
     # library helper + three short-import records. Archive selection must
-    # count the selected import records as well as physical COFF members.
+    # preserve the separately limited import directory.
     def wrap_chain(n):
         names=[b'helper_sum']+[f'widehop{i:02}'.encode() for i in range(1,n)]+[b'chain_last']
         return [obj([(b'.text',b'\xe9'+bytes(4),3,[(1,1,4)])],
@@ -565,10 +565,10 @@ with tempfile.TemporaryDirectory() as td:
     base16=ok('cao-coff-build.exe',wide16)
     assert ok('cao-coff-build.exe',wide16_archive)==base16
     execheck(base16,42,'combined-sixteen')
-    increased=wrap_chain(12)
-    oldrejects=rejects
-    for pkt in (frame(app,*increased,renamed,pid,strlen,ab),
-                frame(app,archive(renamed,*reversed(increased)),archive(pid,strlen,ab))):
-        for name in ('cao-coff-multi-link.exe','cao-coff-provider.exe','cao-coff-build.exe'):bad(name,pkt)
-    assert rejects-oldrejects==6
-    print('16 live COFF/import entries: explicit and recursively selected archives, 42, 6 expanded-cohort overflow refusals',flush=True)
+    increased=wrap_chain(60)
+    packets=(frame(app,*increased,renamed,pid,strlen,ab),
+             frame(app,archive(renamed,*reversed(increased)),archive(pid,strlen,ab)))
+    base=ok('cao-coff-build.exe',packets[0])
+    assert ok('cao-coff-build.exe',packets[1])==base
+    execheck(base,42,'combined-sixty-five')
+    print('16/65 live COFF/import entries: explicit and recursively selected archives, actual import calls return 42',flush=True)

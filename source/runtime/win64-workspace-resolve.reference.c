@@ -565,30 +565,48 @@ static int object_reserve(State*s,U used,U need){
  if(s->objects)frame_copy(p,s->objects,used);
  s->objects=p;s->objectcap=cap;return 1;
 }
+typedef struct {char *entry,*hash;B source;} ObjectRow;
+static void object_swap(ObjectRow*a,ObjectRow*b){ObjectRow t=*a;*a=*b;*b=t;}
+static void object_sift(ObjectRow*v,U n,U i){
+ while(i<n/2){
+  U c=i*2+1;
+  if(c+1<n&&rank(v[c].entry,v[c+1].entry)<0)c++;
+  if(rank(v[i].entry,v[c].entry)>=0)break;
+  object_swap(v+i,v+c);i=c;
+ }
+}
+static void object_sort(ObjectRow*v,U n){
+ for(U i=n/2;i;i--)object_sift(v,n,i-1);
+ for(U i=n;i>1;i--){object_swap(v,v+i-1);object_sift(v,i-1,0);}
+}
 static int compose_objects(State *s){
  U at=8,count=0;
+ ObjectRow *rows=0;Q rowcap=0;
  for(Q i=0;i<s->nc;i++)if(s->selected[i]){
   Pin *b=s->ps+s->selected[i]-1;
   char digest[65];if(meta_file(s,b->c->path,"cao.package",&s->manifest)!=1||!meta_rows(&s->manifest,digest,0)||!eq(digest,b->manifest))return 0;
-  char *p=(char*)s->manifest.p,*r[4],*entry[CAO_WIN64_MAX_OBJECTS],*hash[CAO_WIN64_MAX_OBJECTS];B source[CAO_WIN64_MAX_OBJECTS];U k=0;
+  char *p=(char*)s->manifest.p,*r[4];U k=0;
   if(!row(&p)||!row(&p)||!row(&p))return 0;
   while(*p){
    if(!columns(row(&p),r,4)||!eq(r[0],"file"))return 0;
    int generated=eq(r[1],"object-source");if(!generated&&!eq(r[1],"object"))continue;
-   if(k>=CAO_WIN64_MAX_OBJECTS||count+k>=CAO_WIN64_MAX_OBJECTS||!ident(r[2])||!hash64(r[3]))return 0;
-   entry[k]=r[2];source[k]=generated;hash[k++]=r[3];
+   if(k>=CAO_WIN64_PACKET_COUNT_MAX-count||!ident(r[2])||!hash64(r[3]))return 0;
+   ObjectRow *next=vector_grow(rows,&rowcap,k,(Q)k+1,sizeof(*rows));
+   if(!next)return 0;rows=next;
+   rows[k++]=(ObjectRow){r[2],r[3],generated};
   }
-  for(U t=0;t<k;t++){
-   int j=-1;for(U u=0;u<k;u++)if(entry[u]&&(j<0||rank(entry[u],entry[j])<0))j=u;
+  object_sort(rows,k);
+  for(U j=0;j<k;j++){
+   ObjectRow *r=rows+j;
    U raw_n=0,obj_n=0;
-   B *raw=object_snapshot(s,b->c->path,entry[j],source[j]?".cao":".obj",hash[j],&raw_n);
+   B *raw=object_snapshot(s,b->c->path,r->entry,r->source?".cao":".obj",r->hash,&raw_n);
    if(!raw||at>FRAME_MAX-4)return 0;
    U cap=FRAME_MAX-at-4;
-   if(source[j]){if(!emit_coff(raw,raw_n,0,cap,&obj_n))return 0;}
+   if(r->source){if(!emit_coff(raw,raw_n,0,cap,&obj_n))return 0;}
    else obj_n=raw_n;
    if(obj_n<20||obj_n>cap||!object_reserve(s,at,at+4+obj_n))return 0;
    B *out=s->objects+at+4;
-   if(source[j]){U got;if(!emit_coff(raw,raw_n,out,obj_n,&got)||got!=obj_n)return 0;}
+   if(r->source){U got;if(!emit_coff(raw,raw_n,out,obj_n,&got)||got!=obj_n)return 0;}
    else frame_copy(out,raw,obj_n);
    if(out[0]!=0x64||out[1]!=0x86){
     if(obj_n>=8&&eqn((const char*)out,"!<arch>\n",8)){}else{
@@ -597,7 +615,7 @@ static int compose_objects(State *s){
     /* Full short-import and archive validation is delegated to the locked native linker. */
    }
    object_u32(s->objects+at,obj_n);at+=4+obj_n;
-   entry[j]=0;count++;
+   count++;
   }
  }
  if(count<2)return 0;
