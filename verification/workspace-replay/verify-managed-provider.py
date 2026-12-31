@@ -18,6 +18,7 @@ P.add_argument('--data-only',action='store_true',help='independent RO/RW/BSS dat
 P.add_argument('--multi-fragment',action='store_true',help='select two distinct fragments from one locked package')
 P.add_argument('--auto-large-smoke',action='store_true',help='single application selection and all 15 other objects discovered, classify ABI roles, one real 16-object build')
 P.add_argument('--large-chain',action='store_true',help='16 independent packages and cross-object function calls')
+P.add_argument('--graph-size',type=int,default=0,help='add metadata-only reachable packages without changing the actually linked object roles')
 P.add_argument('--wide-source',nargs=2,type=int,metavar=('OLD_BYTES','NEW_BYTES'),help='pad the selected bundled leaf source to exact sizes; verify CMS1 lengths and locked hashes')
 a=P.parse_args()
 if a.wide_source and (a.auto_large_smoke or a.multi_fragment or a.data_only):P.error('--wide-source uses the explicit provider fixture')
@@ -84,6 +85,8 @@ def verify(t,isa,tag,m):
             if deps[name]:
                 (p/'cao.deps').write_text('CAO-DEPS\t1\n'+''.join(f'require\t{k}\t^1.0.0\n' for k in deps[name]))
             return src.read_bytes()
+        extra_graph=[f'meta-{i:04d}' for i in range(max(0,a.graph_size-len(roles)))]
+        if extra_graph:deps['app']+=extra_graph
         selections=[(name,'obj-emit' if a.auto_large_smoke and name!='app' else 'emit') for name in roles]
         if a.multi_fragment:
             deps['provider']=['helper1']
@@ -101,6 +104,13 @@ def verify(t,isa,tag,m):
                 with (p/'cao.package').open('a') as manifest:
                     manifest.write(f'file\tfragment\t{fragment}\t{h(sources[-1])}\n')
         package_names=list(dict.fromkeys(name for name,entry in selections))
+        for i,name in enumerate(extra_graph):
+            p=reg/name;(p/'fragments').mkdir(parents=True);(p/'LICENSE').write_bytes(lic)
+            src=b' ';(p/'fragments/ordinary.cao').write_bytes(src)
+            (p/'cao.package').write_text(f'CAO-PACKAGE\t1\npackage\t{name}\t1.0.0\nlicense\t{h(lic)}\nfile\tfragment\tordinary\t{h(src)}\n')
+            if i+1<len(extra_graph):
+                (p/'cao.deps').write_text(f'CAO-DEPS\t1\nrequire\t{extra_graph[i+1]}\t1.0.0\n')
+        package_names+=extra_graph
         registry='CAO-REGISTRY\t1\n'+''.join(f'package\t{name}\t1.0.0\t{name}\n' for name in package_names)
         (reg/'cao.registry').write_text(registry)
         text=('CAO-OBJECT-WORKSPACE' if a.auto_large_smoke else 'CAO-WORKSPACE')+'\t1\nrequire\tapp\t^1.0.0\n'+''.join(f'use\t{name}\tfragment\t{entry}\n' for name,entry in (selections[:1] if a.auto_large_smoke else selections))
@@ -110,6 +120,7 @@ def verify(t,isa,tag,m):
         def approved(lock,out,ok=True):run(*entry,'--build-locked',sdk,reg,ws,lock,abi,out,ok=ok)
         def oracle(out,want,ver,ss,oo):
             lock=(out/'cao.resolved').read_bytes()
+            assert sum(x.startswith(b'package\t') for x in lock.splitlines())==len(package_names)
             assert f'package\t{leaf_name}\t{ver}\t'.encode() in lock
             for (name,entry),src in zip(selections,ss):
                 assert any(line.startswith(f'use\t{name}\t'.encode()) and line.endswith(f'\tfragment\t{entry}\t{h(src)}'.encode()) for line in lock.splitlines())

@@ -260,7 +260,7 @@ static long build_bundle(long argc,char **a,int mode) {
         if(S(mkdir,bundle,0700,0)!=0)goto out;
         owned=1;
         // Retain and use the same private lock snapshot, not two input reads.
-        if(!snapshot(regular(AT_FDCWD,a[7]),fresh_lock,&total)||total>65536)goto out;
+        if(!snapshot(regular(AT_FDCWD,a[7]),fresh_lock,&total))goto out;
         char *cmd[]={a[2],bound?"--locked-v1":"--locked",a[4],a[5],a[6],fresh_lock,fresh_plan,0};
         ready=child(cmd,-1);
     } else if(mode==2) {

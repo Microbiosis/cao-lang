@@ -26,6 +26,9 @@ void *memset(void *p,int value,size_t n) {
 }
 #else
 #define CAO_ELF_MACHINE 62
+#if !defined(CAO_REPLAY_REFERENCE_LIBRARY) || defined(CAO_REGISTRY_VECTOR_TOOL)
+#define CAO_ACTIVE_REGISTRY_VECTOR 1
+#endif
 #endif
 static long sc(long n,long a,long b,long c,long d,long e) {
 #if defined(__aarch64__)
@@ -233,10 +236,14 @@ static char locked_snapshot[4096];
 static char registry_rows[65537], locked_snapshot[4096];
 #endif
 #else
-static char lock_rows[65537], registry_rows[65537], locked_snapshot[4096];
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+static char locked_snapshot[4096];
+#else
+static char registry_rows[65537], locked_snapshot[4096];
+#endif
 #endif
 struct pin {char *name,*version,*manifest,*deps,*path;};
-static struct pin pins[128];
+static struct pin *pins;
 static int eq(const char *a,const char *b) {
     while(*a&&*a==*b){a++;b++;}
     return *a==*b;
@@ -321,7 +328,88 @@ static int verify_hash(const char *tool,const char *path,const char *expected) {
     int n=f_read(fd,sum,sizeof sum);S(close,fd,0,0);
     return REMOVE_FILE(digest)==0 && n==65 && sum[64]=='\n' && same(sum,expected,64);
 }
-static char workspace_rows[65537], deps_rows[65537], discovery_rows[65537];
+/* Anonymous private mappings, with explicit sixth syscall argument. */
+static void *role_alloc(unsigned long bytes) {
+    if(!bytes)return 0;
+#if defined(__aarch64__)
+    register long nr __asm__("x8")=__NR_mmap, r0 __asm__("x0")=0, r1 __asm__("x1")=bytes,
+      r2 __asm__("x2")=3, r3 __asm__("x3")=0x22, r4 __asm__("x4")=-1, r5 __asm__("x5")=0;
+    __asm__ volatile("svc #0":"+r"(r0):"r"(nr),"r"(r1),"r"(r2),"r"(r3),"r"(r4),"r"(r5):"memory","cc");
+#elif defined(__riscv)
+    register long nr __asm__("a7")=__NR_mmap, r0 __asm__("a0")=0, r1 __asm__("a1")=bytes,
+      r2 __asm__("a2")=3, r3 __asm__("a3")=0x22, r4 __asm__("a4")=-1, r5 __asm__("a5")=0;
+    __asm__ volatile("ecall":"+r"(r0):"r"(nr),"r"(r1),"r"(r2),"r"(r3),"r"(r4),"r"(r5):"memory","cc");
+#else
+    register long r10 __asm__("r10")=0x22,r8 __asm__("r8")=-1,r9 __asm__("r9")=0;
+    long r0;
+    __asm__ volatile("syscall":"=a"(r0):"a"((long)__NR_mmap),"D"(0L),"S"(bytes),"d"(3L),"r"(r10),"r"(r8),"r"(r9):"rcx","r11","memory");
+#endif
+    return r0<0?0:(void*)r0;
+}
+/* Grow by checked element counts; mappings are zero initialized. */
+static int grow_vector(void **ptr,unsigned *capacity,unsigned need,unsigned long width){
+    if(need<=*capacity)return 1;
+    if(need>0x7fffffffU)return 0;
+    unsigned next=*capacity?*capacity:16;
+    while(next<need){if(next>0x7fffffffU/2){next=need;break;}next*=2;}
+    if(width>~0UL/next)return 0;
+    void *p=role_alloc(width*next);
+    if(!p)return 0;
+    if(*ptr){
+        unsigned char *from=*ptr,*to=p;
+        for(unsigned long i=0;i<width*(*capacity);i++)to[i]=from[i];
+        S(munmap,*ptr,width*(*capacity),0);
+    }
+    *ptr=p;*capacity=next;return 1;
+}
+/* Regular-file snapshot with exact EOF and checked allocation; there is no
+   dependency metadata byte quota. Count only complete LF-terminated rows. */
+static char *read_table(int root,const char *path,unsigned *rows,unsigned long *length){
+    int fd=regular(root,path);
+    if(fd<0)return 0;
+    unsigned long n=0,at=0;char *buf=0,extra;unsigned count=0;
+#ifdef CAO_TARGET_REPLAY
+    struct statx st;
+    if(sc(__NR_statx,fd,(long)"",AT_EMPTY_PATH,STATX_SIZE,(long)&st)<0||
+       !(st.stx_mask&STATX_SIZE)||!st.stx_size||st.stx_size>(~0UL>>1)-1)goto bad;
+    n=st.stx_size;
+#else
+    struct stat st;
+    if(S(fstat,fd,&st,0)<0||st.st_size<=0||(unsigned long)st.st_size>(~0UL>>1)-1)goto bad;
+    n=st.st_size;
+#endif
+    buf=role_alloc(n+1);if(!buf)goto bad;
+    while(at<n){
+        unsigned chunk=n-at>65536?65536:(unsigned)(n-at);
+        if(f_read(fd,buf+at,chunk)!=(int)chunk)goto bad;
+        at+=chunk;
+    }
+    if(f_read(fd,&extra,1)!=0||buf[n-1]!='\n')goto bad;
+    for(unsigned long i=0;i<n;i++){
+        unsigned char c=buf[i];
+        if(c=='\n'){if(count==0x7fffffffU)goto bad;count++;}
+        else if(c<32&&c!='\t')goto bad;
+    }
+    buf[n]=0;S(close,fd,0,0);
+    if(rows)*rows=count;
+    if(length)*length=n;
+    return buf;
+bad:
+    if(buf)S(munmap,buf,n+1,0);
+    S(close,fd,0,0);return 0;
+}
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+static char *read_registry_rows(int root,unsigned *rows){
+    unsigned count;
+    char *p=read_table(root,"cao.registry",&count,0);
+    if(p&&rows)*rows=count-1;
+    return p;
+}
+#endif
+static char *read_dependency_lock(int root,const char *path,unsigned long *length){
+    return read_table(root,path,0,length);
+}
+static char discovery_rows[65537];
 static struct {char *package,*entry;char hash[65];} requested[128];
 static unsigned requested_count;
 static int ident(const char *s);
@@ -332,89 +420,6 @@ static int ident(const char *s);
 #define OBJECT_BASE discover_explicit
 #ifdef CAO_ACTIVE_ROLE_VECTOR
 #define OBJECT_CAP (CAO_ARM_RV_PLAN_NAMES-discover_explicit)
-/* Anonymous private mappings, with explicit sixth syscall argument. */
-static void *role_alloc(unsigned long bytes) {
-    if(!bytes)return 0;
-#if defined(__aarch64__)
-    register long nr __asm__("x8")=__NR_mmap, r0 __asm__("x0")=0, r1 __asm__("x1")=bytes,
-      r2 __asm__("x2")=3, r3 __asm__("x3")=0x22, r4 __asm__("x4")=-1, r5 __asm__("x5")=0;
-    __asm__ volatile("svc #0":"+r"(r0):"r"(nr),"r"(r1),"r"(r2),"r"(r3),"r"(r4),"r"(r5):"memory","cc");
-#else
-    register long nr __asm__("a7")=__NR_mmap, r0 __asm__("a0")=0, r1 __asm__("a1")=bytes,
-      r2 __asm__("a2")=3, r3 __asm__("a3")=0x22, r4 __asm__("a4")=-1, r5 __asm__("a5")=0;
-    __asm__ volatile("ecall":"+r"(r0):"r"(nr),"r"(r1),"r"(r2),"r"(r3),"r"(r4),"r"(r5):"memory","cc");
-#endif
-    return r0<0?0:(void*)r0;
-}
-#ifdef CAO_ACTIVE_REGISTRY_VECTOR
-/* Registry metadata has no row-number field. Read an exact regular-file
-   snapshot and size the candidate vector by the actual number of rows.
-   The only count bound here is the signed candidate index used by the solver. */
-static char *read_registry_rows(int root,unsigned *rows) {
-    int fd=regular(root,"cao.registry");
-    if(fd<0)return 0;
-    struct statx st;
-    unsigned long n=0,at=0;
-    char *buf=0,extra;
-    unsigned count=0;
-    if(sc(__NR_statx,fd,(long)"",AT_EMPTY_PATH,STATX_SIZE,(long)&st)<0||
-       !(st.stx_mask&STATX_SIZE)||!st.stx_size||st.stx_size>(~0UL>>1)-1)goto bad;
-    n=st.stx_size;
-    buf=role_alloc(n+1);
-    if(!buf)goto bad;
-    while(at<n){
-        unsigned chunk=n-at>65536?65536:(unsigned)(n-at);
-        if(f_read(fd,buf+at,chunk)!=(int)chunk)goto bad;
-        at+=chunk;
-    }
-    if(f_read(fd,&extra,1)!=0||buf[n-1]!='\n')goto bad;
-    for(unsigned long i=0;i<n;i++){
-        unsigned char c=buf[i];
-        if(c=='\n'){
-            if(count==0x7fffffffU)goto bad;
-            count++;
-        }else if(c<32&&c!='\t')goto bad;
-    }
-    buf[n]=0;
-    S(close,fd,0,0);
-    if(rows)*rows=count-1;
-    return buf;
-bad:
-    if(buf)S(munmap,buf,n+1,0);
-    S(close,fd,0,0);
-    return 0;
-}
-#endif
-/* CAO-DEPS-LOCK 1 is bounded by representable rows, not a byte quota.
-   Header plus workspace digest <=128; package row <=396 (two 128-byte
-   words and two 64-byte hashes); use row <=465 (three 128-byte words,
-   fragment literal, 64-byte hash, separators and newline).
-   The graph and plan enforce their own row counts during replay. */
-enum { DEP_LOCK_MAX=128+48*396+CAO_ARM_RV_PLAN_NAMES*465 };
-static char *read_dependency_lock(int root,const char *path,unsigned long *length) {
-    int fd=regular(root,path);
-    if(fd<0)return 0;
-    struct statx st;
-    char *buf=0;
-    unsigned long n=0;
-    if(sc(__NR_statx,fd,(long)"",AT_EMPTY_PATH,STATX_SIZE,(long)&st)<0||
-       !(st.stx_mask&STATX_SIZE)||!st.stx_size||st.stx_size>DEP_LOCK_MAX)goto bad;
-    n=st.stx_size;
-    buf=role_alloc(n+1);
-    if(!buf)goto bad;
-    char extra;
-    if(f_read(fd,buf,n)!=(int)n||f_read(fd,&extra,1)!=0||buf[n-1]!='\n')goto bad;
-    for(unsigned long i=0;i<n;i++)
-        if((unsigned char)buf[i]<32&&buf[i]!='\n'&&buf[i]!='\t')goto bad;
-    buf[n]=0;
-    S(close,fd,0,0);
-    if(length)*length=n;
-    return buf;
-bad:
-    if(buf)S(munmap,buf,n+1,0);
-    S(close,fd,0,0);
-    return 0;
-}
 #else
 /* Uncalled replay routines in the other target tool reference translation
    units retain their original dead storage layout. They are not role
@@ -457,10 +462,49 @@ static struct discovered_object discovered[OBJECT_DISCOVERED];
 #ifndef CAO_TARGET_REPLAY
 static struct discovered_object discovered_dso[8],discovered_arc[8];static unsigned dso_count,arc_count;
 #endif
-// Recheck the pinned package graph, not the registry's latest versions.
-// The native solver uses at most 48 selected packages / 2048 requirements.
-static unsigned graph_count,graph_requirements;
-static unsigned long graph_roots,graph_edges[48];
+// Sparse adjacency and iterative DFS. All requirements are checked before
+// traversal, including duplicate edges; no bit-width or recursion-depth quota.
+struct graph_node {unsigned head;unsigned char root,state;};
+struct graph_edge {unsigned to,next;};
+struct graph_frame {unsigned node,edge;};
+static struct graph_node *graph_nodes;
+static struct graph_edge *graph_edges;
+static unsigned graph_count,graph_capacity,graph_length,graph_edge_capacity;
+static int graph_begin(unsigned count){
+    if(!count||!grow_vector((void**)&graph_nodes,&graph_capacity,count,sizeof *graph_nodes))return 0;
+    for(unsigned i=0;i<count;i++)graph_nodes[i]=(struct graph_node){0,0,0};
+    graph_count=count;graph_length=0;return 1;
+}
+static int graph_add(unsigned to,int parent){
+    if(to>=graph_count)return 0;
+    if(parent<0){graph_nodes[to].root=1;return 1;}
+    if((unsigned)parent>=graph_count||!grow_vector((void**)&graph_edges,&graph_edge_capacity,graph_length+1,sizeof *graph_edges))return 0;
+    graph_edges[graph_length++]=(struct graph_edge){to,graph_nodes[parent].head};
+    graph_nodes[parent].head=graph_length;return 1;
+}
+static int graph_complete(void){
+    struct graph_frame *stack=role_alloc((unsigned long)graph_count*sizeof *stack);
+    if(!stack)return 0;
+    unsigned done=0,depth=0;int ok=0;
+    for(unsigned i=0;i<graph_count;i++){
+        if(!graph_nodes[i].root||graph_nodes[i].state)continue;
+        graph_nodes[i].state=1;stack[depth++]=(struct graph_frame){i,graph_nodes[i].head};
+        while(depth){
+            struct graph_frame *f=stack+depth-1;
+            if(!f->edge){graph_nodes[f->node].state=2;done++;depth--;continue;}
+            struct graph_edge e=graph_edges[f->edge-1];f->edge=e.next;
+            unsigned j=e.to;
+            if(graph_nodes[j].state==1)goto out;
+            if(!graph_nodes[j].state){
+                graph_nodes[j].state=1;stack[depth++]=(struct graph_frame){j,graph_nodes[j].head};
+            }
+        }
+    }
+    ok=done==graph_count;
+out:
+    S(munmap,stack,(unsigned long)graph_count*sizeof *stack,0);
+    return ok;
+}
 static int effect_mask(char *s);
 static int version_limit(const char *s,unsigned limit){
     unsigned n=0;while(s[n]&&n<=limit)n++;return n<=limit;
@@ -484,52 +528,30 @@ static int graph_matches(const char *version,const char *spec){
     return 1;
 }
 static int graph_require(const char *name,const char *spec,int parent){
-    if(++graph_requirements>2048||!ident(name))return 0;
-    for(unsigned i=0;i<graph_count;i++)if(eq(pins[i].name,name)){
-        if(!graph_matches(pins[i].version,spec))return 0;
-        if(parent<0)graph_roots|=1UL<<i;
-        else graph_edges[parent]|=1UL<<i;
-        return 1;
-    }
+    if(!ident(name))return 0;
+    for(unsigned i=0;i<graph_count;i++)if(eq(pins[i].name,name))
+        return graph_matches(pins[i].version,spec)&&graph_add(i,parent);
     return 0;
 }
 static int graph_deps(int dir,const char *hash,const char *tool,unsigned parent){
-    unsigned long size=0;
+    unsigned long size=0,len=0;
     if(!snapshot(regular(dir,"cao.deps"),locked_snapshot,&size)||!verify_hash(tool,locked_snapshot,hash))return 0;
-    char *p=read_rows(AT_FDCWD,locked_snapshot,deps_rows,sizeof deps_rows),*r[4];
-    if(REMOVE_FILE(locked_snapshot)!=0||!p)return 0;
+    char *buf=read_table(AT_FDCWD,locked_snapshot,0,&len),*p=buf,*r[4];
+    int ok=0;
+    if(REMOVE_FILE(locked_snapshot)!=0||!p)goto out;
     char *head=row(&p);int v2=eq(head,"CAO-DEPS\t2");
-    if(!v2&&!eq(head,"CAO-DEPS\t1"))return 0;
-    for(unsigned n=0;*p;n++){
+    if(!v2&&!eq(head,"CAO-DEPS\t1"))goto out;
+    while(*p){
         char *line=row(&p);
-        if(n==128)return 0;
         if(v2&&same(line,"effect\t",7)){
             if(!columns(line,r,4)||!(eq(r[1],"fragment")||eq(r[1],"tool")||eq(r[1],"example"))||
-               !ident(r[2])||effect_mask(r[3])<0)return 0;
-        }else if(!columns(line,r,3)||!eq(r[0],"require")||!graph_require(r[1],r[2],parent))return 0;
+               !ident(r[2])||effect_mask(r[3])<0)goto out;
+        }else if(!columns(line,r,3)||!eq(r[0],"require")||!graph_require(r[1],r[2],parent))goto out;
     }
-    return 1;
-}
-static int graph_complete(void){
-    if(!graph_roots||!graph_count||graph_count>48)return 0;
-    unsigned long reachable=graph_roots;
-    for(;;){
-        unsigned long next=reachable;
-        for(unsigned i=0;i<graph_count;i++)if(reachable&(1UL<<i))next|=graph_edges[i];
-        if(next==reachable)break;
-        reachable=next;
-    }
-    // Every pinned package must be reachable; no hidden extra package,
-    // and every requirement was already matched to its pinned version.
-    if(reachable!=(1UL<<graph_count)-1)return 0;
-    while(reachable){
-        unsigned long leaves=0;
-        for(unsigned i=0;i<graph_count;i++)
-            if((reachable&(1UL<<i))&&!(graph_edges[i]&reachable))leaves|=1UL<<i;
-        if(!leaves)return 0;
-        reachable&=~leaves;
-    }
-    return 1;
+    ok=1;
+out:
+    if(buf)S(munmap,buf,len+1,0);
+    return ok;
 }
 static int string_rank(const char *a,const char *b){
     while(*a&&*a==*b){a++;b++;}
@@ -635,16 +657,15 @@ static int workspace_policy(const char *path,const char *hash,const char *tool,i
     unsigned long size=0;
     if(!snapshot(regular(AT_FDCWD,path),locked_snapshot,&size) ||
        !verify_hash(tool,locked_snapshot,hash))return 0;
-    char *p=read_rows(AT_FDCWD,locked_snapshot,workspace_rows,sizeof workspace_rows);
+    char *p=read_table(AT_FDCWD,locked_snapshot,0,0);
     if(REMOVE_FILE(locked_snapshot)!=0 || !p)return 0;
     char *head=row(&p),*r[4];
     int v1=eq(head,"CAO-WORKSPACE\t1");
     if(eq(head,"CAO-OBJECT-WORKSPACE\t1")){
         int roots=0;
         discover_mode=1;
-        if(!graph_count||graph_count>48)return 0;
-        for(int rows=0;*p;rows++){
-            if(rows==128)return 0;
+        if(!graph_count)return 0;
+        while(*p){
             char *line=row(&p);
             if(same(line,"require\t",8)){
                 if(!columns(line,r,3)||!graph_require(r[1],r[2],-1))return 0;
@@ -664,14 +685,13 @@ static int workspace_policy(const char *path,const char *hash,const char *tool,i
     if(!v1&&(!eq(head,"CAO-WORKSPACE\t2") || !columns(row(&p),r,2) ||
        !eq(r[0],"allow") || (*budget=effect_mask(r[1]))<0))return 0;
     int roots=0,n=0;
-    for(int rows=0;*p;rows++) {
-        if(rows==128)return 0;
+    while(*p) {
         char *line=row(&p);
         if(same(line,"require\t",8)){
             if(!columns(line,r,3)||!graph_require(r[1],r[2],-1))return 0;
             roots++;
         }else{
-            if(!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
+            if(n==128||!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
                !eq(r[2],"fragment")||!ident(r[3]))return 0;
             requested[n].package=r[1];
             requested[n++].entry=r[3];
@@ -684,26 +704,30 @@ static int declared_allowed(int root,const char *hash,const char *entry,const ch
     unsigned long size=0;
     if(eq(hash,"-")||!snapshot(regular(root,"cao.deps"),locked_snapshot,&size)||
        !verify_hash(tool,locked_snapshot,hash))return 0;
-    char *p=read_rows(AT_FDCWD,locked_snapshot,deps_rows,sizeof deps_rows);
-    if(REMOVE_FILE(locked_snapshot)!=0 || !p || !eq(row(&p),"CAO-DEPS\t2"))return 0;
+    unsigned long len=0;
+    char *buf=read_table(AT_FDCWD,locked_snapshot,0,&len),*p=buf;
+    int ok=0;
+    if(REMOVE_FILE(locked_snapshot)!=0 || !p || !eq(row(&p),"CAO-DEPS\t2"))goto out;
     int selected=-1;
-    for(int rows=0;*p;rows++) {
-        if(rows==128)return 0;
+    while(*p) {
         char *line=row(&p),*r[4];
         if(same(line,"require\t",8)){
-            if(!columns(line,r,3)||!word(r[1],0))return 0;
+            if(!columns(line,r,3)||!word(r[1],0))goto out;
         }else{
             if(!columns(line,r,4)||!eq(r[0],"effect")||
-               !(eq(r[1],"fragment")||eq(r[1],"tool")||eq(r[1],"example"))||!word(r[2],0))return 0;
+               !(eq(r[1],"fragment")||eq(r[1],"tool")||eq(r[1],"example"))||!word(r[2],0))goto out;
             int mask=effect_mask(r[3]);
-            if(mask<0)return 0;
+            if(mask<0)goto out;
             if(eq(r[1],"fragment")&&eq(r[2],entry)){
-                if(selected>=0)return 0;
+                if(selected>=0)goto out;
                 selected=mask;
             }
         }
     }
-    return selected>=0 && !(selected&~budget);
+    ok=selected>=0 && !(selected&~budget);
+out:
+    if(buf)S(munmap,buf,len+1,0);
+    return ok;
 }
 #ifdef CAO_TARGET_REPLAY
 #define V1_ARG
@@ -722,24 +746,20 @@ static long locked(long argc,char **a V1_ARG) {
     for(int i=2;i<7;i++)if(a[i][0]!='/')return 1;
     root=S(openat,AT_FDCWD,a[3],DIRFLAGS);
     if(root<0)return 1;
-#ifdef CAO_ACTIVE_ROLE_VECTOR
+    unsigned pin_capacity=0;
     p=read_dependency_lock(AT_FDCWD,a[5],0);
-#else
-    p=read_rows(AT_FDCWD,a[5],lock_rows,sizeof lock_rows);
-#endif
     if(!p || !eq(row(&p),"CAO-DEPS-LOCK\t1") ||
        !columns(row(&p),r,2) || !eq(r[0],"workspace") || !hex64(r[1]))goto done;
     char *workspace_hash=r[1];
     while(*p && !same(p,"use\t",4)) {
         line=row(&p);
-        if(n==128 || !columns(line,r,5) || !eq(r[0],"package") ||
+        if(!grow_vector((void**)&pins,&pin_capacity,(unsigned)n+1,sizeof *pins) || !columns(line,r,5) || !eq(r[0],"package") ||
            !word(r[1],0) || !word(r[2],1) || !hex64(r[3]) ||
            !(hex64(r[4])||eq(r[4],"-")))goto done;
         for(int i=0;i<n;i++)if(eq(pins[i].name,r[1]))goto done;
         pins[n++]=(struct pin){r[1],r[2],r[3],r[4],0};
     }
-    if(!n || n>48 || !*p)goto done;
-    graph_count=(unsigned)n;
+    if(!n || !*p || !graph_begin((unsigned)n))goto done;
 #ifdef CAO_ACTIVE_REGISTRY_VECTOR
     char *q=read_registry_rows(root,0);
 #else
@@ -866,7 +886,7 @@ done:
     return !ok;
 }
 // Bounded first-lock profile: exact canonical numeric versions only.
-struct candidate {char *name,*version,*path;};
+struct candidate {char *name,*version,*path;unsigned long group;};
 #ifdef CAO_ACTIVE_REGISTRY_VECTOR
 static struct candidate *candidates;
 #else
@@ -876,8 +896,9 @@ static unsigned candidates_len, selected_len;
 static struct fresh_pin {
     struct candidate *c;
     char manifest[65],deps[65];
-    unsigned char edge[48],state;
-} fresh_pins[48];
+} *fresh_pins;
+static unsigned long name_mask;
+static unsigned *name_slots,*selected_by_name;
 #ifdef CAO_ACTIVE_ROLE_VECTOR
 struct raw_use {char *name,*entry;char digest[65];};
 static struct raw_use raw_use_explicit[128],*raw_use=raw_use_explicit;
@@ -909,14 +930,15 @@ static int rank(const char *a,const char *b) {
     while(*a&&*a==*b){a++;b++;}
     return (unsigned char)*a-(unsigned char)*b;
 }
+static int selected_name(const char *name);
 static int select_exact(const char *name,const char *version) {
     if(!ident(name)||!core_version(version))return -1;
-    for(unsigned i=0;i<selected_len;i++)
-        if(eq(fresh_pins[i].c->name,name))
-            return eq(fresh_pins[i].c->version,version)?(int)i:-1;
-    if(selected_len==48)return -1;
+    int prior=selected_name(name);
+    if(prior>=0)return eq(fresh_pins[prior].c->version,version)?prior:-1;
+    if(selected_len>=candidates_len)return -1;
     for(unsigned i=0;i<candidates_len;i++)if(eq(candidates[i].name,name)&&eq(candidates[i].version,version)){
         fresh_pins[selected_len].c=candidates+i;
+        selected_by_name[candidates[i].group]=selected_len+1;
         return selected_len++;
     }
     return -1;
@@ -938,6 +960,14 @@ static char *fresh_read(int fd,const char *tool,char *out,char *buffer) {
     for(int i=0;i<65;i++)out[i]=sum[i];
     char *p=read_rows(AT_FDCWD,locked_snapshot,buffer,65537);
     return REMOVE_FILE(locked_snapshot)==0?p:0;
+}
+static char *fresh_read_dynamic(int fd,const char *tool,char *out,unsigned long *len){
+    unsigned long size=0;
+    if(!snapshot(fd,locked_snapshot,&size)||!lock_fresh_hash(tool))return 0;
+    for(int i=0;i<65;i++)out[i]=sum[i];
+    char *p=read_table(AT_FDCWD,locked_snapshot,0,len);
+    if(REMOVE_FILE(locked_snapshot)!=0)return 0;
+    return p;
 }
 #ifdef CAO_ACTIVE_REGISTRY_VECTOR
 /* Keep ordinary registry validation proportional to the actual rows rather than
@@ -961,6 +991,36 @@ static int registry_insert(unsigned *slots,unsigned long mask,
     return 1;
 }
 #endif
+static int setup_selection(void){
+    unsigned long count=2;
+    while(count<2UL*candidates_len)count*=2;
+    name_mask=count-1;
+    name_slots=role_alloc(count*sizeof *name_slots);
+    selected_by_name=role_alloc(count*sizeof *selected_by_name);
+    fresh_pins=role_alloc((unsigned long)candidates_len*sizeof *fresh_pins);
+    if(!name_slots||!selected_by_name||!fresh_pins)return 0;
+    for(unsigned i=0;i<candidates_len;i++){
+        unsigned long h=14695981039346656037UL;
+        const char *p=candidates[i].name;
+        while(*p){h^=(unsigned char)*p++;h*=1099511628211UL;}
+        unsigned long slot=h&name_mask;
+        while(name_slots[slot]&&!eq(candidates[name_slots[slot]-1].name,candidates[i].name))slot=(slot+1)&name_mask;
+        if(!name_slots[slot])name_slots[slot]=i+1;
+        candidates[i].group=slot;
+    }
+    return 1;
+}
+static int selected_name(const char *name){
+    unsigned long h=14695981039346656037UL;
+    const char *p=name;
+    while(*p){h^=(unsigned char)*p++;h*=1099511628211UL;}
+    unsigned long slot=h&name_mask;
+    while(name_slots[slot]){
+        if(eq(candidates[name_slots[slot]-1].name,name))return (int)selected_by_name[slot]-1;
+        slot=(slot+1)&name_mask;
+    }
+    return -1;
+}
 static int registry_exact(int root) {
 #ifdef CAO_ACTIVE_REGISTRY_VECTOR
     unsigned capacity=0;
@@ -988,28 +1048,29 @@ static int registry_exact(int root) {
             if((eq(candidates[i].name,r[1])&&eq(candidates[i].version,r[2]))||
                eq(candidates[i].path,r[3]))return 0;
 #endif
-        candidates[candidates_len++]=(struct candidate){r[1],r[2],r[3]};
+        candidates[candidates_len++]=(struct candidate){r[1],r[2],r[3],0};
     }
 #ifdef CAO_ACTIVE_REGISTRY_VECTOR
     S(munmap,keys,slots*sizeof *keys,0);
     S(munmap,paths,slots*sizeof *paths,0);
 #endif
-    return candidates_len>0;
+    return candidates_len>0&&setup_selection();
 }
 static int workspace_exact(const char *path,const char *tool) {
-    char *p=fresh_read(regular(AT_FDCWD,path),tool,workspace_digest,workspace_rows),*r[4];
+    char *p=fresh_read_dynamic(regular(AT_FDCWD,path),tool,workspace_digest,0),*r[4];
     if(!p)return 0;
     char *head=row(&p);
     if(eq(head,"CAO-WORKSPACE\t2")) {
         if(!columns(row(&p),r,2)||!eq(r[0],"allow")||effect_mask(r[1])<0)return 0;
     }else if(!eq(head,"CAO-WORKSPACE\t1"))return 0;
-    for(int k=0;*p;k++) {
+    while(*p) {
         char *line=row(&p);
-        if(k==128)return 0;
         if(same(line,"require\t",8)){
-            if(!columns(line,r,3)||select_exact(r[1],r[2])<0)return 0;
+            if(!columns(line,r,3))return 0;
+            int i=select_exact(r[1],r[2]);
+            if(i<0||!graph_add((unsigned)i,-1))return 0;
         }else{
-            if(!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
+            if(use_len==128||!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
                !eq(r[2],"fragment")||!ident(r[3]))return 0;
             raw_use[use_len].name=r[1];
             raw_use[use_len++].entry=r[3];
@@ -1038,31 +1099,27 @@ static int fresh_package(struct fresh_pin *b,int dir,const char *tool) {
     if(d==-2){b->deps[0]='-';return 1;}
     if(d<0)return 0;
     S(close,d,0,0);
-    p=fresh_read(regular(dir,"cao.deps"),tool,b->deps,scan);
-    if(!p)return 0;
+    unsigned long len=0;
+    char *buf=fresh_read_dynamic(regular(dir,"cao.deps"),tool,b->deps,&len);
+    p=buf;int ok=0;
+    if(!p)goto out;
     char *head=row(&p);
     int v2=eq(head,"CAO-DEPS\t2");
-    if(!v2&&!eq(head,"CAO-DEPS\t1"))return 0;
-    for(int n=0;*p;n++){
+    if(!v2&&!eq(head,"CAO-DEPS\t1"))goto out;
+    while(*p){
         char *line=row(&p);
-        if(n==128)return 0;
         if(v2&&same(line,"effect\t",7)){
-            if(!columns(line,r,4)||effect_mask(r[3])<0)return 0;
+            if(!columns(line,r,4)||effect_mask(r[3])<0)goto out;
         }else{
-            if(!columns(line,r,3)||!eq(r[0],"require"))return 0;
+            if(!columns(line,r,3)||!eq(r[0],"require"))goto out;
             int i=select_exact(r[1],r[2]);
-            if(i<0)return 0;
-            b->edge[i]=1;
+            if(i<0||!graph_add(i,(int)(b-fresh_pins)))goto out;
         }
     }
-    return 1;
-}
-static int acyclic(unsigned i) {
-    struct fresh_pin *b=fresh_pins+i;
-    if(b->state)return b->state==2;
-    b->state=1;
-    for(unsigned j=0;j<selected_len;j++)if(b->edge[j]&&!acyclic(j))return 0;
-    b->state=2;return 1;
+    ok=1;
+out:
+    if(buf)S(munmap,buf,len+1,0);
+    return ok;
 }
 static int write_text(int fd,const char *s) {
     const char *end=s;
@@ -1077,19 +1134,30 @@ static int record(int fd,const char **r,unsigned n) {
 static int write_fresh(int fd) {
     if(!write_text(fd,"CAO-DEPS-LOCK\t1\n")||
        !record(fd,(const char *[]){"workspace",workspace_digest},2))return 0;
-    unsigned emitted[48]={0};
-    for(unsigned i=0;i<selected_len;i++){
-        int best=-1;
-        for(unsigned j=0;j<selected_len;j++)
-            if(!emitted[j]&&(best<0||rank(fresh_pins[j].c->name,fresh_pins[best].c->name)<0))best=j;
-        struct fresh_pin *b=fresh_pins+best;
-        emitted[best]=1;
-        if(!record(fd,(const char *[]){"package",b->c->name,b->c->version,b->manifest,b->deps},5))return 0;
+    unsigned *order=role_alloc((unsigned long)selected_len*sizeof *order);
+    if(!order)return 0;
+    for(unsigned i=0;i<selected_len;i++)order[i]=i;
+    /* In-place heapsort by package name, preserving canonical lock ordering. */
+    for(unsigned start=selected_len/2,end=selected_len;end>1;){
+        unsigned root;
+        if(start)root=--start;
+        else{unsigned tmp=order[0];order[0]=order[--end];order[end]=tmp;root=0;}
+        while(root<end/2){
+            unsigned child=root*2+1;
+            if(child+1<end&&rank(fresh_pins[order[child]].c->name,fresh_pins[order[child+1]].c->name)<0)child++;
+            if(rank(fresh_pins[order[root]].c->name,fresh_pins[order[child]].c->name)>=0)break;
+            unsigned tmp=order[root];order[root]=order[child];order[child]=tmp;root=child;
+        }
     }
+    for(unsigned i=0;i<selected_len;i++){
+        struct fresh_pin *b=fresh_pins+order[i];
+        if(!record(fd,(const char *[]){ "package",b->c->name,b->c->version,b->manifest,b->deps},5))return 0;
+    }
+    S(munmap,order,(unsigned long)selected_len*sizeof *order,0);
     for(unsigned i=0;i<use_len;i++) {
         struct raw_use *u=raw_use+i;
-        struct candidate *c=0;
-        for(unsigned j=0;j<selected_len;j++)if(eq(fresh_pins[j].c->name,u->name))c=fresh_pins[j].c;
+        int j=selected_name(u->name);
+        struct candidate *c=j<0?0:fresh_pins[j].c;
         if(!c||!hex64(u->digest)||!record(fd,(const char *[]){"use",c->name,c->version,"fragment",u->entry,u->digest},6))return 0;
     }
     return 1;
@@ -1099,7 +1167,7 @@ static long first_lock(long argc,char **a) {
     if(argc!=6)return 1;
     for(int k=2;k<6;k++)if(a[k][0]!='/')return 1;
     root=S(openat,AT_FDCWD,a[3],DIRFLAGS);
-    if(root<0||!registry_exact(root)||!set_stage(a[5]))goto out;
+    if(root<0||!registry_exact(root)||!graph_begin(candidates_len)||!set_stage(a[5]))goto out;
     staged=1;
     if(!join(locked_snapshot,stage,"/metadata")||!join(digest,stage,"/digest")||
        !join(fresh_lock,stage,"/cao.resolved")||!join(fresh_plan,stage,"/plan")||
@@ -1111,7 +1179,8 @@ static long first_lock(long argc,char **a) {
         int accept=fresh_package(b,dir,a[2]);
         S(close,dir,0,0);if(!accept)goto out;
     }
-    for(unsigned i=0;i<selected_len;i++)if(!acyclic(i))goto out;
+    graph_count=selected_len;
+    if(!graph_complete())goto out;
     fd=create(fresh_lock);
     if(fd<0||!write_fresh(fd))goto out;
     int closed=S(close,fd,0,0);fd=-1;

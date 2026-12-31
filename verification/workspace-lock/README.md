@@ -268,7 +268,7 @@ python3 verification/armrv-pair/emit.py /tmp/cao-integrity.ref source/runtime/li
 python3 verification/armrv-pair/emit.py /tmp/cao-workspace-rebuild.ref source/runtime/linux-x64-workspace-rebuild.cao
 ```
 
-当前工作区重建生成 24 个文件，包含工具运行产物和中间字节发射器；
+当前工作区重建生成 24 个文件，包含工具运行产物和中间字节发射器；独立 replay/range 改由 source-built cao-workspace-stream 分块编译，原 emit-workspace-replay、emit-workspace-range 中间文件由 emit-workspace-stream 和 cao-workspace-stream 取代，正式 cao-workspace-replay、cao-workspace-range 名称与参数不变。
 完整性工具的源码是字节发射程序，并非用草语言直接实现的高层摘要算法。
 
 #### 已锁定工作区：连接两个第三方 ELF 对象

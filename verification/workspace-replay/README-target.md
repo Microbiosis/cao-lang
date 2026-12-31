@@ -471,7 +471,7 @@ file pair. It refuses absent and unrelated dependencies, incompatible
 versions, cycles, undeclared uses, reordered uses and rewritten fragments
 not declared by the pinned manifest. The approved old pin remains unchanged
 after newer eligible registry entries arrive. Format 2 retains declared-effect
-budget checks. Bounds are 48 packages and 2048 requirements.
+budget checks. The original 48-package and 2,048-requirement bounds have been replaced by sparse dynamically allocated graph storage and an explicit traversal stack (see the later [capacity acceptance](../standalone-native-graph/README.md)).
 
 Run `verify-source-lock-graph.py` with the native SDK (x86-64) or matching
 QEMU engine (ARM64/RISC-V64). The [acceptance receipt](source-lock-graph-acceptance.json)
@@ -487,12 +487,11 @@ remove the 128-candidate and 64 KiB registry limits from ARM64/RISC-V64
 workspace resolution, exact authoring and reviewed replay. The accepted
 1,024-row registry (85,828 bytes) contains actual installed provider
 versions; fresh range selection uses the highest eligible final entry.
-The 48-package dependency graph, 2,048 requirements, independent manager
-registry scanner, package authoring and x86-64 registry limits remain.
+At this historical stage the 48-package graph, 2,048 requirements, independent manager registry scanner, package authoring and x86-64 registry limits remained. The later standalone graph capacity release removes the graph, requirement, and x86-64 replay registry quotas; package authoring/install/registration remain separate paths.
 
 ### Single explicit application, automatically classified objects
 
-The same `CAO-OBJECT-WORKSPACE\t1` header now accepts one explicit app `use` on ARM64/RISC-V64. All other members are independently declared `obj-*` fragments in reachable pinned packages. The native linker classifies each compiled ELF using the identical role parser used for record authorization, requiring exactly one standard ABI entry and one provider entry. Extras remain in canonical package/fragment order; the manager caches each compiled member once, derives the actual linking order, then writes the existing CBL3/CMS1/CMR1 records and verifies them on replay. The dependency lock still records canonical discovery order, not ABI ordering. Missing or duplicated ABI roles fail closed. Three-explicit mode remains a valid same-format workspace. The historical maximum of 16 roles was removed by [dynamic workspace role vectors](../armrv-workspace-role-vector/README.md). The private three-digit plan naming, 48-package graph and per-package declarations remain independent constraints. The former 64 KiB dependency-lock byte quota was removed by [actual-size dependency locks](../armrv-dependency-lock/README.md); the locked verifier and approved-lock snapshot check the grammar-derived range and exact input bytes. Fixed ABI and payload bounds remain.
+The same `CAO-OBJECT-WORKSPACE\t1` header now accepts one explicit app `use` on ARM64/RISC-V64. All other members are independently declared `obj-*` fragments in reachable pinned packages. The native linker classifies each compiled ELF using the identical role parser used for record authorization, requiring exactly one standard ABI entry and one provider entry. Extras remain in canonical package/fragment order; the manager caches each compiled member once, derives the actual linking order, then writes the existing CBL3/CMS1/CMR1 records and verifies them on replay. The dependency lock still records canonical discovery order, not ABI ordering. Missing or duplicated ABI roles fail closed. Three-explicit mode remains a valid same-format workspace. The historical maximum of 16 roles was removed by [dynamic workspace role vectors](../armrv-workspace-role-vector/README.md). The private three-digit plan naming and per-package declarations remain independent constraints; the historical 48-package graph quota is subsequently removed. The former 64 KiB dependency-lock byte quota was removed by [actual-size dependency locks](../armrv-dependency-lock/README.md); the locked verifier and approved-lock snapshot now check actual input bytes and exact EOF without a grammar-derived package-count quota. Fixed ABI and payload bounds remain.
 
 Run `verify-declared-objects.py QEMU_DIR --suite SDK --target arm64 --auto-roles` (repeat for riscv64) for upgrade, replay, old lock and refusal checks; `verify-managed-provider.py QEMU_DIR --suite SDK --large-chain --auto-large-smoke` verifies a 16-object workload.
 

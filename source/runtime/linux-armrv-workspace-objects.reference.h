@@ -29,14 +29,18 @@ static int read_fixed(const char *p,void *out,unsigned bound) {
 // Both files here are private snapshots. Format 2 is rejected because
 // an effect declaration on the emitter does not govern its ELF payload.
 static int ordered_roles(void) {
-    char *w=read_rows(AT_FDCWD,object_workspace,workspace_rows,sizeof workspace_rows);
+    char *w=read_table(AT_FDCWD,object_workspace,0,0);
     char *l=read_dependency_lock(AT_FDCWD,res_lock,0);
     if(!w||!l)return 0;
     /* A dependency lock row for every selected fragment is required.
        Allocate role descriptors from actual metadata, not a fixed quota. */
     unsigned capacity=0;
-    for(char *p=l;*p;p++)if(*p=='\n')capacity++;
-    if(capacity>CAO_ARM_RV_PLAN_NAMES)capacity=CAO_ARM_RV_PLAN_NAMES;
+    for(char *p=l;*p;){
+        if(same(p,"use\t",4)){if(capacity==CAO_ARM_RV_PLAN_NAMES)return 0;capacity++;}
+        while(*p&&*p!='\n')p++;
+        if(*p)p++;
+    }
+    if(!capacity)return 0;
     char **names=role_alloc((unsigned long)capacity*2*sizeof(char*));
     if(!names)return 0;
     char **entries=names+capacity;
@@ -316,14 +320,14 @@ static int link_objects(char **a,int author,int fresh) {
     if(!join(object_workspace,stage,"/workspace")||!join(object_frame,stage,"/trio")||
        !join(object_emitter,stage,"/emit")||!join(object_bytes,stage,"/object")||
        !join(object_request,stage,"/request")||!join(object_bundle,stage,"/bundle")||
-       !snapshot(regular(AT_FDCWD,a[6]),object_workspace,&total)||total>65536||
+       !snapshot(regular(AT_FDCWD,a[6]),object_workspace,&total)||
        !input_from(S(openat,AT_FDCWD,"/dev/null",O_RDONLY)))return 0;
     int al=author?read_fixed(a[9],object_abi,sizeof object_abi):0;
     if(author&&(al<1||al>abi_max))return 0;
     // Resolve only in explicitly fresh mode and never rewrite caller locks.
     // Both modes then consume a plan from this private workspace snapshot.
     if(fresh) {
-        char *w=read_rows(AT_FDCWD,object_workspace,workspace_rows,sizeof workspace_rows);
+        char *w=read_table(AT_FDCWD,object_workspace,0,0);
         if(!w)return 0;
         char *head=row(&w);
         if(!eq(head,"CAO-WORKSPACE\t1")&&!eq(head,"CAO-OBJECT-WORKSPACE\t1"))return 0;

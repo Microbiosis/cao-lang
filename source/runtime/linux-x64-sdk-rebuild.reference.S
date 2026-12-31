@@ -133,7 +133,7 @@ emit_begin:
     mov eax,[r12]
     test eax,eax
 .ifdef CAO_WORKSPACE_REBUILD
-    jz finish_private
+    jz stream_begin
 .else
     jz install_begin
 .endif
@@ -153,6 +153,41 @@ emit_begin:
     jc fail_job
     add r12,8
     jmp .emit_next
+ .ifdef CAO_WORKSPACE_REBUILD
+stream_begin:
+    lea rdi,[r15+PATH_LOWER]
+    lea rsi,[r15+STAGE]
+    lea rdx,[rip+w40]
+    call join_path
+    jc fail
+    lea r12,[rip+stream_jobs]
+.stream_next:
+    mov eax,[r12]
+    test eax,eax
+    jz finish_private
+    lea rdx,[rip+labels_base]
+    add rdx,rax
+    lea rdi,[r15+SOURCE]
+    mov rsi,[r15+ROOT]
+    call join_path
+    jc fail
+    call output_name
+    jc fail
+    lea rax,[r15+PATH_LOWER]
+    mov [r15+ARGS],rax
+    mov rax,[r15+COMP]
+    mov [r15+ARGS+8],rax
+    lea rax,[r15+SOURCE]
+    mov [r15+ARGS+16],rax
+    lea rax,[r15+OUTPUT]
+    mov [r15+ARGS+24],rax
+    mov qword ptr [r15+ARGS+32],0
+    xor ebx,ebx
+    call spawn
+    jc fail_job
+    add r12,8
+    jmp .stream_next
+.endif
 install_begin:
     lea rdi,[r15+COUNT_FILE]
     lea rsi,[r15+STAGE]
@@ -477,6 +512,10 @@ fail:
     call unlink_jobs
     lea r12,[rip+emit_jobs]
     call unlink_jobs
+ .ifdef CAO_WORKSPACE_REBUILD
+    lea r12,[rip+stream_jobs]
+    call unlink_jobs
+.endif
     lea r12,[rip+install_jobs]
     call unlink_jobs
     lea r12,[rip+runtime_cleanup]
@@ -752,6 +791,9 @@ w34: .asciz "/cao-integrity"
 w35: .asciz "/source/runtime/linux-x64-package-pack.cao"
 w36: .asciz "/emit-package-pack"
 w37: .asciz "/cao-package-pack"
+w38: .asciz "/source/runtime/linux-x64-workspace-stream.cao"
+w39: .asciz "/emit-workspace-stream"
+w40: .asciz "/cao-workspace-stream"
 .endif
 .balign 4
 compile_jobs:
@@ -767,9 +809,8 @@ compile_jobs:
  .long w14-labels_base,w15-labels_base
  .long w17-labels_base,w18-labels_base
  .long w20-labels_base,w21-labels_base
- .long w23-labels_base,w24-labels_base
+ .long w38-labels_base,w39-labels_base
  .long w26-labels_base,w27-labels_base
- .long w29-labels_base,w30-labels_base
  .long w32-labels_base,w33-labels_base
  .long w35-labels_base,w36-labels_base
 .else
@@ -836,9 +877,8 @@ emit_jobs:
  .long w15-labels_base,w16-labels_base
  .long w18-labels_base,w19-labels_base
  .long w21-labels_base,w22-labels_base
- .long w24-labels_base,w25-labels_base
+ .long w39-labels_base,w40-labels_base
  .long w27-labels_base,w28-labels_base
- .long w30-labels_base,w31-labels_base
  .long w33-labels_base,w34-labels_base
  .long w36-labels_base,w37-labels_base
 .else
@@ -868,6 +908,13 @@ emit_jobs:
  .long s136-labels_base,s137-labels_base
 .endif
  .long 0,0
+.ifdef CAO_WORKSPACE_REBUILD
+stream_jobs:
+ .long w23-labels_base,w25-labels_base
+ .long w29-labels_base,w31-labels_base
+ .long 0,0
+.balign 4
+.endif
 install_jobs:
 .ifndef CAO_WORKSPACE_REBUILD
  .long s70-labels_base,s79-labels_base

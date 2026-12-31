@@ -21,7 +21,7 @@ cao-workspace-sdk --rebuild PREVIOUS_SDK REPOSITORY NEW_SDK
 
 `--fresh` 解析并生成新锁；`--build-locked` 保留审核过的依赖版本并生成对象锁；`--replay` 复现全部审核锁。原生管理器逐包独立编译，组合 CMR1 与 CMS1 源账本，CBL3 校验源码、对象和 ABI；不需要手工打包或外部链接器。普通工作区使用显式 `use` 顺序，其独立元数据与 ABI 合约仍需校验。新 `CAO-OBJECT-WORKSPACE	1` 对象工作区在前三个 ABI 角色之外，自动发现锁定依赖包中明确声明的 `obj-*` 片段。纯数据包 RO/RW/BSS 无须伪造函数。两架构七包实跑 89→90，旧锁复现 89，拒绝损坏、重复、缺符号及改序。
 
-[ARM/RV 依赖锁容量](../../verification/armrv-dependency-lock/README.md)：原生正式入口按实际锁长度分配，实测 274,465 字节元数据锁和 67,288 字节真实带库应用锁。锁格式不变，三位计划名、48 依赖包、单包清单行数及其他元数据/ABI 表示边界独立保留。
+[ARM/RV 依赖锁容量](../../verification/armrv-dependency-lock/README.md)：原生正式入口按实际锁长度分配，实测 274,465 字节元数据锁和 67,288 字节真实带库应用锁。锁格式不变；当时三位计划名、48 依赖包、单包清单行数及其他元数据/ABI 表示边界独立保留（独立依赖图额度随后解除）。
 
 Windows 原生入口及跨平台完整验收说明见 [平台状态](../../docs/STATUS.md)。详细 [ARM/RV SDK](../../verification/workspace-replay/README-target.md) 和 [Windows COFF](../../verification/fixtures/win64-coff-provider/MULTI-LINK.md)。
 
@@ -36,7 +36,7 @@ Windows 原生入口及跨平台完整验收说明见 [平台状态](../../docs/
 
 **源码包大小：** caolib 不再使用 256 KiB 单片源码、64 KiB 许可证或 4 MiB 拼装/格式转换的固定字节额度。按已打开普通文件的实际大小读取并校验 EOF，使用同一份快照验证语法与 SHA；组合与导出逐片写入私有文件，按锁定顺序发布。CCB1 组合回执还核对拼接内容摘要、实际字节数和尾标。Linux 原生包签发、安装、注册表和重放均采用分块私有快照及流式 SHA，不再额外限定源文件或整个注册表的固定字节额度。Win64 原生依赖解析与独立 compose 对软件包内容流式哈希并按实际大小增长缓冲区；CWB3/CMX1、普通编译器、对象/归档及依赖图、清单行数的真实协议与资源边界仍独立检查。大文件不等于无限内存/磁盘或不限目标格式。
 
-**注册表容量：** 默认 caolib 和 Linux 同架构注册表扫描器使用实际输入大小与候选行数，不再固定为 128 候选或 64 KiB；候选身份及路径分别进行精确索引，审核去重的冲突规则不变。三架构真实 1,024 候选、85,885 字节注册表的原生门控锁、拼装及可执行程序均通过。本轮当时的默认 48 已选包限制已在后续升级中解除，当时原生 CDG2/CDL1、CDP1 和独立原生工作区仍有各自容量。详见[注册表容量验收](../../verification/caolib-registry-capacity/README.md)。
+**注册表容量：** 默认 caolib 和 Linux 同架构注册表扫描器使用实际输入大小与候选行数，不再固定为 128 候选或 64 KiB；候选身份及路径分别进行精确索引，审核去重的冲突规则不变。三架构真实 1,024 候选、85,885 字节注册表的原生门控锁、拼装及可执行程序均通过。本轮当时的默认 48 已选包限制已在后续升级中解除，当时原生 CDG2/CDL1、CDP1 和独立原生工作区仍有各自容量，随后逐项重构。详见[注册表容量验收](../../verification/caolib-registry-capacity/README.md)。
 
 **依赖图容量：** 默认 caolib 使用动态选择栈、名称/锁定版本索引和非递归图遍历，不再固定为 48 已选包或 64 KiB 依赖锁/离线注册表。三架构真实 1,024 已选包、212,300 字节依赖锁，锁定、检查、离线复制、重放计划、源码拼装及 ABI 应用均通过。旧 CAO-DEPS-LOCK 1 格式不变；锁须为普通文件并验证精确 EOF。独立的求解工作量 12,000 步、工作区/单包依赖/构建条目 128 行仍明确拒绝超范围输入，无静默回退。独立 CDP1 的 16 槽/32 候选由 CDP2 取代，原 CDG2 的 48 包边界和 CDL1 写出限制分别由 CDG3/CDL2 取代。详见[依赖图验收](../../verification/caolib-graph-capacity/README.md)。
 
@@ -287,8 +287,7 @@ and the selected package manifest's declared fragment name and hash; the
 copied fragment bytes must match that hash. Format 2 additionally checks the
 selected effect declarations against the workspace budget. This does not
 solve a newer graph, authorize an untrusted replacement lock, or audit
-unselected files or licenses. Native bounds: 48 pinned packages, 2048
-requirements and 128 selected fragments. Selected source bytes no longer have a fixed aggregate quota.
+unselected files or licenses. Pinned package and requirement storage now grows with the actual graph, using sparse adjacency and an iterative traversal. Ordinary selected fragments retain the separate 128-use plan limit. Selected source bytes no longer have a fixed aggregate quota.
 Linux x86-64, ARM64 and RISC-V64 share this validation; see the
 [source lock acceptance](../../verification/workspace-replay/source-lock-graph-acceptance.json).
 
@@ -306,11 +305,8 @@ snapshots before publishing the result directory. Supports workspace formats
 replay command on the resulting `plan` directory to build. This profile does
 not support ranges or prerelease/build metadata in requirements; those still
 use caolib. On Linux x86-64 it uses the supplied native integrity tool and
-`/proc/self/exe` to invoke the same verified plan recovery path. Maximum 48
-selected packages. The Linux x86-64 implementation still accepts at most 128
-registry entries; the ARM64/RISC-V64 native workspace exact/range/replay
-readers allocate registry data and candidate storage from the actual input
-([capacity acceptance](../../verification/armrv-registry-capacity/README.md)).
+`/proc/self/exe` to invoke the same verified plan recovery path. All three native Linux exact/range/replay readers allocate registry, selected package, requirement and dependency-lock storage from the actual input
+([capacity acceptance](../../verification/standalone-native-graph/README.md)).
 This is not a package installer or a substitute for verifying the provenance of a registry.
 
 To publish the lock, plan, and Linux x86-64 executable together with one call:
@@ -341,13 +337,7 @@ a previously approved result without solving again. Exact requirements match
 the full version including prerelease and build tags. Caret and tilde bases
 must be untagged and exclude prerelease candidates. Build metadata does not
 change precedence; equal numeric cores use ascending raw version text.
-Malformed version tags are rejected. Bounds: 48 selected packages, 2048 live
-requirements, and 512 candidate materializations. Linux x86-64 retains 128
-registry rows; ARM64/RISC-V64 native workspace range resolution and reviewed
-replay use actual registry size. The separate caolib registry and Linux
-registry scanner now also use actual input size; constraints and selected
-graph limits are independent. Format-2 declaration checks
-still run before publication.
+Malformed version tags are rejected. Native Linux range resolution uses a dynamic constraint vector, name index and explicit backtracking stack; graph closure and cycle checking are independent of word width. A separate 12,000-visit/materialization work guard remains to bound search. The disk lock format remains unchanged; fragment/manifest and object layout limits remain independent. Format-2 declaration checks still run before publication.
 
 ### Linux x86-64：原生静态构建直接选取归档成员
 

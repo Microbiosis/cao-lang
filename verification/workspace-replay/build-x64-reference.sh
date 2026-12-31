@@ -10,7 +10,7 @@ flags=(-Wall -Werror -fno-builtin -fno-stack-protector -fno-pie -no-pie -static 
 "${CC:-cc}" -Oz -fipa-pta "${flags[@]}" -Wl,--gc-sections,--build-id=none,-s,-z,noseparate-code,-z,norelro,-z,noexecstack source/runtime/linux-x64-workspace-replay.reference.c -o "$out/replay.linked"
 "${CC:-cc}" -Os "${flags[@]}" -Wl,--gc-sections,--build-id=none,-s source/runtime/linux-x64-workspace-range.reference.c -o "$out/cao-workspace-range"
 # The executable loader needs only program headers and their file-backed bytes.
-# Omit unneeded section headers to fit the current Cao compiler record budget.
+# Omit unneeded section headers; the native compiler checks actual image bounds.
 python3 - "$out/replay.linked" "$out/cao-workspace-replay" <<'PY'
 from pathlib import Path
 import struct,sys
@@ -24,9 +24,13 @@ assert off+size*count<=end<=len(b)
 struct.pack_into('<Q',b,40,0)
 struct.pack_into('<HHH',b,58,0,0,0)
 b=b[:end]
-assert len(b)+sum(a!=z for a,z in zip(b,b'\0'+b))<32766
 p=Path(sys.argv[2]);p.write_bytes(b);p.chmod(0o755)
 PY
 for tool in replay range; do
+  python3 verification/armrv-pair/emit.py "$out/cao-workspace-$tool" "$out/linux-x64-workspace-$tool.cao"
+done
+"${CC:-cc}" -Oz -fipa-pta "${flags[@]}" -Wl,--gc-sections,--build-id=none,-s,-z,noseparate-code,-z,norelro,-z,noexecstack source/runtime/linux-x64-workspace-stream.reference.c -o "$out/cao-workspace-stream"
+"${CC:-cc}" -nostdlib -static -no-pie -Wa,--defsym,CAO_WORKSPACE_REBUILD=1 -Wl,--build-id=none,-s,-z,noexecstack source/runtime/linux-x64-sdk-rebuild.reference.S -o "$out/cao-workspace-rebuild"
+for tool in stream rebuild; do
   python3 verification/armrv-pair/emit.py "$out/cao-workspace-$tool" "$out/linux-x64-workspace-$tool.cao"
 done

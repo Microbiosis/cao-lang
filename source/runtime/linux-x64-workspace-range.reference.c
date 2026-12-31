@@ -9,7 +9,8 @@ static struct requirement {
     unsigned mode;
     unsigned long v[3];
     int parent;
-} req[2048];
+} *req;
+static unsigned req_capacity;
 static unsigned reqs,visits,loads;
 static int exhausted;
 #include "linux-workspace-version.reference.h"
@@ -36,7 +37,7 @@ static int matches(const struct requirement *r,unsigned candidate){
     return 1;
 }
 static int require(const char *name,const char *v,int parent){
-    if(reqs==2048){exhausted=1;return 0;}
+    if(!grow_vector((void**)&req,&req_capacity,reqs+1,sizeof *req)){exhausted=1;return 0;}
     if(!ident(name))return 0;
     struct requirement *r=req+reqs;
     r->mode=*v=='^'?1:*v=='~'?2:0;
@@ -52,7 +53,7 @@ static int require(const char *name,const char *v,int parent){
     reqs++;return 1;
 }
 static int read_workspace(const char *path,const char *tool){
-    char *p=fresh_read(regular(AT_FDCWD,path),tool,workspace_digest,workspace_rows),*r[4];
+    char *p=fresh_read_dynamic(regular(AT_FDCWD,path),tool,workspace_digest,0),*r[4];
     if(!p)return 0;
     char *head=row(&p);
     if(eq(head,"CAO-WORKSPACE\t2")){
@@ -60,13 +61,12 @@ static int read_workspace(const char *path,const char *tool){
     }
     else if(eq(head,"CAO-OBJECT-WORKSPACE\t1"))discover_mode=1;
     else if(!eq(head,"CAO-WORKSPACE\t1"))return 0;
-    for(int n=0;*p;n++){
-        if(n==128)return 0;
+    while(*p){
         char *line=row(&p);
         if(same(line,"require\t",8)){
             if(!columns(line,r,3)||!require(r[1],r[2],-1))return 0;
         }else{
-            if(!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
+            if(use_len==128||!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
                !eq(r[2],"fragment")||!ident(r[3]))return 0;
             if(discover_mode){
                 if(use_len==OBJECT_EXPLICIT)return 0;
@@ -105,36 +105,33 @@ static int load_pin(struct fresh_pin *b,int dir,const char *tool,int parent){
     if(d==-2){b->deps[0]='-';b->deps[1]=0;return 1;}
     if(d<0)return 0;
     S(close,d,0,0);
-    p=fresh_read(regular(dir,"cao.deps"),tool,b->deps,scan);
-    if(!p)return 0;
+    unsigned long len=0;
+    char *buf=fresh_read_dynamic(regular(dir,"cao.deps"),tool,b->deps,&len);
+    p=buf;int ok=0;
+    if(!p)goto out;
     char *head=row(&p);
     int v2=eq(head,"CAO-DEPS\t2");
-    if(!v2&&!eq(head,"CAO-DEPS\t1"))return 0;
-    for(int n=0;*p;n++){
+    if(!v2&&!eq(head,"CAO-DEPS\t1"))goto out;
+    while(*p){
         char *line=row(&p);
-        if(n==128)return 0;
         if(v2&&same(line,"effect\t",7)){
-            if(!columns(line,r,4)||effect_mask(r[3])<0)return 0;
-        }else if(!columns(line,r,3)||!eq(r[0],"require")||!require(r[1],r[2],parent))return 0;
+            if(!columns(line,r,4)||effect_mask(r[3])<0)goto out;
+        }else if(!columns(line,r,3)||!eq(r[0],"require")||!require(r[1],r[2],parent))goto out;
     }
-    return 1;
+    ok=1;
+out:
+    if(buf)S(munmap,buf,len+1,0);
+    return ok;
 }
-static int pin(const char *name){
-    for(unsigned i=0;i<selected_len;i++)if(eq(fresh_pins[i].c->name,name))return i;
-    return -1;
-}
+static int pin(const char *name){return selected_name(name);}
 static int complete(void){
     for(unsigned i=0;i<use_len;i++)if(pin(raw_use[i].name)<0)return 0;
-    for(unsigned i=0;i<selected_len;i++){
-        fresh_pins[i].state=0;
-        for(unsigned j=0;j<selected_len;j++)fresh_pins[i].edge[j]=0;
+    if(!graph_begin(selected_len))return 0;
+    for(unsigned i=0;i<reqs;i++){
+        int p=pin(req[i].name);
+        if(p<0||!graph_add((unsigned)p,req[i].parent))return 0;
     }
-    for(unsigned i=0;i<reqs;i++)if(req[i].parent>=0){
-        int p=pin(req[i].name);if(p<0)return 0;
-        fresh_pins[req[i].parent].edge[p]=1;
-    }
-    for(unsigned i=0;i<selected_len;i++)if(!acyclic(i))return 0;
-    return 1;
+    return graph_complete();
 }
 // Candidate order for ranges: highest numeric core, then smallest raw tag.
 // Prereleases are eligible only for exact pins (at most one matching row).
@@ -142,45 +139,63 @@ static int better(unsigned a,unsigned b){
     int cmp=version_cmp(versions[a].core,versions[b].core);
     return cmp>0||(cmp==0&&rank(candidates[a].version,candidates[b].version)<0);
 }
+/* Explicit DFS stack. Bound search work (not graph width or depth), and
+   retain the existing deterministic lexical-name/version preference. */
+struct solve_frame {char need[65];int ceiling;unsigned cursor;};
 static int solve(int root,const char *tool){
-    if(exhausted||++visits>12000){exhausted=1;return 0;}
-    const char *need=0;
-    for(unsigned i=0;i<reqs;i++){
-        struct requirement *r=req+i;
-        int p=pin(r->name);
-        if(p>=0){
-            if(!matches(r,fresh_pins[p].c-candidates))return 0;
-        }else if(!need||rank(r->name,need)<0)need=r->name;
-    }
-    if(!need)return complete();
-    if(selected_len==48){exhausted=1;return 0;}
-    int ceiling=-1;
+    struct solve_frame *frames=role_alloc((unsigned long)candidates_len*sizeof *frames);
+    if(!frames)return 0;
+    int okay=0,enter=1;
     while(!exhausted){
+        if(enter){
+            if(++visits>12000){exhausted=1;break;}
+            const char *need=0;int fits=1;
+            for(unsigned i=0;i<reqs;i++){
+                struct requirement *r=req+i;
+                int p=pin(r->name);
+                if(p>=0){
+                    if(!matches(r,fresh_pins[p].c-candidates)){fits=0;break;}
+                }else if(!need||rank(r->name,need)<0)need=r->name;
+            }
+            if(fits&&!need){if(complete()){okay=1;break;}fits=0;}
+            if(!fits||selected_len>=candidates_len)goto backtrack;
+            struct solve_frame *f=frames+selected_len;
+            string_copy(f->need,need);f->ceiling=-1;f->cursor=reqs;
+            enter=0;
+        }
+        struct solve_frame *f=frames+selected_len;
         int best=-1;
         for(unsigned j=0;j<candidates_len;j++){
             struct candidate *c=candidates+j;
-            if(!eq(c->name,need)||(ceiling>=0&&!better(ceiling,j))||
+            if(!eq(c->name,f->need)||(f->ceiling>=0&&!better(f->ceiling,j))||
                (best>=0&&!better(j,best)))continue;
             int fits=1;
-            for(unsigned i=0;i<reqs;i++)if(eq(req[i].name,need)&&!matches(req+i,j))fits=0;
+            for(unsigned i=0;i<reqs;i++)if(eq(req[i].name,f->need)&&!matches(req+i,j)){fits=0;break;}
             if(fits)best=j;
         }
-        if(best<0)return 0;
-        ceiling=best;
-        if(++loads>512){exhausted=1;return 0;}
-        unsigned cursor=reqs,slot=selected_len++;
+        if(best<0)goto backtrack;
+        f->ceiling=best;
+        if(++loads>12000){exhausted=1;break;}
+        unsigned slot=selected_len++;
         struct fresh_pin *b=fresh_pins+slot;
-        b->c=candidates+best;
+        b->c=candidates+best;selected_by_name[b->c->group]=slot+1;
         int dir=subdir(root,b->c->path);
-        if(dir<0){exhausted=1;return 0;}
+        if(dir<0){exhausted=1;break;}
         int good=load_pin(b,dir,tool,slot);
         S(close,dir,0,0);
         if(*locked_snapshot)REMOVE_FILE(locked_snapshot);
         if(*digest)REMOVE_FILE(digest);
-        if(good&&solve(root,tool))return 1;
-        selected_len=slot;reqs=cursor;
+        if(good){enter=1;continue;}
+        selected_by_name[b->c->group]=0;selected_len=slot;reqs=f->cursor;
+        continue;
+backtrack:
+        if(!selected_len)break;
+        selected_len--;
+        selected_by_name[fresh_pins[selected_len].c->group]=0;
+        reqs=frames[selected_len].cursor;enter=0;
     }
-    return 0;
+    S(munmap,frames,(unsigned long)candidates_len*sizeof *frames,0);
+    return okay;
 }
 __attribute__((used,noinline)) static long range_main(long argc,char **a){
 #ifdef CAO_TARGET_REPLAY

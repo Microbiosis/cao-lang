@@ -48,7 +48,10 @@ with tempfile.TemporaryDirectory(prefix="cao-managed-x64-") as tmp:
         if deps:(p/"cao.deps").write_text("CAO-DEPS\t1\n"+"".join(f"require\t{x}\t^1.0.0\n" for x in deps))
         return f"package\t{name}\t{version}\t{folder}\n"
     app=(R/"examples/native/static-provider.cao").read_bytes()
-    rows=[pack("app","1.0.0",[("app",app,False)],["pkg-a","pkg-b"])]
+    extra_graph=[f"meta-{i:04d}" for i in range(max(0,int(os.environ.get("CAO_TEST_GRAPH_COUNT","0"))-6))]
+    rows=[pack("app","1.0.0",[("app",app,False)],["pkg-a","pkg-b"]+extra_graph)]
+    for i,name in enumerate(extra_graph):
+        rows.append(pack(name,"1.0.0",[("ordinary",b" ",False)],extra_graph[i+1:i+2]))
     groups=[("pkg-a",objects[:2],["pkg-c"]),("pkg-b",objects[2:4],["pkg-d"]),("pkg-c",objects[4:6],["pkg-e"]),("pkg-d",objects[6:7],["pkg-e"]),("pkg-e",objects[7:],[])]
     for name,group,deps in groups:
         indexed=[(f"obj-{i:02}-{n}",obj,True) for i,(n,obj) in enumerate(group)]
@@ -75,6 +78,7 @@ with tempfile.TemporaryDirectory(prefix="cao-managed-x64-") as tmp:
     print("G1/G2 actual application",out.hex(),flush=True)
     locked=(w/"first/cao.resolved").read_text()
     assert "unselected" not in locked
+    assert sum(x.startswith("package\t") for x in locked.splitlines())==6+len(extra_graph)
     uses=[line.split("\t") for line in locked.splitlines() if line.startswith("use\t")]
     assert len(uses)==9 and [(l[1],l[4]) for l in uses[1:]]==sorted((l[1],l[4]) for l in uses[1:])
     assert len((w/"first/cao.cohort").read_text().splitlines())==23
