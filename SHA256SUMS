@@ -11,7 +11,7 @@ dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26  ./bootstrap/li
 993258a0e66f8d9c869e2396485e071f3c0905340269907f7fdb28562e776387  ./docs/HISTORY.md
 0a3051c95c9b394e39dbb13a8c766b311bf87ee6bc76c3827e7dde7e7142dc63  ./docs/LANGUAGE.md
 c1af13a85a40b27221140af046b6b778a7040e2c219c657088c1d5f8b02c6a9d  ./docs/NO-COMPAT.md
-d082a94a5638445a6ccdc71d795f303b35a920e7a49f30e4f5773a6796c74dee  ./docs/STATUS.md
+9eb5f9d23d960faca1b534162a49b50a9ef78a191d1c4700c4a99fac035f7ac7  ./docs/STATUS.md
 cf1a12542c444cc685134fee7e843b07be58f74d1ffdeb20adc1c2044910dab9  ./docs/cao16.ebnf
 ae66801c2e9e5465b8ab8ecaab7df09e00b3c347c343ce6a76f4f4ab7b5d9fe9  ./examples/cao-assemble.cao
 5514ba655ef1e347ad64afae3a4906544c991f90d195a4e0163792b52e2528b7  ./examples/cao-vm.cao
@@ -177,8 +177,8 @@ fef80d4d23c031743c5541e5a41b41aac86f9514db421032c9ff8c9f656b161d  ./native-toolc
 c3d4ff30e7eb3a9cfe8f7cbb49b8a880e01b0d7276c08fec224465b515778e77  ./native-toolchain/experimental/win64/cao-coff-provider.exe
 6ec918db543db90ffb9a7677ebd1d203c8bbbb0c1af043964b58898fb66848b2  ./native-toolchain/experimental/win64/cao-coff-workspace.exe
 69ec5f9099d6345d6fa513c31192a60dfc22c178e038cb59776b0d6d19d12e8d  ./native-toolchain/experimental/win64/cao-sdk-rebuild.exe
-5b80d2c3617b9181feab4f1041ac08303860a95494c7d515e2fa90b36361d646  ./native-toolchain/experimental/win64/cao-workspace-build.exe
-9ac655a85535e9e958d2563f7e1504d37444a817755f8024585ae22286ab74b6  ./native-toolchain/experimental/win64/cao-workspace-resolve.exe
+78f211e5704f6079e2c6fb161279c962b746355cecdd4e3cfb71a88f4945b1c1  ./native-toolchain/experimental/win64/cao-workspace-build.exe
+7106c9f916bbce341cbfd452cc7cc3239029a78a9d794c2c6111c287e9ebc909  ./native-toolchain/experimental/win64/cao-workspace-resolve.exe
 1f31acd76bda40fae1b2ed7bdf74f4caa3b30d376de5537bf43b2495392471c7  ./native-toolchain/linux-arm64/abi-validate
 d0cfef7af99164e78b4204d00de0b0106599da34f64c3062669c3795a2436100  ./native-toolchain/linux-arm64/elf-object-pack
 1e4b8d8e59ebf738f060bfd2372a83d2297f24e09f525883eb1c7073e54c022f  ./native-toolchain/linux-arm64/native-binding-table
@@ -408,11 +408,11 @@ eadfe063c42903925995bdd3ae5a18ef36fa4bfdfa5469f4db397fd9f0d683a4  ./source/runti
 9ba32eb04ca28c467c2c0ffb74ae078e82a1518661b0af1fc23531a34ddf6e46  ./source/runtime/win64-sdk-rebuild.cao
 586c129a5d231f3e72dc4dd374d69ac1f4157975b185efc23d323bfb4bfa9d8f  ./source/runtime/win64-sdk-rebuild.reference.c
 8130b1337880a5d0a0375497c5df5370e2b83252721408cc71d734cc759abf12  ./source/runtime/win64-unwind.reference.h
-3b98fa2d4ec93584a13136e9a950c518cefa6a44c0ef5028ef84e00679809c6f  ./source/runtime/win64-workspace-build.cao
+a77b3ad33f28d38a348e036012cc2680c2f5dea7542debe58d782cca1d4d59dc  ./source/runtime/win64-workspace-build.cao
 530c7abc648f79aa1452b03fe2589d09bcee27075745d8f36b34da2b406b7640  ./source/runtime/win64-workspace-build.reference.S
 ba248217573cc994e9c0fb39d8ea19cb38716b3e66315ff079382e0ddae30997  ./source/runtime/win64-workspace-build.reference.c
-8468b34c61e148f2965c3ee10262f8720db9070b03c08d122ead975276bc7592  ./source/runtime/win64-workspace-resolve.cao
-44474d0daa7d39a6b854b39161ebeb6000c62dc65d0a14b78087a6dfba686a74  ./source/runtime/win64-workspace-resolve.reference.c
+fca8e3cf109284582c2e861b5bf69b0ad225e435fb9a74a791987147e9ea5cb3  ./source/runtime/win64-workspace-resolve.cao
+0f359aca8ee7919d7a9a87aacbd313820fc57417b1b0526f989772a539f8fea1  ./source/runtime/win64-workspace-resolve.reference.c
 9352ec816942bd18172dbe56a5227152c06538dcb6573de80f82da2a70f2138e  ./source/tools/ABI-VALIDATE.md
 2798de1c88f8341e3523871acfe6af692e2a7d38a2285abf2a7eb9c78ba794b2  ./source/tools/ELF-ARM64-RISCV64-PREL32.md
 71df3382ac5707380e26e8270843c9129fa2f2aa82886d482904574cb0e97437  ./source/tools/ELF-ARM64-RISCV64.md
@@ -502,7 +502,7 @@ d7a5a3bff7a1fc72aa95cb2fb8be13c8449ecdec50e404181613bf21829b38a1  ./stdlib/link/
 923531f2244aafcd9545f399c74c3ebbf159e34733f09a249494290fdc93afe6  ./stdlib/link/src/cao-provider-layout.h
 1f581ec3440b141b9dfa09133a3ca70f9284c0ecc976e235f27e4ab1c7236432  ./stdlib/link/src/cao-sha.c
 51751fc9ce245f908bb3577f0b3ddbeaf2f020c6ced546f99d77b716d3bf0214  ./stdlib/link/src/cao-sha.h
-efe50fe5cda7d84360ab6f7536a679a32c24ca657ba316d735751e8ab3d14705  ./stdlib/manager/README.md
+6c3359dbe92d7daebc7f51196383dcff09273b4c40ef116532c4a16c3d29facd  ./stdlib/manager/README.md
 1a4d0881521b31dcb88645e8f9d28fec52a63945fca63f737b5ce53b2eec5a07  ./stdlib/manager/REGISTRY-DEDUP.md
 e8a719622d9f8145899b322cc9a108308f175e5d5d51547a3c38db9a8e698b37  ./stdlib/manager/SET-OPERATIONS.md
 a2999be1428bbe81ab21aa72f01db5242fbba2ed131131307d639a052c9372d5  ./stdlib/manager/archive.zig
@@ -1877,7 +1877,7 @@ a7d3a5c30a70d333d52befece32cd86a20fed68bdc5805c566e13aeb9a246ab5  ./verification
 d18e6f7e33f9102fa29b719589101d9df9e7a06c855975e9086c9db8190c7d9b  ./verification/fixtures/win64-coff-provider/verify-native-workspace.py
 ddb4258157f1eef029329239f47b801a785ada0de2dc9d313ee43a879a2cd797  ./verification/fixtures/win64-coff-provider/verify-rel32.py
 d3d113ecfb000804a8686a4a76c10e21f3acfc493770a2b83bc79f9b32c465ea  ./verification/fixtures/win64-coff-provider/verify-ro.py
-957b975c310104b58fc30093e2a2a80aba2c2d44a7d840e29ba17f8f122bae02  ./verification/fixtures/win64-coff-provider/verify-sdk-rebuild.py
+d2e4b6c856297602666af059c595e60bd957815a0ea6ace8ae9b0a4e44b7be59  ./verification/fixtures/win64-coff-provider/verify-sdk-rebuild.py
 034bf745d21f96b9069efc7b22339dee2ca7cb4841c418694fcf970cdf3f4040  ./verification/fixtures/win64-coff-provider/verify-source.py
 a1b98d226429286af590335afdfe862c4176f88325b174253d77597f0022951e  ./verification/fixtures/win64-coff-provider/verify-stdlib.py
 edb2351c78ea1466f12967efded038b54f90f5ebd349dfefb3e1db47f3a12d5f  ./verification/fixtures/win64-coff-provider/verify-unwind.py
@@ -2364,6 +2364,11 @@ c748cc5b74c6cc3a3b7f608ab7102d29c31f33e7d6d1289c4e4eb72e46bc9ea5  ./verification
 498b875d472d0c131de8e1d3c90f05234a4feee7005a03506373d037fdf8ced3  ./verification/win64-coff-source-call.txt
 641cedd58a60afe82c226ec74066542be2445040aa43dda2da88c3eae18c4449  ./verification/win64-coff-stdlib.txt
 d8b55025148c5a0588ac31c8d249aa4462690525da8608fdc626c9776839f92a  ./verification/win64-coff-workspace.txt
+bb409ebee8a3593cca391a92bfbd62de6429859bbd14d8d32360eb53618489f5  ./verification/win64-graph-capacity/README.md
+833dfc9b009cb488486484302f7058083bdff19c9ac4c1bd3d50e481f2fd972b  ./verification/win64-graph-capacity/medium.json
+d130df0a2ce194a1c7f10f249fea3f6bdcb819c0c7431303716e2b973b5a04dd  ./verification/win64-graph-capacity/sdk-rebuild.json
+a76e21831cf2c46049608a016aa0bc62905dfbb2aefa4f4fd0f8f8eb8a6c36c2  ./verification/win64-graph-capacity/verify.py
+a17b8ccf2e5ae241288d0605dfc4fc92536fe56a7dedd94078e2bc88fc0b5781  ./verification/win64-graph-capacity/wide.json
 55ee48314c0aba40213dce5c13662fd3fb800f99d61bdf5c7a3d4473ac434164  ./verification/win64-package-metadata/README.md
 c60e39e4040f346ef9b125c26bb3c551053725037e0308dc13e89c971599ef9f  ./verification/win64-package-metadata/medium.json
 52d5a93eef2f2a45009ef9450dac4a3b0fbeaa24964be010511acb96200382d2  ./verification/win64-package-metadata/sdk-rebuild.json

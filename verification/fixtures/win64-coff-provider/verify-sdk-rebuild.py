@@ -159,6 +159,15 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
     )
     registry_result = json.loads(registry_receipt.read_text())
     assert registry_result["native_windows_os_acceptance"] == native
+    graph_receipt = root / "win64-graph-capacity.json"
+    subprocess.run(
+        [sys.executable, repo / "verification/win64-graph-capacity/verify.py",
+         "--sdk", g2, "--receipt", graph_receipt],
+        env={**empty, "PATH": os.environ.get("PATH", "")},
+        check=True, timeout=900,
+    )
+    graph_result = json.loads(graph_receipt.read_text())
+    assert graph_result["native_windows_os_acceptance"] == native
     subprocess.run(
         [sys.executable, here / "verify-wide-cwb3.py"],
         env={**empty, "PATH": os.environ.get("PATH", ""), "CAO_WIN64_TEST_SDK": str(g2)},
@@ -248,6 +257,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_registry_resolution_verified": True,
             "native_wide_package_metadata_verified": package_metadata_result,
             "native_wide_registry_verified": registry_result,
+            "native_wide_graph_verified": graph_result,
             "native_unified_workspace_verified": True,
             "native_rel32_family_verified": True,
             "native_named_mixed_symbols_verified": True,

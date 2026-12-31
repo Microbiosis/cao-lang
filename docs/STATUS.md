@@ -4,9 +4,11 @@
 
 ## 1. 架构与自举
 
-- [Win64 原生注册表动态容量](../verification/win64-registry-capacity/README.md)：独立 resolve/check/compose 和 managed 构建从实际注册表长度及候选行数分配；路径与身份双次原地堆排序、在名称分组内按原优先级求解。4,097 个实际包目录、474,200 字节随机顺序注册表，真实 COFF 应用退出 29，旧审核版本及新版本精确重放；128 条/74,257 字节、超过 1 MiB 注册表和 22 项拒绝通过。原格式不变；选中图、工作区/锁容量、求解工作量与对象 ABI 仍独立。Linux Win64 ABI harness 验收，非真实 Windows OS。
+- [Win64 原生依赖图与锁动态容量](../verification/win64-graph-capacity/README.md)：移除 48 已选包、2,048 需求、64 KiB 锁/审批缓冲；按名称组索引、动态选择栈与需求向量、稀疏边拓扑验证及动态精确锁写出，独立限制 512 失败搜索分支而非成功图规模。4,096 实际选包、12,282 需求、634,992 字节锁，深层冲突回溯后真实 managed COFF 应用退出 29，双代源码重建与新旧容量边界验收通过。原磁盘格式不变；工作区输入/使用条数、U32 构建锁长度、对象 ABI 仍独立。Linux Win64 ABI harness，非真实 Windows OS。
 
-- [Win64 原生单包元数据动态容量](../verification/win64-package-metadata/README.md)：独立 resolve/check/compose 与集成 managed 构建按实际清单、依赖长度和条目分配，使用精确 kind/name 索引及完整快照 SHA-256。实际 34 包、129 条依赖、4,099 文件/效果项、575,224 字节清单与 340,228 字节依赖，fresh/reviewed/replay 原生 COFF 应用一致退出 29；旧边界、回溯、拒绝篡改、分配失败及覆盖通过。当时独立 Win64 注册表约束后续解除，工作区/锁缓冲、依赖图和对象 ABI 仍保留原约束。Linux Win64 ABI harness 验收，非真实 Windows OS。
+- [Win64 原生注册表动态容量](../verification/win64-registry-capacity/README.md)：独立 resolve/check/compose 和 managed 构建从实际注册表长度及候选行数分配；路径与身份双次原地堆排序、在名称分组内按原优先级求解。4,097 个实际包目录、474,200 字节随机顺序注册表，真实 COFF 应用退出 29，旧审核版本及新版本精确重放；128 条/74,257 字节、超过 1 MiB 注册表和 22 项拒绝通过。原格式不变；已选图与依赖锁容量后续解除；工作区输入及使用条数、失败搜索工作量与对象 ABI 仍独立。Linux Win64 ABI harness 验收，非真实 Windows OS。
+
+- [Win64 原生单包元数据动态容量](../verification/win64-package-metadata/README.md)：独立 resolve/check/compose 与集成 managed 构建按实际清单、依赖长度和条目分配，使用精确 kind/name 索引及完整快照 SHA-256。实际 34 包、129 条依赖、4,099 文件/效果项、575,224 字节清单与 340,228 字节依赖，fresh/reviewed/replay 原生 COFF 应用一致退出 29；旧边界、回溯、拒绝篡改、分配失败及覆盖通过。当时独立 Win64 注册表约束后续解除，依赖图及锁缓冲也已在后续升级解除，工作区输入及使用条数、对象 ABI 独立。Linux Win64 ABI harness 验收，非真实 Windows OS。
 
 - [caolib 单包元数据动态容量](../verification/caolib-package-metadata/README.md)：索引、清单、依赖与集合打包按实际文件和条目分配，精确 kind/name 索引与分批版本验证保留原格式和安全拒绝。三个 Linux 目标真实包签发、安装、锁、离线复制、源码构建、原生配置与应用执行超过旧 64 KiB/128 条限制；Windows 管理器交叉构建而未进行 OS 实测。该轮独立 Win64 原生解析后续另行升级，工作区/构建条目与 ABI 约束未改变。
 

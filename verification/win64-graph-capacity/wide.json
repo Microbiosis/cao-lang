@@ -1,0 +1,16 @@
+{
+  "runtime": "Linux Win64 ABI harness",
+  "native_windows_os_acceptance": false,
+  "selected_packages": 4096,
+  "active_requirements": 12282,
+  "lock_bytes": 634992,
+  "lock_sha256": "6201671127a662644845fc1e2933d197bda45204612d22a7a32848bcbf5a3bac",
+  "managed_executable_sha256": "6104713a0607b329dc82a03ee9bedc1f0a23ef475ade18080b84266934f5e974",
+  "exit": 29,
+  "reviewed_replay_exact": true,
+  "deep_conflict_backtrack": true,
+  "failed_branch_budget_checked": true,
+  "prior_boundary_checked": true,
+  "refusals": 31,
+  "seconds": 15.53
+}

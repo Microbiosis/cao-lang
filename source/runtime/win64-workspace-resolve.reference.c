@@ -12,21 +12,20 @@
 typedef unsigned short W;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { ROW=65536, PATHCAP=4096, MAXC=128, MAXP=48, MAXR=2048 };
+enum { ROW=65536, PATHCAP=4096, MAXC=128 };
 typedef struct {char *name,*v,*path;struct parsed_version ver;} Candidate;
-typedef struct {char name[65],raw[66];struct parsed_version ver;U mode;int parent;} Req;
-typedef struct {Candidate *c;char manifest[65],deps[65];B edge[MAXP],state;} Pin;
+typedef struct {char raw[66];struct parsed_version ver;U mode;Q group,parent;} Req;
+typedef struct {Candidate *c;char manifest[65],deps[65];Q group,cursor,req_base;int tried;} Pin;
 typedef struct {char *name,*entry;char hash[65];int effect;} Use;
-typedef struct {char *name,*v;} Approved;
 typedef struct {B *p;Q cap,n;} MetaBuf;
 typedef struct {char *name;int kind,effect;} MetaEntry;
 typedef struct {
- const W *root; Q nc;U np,nr,nu,na,visits,loads;int exhausted,budget,reviewed,aslr;
- Candidate *cs;Req rs[MAXR];Pin ps[MAXP];Use use[MAXC];Approved approved[MAXP];
- char workspace[ROW+1],review[ROW+1],out[ROW+1],digest[65];
- MetaBuf registry,manifest,deps;MetaEntry *entries;Q entrycap;
+ const W *root; Q nc,np,nr,na,reqcap,pincap,graphcap,linkcap;U nu,failures;int exhausted,budget,reviewed,aslr;
+ Candidate *cs;Req *rs;Pin *ps;Use use[MAXC];const char **approved;Q *selected,*graph,*links;
+ char workspace[ROW+1],digest[65];
+ MetaBuf registry,manifest,deps,review,out;MetaEntry *entries;Q entrycap;
  Q *entry_index,indexcap,indexsize;
- B data[ROW+1],*objects;W path[PATHCAP];U outn,objectn,objectcap;
+ B data[ROW+1],*objects;W path[PATHCAP];U objectn,objectcap;
  B *composed;Q composedn,compose_cap,compose_limit;
 } State;
 static int rank(const char *a,const char *b){while(*a&&*a==*b){a++;b++;}return (B)*a-(B)*b;}
@@ -115,12 +114,11 @@ static int meta_reserve(MetaBuf *b,Q need){
  for(Q i=0;i<b->n;i++)p[i]=b->p[i];
  b->p=p;b->cap=cap;return 1;
 }
-static int meta_file(State *s,const char *base,const char *file,MetaBuf *b){
+static int meta_read_path(const W *path,MetaBuf *b){
  b->n=0;
- if(!pkg_path(s,base,0,file,0))return 0;
- U a=attr(s->path);if(a==~0u)return last_error()==2?-2:0;
+ U a=attr(path);if(a==~0u)return last_error()==2?-2:0;
  if(a&(0x10|0x400|0x40))return 0;
- Q h=API(0x4010b8,Q,const W*,U,U,void*,U,U,void*)(s->path,0x80000000u,1,0,3,0x00200080u,0);
+ Q h=API(0x4010b8,Q,const W*,U,U,void*,U,U,void*)(path,0x80000000u,1,0,3,0x00200080u,0);
  if(h==~0ull)return 0;
  int ok=0;
  if(!meta_reserve(b,4096))goto end;
@@ -141,6 +139,20 @@ static int meta_file(State *s,const char *base,const char *file,MetaBuf *b){
  end:
  if(!API(0x4010c0,int,Q)(h)||!ok)return 0;
  b->p[b->n]=0;return 1;
+}
+static int meta_file(State *s,const char *base,const char *file,MetaBuf *b){
+ return pkg_path(s,base,0,file,0)?meta_read_path(s->path,b):0;
+}
+/* Geometric vector storage with checked sizes; copy only active records.
+   Superseded allocations sum to at most a geometric series. */
+static void *vector_grow(void *old,Q *cap,Q used,Q need,Q unit){
+ if(need<=*cap)return old;
+ if(need>~0ull/unit)return 0;
+ Q n=*cap?*cap:16;
+ while(n<need){if(n>~0ull/unit/2){n=need;break;}n*=2;}
+ B *p=meta_alloc(n*unit);if(!p)return 0;
+ const B *q=old;for(Q i=0;i<used*unit;i++)p[i]=q[i];
+ *cap=n;return p;
 }
 // SHA compression shared constants from the bounded CWB3 verifier, without
 // using its u32 contiguous-length contract for arbitrary package payloads.
@@ -245,12 +257,17 @@ static int effects(char *s){
  int bit=eq(s,"read")?1:eq(s,"write")?2:eq(s,"spawn")?4:0;
  if(!bit||(mask&bit))return -1;mask|=bit;if(!more)return mask;s=end+1;}
 }
-static int require(State *s,const char *name,const char *v,int parent){
- if(s->nr==MAXR){s->exhausted=1;return 0;}
- if(!ident(name)||len(v)>65)return 0;
+static Q candidate_lower(State *s,const char *name);
+static int require(State *s,const char *name,const char *v,Q parent){
+ if(!ident(name))return 0;for(U i=0;v[i];i++)if(i==65)return 0;
+ Q group=candidate_lower(s,name);
+ if(group==s->nc||!eq(s->cs[group].name,name))return 0;
+ if(s->nr==~0ull){s->exhausted=1;return 0;}
+ Req *next=vector_grow(s->rs,&s->reqcap,s->nr,s->nr+1,sizeof(Req));
+ if(!next){s->exhausted=1;return 0;}s->rs=next;
  Req *r=s->rs+s->nr;r->mode=*v=='^'?1:*v=='~'?2:0;
  if(!parse_version(v+(r->mode!=0),&r->ver)||(r->mode&&(r->ver.pre||r->ver.build)))return 0;
- copystr(r->name,name);copystr(r->raw,v);r->parent=parent;s->nr++;return 1;
+ copystr(r->raw,v);r->group=group;r->parent=parent;s->nr++;return 1;
 }
 /* Sort before any pin can refer to candidates. Two in-place heap passes
    check exact path and identity duplicates with bounded O(n log n) work;
@@ -278,8 +295,8 @@ static int registry(State *s){
  Q lines=0;
  if(meta_file(s,0,"cao.registry",&s->registry)!=1||!meta_rows(&s->registry,0,&lines)||lines<2)return 0;
  Q count=lines-1;
- if(count>~0ull/sizeof(Candidate))return 0;
- s->cs=meta_alloc(count*sizeof(Candidate));if(!s->cs)return 0;
+ if(count>~0ull/sizeof(Candidate)||count>~0ull/sizeof(Q))return 0;
+ s->cs=meta_alloc(count*sizeof(Candidate));s->selected=meta_alloc(count*sizeof(Q));if(!s->cs||!s->selected)return 0;
  char *p=(char*)s->registry.p,*r[4];if(!eq(row(&p),"CAO-REGISTRY\t1"))return 0;
  while(*p){
   if(s->nc==count||!columns(row(&p),r,4)||!eq(r[0],"package")||!ident(r[1])||!safe_path(r[3]))return 0;
@@ -308,7 +325,7 @@ static int workspace(State *s,const W *file){
  if(eqn(p,"image\t",6)){if(!eq(row(&p),"image\taslr"))return 0;s->aslr=1;}
  for(U nrow=0;*p;nrow++){
   if(nrow==MAXC)return 0;char *r0=row(&p);
-  if(eqn(r0,"require\t",8)){if(!columns(r0,r,3)||!require(s,r[1],r[2],-1))return 0;}
+  if(eqn(r0,"require\t",8)){if(!columns(r0,r,3)||!require(s,r[1],r[2],~0ull))return 0;}
   else{
    if(!columns(r0,r,4)||!eq(r[0],"use")||!ident(r[1])||!eq(r[2],"fragment")||!ident(r[3]))return 0;
    s->use[s->nu].name=r[1];s->use[s->nu++].entry=r[3];
@@ -347,7 +364,7 @@ static Q *entry_slot(State *s,const char *name,int k){
   i=(i+1)&(s->indexsize-1);
  }
 }
-static int load_pin(State *s,Pin *b,int slot){
+static int load_pin(State *s,Pin *b,Q slot){
  Candidate *c=b->c;Q lines=0;
  if(meta_file(s,c->path,"cao.package",&s->manifest)!=1||!meta_rows(&s->manifest,b->manifest,&lines)||lines<=3||!entry_prepare(s,lines-3))return 0;
  char *p=(char*)s->manifest.p,*r[4];if(!eq(row(&p),"CAO-PACKAGE\t1")||!columns(row(&p),r,3)||!eq(r[0],"package")||
@@ -385,7 +402,10 @@ policy:
  if(s->budget>=0)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&(s->use[u].effect<0||(s->use[u].effect&~s->budget)))return 0;
  return 1;
 }
-static int pin(State *s,const char *name){for(U i=0;i<s->np;i++)if(eq(s->ps[i].c->name,name))return i;return -1;}
+static Q pin(State *s,const char *name){
+ Q g=candidate_lower(s,name);
+ return g<s->nc&&eq(s->cs[g].name,name)?s->selected[g]:0;
+}
 static int compare(const struct parsed_version *a,const struct parsed_version *b){
  for(U i=0;i<3;i++)if(a->core[i]!=b->core[i])return a->core[i]<b->core[i]?-1:1;return 0;
 }
@@ -397,80 +417,119 @@ static int matches(const Req *r,const Candidate *c){
   if(r->mode==1&&!r->ver.core[1]&&c->ver.core[2]!=r->ver.core[2])return 0;
  }return 1;
 }
-static int acyclic(State *s,U i){
- Pin *p=s->ps+i;if(p->state)return p->state==2;p->state=1;
- for(U j=0;j<s->np;j++)if(p->edge[j]&&!acyclic(s,j))return 0;
- p->state=2;return 1;
-}
+/* Sparse graph: one edge per active requirement (parallel declarations
+   count separately), then Kahn's nonrecursive topological traversal. */
 static int complete(State *s){
  if(s->reviewed&&s->np!=s->na)return 0;
- for(U u=0;u<s->nu;u++)if(pin(s,s->use[u].name)<0)return 0;
- for(U i=0;i<s->np;i++){s->ps[i].state=0;for(U j=0;j<s->np;j++)s->ps[i].edge[j]=0;}
- for(U i=0;i<s->nr;i++)if(s->rs[i].parent>=0){int j=pin(s,s->rs[i].name);if(j<0)return 0;s->ps[s->rs[i].parent].edge[j]=1;}
- for(U i=0;i<s->np;i++)if(!acyclic(s,i))return 0;return 1;
+ for(U u=0;u<s->nu;u++)if(!pin(s,s->use[u].name))return 0;
+ Q *g=vector_grow(s->graph,&s->graphcap,0,s->np,3*sizeof(Q));
+ Q *links=vector_grow(s->links,&s->linkcap,0,s->nr,sizeof(Q));
+ if(!g||!links){s->exhausted=1;return 0;}s->graph=g;s->links=links;
+ Q *head=g,*degree=g+s->np,*queue=degree+s->np;
+ for(Q i=0;i<s->np;i++){head[i]=~0ull;degree[i]=0;}
+ for(Q i=0;i<s->nr;i++){
+  Req *r=s->rs+i;if(r->parent==~0ull)continue;
+  Q target=s->selected[r->group];if(!target||r->parent>=s->np)return 0;
+  links[i]=head[r->parent];head[r->parent]=i;degree[target-1]++;
+ }
+ Q end=0;for(Q i=0;i<s->np;i++)if(!degree[i])queue[end++]=i;
+ for(Q i=0;i<end;i++)for(Q e=head[queue[i]];e!=~0ull;e=links[e]){
+  Q j=s->selected[s->rs[e].group]-1;if(!--degree[j])queue[end++]=j;
+ }
+ return end==s->np;
+}
+/* One frame per selected candidate, not one C stack frame per package.
+   The anti-explosion budget counts failed search branches, not a
+   successful graph's depth or number of packages. */
+static int reject_branch(State *s){
+ if(++s->failures>512)s->exhausted=1;
+ return !s->exhausted;
 }
 static int solve(State *s){
- if(s->exhausted||++s->visits>12000){s->exhausted=1;return 0;}
- const char *need=0;
- for(U i=0;i<s->nr;i++){
-  Req *r=s->rs+i;int p=pin(s,r->name);
-  if(p>=0){if(!matches(r,s->ps[p].c))return 0;}
-  else if(!need||rank(r->name,need)<0)need=r->name;
- }
- if(!need)return complete(s);
- if(s->np==MAXP){s->exhausted=1;return 0;}
- const char *fixed=0;
- if(s->reviewed){for(U i=0;i<s->na;i++)if(eq(s->approved[i].name,need))fixed=s->approved[i].v;if(!fixed)return 0;}
- Q cursor_candidate=candidate_lower(s,need);
- while(!s->exhausted&&cursor_candidate<s->nc){
-  Candidate *c=s->cs+cursor_candidate++;
-  if(!eq(c->name,need))break;
-  if(fixed&&!eq(c->v,fixed))continue;
-  int fits=1;for(U i=0;i<s->nr;i++)if(eq(s->rs[i].name,need)&&!matches(s->rs+i,c))fits=0;
-  if(!fits)continue;
-  if(++s->loads>512){s->exhausted=1;return 0;}
-  U cursor=s->nr,slot=s->np++;s->ps[slot].c=c;
-  if(load_pin(s,s->ps+slot,slot)&&solve(s))return 1;
-  s->np=slot;s->nr=cursor;
+ int enter=1;
+ while(!s->exhausted){
+  if(enter){
+   Q need=s->nc;int valid=1;
+   for(Q i=0;i<s->nr;i++){
+    Req *r=s->rs+i;Q chosen=s->selected[r->group];
+    if(chosen){if(!matches(r,s->ps[chosen-1].c)){valid=0;break;}}
+    else if(r->group<need)need=r->group;
+   }
+   if(valid&&need==s->nc){if(complete(s))return 1;valid=0;}
+   if(!valid){if(!reject_branch(s))return 0;goto backtrack;}
+   if(s->np==~0ull)return 0;
+   Pin *next=vector_grow(s->ps,&s->pincap,s->np,s->np+1,sizeof(Pin));
+   if(!next)return 0;s->ps=next;
+   next+=s->np;next->group=need;next->cursor=need;next->req_base=s->nr;next->tried=0;
+   enter=0;
+  }
+  Pin *f=s->ps+s->np;
+  Q group=f->group;
+  const char *fixed=s->reviewed?s->approved[group]:0;
+  if(s->reviewed&&!fixed){if(!reject_branch(s))return 0;goto backtrack;}
+  while(!s->exhausted&&f->cursor<s->nc){
+   Candidate *c=s->cs+f->cursor++;
+   if(!eq(c->name,s->cs[group].name))break;
+   if(fixed&&!eq(c->v,fixed))continue;
+   int fits=1;for(Q i=0;i<s->nr;i++)if(s->rs[i].group==group&&!matches(s->rs+i,c)){fits=0;break;}
+   if(!fits)continue;
+   f->tried=1;Q slot=s->np++;f->c=c;s->selected[group]=slot+1;
+   if(load_pin(s,f,slot)){enter=1;break;}
+   s->np=slot;s->nr=f->req_base;s->selected[group]=0;
+   if(!reject_branch(s))return 0;
+  }
+  if(enter)continue;
+  if(!f->tried&&!reject_branch(s))return 0;
+ backtrack:
+  if(!s->np||s->exhausted)return 0;
+  Pin *prev=s->ps+--s->np;s->nr=prev->req_base;s->selected[prev->group]=0;enter=0;
  }
  return 0;
 }
 static int record(State *s,const char **r,U n){
  for(U i=0;i<n;i++){
-  const char *p=r[i];while(*p){if(s->outn==ROW)return 0;s->out[s->outn++]=*p++;}
-  if(s->outn==ROW)return 0;s->out[s->outn++]=i+1==n?'\n':'\t';
+  U bytes=len(r[i]);Q need=s->out.n+bytes+1;
+  if(need>0xffffffffull||!meta_reserve(&s->out,need))return 0;
+  for(U j=0;j<bytes;j++)s->out.p[s->out.n++]=(B)r[i][j];
+  s->out.p[s->out.n++]=i+1==n?'\n':'\t';
  }return 1;
 }
 static int make_lock(State *s){
  if(!record(s,(const char*[]){"CAO-DEPS-LOCK","1"},2)||!record(s,(const char*[]){"workspace",s->digest},2))return 0;
- B done[MAXP]={0};
- for(U i=0;i<s->np;i++){
-  int best=-1;for(U j=0;j<s->np;j++)if(!done[j]&&(best<0||rank(s->ps[j].c->name,s->ps[best].c->name)<0))best=j;
-  Pin *p=s->ps+best;done[best]=1;
+ /* Registry order is already lexical by name; only one selected slot
+    exists at each group start. No additional quadratic pin sort. */
+ for(Q i=0;i<s->nc;i++)if(s->selected[i]){
+  Pin *p=s->ps+s->selected[i]-1;
   if(!record(s,(const char*[]){"package",p->c->name,p->c->v,p->manifest,p->deps},5))return 0;
  }
  for(U i=0;i<s->nu;i++){
-  Use *u=s->use+i;int j=pin(s,u->name);
-  if(j<0||!hash64(u->hash)||!record(s,(const char*[]){"use",u->name,s->ps[j].c->v,"fragment",u->entry,u->hash},6))return 0;
+  Use *u=s->use+i;Q j=pin(s,u->name);
+  if(!j||!hash64(u->hash)||!record(s,(const char*[]){"use",u->name,s->ps[j-1].c->v,"fragment",u->entry,u->hash},6))return 0;
  }return 1;
 }
 static int review(State *s,const W *path){
- int n=read_file(path,s->data,ROW);if(n<=0)return 0;
- for(int i=0;i<n;i++)s->review[i]=s->data[i];
- if(!rows(s->review,n,0))return 0;
- char *p=s->review,*r[5];
+ if(meta_read_path(path,&s->review)!=1||!meta_rows(&s->review,0,0)||s->review.n>0xffffffffull)return 0;
+ s->approved=meta_alloc(s->nc*sizeof(char*));if(!s->approved)return 0;
+ char *p=(char*)s->review.p,*r[5];
  if(!eq(row(&p),"CAO-DEPS-LOCK\t1")||!columns(row(&p),r,2)||!eq(r[0],"workspace")||!eq(r[1],s->digest))return 0;
  while(*p&&!eqn(p,"use\t",4)){
-  if(s->na==MAXP||!columns(row(&p),r,5)||!eq(r[0],"package")||!ident(r[1]))return 0;
-  for(U i=0;i<s->na;i++)if(eq(s->approved[i].name,r[1]))return 0;
-  s->approved[s->na++]=(Approved){r[1],r[2]};
+  if(!columns(row(&p),r,5)||!eq(r[0],"package")||!ident(r[1]))return 0;
+  Q group=candidate_lower(s,r[1]);
+  if(group==s->nc||!eq(s->cs[group].name,r[1])||s->approved[group])return 0;
+  s->approved[group]=r[2];s->na++;
  }return s->na>0;
+}
+static int review_equal(State *s,const W *path){
+ /* Approval strings remain in the parsed snapshot until solve completes;
+    re-read exact bytes into a separate reusable buffer before publication. */
+ return meta_read_path(path,&s->manifest)==1&&s->manifest.n==s->out.n&&
+        eqn((char*)s->out.p,(char*)s->manifest.p,(U)s->out.n);
 }
 static int compose(State *s,Q limit){
  s->compose_limit=limit;
  for(U i=0;i<s->nu;i++){
-  Use *u=s->use+i;int j=pin(s,u->name);if(j<0)return 0;
-  if(!payload_hash(s,s->ps[j].c->path,"fragments",u->entry,".cao",u->hash,1))return 0;
+  Use *u=s->use+i;Q j=pin(s,u->name);if(!j)return 0;
+  if(!payload_hash(s,s->ps[j-1].c->path,"fragments",u->entry,".cao",u->hash,1))return 0;
  }return s->composedn>0;
 }
 static int publish(const W *path,const B *data,Q size){
@@ -523,11 +582,9 @@ static int object_reserve(State*s,U used,U need){
  s->objects=p;s->objectcap=cap;return 1;
 }
 static int compose_objects(State *s){
- B done[MAXP]={0};U at=8,count=0;
- for(U i=0;i<s->np;i++){
-  int best=-1;
-  for(U j=0;j<s->np;j++)if(!done[j]&&(best<0||rank(s->ps[j].c->name,s->ps[best].c->name)<0))best=j;
-  Pin *b=s->ps+best;done[best]=1;
+ U at=8,count=0;
+ for(Q i=0;i<s->nc;i++)if(s->selected[i]){
+  Pin *b=s->ps+s->selected[i]-1;
   char digest[65];if(meta_file(s,b->c->path,"cao.package",&s->manifest)!=1||!meta_rows(&s->manifest,digest,0)||!eq(digest,b->manifest))return 0;
   char *p=(char*)s->manifest.p,*r[4],*entry[CAO_WIN64_MAX_OBJECTS],*hash[CAO_WIN64_MAX_OBJECTS];B source[CAO_WIN64_MAX_OBJECTS];U k=0;
   if(!row(&p)||!row(&p)||!row(&p))return 0;
@@ -572,12 +629,11 @@ int resolver_prepare(const W *root,const W *ws,const W *approved,
  s->root=root;s->reviewed=approved!=0;
  if(!registry(s)||!workspace(s,ws)||(approved&&!review(s,approved))||!solve(s)||!make_lock(s))return 0;
  if(approved){
-  int n=read_file(approved,s->data,ROW);
-  if(n!=(int)s->outn||!eqn(s->out,(char*)s->data,s->outn))return 0;
+  if(!review_equal(s,approved))return 0;
  }
  if((s->aslr&&!objects)||!compose(s,0xffffffffull)||(objects&&!compose_objects(s)))return 0;
  if(objects){*objects=s->objects;*objectn=s->objectn;}
- *src=s->composed;*srcn=(U)s->composedn;*lock=(B*)s->out;*lockn=s->outn;
+ *src=s->composed;*srcn=(U)s->composedn;*lock=s->out.p;*lockn=(U)s->out.n;
  return 1;
 }
 #else
@@ -592,11 +648,10 @@ __attribute__((used,noinline)) static int main_entry(void){
  if(!s)return 1;s->root=a[2];s->reviewed=reviewed;
  if(!registry(s)||!workspace(s,a[3])||(reviewed&&!review(s,a[4]))||!solve(s)||!make_lock(s))return 1;
  if(reviewed){
-  int n=read_file(a[4],s->data,ROW);
-  if(n!=(int)s->outn||!eqn(s->out,(char*)s->data,s->outn))return 1;
+  if(!review_equal(s,a[4]))return 1;
   return composing?!(compose(s,~0ull)&&publish(a[5],s->composed,s->composedn)):0;
  }
- return !publish(a[4],(const B*)s->out,s->outn);
+ return !publish(a[4],s->out.p,s->out.n);
 }
 
 __asm__(".section .text.entry,\"ax\"\n.globl _start\n_start:\nand $-16,%rsp\ncall main_entry\nsub $32,%rsp\nmov %eax,%ecx\ncall *0x4010a8\nud2\n");
