@@ -1,0 +1,5 @@
+OK: 1024 locked packages, 2 build entries
+1
+a10bcc40d138f19a7b6ac1298aa8cffc19526b84d05f77e5c38d4d50b013b83f  <checkout>/work/fixture-arm64/lock-1024
+bc378d71423cdc727e7645cfd46446592fdc6f4825ae439480b49ca9cf349511  <checkout>/work/fixture-arm64/source.cao
+ad8092dc6989fd6cf2c07b96e4b0b75dc44016ef42d92f4e4fdb4aac45defeda  <checkout>/work/fixture-arm64/app

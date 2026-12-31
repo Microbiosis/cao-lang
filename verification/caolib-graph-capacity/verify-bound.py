@@ -9,6 +9,9 @@ p=argparse.ArgumentParser()
 p.add_argument('managers',type=Path)
 p.add_argument('qemu',type=Path)
 p.add_argument('receipt',type=Path)
+p.add_argument('--lock-tools',type=Path)
+p.add_argument('--target',choices=('x64','arm64','riscv64'))
+p.add_argument('--lock-only-native',action='store_true',help='author with native writer, validate and build using default path')
 a=p.parse_args(); assert __debug__
 env={'PATH':'/nonexistent'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
@@ -20,6 +23,11 @@ def task(spec):
  t,isa,tag=spec
  q=[a.qemu.resolve()/('qemu-'+isa)] if isa else []
  manager=[*q,a.managers.resolve()/('caolib-'+t)]
+ wf=[];cf=[]
+ if a.lock_tools:
+  w=a.lock_tools.resolve()
+  wf=['--native-lock-writer',w/('cdl2-'+t),*(['--native-lock-runner',q[0]] if q else [])]
+  cf=[] if a.lock_only_native else ['--native-lock-compare',w/('clc1-'+t),*wf]
  with tempfile.TemporaryDirectory(prefix='cao-actual-wide-bound-') as td:
   d=Path(td); reg=d/'registry'; reg.mkdir(); lic=(root/'LICENSE').read_bytes()
   def package(name,version,rel,fragment,req=()):
@@ -58,20 +66,20 @@ def task(spec):
    desired=bytes.fromhex('4406ffff');data=b'\x01'
   idx.write_text('CAO-REGISTRY\t1\n'+listing)
   assert idx.stat().st_size>65536 and len(idx.read_bytes().splitlines())==1025
-  run(*manager,'deps-lock',reg,ws,lock)
+  run(*manager,'deps-lock',reg,ws,lock,*wf)
   assert len([row for row in lock.read_bytes().splitlines() if row.startswith(b'package\t')])==1024 and lock.stat().st_size>65536
-  run(*manager,'deps-check',reg,ws,lock)
-  run(*manager,'deps-exe',reg,ws,lock,root,exe,*args)
+  run(*manager,'deps-check',reg,ws,lock,*cf)
+  run(*manager,'deps-exe',reg,ws,lock,root,exe,*args,*cf)
   assert run(*q,exe,data=data)==desired
   digest=sha(exe.read_bytes())
-  replay=d/'replay';run(*manager,'deps-exe',reg,ws,lock,root,replay,*args)
+  replay=d/'replay';run(*manager,'deps-exe',reg,ws,lock,root,replay,*args,*cf)
   assert replay.read_bytes()==exe.read_bytes()
-  run(*manager,'deps-exe',reg,ws,lock,root,exe,*args,fail=True)
+  run(*manager,'deps-exe',reg,ws,lock,root,exe,*args,*cf,fail=True)
   assert sha(exe.read_bytes())==digest
   idx.write_bytes(idx.read_bytes()+listing.splitlines()[0].encode()+b'\n')
-  bad=d/'bad';run(*manager,'deps-exe',reg,ws,lock,root,bad,*args,fail=True);assert not bad.exists()
+  bad=d/'bad';run(*manager,'deps-exe',reg,ws,lock,root,bad,*args,*cf,fail=True);assert not bad.exists()
   print(t,lock.stat().st_size,desired.hex(),flush=True)
   return {'target':t,'selected_packages':1024,'lock_bytes':lock.stat().st_size,'lock_sha256':sha(lock.read_bytes()),'runtime_output_hex':desired.hex(),'image_sha256':digest,'exact_locked_rebuild':True,'duplicate_and_occupied_output_refused':True}
 with ThreadPoolExecutor(max_workers=3) as pool:
- results=list(pool.map(task,[('x64',None,None),('arm64','aarch64','arm'),('riscv64','riscv64','rv')]))
-a.receipt.write_text(json.dumps({'schema':'cao-caolib-selected-graph-bound-v1','targets':results},indent=2)+'\n')
+ results=list(pool.map(task,[x for x in [('x64',None,None),('arm64','aarch64','arm'),('riscv64','riscv64','rv')] if not a.target or x[0]==a.target]))
+a.receipt.write_text(json.dumps({'schema':'cao-caolib-selected-graph-bound-v1','native_lock_stream':bool(a.lock_tools),'native_lock_only':a.lock_only_native,'targets':results},indent=2)+'\n')

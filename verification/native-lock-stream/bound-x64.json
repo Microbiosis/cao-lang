@@ -1,0 +1,16 @@
+{
+  "schema": "cao-caolib-selected-graph-bound-v1",
+  "native_lock_stream": true,
+  "targets": [
+    {
+      "target": "x64",
+      "selected_packages": 1024,
+      "lock_bytes": 207948,
+      "lock_sha256": "7b9000cccb471e93f8938c3b36ebc4cce7e863f0bd94f6dc03dd0fd8ccd2d2a3",
+      "runtime_output_hex": "4406ffff",
+      "image_sha256": "766a691f2915785a958be394e6fe7a30141413faf93776f9e6fbb85a59da90c4",
+      "exact_locked_rebuild": true,
+      "duplicate_and_occupied_output_refused": true
+    }
+  ]
+}

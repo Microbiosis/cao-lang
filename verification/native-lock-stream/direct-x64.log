@@ -1,0 +1,2 @@
+Ordinary and strict policy: byte-identical locks; independently selected exports retained in use order.
+1024 packages, 128 exports, zero exports, all digest nibble values, 548 malformed frames rejected.

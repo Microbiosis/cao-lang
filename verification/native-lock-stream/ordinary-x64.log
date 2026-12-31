@@ -1,0 +1,3 @@
+linux-x64 ordinary and strict transitive source packages ran, stdout=2; direct compiler bytes match.
+Stale locks, occupied destination, missing/wrong-target compiler and invalid runner or destination refused.
+One native-workspace option passed lock authoring, replay, source assembly and executable build; missing/wrong-arch helper, policy violation and conflicting options refused.

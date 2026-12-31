@@ -12,7 +12,7 @@ const eq = struct {
 const fmt = std.fmt.allocPrint;
 const Dir = std.Io.Dir;
 const limit = 128;
-// Independent fixed legacy native CDG2/CDL1 protocol capacity.
+// Independent fixed native CDG2 graph protocol capacity.
 const native_package_limit = 48;
 const search_limit = 12000;
 
@@ -880,10 +880,6 @@ fn verifyPins(c: *Ctx, candidates: []Candidate, pins: []Pin, scanner: ?DepsScan,
 fn packageBefore(_: void, a: *Candidate, b: *Candidate) bool {
     return std.mem.order(u8, a.name, b.name) == .lt;
 }
-fn append(c: *Ctx, out: *std.ArrayList(u8), text: B, max: usize) !void {
-    if (out.items.len > max or text.len > max - out.items.len) return error.OutputTooLarge;
-    try out.appendSlice(c.a, text);
-}
 fn lockBytes(s: *Solver, ws: Workspace) !B {
     const c = s.c;
     var out: std.ArrayList(u8) = .empty;
@@ -904,19 +900,18 @@ fn lockBytes(s: *Solver, ws: Workspace) !B {
 }
 // The stage receives only resolved structured rows, never Zig-rendered TSV.
 const WorkspaceLockWriter = struct { exe: B, runner: ?B, compare: ?B = null, effects: ?B = null, version: ?B = null, graph: ?B = null, compose: ?B = null, deps_scan: ?B = null };
-const frame_limit = 3 * M.manifest_limit;
 
 fn frameColumn(c: *Ctx, frame: *std.ArrayList(u8), field: B) !void {
     if (field.len == 0 or field.len > 255) return error.BadNativeLockField;
     for (field) |ch| if (ch < 33 or ch > 126) return error.BadNativeLockField;
-    try append(c, frame, &.{@intCast(field.len)}, frame_limit);
-    try append(c, frame, field, frame_limit);
+    try frame.append(c.a, @intCast(field.len));
+    try frame.appendSlice(c.a, field);
 }
 fn frameHash(c: *Ctx, frame: *std.ArrayList(u8), hex: B) !void {
     if (!M.isHash(hex)) return error.BadNativeLockField;
     var encoded: [64]u8 = undefined;
     for (hex, &encoded) |ch, *n| n.* = if (ch <= '9') ch - '0' + 1 else ch - 'a' + 11;
-    try append(c, frame, &encoded, frame_limit);
+    try frame.appendSlice(c.a, &encoded);
 }
 // Validate the native output as canonical rows, checking each field against
 // the resolved input without formatting another lock or using it as fallback.
@@ -924,22 +919,30 @@ fn matchLine(comptime n: usize, line: B, expected: [n]B) !void {
     const cols = M.columns(n, line) catch return error.BadNativeLockOutput;
     for (cols, expected) |col, value| if (!eq(col, value)) return error.BadNativeLockOutput;
 }
+// Exact serializer output length, including separators. Check arithmetic
+// without formatting a second lock or trusting a tool-supplied size.
+fn rowSize(total: usize, fields: []const B) !usize {
+    var n = try std.math.add(usize, total, fields.len);
+    for (fields) |field| n = try std.math.add(usize, n, field.len);
+    return n;
+}
 fn nativeLockBytes(s: *Solver, ws: Workspace, spec: WorkspaceLockWriter, lock_path: B, pinned: ?B) !B {
     const c = s.c;
     const cwd = Dir.cwd();
     if (s.selected.items.len == 0 or ws.uses.len > limit) return error.BadNativeLockField;
-    if (s.selected.items.len > native_package_limit) return error.NativeLockPackageLimit;
     const ws_hash = M.hash(ws.raw);
     var frame: std.ArrayList(u8) = .empty;
-    try frame.appendSlice(c.a, "CDL1");
-    try frame.appendSlice(c.a, &.{ @intCast(s.selected.items.len), @intCast(ws.uses.len) });
+    try frame.appendSlice(c.a, "CDL2");
     try frameHash(c, &frame, &ws_hash);
+    var out_len: usize = "CAO-DEPS-LOCK\t1\nworkspace\t".len + ws_hash.len + 1 + 1; // including A8 receipt
     std.mem.sort(*Candidate, s.selected.items, {}, packageBefore);
     var pkgs: std.ArrayList([5]B) = .empty;
     for (s.selected.items) |p| {
         const pkg_hash = try c.a.dupe(u8, &M.hash(p.pkg.?.raw));
         const dep_hash = if (p.deps_raw) |raw| try c.a.dupe(u8, &M.hash(raw)) else "-";
         try pkgs.append(c.a, .{ "package", p.name, p.ver_raw, pkg_hash, dep_hash });
+        out_len = try rowSize(out_len, &pkgs.items[pkgs.items.len - 1]);
+        try frame.append(c.a, 1);
         try frameColumn(c, &frame, p.name);
         try frameColumn(c, &frame, p.ver_raw);
         try frameHash(c, &frame, pkg_hash);
@@ -952,6 +955,8 @@ fn nativeLockBytes(s: *Solver, ws: Workspace, spec: WorkspaceLockWriter, lock_pa
         const e = M.find(p.pkg.?, u.kind, u.item).?;
         const fields = [_]B{ p.name, p.ver_raw, @tagName(u.kind), u.item };
         try uses.append(c.a, .{ "use", fields[0], fields[1], fields[2], fields[3], e.hash });
+        out_len = try rowSize(out_len, &uses.items[uses.items.len - 1]);
+        try frame.append(c.a, 2);
         for (fields) |field| try frameColumn(c, &frame, field);
         try frameHash(c, &frame, e.hash);
     }
@@ -979,9 +984,9 @@ fn nativeLockBytes(s: *Solver, ws: Workspace, spec: WorkspaceLockWriter, lock_pa
     try env.put("PATH", "/nonexistent");
     if (spec.effects) |tool| try nativeEffectCheck(s, ws, tool, runner, &env, stage);
     try runWinStep(c, &env, runner, writer, in_path, out_path);
-    const raw = try c.read(out_path, M.manifest_limit);
+    const raw = try c.readPayloadWithin(out_path, out_len);
     c.where = spec.exe;
-    if (raw.len < 2 or raw.len > M.manifest_limit + 1 or raw[raw.len - 1] != 0xa8)
+    if (raw.len != out_len or raw[raw.len - 1] != 0xa8)
         return error.BadNativeLockOutput;
     const result = raw[0 .. raw.len - 1];
     var lines = M.records(result, "CAO-DEPS-LOCK\t1") catch return error.BadNativeLockOutput;
@@ -999,21 +1004,21 @@ fn nativeLockBytes(s: *Solver, ws: Workspace, spec: WorkspaceLockWriter, lock_pa
         if (!std.fs.path.isAbsolute(path)) return error.TrustedLockComparatorMustBeAbsolute;
         const comparator = try cwd.realPathFileAlloc(c.io, path, c.a);
         var check_frame: std.ArrayList(u8) = .empty;
-        try append(c, &check_frame, "CLC1", frame_limit);
+        try check_frame.appendSlice(c.a, "CLC1");
         var off: usize = 0;
         while (off < stored.len) {
             const n = @min(255, stored.len - off);
-            try append(c, &check_frame, &.{@intCast(n)}, frame_limit);
+            try check_frame.append(c.a, @intCast(n));
             for (stored[off .. off + n], result[off .. off + n]) |actual, expected|
-                try append(c, &check_frame, &.{ actual, expected }, frame_limit);
+                try check_frame.appendSlice(c.a, &.{ actual, expected });
             off += n;
         }
-        try append(c, &check_frame, &.{ 0, 0xa5 }, frame_limit);
+        try check_frame.appendSlice(c.a, &.{ 0, 0xa5 });
         const check_in = try std.fs.path.join(c.a, &.{ stage, "compare-input" });
         const check_out = try std.fs.path.join(c.a, &.{ stage, "compare-output" });
         try c.save(check_in, check_frame.items);
         try runWinStep(c, &env, runner, comparator, check_in, check_out);
-        const reply = try c.read(check_out, 1);
+        const reply = try c.readPayloadWithin(check_out, 1);
         c.where = lock_path;
         if (!eq(reply, &.{0xa8})) return error.DependencyLockMismatch;
     }

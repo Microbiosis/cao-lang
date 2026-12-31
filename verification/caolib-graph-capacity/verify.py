@@ -69,9 +69,8 @@ def task(pair):
     writer=profile/f'native-workspace/linux-{t}/lock-write'
     writer_flags=['--native-lock-writer',writer,*(['--native-lock-runner',q[0]] if q else [])]
     native_lock=d/f'writer-{count}.lock'
-    _,err,_=run(*new,'deps-lock',reg,ws,native_lock,*writer_flags,fail=count>48)
-    if count==48:assert native_lock.read_bytes()==data
-    else:assert b'NativeLockPackageLimit' in err and not native_lock.exists()
+    run(*new,'deps-lock',reg,ws,native_lock,*writer_flags)
+    assert native_lock.read_bytes()==data
     profile_flags=['--native-workspace',profile,*(['--native-lock-runner',q[0]] if q else []),'--native-registry',root/f'native-toolchain/experimental/linux-{t}/cao-workspace-registry']
     native_graph=d/f'graph-{count}.lock'
     _,err,_=run(*new,'deps-lock',reg,ws,native_graph,*profile_flags,fail=count>48)
@@ -79,7 +78,7 @@ def task(pair):
      assert native_graph.read_bytes()==data
      run(*new,'deps-check',reg,ws,native_graph,*profile_flags)
     else:assert b'NativeGraphPackageLimit' in err and not native_graph.exists(),err
-    legacy_gates.append({'packages':count,'CDL1_and_CDG2_accept':count==48,'prior_protocol_preserved':True})
+    legacy_gates.append({'packages':count,'CDL2_accept':True,'CDG2_accept':count==48})
    profiles.append({'packages':count,'registry_bytes':idx.stat().st_size,'lock_bytes':len(data),'lock_sha256':h(data),'executable_sha256':h(out.read_bytes()),'output':'1','prior_refused':count>48,'new_elapsed_ms':ms,'prior_elapsed_ms':prior_ms})
   assert len(data)>65536 and idx.stat().st_size>65536
   vendor=d/'vendor';run(*new,'deps-vendor',reg,ws,lock,vendor)

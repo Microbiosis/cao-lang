@@ -17,7 +17,7 @@ manager=root/'linux-x64'/'caolib'
 cmd=([str(a.runner.resolve())] if a.runner else [])+[str(a.writer.resolve())]
 
 def writer(data):
-    r=subprocess.run(cmd,input=data,env=env,capture_output=True,timeout=20)
+    r=subprocess.run(cmd,input=data,env=env,capture_output=True,timeout=180)
     assert r.returncode==0, r.stderr
     return r.stdout
 
@@ -40,7 +40,7 @@ def use(*rows):
     return b''.join(map(field,rows[:4]))+hexfield(rows[4])
 
 def make(ws, package_rows, use_rows):
-    return b'CDL1'+bytes([len(package_rows),len(use_rows)])+hexfield(ws)+b''.join(pkg(*r) for r in package_rows)+b''.join(use(*r) for r in use_rows)+b'\xa5'
+    return b'CDL2'+hexfield(ws)+b''.join(b'\x01'+pkg(*r) for r in package_rows)+b''.join(b'\x02'+use(*r) for r in use_rows)+b'\xa5'
 
 def digest(data):
     return sha256(data).hexdigest().encode()
@@ -93,14 +93,19 @@ def reject(f):
     rejects+=1
 for n in range(len(frame)):
     reject(frame[:n])
-for pos,invalid in ((0,0),(3,2),(4,0),(4,49),(5,129),(6,0),(6,17),(70,0),(71,0),(71,9),(71,10),(71,0xa8),(len(frame)-1,0)):
+for pos,invalid in ((0,0),(3,1),(4,0),(4,17),(68,0),(68,3),(69,0),(70,9),(70,10),(len(frame)-1,0)):
     reject(frame[:pos]+bytes([invalid])+frame[pos+1:])
+reject(frame+b'X')
 zero=b'0'*64
 allhex=b'0123456789abcdef'*4
 stub=(b'pkg',b'1.0.0',allhex,b'-')
 assert writer(make(zero,[stub],[]))==b'CAO-DEPS-LOCK\t1\nworkspace\t'+zero+b'\npackage\tpkg\t1.0.0\t'+allhex+b'\t-\n\xa8'
-lots=[(f'p{i:02}'.encode(),b'1.0.0',zero,b'-') for i in range(48)]
+lots=[(f'p{i:02}'.encode(),b'1.0.0',zero,b'-') for i in range(1024)]
 uses=[(b'p00',b'1.0.0',b'fragment',f'f{i:03}'.encode(),zero) for i in range(128)]
 want=b'CAO-DEPS-LOCK\t1\nworkspace\t'+zero+b'\n'+b''.join(b'package\t'+b'\t'.join(row)+b'\n' for row in lots)+b''.join(b'use\t'+b'\t'.join(row)+b'\n' for row in uses)+b'\xa8'
 assert writer(make(zero,lots,uses))==want
-print(f'48 packages, 128 exports, zero exports, all digest nibble values, {rejects} malformed frames rejected.')
+reject(make(zero,[],[]))
+reject(make(zero,[],uses[:1]))
+reject(make(zero,[stub],uses[:1])[:-1]+b'\x01'+pkg(*stub)+b'\xa5')
+reject(b'CDL1'+bytes([1,0])+hexfield(zero)+pkg(*stub)+b'\xa5')
+print(f'1024 packages, 128 exports, zero exports, all digest nibble values, {rejects} malformed frames rejected.')

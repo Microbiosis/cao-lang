@@ -20,7 +20,7 @@ remain no-overwrite. Symlink lock input is explicitly refused.
 
 Separate limits are **not removed** by this migration: the 12,000-node
 search-work guard, per-workspace/manifest/dependency row limits, and
-experimental native protocol CDG2/CDL1 (48 selected packages) and CDP1
+experimental native protocol CDG2/CDL1 (48 selected packages at this release; CDL1 subsequently replaced by CDL2) and CDP1
 (16 slots/32 candidates). The explicit native graph/lock helpers now
 produce named errors on large graphs, rather than silently switching to
 the default resolver. Independent native SDK workspace range/replay/author
@@ -66,7 +66,7 @@ helper binary changes were needed in this slice.
   (34 accepted, 66 refused); successes have exact predecessor locks and the
   same diagnostic bytes for refusals. Native graph profile and experimental
   native solver also pass three real successful cases. All three target
-  legacy CDL1/CDG2 profiles pass at 48 and explicitly refuse 49.
+  historical CDL1/CDG2 profiles pass at 48 and explicitly refuse 49. For current reproduction rebuild the CDL2 writer; the current script expects CDL2 to accept 49 while CDG2 still refuses 49.
 - x64 1,024-node reconvergent DAG with 4,085 dependency declarations:
   exact graph edges, 157,823-byte lock and deep-cycle rejection. Independent
   28-candidate/14-slot combinatorial graph hits the 12,000 search-work guard,

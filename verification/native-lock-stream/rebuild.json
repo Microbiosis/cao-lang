@@ -1,0 +1,55 @@
+{
+  "schema": "cao-cdl2-rebuild-v1",
+  "zig_version": "0.17.1",
+  "targets": [
+    {
+      "target": "x64",
+      "manager_sha256": "3b0ba899a14cfd804720c3f1d81377f8ab94543879e4b1ed06c0e77ebcc99c3d",
+      "writer_sha256": "3ab966b3a4da23af4d98eec06e307607f6529dd436dece427ca05255ea0d6441",
+      "manager_independent_rebuilds": 2,
+      "writer_independent_rebuilds": 2,
+      "writer_compiler": "matching bootstrap Cao",
+      "writer_runtime": "x64-native"
+    },
+    {
+      "target": "arm64",
+      "manager_sha256": "54e196088c4dcccab5dc313c70ee25daf54d18135174eb7b3b50c45f380136f7",
+      "writer_sha256": "36f4682ad2342a439ec6c0201e950a7553727460a5c75da96e0f7f89611028ed",
+      "manager_independent_rebuilds": 2,
+      "writer_independent_rebuilds": 2,
+      "writer_compiler": "matching bootstrap Cao",
+      "writer_runtime": "QEMU-user"
+    },
+    {
+      "target": "riscv64",
+      "manager_sha256": "4ac41b3762b5ed260e3ddf1b4754c97e6b110ce3cc3fd7fada0c647c418cb248",
+      "writer_sha256": "03030d5377d0ac6ed54b5f72a653848ba29522cfb6d006b0a4909d1cb821abe4",
+      "manager_independent_rebuilds": 2,
+      "writer_independent_rebuilds": 2,
+      "writer_compiler": "matching bootstrap Cao",
+      "writer_runtime": "QEMU-user"
+    },
+    {
+      "target": "win64",
+      "manager_sha256": "297e5d2a881c1e236080f85113db1858a9c909be8fa55d000f603cc8b539c093",
+      "writer_sha256": "8010166ae8abca054a664bf6c2fa4baa4c16c6ba56e5ad7b80a626f02b2861da",
+      "manager_independent_rebuilds": 2,
+      "writer_independent_rebuilds": 2,
+      "writer_compiler": "x64 bootstrap Cao cross compiler",
+      "writer_runtime": "not run"
+    }
+  ],
+  "standalone_runtime_verified": {
+    "targets": [
+      "x64",
+      "arm64",
+      "riscv64"
+    ],
+    "package_rows": 1024,
+    "exports": 128,
+    "malformed_frames_rejected_each": 548,
+    "ordinary_and_strict_byte_match": true
+  },
+  "compiler_source_unchanged": true,
+  "windows_os_tested": false
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Development generator for the pure Cao CDL1 lock serializer."""
+"""Development generator for the pure Cao CDL2 lock serializer."""
 import sys
 from pathlib import Path
 
@@ -129,20 +129,13 @@ def hash_col():
     loop(4, emit)
 
 setb(1, 1)
-for byte in b'CDL1':
+for byte in b'CDL2':
     literal(byte)
-read(2)
-require_range(2, 1, 48)
-read(3)
-require_range(3, 0, 128)
-stop_invalid(2, 3)
 valid_only(lambda: output(b'CAO-DEPS-LOCK\t1\nworkspace\t'))
 hash_col()
-stop_invalid(2, 3)
 valid_only(lambda: output(b'\n'))
 
 def package():
-    add(2, -1)
     valid_only(lambda: output(b'package\t'))
     for field in (column, column, hash_col):
         field()
@@ -158,21 +151,66 @@ def package():
     once(17, dependency)
     once(18, lambda: valid_only(lambda: output(b'-')))
     valid_only(lambda: output(b'\n'))
-    stop_invalid(2, 3)
 
 def use():
-    add(3, -1)
     valid_only(lambda: output(b'use\t'))
     for _ in range(4):
         column()
         valid_only(lambda: output(b'\t'))
     hash_col()
     valid_only(lambda: output(b'\n'))
-    stop_invalid(3)
 
-loop(2, package)
-loop(3, use)
-literal(0xa5)
+# CDL2: typed rows, no total package counter. The tape holds only one row's
+# local state (tag, package-seen, use-phase) plus field scratch.
+# Tag 1 = package, 2 = use, A5 = end. No package may follow a use.
+setb(21, 0)  # package seen
+setb(22, 0)  # use phase
+setb(23, 1)  # read another tag
+stop_invalid(23)
+
+def row():
+    read(28)
+    copy(28, 24)
+    copy(24, 25)
+    add(25, -1)
+    setb(26, 1)
+    once(25, lambda: setb(26, 0))
+    def package_row():
+        copy(22, 27)
+        once(27, lambda: setb(1, 0))
+        setb(21, 1)
+        valid_only(package)
+        setb(24, 0)
+    once(26, package_row)
+    copy(24, 25)
+    add(25, -2)
+    setb(26, 1)
+    once(25, lambda: setb(26, 0))
+    def use_row():
+        require_range(21, 1, 1)
+        setb(22, 1)
+        valid_only(use)
+        setb(24, 0)
+    once(26, use_row)
+    # Stop on A5; distinguish processed rows using a dedicated marker.
+    # The original tag is saved in 28 before processing.
+    copy(28, 25)
+    add(25, -0xa5)
+    setb(26, 1)
+    once(25, lambda: setb(26, 0))
+    def end():
+        require_range(21, 1, 1)
+        setb(23, 0)
+        read(5)
+        require_range(5, 0, 0)
+        setb(24, 0)
+    once(26, end)
+    require_range(28, 1, 255)
+    copy(24, 25)
+    once(25, lambda: setb(1, 0))
+    stop_invalid(23)
+
+loop(23, row)
 valid_only(lambda: output(b'\xa8'))
 tokens = ''.join(code)
 text = '\n'.join(''.join(OPS[ch] for ch in tokens[i:i+56])

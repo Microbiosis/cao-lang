@@ -1,0 +1,9 @@
+{
+  "target": "riscv64",
+  "lock_bytes": 212300,
+  "frame_bytes": 425439,
+  "sha256": "a10bcc40d138f19a7b6ac1298aa8cffc19526b84d05f77e5c38d4d50b013b83f",
+  "exact": true,
+  "mismatch_refused": true,
+  "truncation_refused": true
+}

@@ -1,0 +1,5 @@
+{
+  "target": "riscv64",
+  "cdl2_profile_48": true,
+  "cdg2_refused_49": true
+}
