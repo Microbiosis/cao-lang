@@ -12,20 +12,20 @@
 typedef unsigned short W;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { ROW=65536, PATHCAP=4096, MAXC=128 };
+enum { PAYLOAD_CHUNK=65536, PATHCAP=4096 };
 typedef struct {char *name,*v,*path;struct parsed_version ver;} Candidate;
 typedef struct {char raw[66];struct parsed_version ver;U mode;Q group,parent;} Req;
 typedef struct {Candidate *c;char manifest[65],deps[65];Q group,cursor,req_base;int tried;} Pin;
-typedef struct {char *name,*entry;char hash[65];int effect;} Use;
+typedef struct {char *entry;char hash[65];Q group,next;} Use;
 typedef struct {B *p;Q cap,n;} MetaBuf;
-typedef struct {char *name;int kind,effect;} MetaEntry;
+typedef struct {char *name,*hash;int kind,effect;} MetaEntry;
 typedef struct {
- const W *root; Q nc,np,nr,na,reqcap,pincap,graphcap,linkcap;U nu,failures;int exhausted,budget,reviewed,aslr;
- Candidate *cs;Req *rs;Pin *ps;Use use[MAXC];const char **approved;Q *selected,*graph,*links;
- char workspace[ROW+1],digest[65];
- MetaBuf registry,manifest,deps,review,out;MetaEntry *entries;Q entrycap;
+ const W *root; Q nc,np,nr,na,nu,reqcap,pincap,graphcap,linkcap,usecap;U failures;int exhausted,budget,reviewed,aslr;
+ Candidate *cs;Req *rs;Pin *ps;Use *use;const char **approved;Q *selected,*graph,*links,*use_head;
+ char digest[65];
+ MetaBuf registry,workspace,manifest,deps,review,out;MetaEntry *entries;Q entrycap;
  Q *entry_index,indexcap,indexsize;
- B data[ROW+1],*objects;W path[PATHCAP];U objectn,objectcap;
+ B data[PAYLOAD_CHUNK],*objects;W path[PATHCAP];U objectn,objectcap;
  B *composed;Q composedn,compose_cap,compose_limit;
 } State;
 static int rank(const char *a,const char *b){while(*a&&*a==*b){a++;b++;}return (B)*a-(B)*b;}
@@ -77,30 +77,12 @@ static int dir_path(State *s,const char *base,U *n){
  }
  return 1;
 }
-/* Returns byte length, -1 for invalid/unreadable, -2 only for a truly missing
-   optional leaf. Explicit root is local/trusted, named reparse points refused. */
-static int read_file(const W *p,B *buf,U cap){
- U a=attr(p);if(a==~0u)return last_error()==2?-2:-1;
- if(a&(0x10|0x400|0x40))return -1;
- Q h=API(0x4010b8,Q,const W*,U,U,void*,U,U,void*)(p,0x80000000u,1,0,3,0x00200080u,0);
- if(h==~0ull)return -1;
- U at=0,ok=0;
- while(at<=cap){
-  U r=0,remain=cap+1-at;
-  if(!API(0x401088,int,Q,void*,U,U*,void*)(h,buf+at,remain,&r,0)||r>remain)break;
-  if(!r){ok=1;break;}at+=r;
- }
- return API(0x4010c0,int,Q)(h)&&ok?(int)at:-1;
-}
 static int pkg_path(State *s,const char *base,const char *dir,const char *file,const char *ext){
  U n=0;if(!dir_path(s,base,&n))return 0;
  if(dir&&(!add_path(s,&n,dir)||!dir_attr(attr(s->path))))return 0;
  if(!add_path(s,&n,file))return 0;
  if(ext){while(*ext){if(n==PATHCAP-1)return 0;s->path[n++]=(B)*ext++;}s->path[n]=0;}
  return 1;
-}
-static int pkg_file(State *s,const char *base,const char *dir,const char *file,const char *ext,B *buf,U cap){
- return pkg_path(s,base,dir,file,ext)?read_file(s->path,buf,cap):-1;
 }
 /* Reusable file snapshots: allocate on observed bytes, preserve exact EOF,
    and reuse the peak buffers across candidate backtracking. Allocations
@@ -215,14 +197,14 @@ static int payload_hash(State *s,const char *base,const char *dir,const char *fi
  Q total=0;U n=0;int ok=1;
  for(;;){
   n=0;
-  while(n<65536){
+  while(n<PAYLOAD_CHUNK){
    U r=0;
-   if(!API(0x401088,int,Q,void*,U,U*,void*)(fd,s->data+n,65536-n,&r,0)||r>65536-n){ok=0;break;}
+   if(!API(0x401088,int,Q,void*,U,U*,void*)(fd,s->data+n,PAYLOAD_CHUNK-n,&r,0)||r>PAYLOAD_CHUNK-n){ok=0;break;}
    if(!r)break;n+=r;
   }
   if(!ok||(Q)n>(~0ull>>3)-total||(append_data&&!collect(s,s->data,n))){ok=0;break;}
   total+=n;for(U i=0;i+64<=n;i+=64)payload_block(h,s->data+i);
-  if(n<65536)break;
+  if(n<PAYLOAD_CHUNK)break;
  }
  if(!API(0x4010c0,int,Q)(fd)||!ok)return 0;
  B tail[64];U rem=n%64;
@@ -234,12 +216,6 @@ static int payload_hash(State *s,const char *base,const char *dir,const char *fi
  const B *digit=(const B*)"0123456789abcdef";
  for(U i=0;i<64;i++)if(want[i]!=digit[(h[i/8]>>(28-4*(i%8)))&15])return 0;
  return 1;
-}
-static int rows(char *p,int n,char *hash){
- if(n<=0||p[n-1]!='\n')return 0;
- for(int i=0;i<n;i++)if(((B)p[i]<32&&p[i]!='\t'&&p[i]!='\n')||(B)p[i]>126)return 0;
- if(hash){hexsha((B*)p,n,(B*)hash);hash[64]=0;}
- p[n]=0;return 1;
 }
 static char *row(char **p){
  char *s=*p;if(!*s)return 0;while(*s&&*s!='\n')s++;
@@ -317,18 +293,26 @@ static Q candidate_lower(State *s,const char *name){
  return a;
 }
 static int workspace(State *s,const W *file){
- int n=read_file(file,(B*)s->workspace,ROW);if(!rows(s->workspace,n,s->digest))return 0;
- char *p=s->workspace,*r[4],*h=row(&p);s->budget=-1;
+ if(meta_read_path(file,&s->workspace)!=1||!meta_rows(&s->workspace,s->digest,0))return 0;
+ /* Keep bytes alive for the lifetime of all use entries. Group-index
+    chains enable binding only the uses of the currently examined package;
+    the vector itself retains input order and intentional repetitions. */
+ s->use_head=meta_alloc(s->nc*sizeof(Q));if(!s->use_head)return 0;
+ char *p=(char*)s->workspace.p,*r[4],*h=row(&p);s->budget=-1;
  if(eq(h,"CAO-WORKSPACE\t2")){
   if(!columns(row(&p),r,2)||!eq(r[0],"allow")||(s->budget=effects(r[1]))<0)return 0;
  }else if(!eq(h,"CAO-WORKSPACE\t1"))return 0;
  if(eqn(p,"image\t",6)){if(!eq(row(&p),"image\taslr"))return 0;s->aslr=1;}
- for(U nrow=0;*p;nrow++){
-  if(nrow==MAXC)return 0;char *r0=row(&p);
+ while(*p){
+  char *r0=row(&p);
   if(eqn(r0,"require\t",8)){if(!columns(r0,r,3)||!require(s,r[1],r[2],~0ull))return 0;}
   else{
    if(!columns(r0,r,4)||!eq(r[0],"use")||!ident(r[1])||!eq(r[2],"fragment")||!ident(r[3]))return 0;
-   s->use[s->nu].name=r[1];s->use[s->nu++].entry=r[3];
+   Q group=candidate_lower(s,r[1]);
+   if(group==s->nc||!eq(s->cs[group].name,r[1])||s->nu==~0ull)return 0;
+   Use *next=vector_grow(s->use,&s->usecap,s->nu,s->nu+1,sizeof(Use));
+   if(!next)return 0;s->use=next;
+   Use *u=next+s->nu;u->entry=r[3];u->group=group;u->next=s->use_head[group];s->use_head[group]=++s->nu;
   }
  }return s->nr&&s->nu;
 }
@@ -372,17 +356,14 @@ static int load_pin(State *s,Pin *b,Q slot){
  if(!payload_hash(s,c->path,0,"LICENSE",0,r[1],0))return 0;
  const char *const dirs[]={"fragments","tools","examples","objects","objects"};
  Q count=0;
- for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)){s->use[u].hash[0]=0;s->use[u].effect=-1;}
  while(*p){
   if(count>=lines-3||!columns(row(&p),r,4)||!eq(r[0],"file")||!ident(r[2])||!safe_part(r[2],len(r[2]))||!hash64(r[3]))return 0;
   int k=kind(r[1]);if(k<0)return 0;
   Q *index=entry_slot(s,r[2],k);if(*index)return 0;
   if(!payload_hash(s,c->path,dirs[k],r[2],k==3?".obj":".cao",r[3],0))return 0;
-  s->entries[count]=(MetaEntry){r[2],k,-1};*index=++count;
-  if(!k)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&eq(s->use[u].entry,r[2]))copystr(s->use[u].hash,r[3]);
+  s->entries[count]=(MetaEntry){r[2],r[3],k,-1};*index=++count;
  }
  if(count!=lines-3)return 0;
- for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&!s->use[u].hash[0])return 0;
  int status=meta_file(s,c->path,"cao.deps",&s->deps);
  if(status==-2){copystr(b->deps,"-");goto policy;}
  if(status!=1||!meta_rows(&s->deps,b->deps,0))return 0;
@@ -394,17 +375,20 @@ static int load_pin(State *s,Pin *b,Q slot){
    if(!columns(line,r,4))return 0;int k=kind(r[1]),mask=effects(r[3]);if(k<0||mask<0)return 0;
    Q *index=entry_slot(s,r[2],k);if(!*index)return 0;
    MetaEntry *e=s->entries+(*index-1);if(e->kind!=k||e->effect>=0)return 0;e->effect=mask;
-   if(!k)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&eq(s->use[u].entry,r[2]))s->use[u].effect=mask;
   }else if(!columns(line,r,3)||!eq(r[0],"require")||!require(s,r[1],r[2],slot))return 0;
  }
 policy:
  if(s->budget>=0)for(Q j=0;j<count;j++)if(s->entries[j].kind>=3&&(s->entries[j].effect<0||(s->entries[j].effect&~s->budget)))return 0;
- if(s->budget>=0)for(U u=0;u<s->nu;u++)if(eq(s->use[u].name,c->name)&&(s->use[u].effect<0||(s->use[u].effect&~s->budget)))return 0;
+ /* The manifest snapshot remains intact while deps are parsed. Bind
+    each selected use by an exact fragment index, including repetitions,
+    after its candidate's effects have been resolved. */
+ for(Q i=s->use_head[b->group];i;i=s->use[i-1].next){
+  Use *u=s->use+i-1;Q *index=entry_slot(s,u->entry,0);if(!*index)return 0;
+  MetaEntry *e=s->entries+(*index-1);
+  if(e->kind!=0||(s->budget>=0&&(e->effect<0||(e->effect&~s->budget))))return 0;
+  copystr(u->hash,e->hash);
+ }
  return 1;
-}
-static Q pin(State *s,const char *name){
- Q g=candidate_lower(s,name);
- return g<s->nc&&eq(s->cs[g].name,name)?s->selected[g]:0;
 }
 static int compare(const struct parsed_version *a,const struct parsed_version *b){
  for(U i=0;i<3;i++)if(a->core[i]!=b->core[i])return a->core[i]<b->core[i]?-1:1;return 0;
@@ -421,7 +405,7 @@ static int matches(const Req *r,const Candidate *c){
    count separately), then Kahn's nonrecursive topological traversal. */
 static int complete(State *s){
  if(s->reviewed&&s->np!=s->na)return 0;
- for(U u=0;u<s->nu;u++)if(!pin(s,s->use[u].name))return 0;
+ for(Q u=0;u<s->nu;u++)if(!s->selected[s->use[u].group])return 0;
  Q *g=vector_grow(s->graph,&s->graphcap,0,s->np,3*sizeof(Q));
  Q *links=vector_grow(s->links,&s->linkcap,0,s->nr,sizeof(Q));
  if(!g||!links){s->exhausted=1;return 0;}s->graph=g;s->links=links;
@@ -502,9 +486,9 @@ static int make_lock(State *s){
   Pin *p=s->ps+s->selected[i]-1;
   if(!record(s,(const char*[]){"package",p->c->name,p->c->v,p->manifest,p->deps},5))return 0;
  }
- for(U i=0;i<s->nu;i++){
-  Use *u=s->use+i;Q j=pin(s,u->name);
-  if(!j||!hash64(u->hash)||!record(s,(const char*[]){"use",u->name,s->ps[j-1].c->v,"fragment",u->entry,u->hash},6))return 0;
+ for(Q i=0;i<s->nu;i++){
+  Use *u=s->use+i;Q j=s->selected[u->group];
+  if(!j||!hash64(u->hash)||!record(s,(const char*[]){"use",s->cs[u->group].name,s->ps[j-1].c->v,"fragment",u->entry,u->hash},6))return 0;
  }return 1;
 }
 static int review(State *s,const W *path){
@@ -527,8 +511,8 @@ static int review_equal(State *s,const W *path){
 }
 static int compose(State *s,Q limit){
  s->compose_limit=limit;
- for(U i=0;i<s->nu;i++){
-  Use *u=s->use+i;Q j=pin(s,u->name);if(!j)return 0;
+ for(Q i=0;i<s->nu;i++){
+  Use *u=s->use+i;Q j=s->selected[u->group];if(!j)return 0;
   if(!payload_hash(s,s->ps[j-1].c->path,"fragments",u->entry,".cao",u->hash,1))return 0;
  }return s->composedn>0;
 }

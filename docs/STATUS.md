@@ -4,9 +4,11 @@
 
 ## 1. 架构与自举
 
-- [Win64 原生依赖图与锁动态容量](../verification/win64-graph-capacity/README.md)：移除 48 已选包、2,048 需求、64 KiB 锁/审批缓冲；按名称组索引、动态选择栈与需求向量、稀疏边拓扑验证及动态精确锁写出，独立限制 512 失败搜索分支而非成功图规模。4,096 实际选包、12,282 需求、634,992 字节锁，深层冲突回溯后真实 managed COFF 应用退出 29，双代源码重建与新旧容量边界验收通过。原磁盘格式不变；工作区输入/使用条数、U32 构建锁长度、对象 ABI 仍独立。Linux Win64 ABI harness，非真实 Windows OS。
+- [Win64 原生工作区与使用条目动态容量](../verification/win64-workspace-capacity/README.md)：工作区按实际字节读取并先哈希，动态有序 use 向量与名称组/清单索引直接绑定效果与摘要，解除 64 KiB/128 行固定额度，保留重复和顺序。4,096 实际片段、4,099 use、1,024 根需求、361,694 字节工作区及 633,631 字节锁；另实跑 16,385 use、1,409,080 字节工作区、2,572,773 字节锁。两组 managed COFF fresh/reviewed/replay 都退出 29，双代源码重建及 29 项拒绝通过。U32 帧、路径/资源、失败搜索预算与对象 ABI 独立。Linux Win64 ABI harness，非真实 Windows OS。
 
-- [Win64 原生注册表动态容量](../verification/win64-registry-capacity/README.md)：独立 resolve/check/compose 和 managed 构建从实际注册表长度及候选行数分配；路径与身份双次原地堆排序、在名称分组内按原优先级求解。4,097 个实际包目录、474,200 字节随机顺序注册表，真实 COFF 应用退出 29，旧审核版本及新版本精确重放；128 条/74,257 字节、超过 1 MiB 注册表和 22 项拒绝通过。原格式不变；已选图与依赖锁容量后续解除；工作区输入及使用条数、失败搜索工作量与对象 ABI 仍独立。Linux Win64 ABI harness 验收，非真实 Windows OS。
+- [Win64 原生依赖图与锁动态容量](../verification/win64-graph-capacity/README.md)：移除 48 已选包、2,048 需求、64 KiB 锁/审批缓冲；按名称组索引、动态选择栈与需求向量、稀疏边拓扑验证及动态精确锁写出，独立限制 512 失败搜索分支而非成功图规模。4,096 实际选包、12,282 需求、634,992 字节锁，深层冲突回溯后真实 managed COFF 应用退出 29，双代源码重建与新旧容量边界验收通过。原磁盘格式不变；工作区固定输入/使用额度已在后续升级解除；U32 构建锁长度、对象 ABI 仍独立。Linux Win64 ABI harness，非真实 Windows OS。
+
+- [Win64 原生注册表动态容量](../verification/win64-registry-capacity/README.md)：独立 resolve/check/compose 和 managed 构建从实际注册表长度及候选行数分配；路径与身份双次原地堆排序、在名称分组内按原优先级求解。4,097 个实际包目录、474,200 字节随机顺序注册表，真实 COFF 应用退出 29，旧审核版本及新版本精确重放；128 条/74,257 字节、超过 1 MiB 注册表和 22 项拒绝通过。原格式不变；已选图与依赖锁容量后续解除；工作区输入/使用固定额度后续解除，失败搜索工作量与对象 ABI 仍独立。Linux Win64 ABI harness 验收，非真实 Windows OS。
 
 - [Win64 原生单包元数据动态容量](../verification/win64-package-metadata/README.md)：独立 resolve/check/compose 与集成 managed 构建按实际清单、依赖长度和条目分配，使用精确 kind/name 索引及完整快照 SHA-256。实际 34 包、129 条依赖、4,099 文件/效果项、575,224 字节清单与 340,228 字节依赖，fresh/reviewed/replay 原生 COFF 应用一致退出 29；旧边界、回溯、拒绝篡改、分配失败及覆盖通过。当时独立 Win64 注册表约束后续解除，依赖图及锁缓冲也已在后续升级解除，工作区输入及使用条数、对象 ABI 独立。Linux Win64 ABI harness 验收，非真实 Windows OS。
 
