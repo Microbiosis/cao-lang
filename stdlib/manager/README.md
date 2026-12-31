@@ -303,8 +303,11 @@ replay command on the resulting `plan` directory to build. This profile does
 not support ranges or prerelease/build metadata in requirements; those still
 use caolib. On Linux x86-64 it uses the supplied native integrity tool and
 `/proc/self/exe` to invoke the same verified plan recovery path. Maximum 48
-selected packages and 128 registry entries. This is not a package installer
-or a substitute for verifying the provenance of a registry.
+selected packages. The Linux x86-64 implementation still accepts at most 128
+registry entries; the ARM64/RISC-V64 native workspace exact/range/replay
+readers allocate registry data and candidate storage from the actual input
+([capacity acceptance](../../verification/armrv-registry-capacity/README.md)).
+This is not a package installer or a substitute for verifying the provenance of a registry.
 
 To publish the lock, plan, and Linux x86-64 executable together with one call:
 
@@ -334,8 +337,11 @@ a previously approved result without solving again. Exact requirements match
 the full version including prerelease and build tags. Caret and tilde bases
 must be untagged and exclude prerelease candidates. Build metadata does not
 change precedence; equal numeric cores use ascending raw version text.
-Malformed version tags are rejected. Bounds: 128 registry rows, 48 selected packages, 2048 live
-requirements, and 512 candidate materializations. Format-2 declaration checks
+Malformed version tags are rejected. Bounds: 48 selected packages, 2048 live
+requirements, and 512 candidate materializations. Linux x86-64 retains 128
+registry rows; ARM64/RISC-V64 native workspace range resolution and reviewed
+replay use actual registry size, while the separate caolib and registry scanner
+still retain their own bounds. Format-2 declaration checks
 still run before publication.
 
 ### Linux x86-64：原生静态构建直接选取归档成员

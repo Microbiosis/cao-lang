@@ -480,6 +480,16 @@ native dual-generation regeneration for ARM64/RISC-V64. It distinguishes
 ordinary source tests from object-workspace regression.
 No physical ARM/RISC-V hardware is claimed.
 
+### Native registry capacity
+
+[Actual-size native registry inputs](../armrv-registry-capacity/README.md)
+remove the 128-candidate and 64 KiB registry limits from ARM64/RISC-V64
+workspace resolution, exact authoring and reviewed replay. The accepted
+1,024-row registry (85,828 bytes) contains actual installed provider
+versions; fresh range selection uses the highest eligible final entry.
+The 48-package dependency graph, 2,048 requirements, independent manager
+registry scanner, package authoring and x86-64 registry limits remain.
+
 ### Single explicit application, automatically classified objects
 
 The same `CAO-OBJECT-WORKSPACE\t1` header now accepts one explicit app `use` on ARM64/RISC-V64. All other members are independently declared `obj-*` fragments in reachable pinned packages. The native linker classifies each compiled ELF using the identical role parser used for record authorization, requiring exactly one standard ABI entry and one provider entry. Extras remain in canonical package/fragment order; the manager caches each compiled member once, derives the actual linking order, then writes the existing CBL3/CMS1/CMR1 records and verifies them on replay. The dependency lock still records canonical discovery order, not ABI ordering. Missing or duplicated ABI roles fail closed. Three-explicit mode remains a valid same-format workspace. The historical maximum of 16 roles was removed by [dynamic workspace role vectors](../armrv-workspace-role-vector/README.md). The private three-digit plan naming, 48-package graph and per-package declarations remain independent constraints. The former 64 KiB dependency-lock byte quota was removed by [actual-size dependency locks](../armrv-dependency-lock/README.md); the locked verifier and approved-lock snapshot check the grammar-derived range and exact input bytes. Fixed ABI and payload bounds remain.

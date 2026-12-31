@@ -10,6 +10,9 @@
 #if !defined(CAO_REPLAY_REFERENCE_LIBRARY) || defined(CAO_ROLE_VECTOR_TOOL)
 #define CAO_ACTIVE_ROLE_VECTOR 1
 #endif
+#if !defined(CAO_REPLAY_REFERENCE_LIBRARY) || defined(CAO_REGISTRY_VECTOR_TOOL)
+#define CAO_ACTIVE_REGISTRY_VECTOR 1
+#endif
 #if defined(__aarch64__)
 #define CAO_ELF_MACHINE 183
 #else
@@ -224,7 +227,11 @@ done:
 }
 // Reconstruct an approved source plan, without resolving new versions.
 #ifdef CAO_ACTIVE_ROLE_VECTOR
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+static char locked_snapshot[4096];
+#else
 static char registry_rows[65537], locked_snapshot[4096];
+#endif
 #else
 static char lock_rows[65537], registry_rows[65537], locked_snapshot[4096];
 #endif
@@ -339,6 +346,45 @@ static void *role_alloc(unsigned long bytes) {
 #endif
     return r0<0?0:(void*)r0;
 }
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+/* Registry metadata has no row-number field. Read an exact regular-file
+   snapshot and size the candidate vector by the actual number of rows.
+   The only count bound here is the signed candidate index used by the solver. */
+static char *read_registry_rows(int root,unsigned *rows) {
+    int fd=regular(root,"cao.registry");
+    if(fd<0)return 0;
+    struct statx st;
+    unsigned long n=0,at=0;
+    char *buf=0,extra;
+    unsigned count=0;
+    if(sc(__NR_statx,fd,(long)"",AT_EMPTY_PATH,STATX_SIZE,(long)&st)<0||
+       !(st.stx_mask&STATX_SIZE)||!st.stx_size||st.stx_size>(~0UL>>1)-1)goto bad;
+    n=st.stx_size;
+    buf=role_alloc(n+1);
+    if(!buf)goto bad;
+    while(at<n){
+        unsigned chunk=n-at>65536?65536:(unsigned)(n-at);
+        if(f_read(fd,buf+at,chunk)!=(int)chunk)goto bad;
+        at+=chunk;
+    }
+    if(f_read(fd,&extra,1)!=0||buf[n-1]!='\n')goto bad;
+    for(unsigned long i=0;i<n;i++){
+        unsigned char c=buf[i];
+        if(c=='\n'){
+            if(count==0x7fffffffU)goto bad;
+            count++;
+        }else if(c<32&&c!='\t')goto bad;
+    }
+    buf[n]=0;
+    S(close,fd,0,0);
+    if(rows)*rows=count-1;
+    return buf;
+bad:
+    if(buf)S(munmap,buf,n+1,0);
+    S(close,fd,0,0);
+    return 0;
+}
+#endif
 /* CAO-DEPS-LOCK 1 is bounded by representable rows, not a byte quota.
    Header plus workspace digest <=128; package row <=396 (two 128-byte
    words and two 64-byte hashes); use row <=465 (three 128-byte words,
@@ -694,7 +740,11 @@ static long locked(long argc,char **a V1_ARG) {
     }
     if(!n || n>48 || !*p)goto done;
     graph_count=(unsigned)n;
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+    char *q=read_registry_rows(root,0);
+#else
     char *q=read_rows(root,"cao.registry",registry_rows,sizeof registry_rows);
+#endif
     if(!q || !eq(row(&q),"CAO-REGISTRY\t1"))goto done;
     while(*q) {
         if(!columns(row(&q),r,4)||!eq(r[0],"package")||!word(r[1],0)||!word(r[2],1))goto done;
@@ -816,7 +866,12 @@ done:
     return !ok;
 }
 // Bounded first-lock profile: exact canonical numeric versions only.
-static struct candidate {char *name,*version,*path;} candidates[128];
+struct candidate {char *name,*version,*path;};
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+static struct candidate *candidates;
+#else
+static struct candidate candidates[128];
+#endif
 static unsigned candidates_len, selected_len;
 static struct fresh_pin {
     struct candidate *c;
@@ -884,17 +939,61 @@ static char *fresh_read(int fd,const char *tool,char *out,char *buffer) {
     char *p=read_rows(AT_FDCWD,locked_snapshot,buffer,65537);
     return REMOVE_FILE(locked_snapshot)==0?p:0;
 }
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+/* Keep ordinary registry validation proportional to the actual rows rather than
+   repeatedly scanning all earlier candidates. Hashes select buckets only;
+   exact string comparisons remain the duplicate authority. */
+static unsigned long registry_hash(unsigned long h,const char *s) {
+    while(*s){h^=(unsigned char)*s++;h*=1099511628211UL;}
+    return (h^0xff)*1099511628211UL;
+}
+static int registry_insert(unsigned *slots,unsigned long mask,
+                           const char *first,const char *second,int path) {
+    unsigned long h=registry_hash(14695981039346656037UL,first);
+    if(second)h=registry_hash(h,second);
+    unsigned long i=h&mask;
+    while(slots[i]){
+        struct candidate *c=candidates+(slots[i]-1);
+        if(path?eq(first,c->path):(eq(first,c->name)&&eq(second,c->version)))return 0;
+        i=(i+1)&mask;
+    }
+    slots[i]=candidates_len+1;
+    return 1;
+}
+#endif
 static int registry_exact(int root) {
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+    unsigned capacity=0;
+    char *p=read_registry_rows(root,&capacity),*r[4];
+    if(!p||!capacity||!eq(row(&p),"CAO-REGISTRY\t1"))return 0;
+    candidates=role_alloc((unsigned long)capacity*sizeof *candidates);
+    if(!candidates)return 0;
+    unsigned long slots=2;
+    while(slots<2UL*capacity)slots*=2;
+    unsigned *keys=role_alloc(slots*sizeof *keys),*paths=role_alloc(slots*sizeof *paths);
+    if(!keys||!paths)return 0;
+#else
+    unsigned capacity=128;
     char *p=read_rows(root,"cao.registry",registry_rows,sizeof registry_rows),*r[4];
     if(!p||!eq(row(&p),"CAO-REGISTRY\t1"))return 0;
+#endif
     while(*p) {
-        if(candidates_len==128||!columns(row(&p),r,4)||!eq(r[0],"package")||
+        if(candidates_len==capacity||!columns(row(&p),r,4)||!eq(r[0],"package")||
            !ident(r[1])||!word(r[2],1))return 0;
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+        if(!registry_insert(keys,slots-1,r[1],r[2],0)||
+           !registry_insert(paths,slots-1,r[3],0,1))return 0;
+#else
         for(unsigned i=0;i<candidates_len;i++)
             if((eq(candidates[i].name,r[1])&&eq(candidates[i].version,r[2]))||
                eq(candidates[i].path,r[3]))return 0;
+#endif
         candidates[candidates_len++]=(struct candidate){r[1],r[2],r[3]};
     }
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+    S(munmap,keys,slots*sizeof *keys,0);
+    S(munmap,paths,slots*sizeof *paths,0);
+#endif
     return candidates_len>0;
 }
 static int workspace_exact(const char *path,const char *tool) {

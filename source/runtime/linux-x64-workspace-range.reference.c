@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #define CAO_ROLE_VECTOR_TOOL
+#define CAO_REGISTRY_VECTOR_TOOL
 #define CAO_REPLAY_REFERENCE_LIBRARY
 #include "linux-x64-workspace-replay.reference.c"
 
@@ -12,7 +13,11 @@ static struct requirement {
 static unsigned reqs,visits,loads;
 static int exhausted;
 #include "linux-workspace-version.reference.h"
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+static struct parsed_version *versions;
+#else
 static struct parsed_version versions[128];
+#endif
 static int version_cmp(const unsigned long a[3],const unsigned long b[3]){
     for(int i=0;i<3;i++)if(a[i]!=b[i])return a[i]<b[i]?-1:1;
     return 0;
@@ -193,6 +198,10 @@ __attribute__((used,noinline)) static long range_main(long argc,char **a){
     int root=S(openat,AT_FDCWD,a[3],DIRFLAGS),fd=-1,staged=0,ready=0,ok=0;
     if(root<0||!registry_exact(root)||!set_stage(a[5]))goto out;
     staged=1;
+#ifdef CAO_ACTIVE_REGISTRY_VECTOR
+    versions=role_alloc((unsigned long)candidates_len*sizeof *versions);
+    if(!versions)goto out;
+#endif
     for(unsigned i=0;i<candidates_len;i++){
         const char *v=candidates[i].version;
         unsigned n=0;

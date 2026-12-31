@@ -1,0 +1,3 @@
+arm64 pinned graph: 14 internally consistent or malformed graph mutations refused; valid old pin byte-identical after new eligible version
+arm64 workspace 1 19 refusals, original/range/locked app 2; exact old lock preserved after newer version
+arm64 workspace 2 19 refusals, original/range/locked app 2; exact old lock preserved after newer version

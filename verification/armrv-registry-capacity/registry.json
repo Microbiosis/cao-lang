@@ -1,0 +1,69 @@
+{
+  "schema": "cao-native-registry-capacity-v1",
+  "targets": [
+    {
+      "target": "arm64",
+      "profiles": [
+        {
+          "rows": 128,
+          "registry_bytes": 10541,
+          "selected_provider": "1.0.126",
+          "prior_refused": false,
+          "fresh_reviewed_exact": true
+        },
+        {
+          "rows": 129,
+          "registry_bytes": 10625,
+          "selected_provider": "1.0.127",
+          "prior_refused": true,
+          "fresh_reviewed_exact": true
+        },
+        {
+          "rows": 1024,
+          "registry_bytes": 85828,
+          "selected_provider": "1.0.1022",
+          "prior_refused": true,
+          "fresh_reviewed_exact": true
+        }
+      ],
+      "native_fresh_replay": true,
+      "output_9_10": 42,
+      "app_sha256": "505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b",
+      "negative_cases": 7,
+      "cleanup": true,
+      "empty_path": true
+    },
+    {
+      "target": "riscv64",
+      "profiles": [
+        {
+          "rows": 128,
+          "registry_bytes": 10541,
+          "selected_provider": "1.0.126",
+          "prior_refused": false,
+          "fresh_reviewed_exact": true
+        },
+        {
+          "rows": 129,
+          "registry_bytes": 10625,
+          "selected_provider": "1.0.127",
+          "prior_refused": true,
+          "fresh_reviewed_exact": true
+        },
+        {
+          "rows": 1024,
+          "registry_bytes": 85828,
+          "selected_provider": "1.0.1022",
+          "prior_refused": true,
+          "fresh_reviewed_exact": true
+        }
+      ],
+      "native_fresh_replay": true,
+      "output_9_10": 42,
+      "app_sha256": "a243e8296ffafde8862afa7c904bb09107144eec4fd527fd0c363a84e62db4ee",
+      "negative_cases": 7,
+      "cleanup": true,
+      "empty_path": true
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+[
+  {
+    "tool": "build-arm64",
+    "old_sha256": "3e2be3a8688b8f8d480ea19f08d0d5bd70c869ff118f919bb00504b7fc501414",
+    "new_sha256": "3e2be3a8688b8f8d480ea19f08d0d5bd70c869ff118f919bb00504b7fc501414",
+    "unchanged": true
+  },
+  {
+    "tool": "build-riscv64",
+    "old_sha256": "59afd519865a4bf2bbd58444f23579e8ab0da236c230bb5869ebe4483bc677ef",
+    "new_sha256": "59afd519865a4bf2bbd58444f23579e8ab0da236c230bb5869ebe4483bc677ef",
+    "unchanged": true
+  },
+  {
+    "tool": "integrity-arm64",
+    "old_sha256": "61f3e48bd74eb7223a6ff6a5d48f33ddfba48abe0dc3eca2600ef9817a3e3faa",
+    "new_sha256": "61f3e48bd74eb7223a6ff6a5d48f33ddfba48abe0dc3eca2600ef9817a3e3faa",
+    "unchanged": true
+  },
+  {
+    "tool": "integrity-riscv64",
+    "old_sha256": "1d0bae3ea905783de6939cb0ec57e37785fd3fcc70b80cb59dfec56be763ce93",
+    "new_sha256": "1d0bae3ea905783de6939cb0ec57e37785fd3fcc70b80cb59dfec56be763ce93",
+    "unchanged": true
+  },
+  {
+    "tool": "package-pack-arm64",
+    "old_sha256": "b358dce370a4922da8373457c46d61cdf114396ad5edea877706978b96d52c35",
+    "new_sha256": "b358dce370a4922da8373457c46d61cdf114396ad5edea877706978b96d52c35",
+    "unchanged": true
+  },
+  {
+    "tool": "package-pack-riscv64",
+    "old_sha256": "bf8531ac404f565f4b8f3c51a3b23a2ec650a64ad496d0cabc8e13a555eff611",
+    "new_sha256": "bf8531ac404f565f4b8f3c51a3b23a2ec650a64ad496d0cabc8e13a555eff611",
+    "unchanged": true
+  },
+  {
+    "tool": "range-arm64",
+    "old_sha256": "0d7f270483273f470404e0b98080730c6adef16db2548c979d7c94e62148633b",
+    "new_sha256": "edda75d1bb748fdf7ac82362a67f1559045203609748cd0fd3d4e89d58a46ebf",
+    "unchanged": false
+  },
+  {
+    "tool": "range-riscv64",
+    "old_sha256": "8359a39028e7c74e27004ae263abab1fc6075349d1be68569b08fa84b35edcb8",
+    "new_sha256": "560e0349b7b7d3c4cdedb6017efc32375ff62af34b0361238cb4a0cd84bccfd5",
+    "unchanged": false
+  },
+  {
+    "tool": "replay-arm64",
+    "old_sha256": "45e29c313a9b2e7540204df1ca33f9ecee0abfc53f2df34c246613e44596fb72",
+    "new_sha256": "14b20b861c67280ea69b55e89b85c603850f68caa73c0093d7a66bfa8faac5f8",
+    "unchanged": false
+  },
+  {
+    "tool": "replay-riscv64",
+    "old_sha256": "2331716553bbebc0eedb276320583923542749b3e90b758557f178b0f1edc371",
+    "new_sha256": "aaa57957e8efd15bd4aaf9d8c2f56be18029c830c1a12d6c42b76e5fee8df2e5",
+    "unchanged": false
+  },
+  {
+    "tool": "sdk-rebuild-arm64",
+    "old_sha256": "3e98c22a2ceb7cb90fd005e7c818f2a5f1bdef817c893828ce7e891b023889d4",
+    "new_sha256": "3e98c22a2ceb7cb90fd005e7c818f2a5f1bdef817c893828ce7e891b023889d4",
+    "unchanged": true
+  },
+  {
+    "tool": "sdk-rebuild-riscv64",
+    "old_sha256": "62649e55407eb4bdd717ce6d6382e6868dbdb6cd69f7a0bc8697d510eb29898d",
+    "new_sha256": "62649e55407eb4bdd717ce6d6382e6868dbdb6cd69f7a0bc8697d510eb29898d",
+    "unchanged": true
+  },
+  {
+    "tool": "workspace-sdk-arm64",
+    "old_sha256": "4d0fab869fdd7b2e7c734974f406ed9ca0b5d26659323527e42fc468d4977a39",
+    "new_sha256": "4d0fab869fdd7b2e7c734974f406ed9ca0b5d26659323527e42fc468d4977a39",
+    "unchanged": true
+  },
+  {
+    "tool": "workspace-sdk-riscv64",
+    "old_sha256": "92eefce1bb59e394dd8d532b0327febb47bd5e5b4f2f5f40e47bd5b2cf875369",
+    "new_sha256": "92eefce1bb59e394dd8d532b0327febb47bd5e5b4f2f5f40e47bd5b2cf875369",
+    "unchanged": true
+  }
+]
