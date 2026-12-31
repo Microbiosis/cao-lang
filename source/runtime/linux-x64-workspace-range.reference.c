@@ -66,10 +66,10 @@ static int read_workspace(const char *path,const char *tool){
         if(same(line,"require\t",8)){
             if(!columns(line,r,3)||!require(r[1],r[2],-1))return 0;
         }else{
-            if(use_len==128||!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
+            if(!grow_vector((void**)&raw_use,&use_capacity,use_len+1,sizeof *raw_use)||!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
                !eq(r[2],"fragment")||!ident(r[3]))return 0;
             if(discover_mode){
-                if(use_len==OBJECT_EXPLICIT)return 0;
+                if(use_len==OBJECT_EXPLICIT||!grow_vector((void**)&requested,&requested_capacity,use_len+1,sizeof *requested))return 0;
                 for(unsigned j=0;j<use_len;j++)if(eq(raw_use[j].name,r[1])&&eq(raw_use[j].entry,r[3]))return 0;
                 requested[use_len].package=r[1];requested[use_len].entry=r[3];
                 discover_explicit++;
@@ -224,20 +224,14 @@ __attribute__((used,noinline)) static long range_main(long argc,char **a){
         }
         if(!requested_complete())goto out;
         for(unsigned i=0;i<OBJECT_BASE;i++)if(!eq(raw_use[i].digest,requested[i].hash))goto out;
+        /* Expand only the ordinary container; object role caps remain separate. */
 #ifdef CAO_TARGET_REPLAY
-        /* The final discovered list is canonical and stable. Expand the
-           combined use table only after solving, preserving explicit pins. */
-        if(discovered_count){
-            if(discovered_count>CAO_ARM_RV_PLAN_NAMES-use_len)goto out;
-            struct raw_use *expanded=role_alloc((unsigned long)(use_len+discovered_count)*sizeof(*expanded));
-            if(!expanded)goto out;
-            for(unsigned i=0;i<use_len;i++){
-                expanded[i].name=raw_use[i].name;expanded[i].entry=raw_use[i].entry;
-                string_copy(expanded[i].digest,raw_use[i].digest);
-            }
-            raw_use=expanded;
-        }
+        if(discovered_count>CAO_ARM_RV_PLAN_NAMES-use_len)goto out;
+        unsigned expanded=use_len+discovered_count;
+#else
+        unsigned expanded=use_len+discovered_count+arc_count+dso_count;
 #endif
+        if(!grow_vector((void**)&raw_use,&use_capacity,expanded,sizeof *raw_use))goto out;
         for(unsigned i=0;i<discovered_count;i++){
             raw_use[use_len].name=discovered[i].package;
             raw_use[use_len].entry=discovered[i].entry;
@@ -274,7 +268,7 @@ out:
     if(staged&&!ok){
         if(ready){
             for(unsigned i=0;i<use_len;i++){
-                char name[]="/000.cao";number_name(name+1,i);
+                char name[CSP_NAME_BYTES];csp_name(name,i,1);
                 if(join(snap,fresh_plan,name))REMOVE_FILE(snap);
             }
             if(join(snap,fresh_plan,"/build.csp"))REMOVE_FILE(snap);

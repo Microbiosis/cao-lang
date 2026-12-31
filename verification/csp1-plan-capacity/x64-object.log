@@ -1,0 +1,4 @@
+author
+G1/G2 actual application 4106ffff
+Native workspace ABS8/ABS16 across packages: RO/RW, overflow refused, old lock replayed
+managed source 8 objects, deterministic raw parity, old/new lock, eight refusal checks 4106ffff f306ffff

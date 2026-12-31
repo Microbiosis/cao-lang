@@ -98,7 +98,9 @@ with tempfile.TemporaryDirectory(prefix='cao-workspace-capacity-') as tmp:
         corrupt_lock=d/'corrupt';corrupt_lock.write_bytes(corrupt)
         for f in ([],flags):reject('deps-build',reg,ws,corrupt_lock,bad,*f)
     sym=d/'symlink';sym.symlink_to(ws);reject('deps-lock',reg,sym,bad)
-    reject('deps-replay-plan',reg,ws,lock,bad,needle=b'ReplayPlanCapacity')
+    plan=d/'wide-plan';call('deps-replay-plan',reg,ws,lock,plan)
+    assert (plan/'build.csp').read_text()=='CSP1\n'+''.join(h(entries[n])+'\n' for n in uses)
+    assert all((plan/f'{i:03}.cao').read_bytes()==entries[n] for i,n in enumerate(uses))
     call('deps-exe',reg,ws,lock,root,app,*(['--runner',q[0]] if q else []),fail=True)
     assert h(app.read_bytes())==profiles[-1]['app_sha256']
     result={'target':a.target,'runtime':'QEMU-user' if q else 'Linux x64','profiles':profiles,'offline_native_exact':True,'late_effect_refusal':True,'negative_cases':refusals+2,'seconds':round(time.monotonic()-start,2)}

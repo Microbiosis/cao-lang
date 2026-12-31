@@ -1,0 +1,18 @@
+{
+  "target": "arm64",
+  "runtime": "QEMU-user",
+  "profiles": [
+    {
+      "uses": 1026,
+      "plan_bytes": 66695,
+      "lock_bytes": 93318,
+      "plan_sha256": "4b32eeadfa0d18ab9c759e4cfc2052b467bf386974b67b2a83aaa5fb7d99fd7d",
+      "app_sha256": "55921b2c62a3afe4226b8c18dea523b1bd5f39c47b3991b6a7f0787aec4a7221",
+      "output": "1"
+    }
+  ],
+  "exact_range_locked_bundle_equal": true,
+  "direct_author_verified": false,
+  "refusals": 10,
+  "seconds": 290.13
+}

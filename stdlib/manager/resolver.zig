@@ -12,7 +12,6 @@ const eq = struct {
 const fmt = std.fmt.allocPrint;
 const Dir = std.Io.Dir;
 const native_batch_limit = 128; // CAC1/CEP1 per-frame count, not a workspace quota
-const replay_plan_limit = 128; // current independent CSP1 consumers
 const search_limit = 12000;
 
 const Constraint = struct {
@@ -1783,8 +1782,8 @@ fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void 
 fn exportReplay(s: *Solver, ws: Workspace, locked: B, dest: B) !void {
     const c = s.c;
     if (ws.uses.len == 0) return error.NoBuildEntries;
-    // CSP1 replay consumers still have their own independent plan capacity.
-    if (ws.uses.len > replay_plan_limit) return error.ReplayPlanCapacity;
+    // CSP1 snapshot row counter includes the header and uses signed 31-bit capacity.
+    if (ws.uses.len >= std.math.maxInt(i32)) return error.ReplayPlanRowCountOverflow;
     c.where = dest;
     const cwd = Dir.cwd();
     const parent = std.fs.path.dirname(dest) orelse ".";

@@ -49,7 +49,7 @@ static long sc(long n,long a,long b,long c,long d,long e) {
 #define S(n,a,b,c) sc(__NR_##n,(long)(a),(long)(b),(long)(c),0,0)
 static char plan_path[4096];
 static char stage[4096], snap[4096], composed[4096], digest[4096], image[4096];
-static char lock[5+128*65+1], bytes[16384], sum[66], ehdr[64];
+static char bytes[16384], sum[66], ehdr[64];
 static char *const clean_env[]={"PATH=/nonexistent",0};
 static int same(const char *a,const char *b,unsigned long n) {
     while(n--) if(*a++!=*b++) return 0;
@@ -176,20 +176,22 @@ static int set_stage(const char *out) {
 #endif
 }
 static int valid_hex(char c) {return (c>='0'&&c<='9')||(c>='a'&&c<='f');}
-static void number_name(char *name,int k) {
+#include "linux-workspace-plan.reference.h"
+static __attribute__((unused)) void number_name(char *name,int k) {
     name[0]='0'+k/100; name[1]='0'+(k/10)%10; name[2]='0'+k%10;
 }
 static long author(long argc,char **a) {
     unsigned long total=0;
-    int written=0,manifest=-1,ok=0;
-    if(argc<5 || argc>132 || a[2][0]!='/' || a[3][0]!='/')return 1;
-    for(int k=4;k<argc;k++) if(a[k][0]!='/')return 1;
+    unsigned long written=0;
+    int manifest=-1,ok=0;
+    if(argc<5 || a[2][0]!='/' || a[3][0]!='/')return 1;
+    for(long k=4;k<argc;k++) if(a[k][0]!='/')return 1;
     if(!set_stage(a[3]))return 1;
     if(!join(plan_path,stage,"/build.csp")||!join(digest,stage,"/digest"))goto done;
     manifest=create(plan_path);
     if(manifest<0 || !write_full(manifest,"CSP1\n",5))goto done;
-    for(int k=4;k<argc;k++) {
-        char name[]="/000.cao"; number_name(name+1,k-4);
+    for(long k=4;k<argc;k++) {
+        char name[CSP_NAME_BYTES]; csp_name(name,(unsigned long)(k-4),1);
         if(!join(snap,stage,name))goto done;
         int src=regular(AT_FDCWD,a[k]);
         if(src<0)goto done;
@@ -218,8 +220,8 @@ static long author(long argc,char **a) {
 done:
     if(manifest>=0)S(close,manifest,0,0);
     if(!ok) {
-        for(int k=0;k<written;k++) {
-            char name[]="/000.cao";number_name(name+1,k);
+        for(unsigned long k=0;k<written;k++) {
+            char name[CSP_NAME_BYTES];csp_name(name,k,1);
             if(join(snap,stage,name))REMOVE_FILE(snap);
         }
         if(*plan_path)REMOVE_FILE(plan_path);
@@ -457,8 +459,9 @@ static char *read_registry_rows(int root,unsigned *rows){
 static char *read_dependency_lock(int root,const char *path,unsigned long *length){
     return read_table(root,path,0,length);
 }
-static struct {char *package,*entry;char hash[65];} requested[128];
-static unsigned requested_count;
+struct requested_use {char *package,*entry;char hash[65];};
+static struct requested_use *requested;
+static unsigned requested_count,requested_capacity;
 static int ident(const char *s);
 #include "linux-workspace-version.reference.h"
 #ifdef CAO_TARGET_REPLAY
@@ -719,9 +722,9 @@ static int workspace_policy(const char *path,const char *hash,const char *tool,i
             char *line=row(&p);
             if(same(line,"require\t",8)){
                 if(!columns(line,r,3)||!graph_require(r[1],r[2],-1))return 0;
-                roots++;
+                roots=1;
             }else{
-                if(discover_explicit==OBJECT_EXPLICIT||!columns(line,r,4)||!eq(r[0],"use")||
+                if(discover_explicit==OBJECT_EXPLICIT||!grow_vector((void**)&requested,&requested_capacity,discover_explicit+1,sizeof *requested)||!columns(line,r,4)||!eq(r[0],"use")||
                    !ident(r[1])||!eq(r[2],"fragment")||!ident(r[3]))return 0;
                 for(unsigned j=0;j<discover_explicit;j++)
                     if(eq(requested[j].package,r[1])&&eq(requested[j].entry,r[3]))return 0;
@@ -739,9 +742,9 @@ static int workspace_policy(const char *path,const char *hash,const char *tool,i
         char *line=row(&p);
         if(same(line,"require\t",8)){
             if(!columns(line,r,3)||!graph_require(r[1],r[2],-1))return 0;
-            roots++;
+            roots=1;
         }else{
-            if(n==128||!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
+            if(!grow_vector((void**)&requested,&requested_capacity,(unsigned)n+1,sizeof *requested)||!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
                !eq(r[2],"fragment")||!ident(r[3]))return 0;
             requested[n].package=r[1];
             requested[n++].entry=r[3];
@@ -850,12 +853,13 @@ static long locked(long argc,char **a V1_ARG) {
     if(manifest<0 || !write_full(manifest,"CSP1\n",5))goto done;
     while(*p) {
 #ifdef CAO_ACTIVE_ROLE_VECTOR
-        if(uses==(discover_mode?CAO_ARM_RV_PLAN_NAMES:128))goto done;
+        if(discover_mode&&uses==CAO_ARM_RV_PLAN_NAMES)goto done;
         if(!columns(row(&p),r,6)||!eq(r[0],"use")||
 #else
-        if(uses==128||!columns(row(&p),r,6)||!eq(r[0],"use")||
+        if(!columns(row(&p),r,6)||!eq(r[0],"use")||
 #endif
            !eq(r[3],"fragment")||!word(r[4],0)||!hex64(r[5]))goto done;
+        if(uses==0x7fffffff)goto done;
         if((unsigned)uses<requested_count){
             if(!eq(requested[uses].package,r[1])||!eq(requested[uses].entry,r[4])||
                !eq(requested[uses].hash,r[5]))goto done;
@@ -899,10 +903,10 @@ static long locked(long argc,char **a V1_ARG) {
         }
         int fragment_dir=S(openat,dir,"fragments",DIRFLAGS);S(close,dir,0,0);
         if(fragment_dir<0)goto done;
-        char filename[134],name[]="/000.cao"; unsigned k=0;
+        char filename[134],name[CSP_NAME_BYTES]; unsigned k=0;
         while(r[4][k]){filename[k]=r[4][k];k++;}
         for(int j=0;j<5;j++)filename[k+j]=".cao"[j];
-        number_name(name+1,uses);
+        csp_name(name,(unsigned long)uses,1);
         if(!join(snap,stage,name)){S(close,fragment_dir,0,0);goto done;}
         written=uses+1;
         int copied=snapshot(regular(fragment_dir,filename),snap,&total);
@@ -925,7 +929,7 @@ done:
     if(manifest>=0)S(close,manifest,0,0);
     if(staged&&!ok) {
         for(int i=0;i<written;i++){
-            char name[]="/000.cao";number_name(name+1,i);
+            char name[CSP_NAME_BYTES];csp_name(name,(unsigned long)i,1);
             if(join(snap,stage,name))REMOVE_FILE(snap);
         }
         if(*plan_path)REMOVE_FILE(plan_path);
@@ -949,13 +953,9 @@ static struct fresh_pin {
 } *fresh_pins;
 static unsigned long name_mask;
 static unsigned *name_slots,*selected_by_name;
-#ifdef CAO_ACTIVE_ROLE_VECTOR
 struct raw_use {char *name,*entry;char digest[65];};
-static struct raw_use raw_use_explicit[128],*raw_use=raw_use_explicit;
-#else
-static struct raw_use {char *name,*entry;char digest[65];} raw_use[128];
-#endif
-static unsigned use_len;
+static struct raw_use *raw_use;
+static unsigned use_len,use_capacity;
 static char fresh_lock[4096], fresh_plan[4096], workspace_digest[65];
 static int ident(const char *s) {
     if(*s<'a'||*s>'z')return 0;
@@ -1113,7 +1113,7 @@ static int workspace_exact(const char *path,const char *tool) {
             int i=select_exact(r[1],r[2]);
             if(i<0||!graph_add((unsigned)i,-1))return 0;
         }else{
-            if(use_len==128||!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
+            if(!grow_vector((void**)&raw_use,&use_capacity,use_len+1,sizeof *raw_use)||!columns(line,r,4)||!eq(r[0],"use")||!ident(r[1])||
                !eq(r[2],"fragment")||!ident(r[3]))return 0;
             raw_use[use_len].name=r[1];
             raw_use[use_len++].entry=r[3];
@@ -1247,7 +1247,7 @@ out:
     if(root>=0)S(close,root,0,0);
     if(staged&&!ok){
         for(unsigned i=0;*fresh_plan && i<use_len;i++){
-            char name[]="/000.cao";number_name(name+1,i);
+            char name[CSP_NAME_BYTES];csp_name(name,(unsigned long)i,1);
             if(join(snap,fresh_plan,name))REMOVE_FILE(snap);
         }
         if(*fresh_plan){
@@ -1269,8 +1269,9 @@ __attribute__((used, noinline)) static long replay(long argc,char **a) {
         runner=a[2]; a+=2; argc-=2;
     }
 #endif
-    int plan=-1,root=-1,output=-1,staged=0,pass=0;
-    unsigned long total=0;
+    int root=-1,output=-1,staged=0,pass=0;
+    unsigned long total=0,plan_size=0,plan_count=0;
+    char *plan=0;
     if(argc>1 && a[1][0]=='-' && same(a[1],"--author",9))return author(argc,a);
 #ifndef CAO_TARGET_REPLAY
     if(argc==7&&eq(a[1],"--locked-objects"))return locked(argc,a,2);
@@ -1288,14 +1289,11 @@ __attribute__((used, noinline)) static long replay(long argc,char **a) {
 #else
     for(int k=source_only?2:1;k<=5;k++) if(a[k][0]!='/') goto done;
 #endif
-    plan=regular(AT_FDCWD,a[3]);
-    if(plan<0) goto done;
-    int n=f_read(plan,lock,sizeof lock);
-    S(close,plan,0,0);plan=-1;
-    if(n<70 || n>(int)sizeof lock-1 || (n-5)%65 || !same(lock,"CSP1\n",5))goto done;
-    for(int off=5;off<n;off+=65) {
-        for(int j=0;j<64;j++)if(!valid_hex(lock[off+j]))goto done;
-        if(lock[off+64]!='\n')goto done;
+    plan=read_table(AT_FDCWD,a[3],0,&plan_size);
+    if(!plan||!csp_count(plan_size,&plan_count)||!same(plan,"CSP1\n",5))goto done;
+    for(unsigned long off=5;off<plan_size;off+=65) {
+        for(int j=0;j<64;j++)if(!valid_hex(plan[off+j]))goto done;
+        if(plan[off+64]!='\n')goto done;
     }
     root=S(openat,AT_FDCWD,a[4],O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
     if(root<0 || !set_stage(a[5]))goto done;
@@ -1304,17 +1302,17 @@ __attribute__((used, noinline)) static long replay(long argc,char **a) {
        !join(digest,stage,"/digest")||!join(image,stage,"/app"))goto done;
     output=create(composed);
     if(output<0)goto done;
-    for(int k=0;k<(n-5)/65;k++) {
-        char name[]="000.cao";
-        number_name(name,k);
+    for(unsigned long k=0;k<plan_count;k++) {
+        char name[CSP_NAME_BYTES];
+        csp_name(name,k,0);
         int src=regular(root,name);
         if(src<0)goto done;
         int dest=create(snap);
         if(dest<0){S(close,src,0,0);goto done;}
         unsigned long size=0;
         int ok=copy(src,dest,&size);
-        S(close,src,0,0);S(close,dest,0,0);
-        if(!ok || size>~0UL-total)goto done;
+        S(close,src,0,0);
+        if(S(close,dest,0,0)<0 || !ok || size>~0UL-total)goto done;
         int fd=create(digest);
         if(fd<0)goto done;
         char *hash_args[]={a[2],"sha256",snap,0};
@@ -1323,13 +1321,14 @@ __attribute__((used, noinline)) static long replay(long argc,char **a) {
         if(!ok)goto done;
         fd=regular(AT_FDCWD,digest); if(fd<0)goto done;
         int z=f_read(fd,sum,sizeof sum);S(close,fd,0,0);
-        if(z!=65 || sum[64]!='\n' || !same(sum,lock+5+k*65,64))goto done;
+        if(z!=65 || sum[64]!='\n' || !same(sum,plan+5+k*65,64))goto done;
         fd=regular(AT_FDCWD,snap);if(fd<0)goto done;
         ok=copy(fd,output,&total);S(close,fd,0,0);
         if(!ok || REMOVE_FILE(digest)!=0 || REMOVE_FILE(snap)!=0)goto done;
     }
 #ifdef CAO_TARGET_REPLAY
-    S(close,output,0,0);output=-1;
+    int closed=S(close,output,0,0);output=-1;
+    if(closed<0)goto done;
 #else
     int closed=S(close,output,0,0);output=-1;
     if(closed<0)goto done;
@@ -1351,7 +1350,7 @@ __attribute__((used, noinline)) static long replay(long argc,char **a) {
     if(sc(__NR_renameat2,AT_FDCWD,(long)image,AT_FDCWD,(long)a[5],1)!=0)goto done;
     pass=1;
 done:
-    if(plan>=0)S(close,plan,0,0);
+    if(plan)S(munmap,plan,plan_size+1,0);
     if(root>=0)S(close,root,0,0);
     if(output>=0)S(close,output,0,0);
     if(staged) {

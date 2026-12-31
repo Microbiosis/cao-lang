@@ -76,7 +76,9 @@ with tempfile.TemporaryDirectory() as temp:
     assert (manual/'build.csp').read_bytes()==audit.read_bytes()
     failed = runtime/'failed-author'
     call(*native_author,failed,ok=False)
-    call(*native_author,failed,*([fragments[0]]*129),ok=False)
+    wide_author=runtime/"above-old-cap"
+    call(*native_author,wide_author,*([fragments[0]]*129))
+    assert len(list(wide_author.iterdir()))==130
     call(*native_author,failed,*fragments,runtime/'missing',ok=False)
     link = runtime/'author-fragment-link'
     link.symlink_to(fragments[0])
@@ -141,4 +143,4 @@ with tempfile.TemporaryDirectory() as temp:
     assert not list(runtime.glob('*.cao-replay.*'))
 print('Ordinary lock export -> isolated replay, no caolib, empty PATH: executable byte-identical, stdout *. Tamper, symlink, duplicate output, incomplete frame and empty compiler rejected. Stale source lock rejected, re-lock and native replay emitted +.')
 
-print('Native explicit ordered-source plan author matched manager digest plan and native application bytes. Edited explicit inputs and 128-fragment boundary passed; 10 invalid cases failed without a final plan.')
+print('Native explicit ordered-source plan author matched manager digest plan and native application bytes. Edited explicit inputs and 128/129-fragment boundary passed; malformed author requests failed without a final plan.')

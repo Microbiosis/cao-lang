@@ -1,0 +1,8 @@
+{
+  "target": "arm64",
+  "uses": 1026,
+  "plan_sha256": "4b32eeadfa0d18ab9c759e4cfc2052b467bf386974b67b2a83aaa5fb7d99fd7d",
+  "app_sha256": "55921b2c62a3afe4226b8c18dea523b1bd5f39c47b3991b6a7f0787aec4a7221",
+  "native_author_replay_exact": true,
+  "runtime_output": "1"
+}

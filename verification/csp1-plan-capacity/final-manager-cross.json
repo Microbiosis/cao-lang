@@ -1,0 +1,16 @@
+[
+  {
+    "target": "arm64",
+    "final_manager_plan_sha256": "4b32eeadfa0d18ab9c759e4cfc2052b467bf386974b67b2a83aaa5fb7d99fd7d",
+    "lock_sha256": "e0012df04f80e02b88506819176eb1c28f318e5b50e1d899c4b673800deca411",
+    "uses": 1026,
+    "independent_row_hashes_match": true
+  },
+  {
+    "target": "riscv64",
+    "final_manager_plan_sha256": "4b32eeadfa0d18ab9c759e4cfc2052b467bf386974b67b2a83aaa5fb7d99fd7d",
+    "lock_sha256": "e0012df04f80e02b88506819176eb1c28f318e5b50e1d899c4b673800deca411",
+    "uses": 1026,
+    "independent_row_hashes_match": true
+  }
+]

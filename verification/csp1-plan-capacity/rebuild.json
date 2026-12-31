@@ -1,0 +1,130 @@
+{
+  "schema": "cao-csp1-dynamic-plan-v1",
+  "native_tools": [
+    {
+      "target": "x64",
+      "tool": "replay",
+      "bytes": 19344,
+      "sha256": "520df9a178c47521342085c2ca949da5aa5c8daddb6ccc696bc3ca5d7d8e8e31",
+      "source_sha256": "f5fd48c8e1a97a0b1ce78f2879fef1fa26e943f1b20c7f5a6c212a201ba6b6b9",
+      "two_generations_exact": true,
+      "reference_reproduction_exact": true,
+      "mode": "actual source-built x86-64 compiler + stream coordinator"
+    },
+    {
+      "target": "x64",
+      "tool": "range",
+      "bytes": 21512,
+      "sha256": "a71d321b102d26130b66ae61705c5f645f1cb5b6694012f28b0126b20817237c",
+      "source_sha256": "e1378b50969b6ed8bb9cd42741fc643fbeb416d5e723d6f294adfd771b7f2cbc",
+      "two_generations_exact": true,
+      "reference_reproduction_exact": true,
+      "mode": "actual source-built x86-64 compiler + stream coordinator"
+    },
+    {
+      "target": "x64",
+      "tool": "build",
+      "bytes": 15648,
+      "sha256": "250b5b74329d3f7e1c0b8fb2b227a50653a49acb2b240db77f4ec52400b8dc58",
+      "source_sha256": "655d25e5b1264eb6face8def48b154f35054427c53c82d0d135aec4b5a35d0ca",
+      "two_generations_exact": true,
+      "reference_reproduction_exact": true,
+      "mode": "actual source-built x86-64 compiler + stream coordinator"
+    },
+    {
+      "target": "arm64",
+      "tool": "replay",
+      "bytes": 30688,
+      "sha256": "059019c1d5eaf53670b640cfb1241b51fe0728af5e01cb3ac7cb9126a6b48803",
+      "source_sha256": "a082b1ba5ef30e322e4e7ba8a7360de399c8d9dfc4ae25e4882f98fb132d063d",
+      "two_generations_exact": true,
+      "reference_reproduction_exact": true,
+      "mode": "matching QEMU Cao native-emitter decoder G1/G2"
+    },
+    {
+      "target": "arm64",
+      "tool": "range",
+      "bytes": 20336,
+      "sha256": "f4959b85e9901b350bcc64ce6e1366f79f7c0b792ffbc54387bde75253b1b3f5",
+      "source_sha256": "2dc0e662e2d87fb5224ec6f1bc942702ad1d25c6831addf56c547da75715eb19",
+      "two_generations_exact": true,
+      "reference_reproduction_exact": true,
+      "mode": "matching QEMU Cao native-emitter decoder G1/G2"
+    },
+    {
+      "target": "arm64",
+      "tool": "build",
+      "bytes": 16984,
+      "sha256": "3e5a05e416ea2cd380f419b12071c933ab1a3722958cbe8ef40ac21993e4402e",
+      "source_sha256": "f841d34b3a3589b193bc1116aab1d1f08d68ae3b4097f2e3aa379b3ec463d32b",
+      "two_generations_exact": true,
+      "reference_reproduction_exact": true,
+      "mode": "matching QEMU Cao native-emitter decoder G1/G2"
+    },
+    {
+      "target": "riscv64",
+      "tool": "replay",
+      "bytes": 24304,
+      "sha256": "c7098b304f3cd80245643422b5872809231b8b1513b144ac91065ec6f912790c",
+      "source_sha256": "e6067eeb6980d1a8bd80fe4243022144f227c021fb7c622bb18a820d616d93f9",
+      "two_generations_exact": true,
+      "reference_reproduction_exact": true,
+      "mode": "matching QEMU Cao native-emitter decoder G1/G2"
+    },
+    {
+      "target": "riscv64",
+      "tool": "range",
+      "bytes": 16520,
+      "sha256": "f6c356c3f99d03c25710367e8a218ed7e630bbcf809511ab4ba5033b300a553f",
+      "source_sha256": "f59c3c3abecab77e87dcd469b72444e8f3657a3777b821d3ab9eac23597b366b",
+      "two_generations_exact": true,
+      "reference_reproduction_exact": true,
+      "mode": "matching QEMU Cao native-emitter decoder G1/G2"
+    },
+    {
+      "target": "riscv64",
+      "tool": "build",
+      "bytes": 13368,
+      "sha256": "ab928bc5f7033aaff4ba4edd569c0d6f8a52f4bb86a68f165233d29f5a0cc5e6",
+      "source_sha256": "6dec3d7ab651705d908d6e82b4d66525a34313663eaa83aedc50ad6e98ee820b",
+      "two_generations_exact": true,
+      "reference_reproduction_exact": true,
+      "mode": "matching QEMU Cao native-emitter decoder G1/G2"
+    }
+  ],
+  "unchanged_x64_compiler_dual_self_rebuild_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+  "armrv_native_compiler_unchanged": true,
+  "zig_version": "0.17.1",
+  "managers": [
+    {
+      "target": "x64",
+      "zig_target": "x86_64-linux-musl",
+      "size": 376704,
+      "sha256": "6a28b2215fa2e9cc0c3fe18caeb2290d5ddcbe26dcdf9b1bc98743df5bdf26d6",
+      "independent_rebuild_equal": true
+    },
+    {
+      "target": "arm64",
+      "zig_target": "aarch64-linux-musl",
+      "size": 333520,
+      "sha256": "bba593426dc1080bf416dc2109929f6f9f69cc91abc6b347ff1bb89260a710e2",
+      "independent_rebuild_equal": true
+    },
+    {
+      "target": "riscv64",
+      "zig_target": "riscv64-linux-musl",
+      "size": 323792,
+      "sha256": "80c66db0125b00fa412cde9d129814b5f86bd8b7fa69cb1313234fc12c3a5edb",
+      "independent_rebuild_equal": true
+    },
+    {
+      "target": "win64",
+      "zig_target": "x86_64-windows-gnu",
+      "size": 646144,
+      "sha256": "917553a8fb4a83e28bfd38496692d022a8f2cd718bee7d77a31d77d689cb8468",
+      "independent_rebuild_equal": true
+    }
+  ],
+  "native_windows_os_acceptance": false,
+  "armrv_physical_hardware_acceptance": false
+}

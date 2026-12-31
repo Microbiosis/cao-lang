@@ -19,9 +19,8 @@ batches retain their existing semantics.
 
 This change is deliberately limited to lock/check/vendor/build/exe and their
 default or native-gated source path. CSP1's independent replay-plan consumers
-still have a 128-fragment capacity. The manager explicitly returns
-`ReplayPlanCapacity` for a larger requested replay plan. It never writes
-a plan known to be invalid for its consumers. The general 12,000-step
+had a 128-fragment capacity at this release. The manager explicitly returned
+`ReplayPlanCapacity` for a larger requested replay plan. This boundary was subsequently removed by [CSP1 ordinary plan capacity](../csp1-plan-capacity/README.md); the historical receipts remain unchanged. The general 12,000-step
 dependency search guard, protocol field lengths, OS resources, and target
 ABI limits are not relaxed here.
 

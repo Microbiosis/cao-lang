@@ -40,7 +40,7 @@ Windows 原生入口及跨平台完整验收说明见 [平台状态](../../docs/
 
 **依赖图容量：** 默认 caolib 使用动态选择栈、名称/锁定版本索引和非递归图遍历，不再固定为 48 已选包或 64 KiB 依赖锁/离线注册表。三架构真实 1,024 已选包、212,300 字节依赖锁，锁定、检查、离线复制、重放计划、源码拼装及 ABI 应用均通过。旧 CAO-DEPS-LOCK 1 格式不变；锁须为普通文件并验证精确 EOF。独立的求解工作量 12,000 步仍明确拒绝超范围搜索，无静默回退；工作区/构建条目固定额度已在后续升级中解除，CSP1 重放计划另有限制。独立 CDP1 的 16 槽/32 候选由 CDP2 取代，原 CDG2 的 48 包边界和 CDL1 写出限制分别由 CDG3/CDL2 取代。详见[依赖图验收](../../verification/caolib-graph-capacity/README.md)。 Win64 原生独立 resolver 与 managed 构建亦采用动态选包/需求向量、显式决策栈及稀疏图非递归拓扑校验，解除 48 已选包、2,048 需求与 64 KiB 依赖锁/审批缓冲。4,096 选包、12,282 条需求、634,992 字节精确锁实际构建与重放通过；512 失败搜索分支预算、U32 集成锁长度与对象 ABI 独立；工作区固定输入及使用额度随后解除。详见[Win64 依赖图容量](../../verification/win64-graph-capacity/README.md)。 Win64 原生工作区采用动态快照及有序 use 向量，按名称组与精确清单索引绑定；4,099 use、1,024 根需求、361,694 字节工作区，以及 16,385 use、1,409,080 字节工作区均完成实际 managed 构建与审查重放。详见[Win64 工作区容量](../../verification/win64-workspace-capacity/README.md)。默认 Zig caolib 的工作区额度随后解除；Linux 普通计划仍有独立额度。
 
-**工作区容量：** 默认 caolib 直接读取已打开普通文件的实际大小、验证精确 EOF，并使用动态需求/use 向量，以相同快照生成工作区摘要。CAO-DEPS-LOCK 1 及 CDL2 按实际 use 行数精确写出、核验，保留重复与顺序；CEP1 原生效果校验按 128 项分批，批内索引映射回全局 use，只有每批回执成功才继续。无 64 KiB 工作区或 128 个需求/use 的固定额度。默认和原生门控 lock/check/vendor/build/exe 走真实源码组合与执行；独立 CSP1 计划仍最多 128 个片段，超限显式返回 ReplayPlanCapacity，而非生成无法重放的计划。12,000 求解工作量保护、SHA 长度、系统资源及目标格式等独立限制不变。详见[工作区容量验收](../../verification/caolib-workspace-capacity/README.md)。
+**工作区容量：** 默认 caolib 直接读取已打开普通文件的实际大小、验证精确 EOF，并使用动态需求/use 向量，以相同快照生成工作区摘要。CAO-DEPS-LOCK 1 及 CDL2 按实际 use 行数精确写出、核验，保留重复与顺序；CEP1 原生效果校验按 128 项分批，批内索引映射回全局 use，只有每批回执成功才继续。无 64 KiB 工作区或 128 个需求/use 的固定额度。默认和原生门控 lock/check/vendor/build/exe 走真实源码组合与执行；独立 CSP1 普通重放计划的 128 片段额度也在后续升级中解除（见下节），对象角色计划仍独立。12,000 求解工作量保护、SHA 长度、系统资源及目标格式等独立限制不变。详见[工作区容量验收](../../verification/caolib-workspace-capacity/README.md)。
 
 **单包元数据容量：** caolib 的索引、清单、依赖声明与集合打包不再固定为 64 KiB 或 128 条，按普通文件实际大小读取，用 kind/name 精确索引检查重复、查找片段及效果声明。原生 CDS1 依赖扫描保留原始字节及结束回执；CAC1 版本约束分批验证，单包额度不再受单次验证帧限制。离线复制和注册表去重核验完整清单；旧磁盘格式不变。当时工作区及构建 use 条数仍有限制，后续解除；求解工作量与对象 ABI 独立。详见[单包元数据验收](../../verification/caolib-package-metadata/README.md)。Win64 独立原生解析与 managed 构建采用动态清单/依赖快照和精确索引，实测 4,099 文件/效果项；详见[Win64 原生单包元数据](../../verification/win64-package-metadata/README.md)。其注册表、依赖图、依赖锁与工作区输入/使用固定额度已在后续升级解除，对象数仍独立。
 
@@ -242,7 +242,7 @@ helper (for example, for testing under matching QEMU); this does not relax
 the ELF machine check.
 [Target manager acceptance](../../verification/workspace-registry/README.md).
 
-## Export a locked workspace for standalone Linux x86-64 replay
+## Export a locked workspace for standalone Linux source replay
 
 `caolib deps-replay-plan REGISTRY WORKSPACE LOCK NEW_PLAN_DIR` runs the
 normal lock and effect checks, then exports ordered snapshots with a
@@ -255,7 +255,7 @@ cao-workspace-replay ABS_CAO ABS_CAO_INTEGRITY ABS_BUILD_CSP ABS_PLAN_DIR ABS_NE
 
 The plan is trusted input from the authoring step. Keep it with the approved
 lock; this profile does not authenticate a replacement plan. The input
-directory is flat: `000.cao` through `127.cao` in lock use order.
+directory is flat: `000.cao`, `001.cao`, ..., `999.cao`, `1000.cao`, and so on, in lock use order. Old names and CSP1 format remain valid. The ordinary plan uses an actual-size exact-EOF snapshot and checked row count, not a 128-fragment quota.
 `CSP1` occupies the first LF-terminated line, followed by one lowercase
 SHA-256 digest per LF-terminated line. Build output is published without
 overwriting an existing file or symbolic link. The compiler and integrity
@@ -269,7 +269,7 @@ snapshot those files and create a standalone plan without caolib:
 cao-workspace-replay --author ABS_CAO_INTEGRITY ABS_NEW_PLAN_DIR ABS_FRAGMENT_1 [ABS_FRAGMENT_2 ...]
 ```
 
-This accepts 1–128 regular files in argument order, streams their actual bytes,
+This accepts one or more regular files in argument order, subject to OS argument and representability limits, streams their actual bytes,
 rejects final-component symlinks, and publishes a new plan directory without
 replacing an existing path. It does not resolve versions, check package
 effects, or produce `cao.resolved`; use `deps-replay-plan` for a
@@ -291,7 +291,7 @@ and the selected package manifest's declared fragment name and hash; the
 copied fragment bytes must match that hash. Format 2 additionally checks the
 selected effect declarations against the workspace budget. This does not
 solve a newer graph, authorize an untrusted replacement lock, or audit
-unselected files or licenses. Pinned package and requirement storage now grows with the actual graph, using sparse adjacency and an iterative traversal. Ordinary selected fragments retain the separate 128-use plan limit. Selected source bytes no longer have a fixed aggregate quota.
+unselected files or licenses. Pinned package and requirement storage now grows with the actual graph, using sparse adjacency and an iterative traversal. Ordinary selected fragments grow with the actual use count; object role/ABI limits remain separate. Selected source bytes no longer have a fixed aggregate quota.
 Linux x86-64, ARM64 and RISC-V64 share this validation; see the
 [source lock acceptance](../../verification/workspace-replay/source-lock-graph-acceptance.json).
 

@@ -1,0 +1,50 @@
+{
+  "target": "x64",
+  "runtime": "Linux x64",
+  "profiles": [
+    {
+      "uses": 127,
+      "plan_bytes": 8260,
+      "lock_bytes": 11893,
+      "plan_sha256": "308c50687c8a62beeefcf424d9e7b2914d76f6725f0976737397034e2d0846af",
+      "app_sha256": "46ff06afdc4a9b7782371588bfe5c746bd7b492f6139ead7557686fe6dca92e3",
+      "output": "1"
+    },
+    {
+      "uses": 128,
+      "plan_bytes": 8325,
+      "lock_bytes": 11984,
+      "plan_sha256": "2fcbb446b1a09ffe53c6f779e5198ad84ec290c3357b560002597f1daea3e5b2",
+      "app_sha256": "d0034aadcce58f339ed2ed0d67acd7ec4d93f66096c047c03f132e12596172b2",
+      "output": "1"
+    },
+    {
+      "uses": 129,
+      "plan_bytes": 8390,
+      "lock_bytes": 12075,
+      "plan_sha256": "a9cbd1c2317daf8126e38d69cf4d5baffc7186fa0cb0679cb2a909b86eb7309c",
+      "app_sha256": "95a4135f9dfb0312bf3f2ec491a4b03975e12cdfbe910c5b373f3925d23201b4",
+      "output": "1"
+    },
+    {
+      "uses": 1000,
+      "plan_bytes": 65005,
+      "lock_bytes": 90963,
+      "plan_sha256": "b7ec0595512ac9773436c01c51558d139975ccba79a745e363a7c6938d55e3aa",
+      "app_sha256": "75b62ef598159f995d8488d88af2e16ec2806ff44e226cb7738275a084518f98",
+      "output": "1"
+    },
+    {
+      "uses": 4098,
+      "plan_bytes": 266375,
+      "lock_bytes": 371553,
+      "plan_sha256": "ad04d6bc7dd632f551fb1e996ecde90300a31ed220bcdf59546f9f192c89a58a",
+      "app_sha256": "7ab2fd6074eacbc85910bae2d07c29ba658507f11636d853b7431cf89245f9c4",
+      "output": "1"
+    }
+  ],
+  "exact_range_locked_bundle_equal": true,
+  "direct_author_verified": true,
+  "refusals": 11,
+  "seconds": 63.71
+}

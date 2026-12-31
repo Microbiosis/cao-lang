@@ -24,19 +24,18 @@ static unsigned ordered_count;
 static void clean_bundle(void) {
     /* The plan is private and complete if its atomic publication succeeded.
        Read its actual CSP1 row count even if role parsing failed afterwards. */
-    unsigned count=ordered_count?ordered_count:128;
+    unsigned long count=ordered_count;
     int fd=regular(AT_FDCWD,res_csp);
     if(fd>=0){
         struct statx st;
         if(sc(__NR_statx,fd,(long)"",AT_EMPTY_PATH,STATX_SIZE,(long)&st)>=0&&
-           (st.stx_mask&STATX_SIZE)&&st.stx_size>=5&&
-           (st.stx_size-5)%65==0&&(st.stx_size-5)/65<=CAO_ARM_RV_PLAN_NAMES)
-            count=(unsigned)((st.stx_size-5)/65);
+           (st.stx_mask&STATX_SIZE))
+            csp_count(st.stx_size,&count);
         S(close,fd,0,0);
     }
-    for(unsigned k=0;k<count;k++){
-        char name[]="/000.cao";
-        number_name(name+1,k);
+    for(unsigned long k=0;k<count;k++){
+        char name[CSP_NAME_BYTES];
+        csp_name(name,k,1);
         if(join(snap,res_plan,name))REMOVE_FILE(snap);
     }
     for(unsigned i=0;i<3;i++)if(*res_record[i])REMOVE_FILE(res_record[i]);

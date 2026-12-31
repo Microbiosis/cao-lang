@@ -90,6 +90,7 @@ static int set_stage(const char *out) {
     stage[i]=0;
     return S(mkdir,stage,0700,0)==0;
 }
+#include "linux-workspace-plan.reference.h"
 static void number_name(char *name,int k) {
     name[0]='0'+k/100; name[1]='0'+(k/10)%10; name[2]='0'+k%10;
 }
@@ -295,8 +296,15 @@ static long build_bundle(long argc,char **a,int mode) {
 out:
     if(!ok&&owned) {
         {
-            for(int i=0;i<128;i++){
-                char name[]="/000.cao";number_name(name+1,i);
+            unsigned long count=0;
+            int fd=regular(AT_FDCWD,bundle_csp);
+            if(fd>=0){
+                struct stat st;
+                if(S(fstat,fd,&st,0)==0&&st.st_size>=0)csp_count((unsigned long)st.st_size,&count);
+                S(close,fd,0,0);
+            }
+            for(unsigned long i=0;i<count;i++){
+                char name[CSP_NAME_BYTES];csp_name(name,i,1);
                 if(join(snap,fresh_plan,name))S(unlink,snap,0,0);
             }
             S(unlink,bundle_csp,0,0);
