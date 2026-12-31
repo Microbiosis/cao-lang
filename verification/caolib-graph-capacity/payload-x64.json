@@ -1,0 +1,31 @@
+{
+  "manager_sha256": "c5a46be8465f9c2deb74c6d01572aeac2c5a2018bbb0d4dd5fa8d0f437f3c134",
+  "cases": {
+    "fragment_262144": {
+      "bytes": 262144,
+      "sha256": "0067c0c0da0e06bd2e327028a05c313b0e891f026c58f3dd5488378446bb645d"
+    },
+    "fragment_262145": {
+      "bytes": 262145,
+      "sha256": "a3e108d7fc64878768a8684561c440ee9f011519ae98e07d0085eb57ed8bb8b0"
+    },
+    "wide_package": {
+      "bytes": 5269738,
+      "sha256": "35bc0a8f4a94ee610c610520e080ca223d4baecdfd0a00acde2836d9b15c97f0",
+      "license_bytes": 1100000,
+      "pack_verify_install_lock_check_build_replay_vendor": true,
+      "existing_output_preserved": true
+    },
+    "negative_cases": {
+      "stale_same_length_rejected": true,
+      "invalid_tail_rejected": true,
+      "no_partial_publish": true
+    },
+    "conversion": {
+      "expanded_bytes": 4800000,
+      "compact_bytes": 360000,
+      "formatted_bytes": 5760000,
+      "round_trip": true
+    }
+  }
+}

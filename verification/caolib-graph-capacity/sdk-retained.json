@@ -1,0 +1,10 @@
+{
+  "schema": "cao-graph-retained-sdk-v1",
+  "parent": "1d3ff4674d2c84325f96139f2f94aa0868598fda",
+  "prior_manifest_entries": 2430,
+  "unchanged_prior_entries_verified": 2422,
+  "unchanged_compiler_and_sdk_paths_verified": 160,
+  "changed_existing_entries": 8,
+  "windows_os_runtime": false,
+  "physical_arm_rv_runtime": false
+}

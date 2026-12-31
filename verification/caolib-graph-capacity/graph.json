@@ -1,0 +1,236 @@
+{
+  "schema": "cao-selected-graph-capacity-v1",
+  "targets": [
+    {
+      "target": "x64",
+      "profiles": [
+        {
+          "packages": 48,
+          "registry_bytes": 6735,
+          "lock_bytes": 10268,
+          "lock_sha256": "4c52d3e14f18791db4a291adf5914771b6816900eb43d5f6597ded797c412411",
+          "executable_sha256": "900e56db8e2f71b52194a0bd209b4b9de432bd6d854e74ef7b5ca3c6346bf09b",
+          "output": "1",
+          "prior_refused": false,
+          "new_elapsed_ms": 9.181,
+          "prior_elapsed_ms": 17.286
+        },
+        {
+          "packages": 49,
+          "registry_bytes": 6875,
+          "lock_bytes": 10475,
+          "lock_sha256": "33545c0666360991c4af0c7a3453320d16fa1dfcac5d13f53da639db781e1818",
+          "executable_sha256": "900e56db8e2f71b52194a0bd209b4b9de432bd6d854e74ef7b5ca3c6346bf09b",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 5.097,
+          "prior_elapsed_ms": 9.74
+        },
+        {
+          "packages": 128,
+          "registry_bytes": 17935,
+          "lock_bytes": 26828,
+          "lock_sha256": "561afaf1378b7a45dbc5da4f655b675ddcdfdc75bea9debc829733a0005ff64e",
+          "executable_sha256": "900e56db8e2f71b52194a0bd209b4b9de432bd6d854e74ef7b5ca3c6346bf09b",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 19.414,
+          "prior_elapsed_ms": 11.835
+        },
+        {
+          "packages": 512,
+          "registry_bytes": 71695,
+          "lock_bytes": 106316,
+          "lock_sha256": "50ad1f288a2ec12f788e52dc49bb52bb44b366850f503a33a837d7729d6d0902",
+          "executable_sha256": "900e56db8e2f71b52194a0bd209b4b9de432bd6d854e74ef7b5ca3c6346bf09b",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 200.44,
+          "prior_elapsed_ms": 10.408
+        },
+        {
+          "packages": 1024,
+          "registry_bytes": 143375,
+          "lock_bytes": 212300,
+          "lock_sha256": "a10bcc40d138f19a7b6ac1298aa8cffc19526b84d05f77e5c38d4d50b013b83f",
+          "executable_sha256": "900e56db8e2f71b52194a0bd209b4b9de432bd6d854e74ef7b5ca3c6346bf09b",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 745.414,
+          "prior_elapsed_ms": 14.838
+        }
+      ],
+      "vendor_and_offline_rebuild": true,
+      "replay_exact": true,
+      "negative_cases": 10,
+      "legacy_native_gates": [
+        {
+          "packages": 48,
+          "CDL1_and_CDG2_accept": true,
+          "prior_protocol_preserved": true
+        },
+        {
+          "packages": 49,
+          "CDL1_and_CDG2_accept": false,
+          "prior_protocol_preserved": true
+        }
+      ],
+      "deep_backtracking": true,
+      "runtime": "native Linux x64"
+    },
+    {
+      "target": "arm64",
+      "profiles": [
+        {
+          "packages": 48,
+          "registry_bytes": 6735,
+          "lock_bytes": 10268,
+          "lock_sha256": "4c52d3e14f18791db4a291adf5914771b6816900eb43d5f6597ded797c412411",
+          "executable_sha256": "ad8092dc6989fd6cf2c07b96e4b0b75dc44016ef42d92f4e4fdb4aac45defeda",
+          "output": "1",
+          "prior_refused": false,
+          "new_elapsed_ms": 85.741,
+          "prior_elapsed_ms": 81.895
+        },
+        {
+          "packages": 49,
+          "registry_bytes": 6875,
+          "lock_bytes": 10475,
+          "lock_sha256": "33545c0666360991c4af0c7a3453320d16fa1dfcac5d13f53da639db781e1818",
+          "executable_sha256": "ad8092dc6989fd6cf2c07b96e4b0b75dc44016ef42d92f4e4fdb4aac45defeda",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 65.499,
+          "prior_elapsed_ms": 54.437
+        },
+        {
+          "packages": 128,
+          "registry_bytes": 17935,
+          "lock_bytes": 26828,
+          "lock_sha256": "561afaf1378b7a45dbc5da4f655b675ddcdfdc75bea9debc829733a0005ff64e",
+          "executable_sha256": "ad8092dc6989fd6cf2c07b96e4b0b75dc44016ef42d92f4e4fdb4aac45defeda",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 140.695,
+          "prior_elapsed_ms": 46.567
+        },
+        {
+          "packages": 512,
+          "registry_bytes": 71695,
+          "lock_bytes": 106316,
+          "lock_sha256": "50ad1f288a2ec12f788e52dc49bb52bb44b366850f503a33a837d7729d6d0902",
+          "executable_sha256": "ad8092dc6989fd6cf2c07b96e4b0b75dc44016ef42d92f4e4fdb4aac45defeda",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 1105.022,
+          "prior_elapsed_ms": 58.023
+        },
+        {
+          "packages": 1024,
+          "registry_bytes": 143375,
+          "lock_bytes": 212300,
+          "lock_sha256": "a10bcc40d138f19a7b6ac1298aa8cffc19526b84d05f77e5c38d4d50b013b83f",
+          "executable_sha256": "ad8092dc6989fd6cf2c07b96e4b0b75dc44016ef42d92f4e4fdb4aac45defeda",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 3848.645,
+          "prior_elapsed_ms": 98.257
+        }
+      ],
+      "vendor_and_offline_rebuild": true,
+      "replay_exact": true,
+      "negative_cases": 10,
+      "legacy_native_gates": [
+        {
+          "packages": 48,
+          "CDL1_and_CDG2_accept": true,
+          "prior_protocol_preserved": true
+        },
+        {
+          "packages": 49,
+          "CDL1_and_CDG2_accept": false,
+          "prior_protocol_preserved": true
+        }
+      ],
+      "deep_backtracking": true,
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "riscv64",
+      "profiles": [
+        {
+          "packages": 48,
+          "registry_bytes": 6735,
+          "lock_bytes": 10268,
+          "lock_sha256": "4c52d3e14f18791db4a291adf5914771b6816900eb43d5f6597ded797c412411",
+          "executable_sha256": "4b980f047d1ef6cae8fa5b1dedfac77971fa330669feb0623666d0582e664866",
+          "output": "1",
+          "prior_refused": false,
+          "new_elapsed_ms": 61.59,
+          "prior_elapsed_ms": 54.827
+        },
+        {
+          "packages": 49,
+          "registry_bytes": 6875,
+          "lock_bytes": 10475,
+          "lock_sha256": "33545c0666360991c4af0c7a3453320d16fa1dfcac5d13f53da639db781e1818",
+          "executable_sha256": "4b980f047d1ef6cae8fa5b1dedfac77971fa330669feb0623666d0582e664866",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 46.655,
+          "prior_elapsed_ms": 27.694
+        },
+        {
+          "packages": 128,
+          "registry_bytes": 17935,
+          "lock_bytes": 26828,
+          "lock_sha256": "561afaf1378b7a45dbc5da4f655b675ddcdfdc75bea9debc829733a0005ff64e",
+          "executable_sha256": "4b980f047d1ef6cae8fa5b1dedfac77971fa330669feb0623666d0582e664866",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 90.542,
+          "prior_elapsed_ms": 77.03
+        },
+        {
+          "packages": 512,
+          "registry_bytes": 71695,
+          "lock_bytes": 106316,
+          "lock_sha256": "50ad1f288a2ec12f788e52dc49bb52bb44b366850f503a33a837d7729d6d0902",
+          "executable_sha256": "4b980f047d1ef6cae8fa5b1dedfac77971fa330669feb0623666d0582e664866",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 572.31,
+          "prior_elapsed_ms": 87.754
+        },
+        {
+          "packages": 1024,
+          "registry_bytes": 143375,
+          "lock_bytes": 212300,
+          "lock_sha256": "a10bcc40d138f19a7b6ac1298aa8cffc19526b84d05f77e5c38d4d50b013b83f",
+          "executable_sha256": "4b980f047d1ef6cae8fa5b1dedfac77971fa330669feb0623666d0582e664866",
+          "output": "1",
+          "prior_refused": true,
+          "new_elapsed_ms": 1801.74,
+          "prior_elapsed_ms": 56.703
+        }
+      ],
+      "vendor_and_offline_rebuild": true,
+      "replay_exact": true,
+      "negative_cases": 10,
+      "legacy_native_gates": [
+        {
+          "packages": 48,
+          "CDL1_and_CDG2_accept": true,
+          "prior_protocol_preserved": true
+        },
+        {
+          "packages": 49,
+          "CDL1_and_CDG2_accept": false,
+          "prior_protocol_preserved": true
+        }
+      ],
+      "deep_backtracking": true,
+      "runtime": "QEMU-user"
+    }
+  ]
+}

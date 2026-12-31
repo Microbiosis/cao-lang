@@ -1,0 +1,35 @@
+{
+  "schema": "cao-caolib-selected-graph-bound-v1",
+  "targets": [
+    {
+      "target": "x64",
+      "selected_packages": 1024,
+      "lock_bytes": 207948,
+      "lock_sha256": "7b9000cccb471e93f8938c3b36ebc4cce7e863f0bd94f6dc03dd0fd8ccd2d2a3",
+      "runtime_output_hex": "4406ffff",
+      "image_sha256": "766a691f2915785a958be394e6fe7a30141413faf93776f9e6fbb85a59da90c4",
+      "exact_locked_rebuild": true,
+      "duplicate_and_occupied_output_refused": true
+    },
+    {
+      "target": "arm64",
+      "selected_packages": 1024,
+      "lock_bytes": 207967,
+      "lock_sha256": "649b02308d48d052ff5f63d872136df797b049b34b995a9a5217473af84a9694",
+      "runtime_output_hex": "2a00",
+      "image_sha256": "505c8cdcd898d9215d1f6092c4d1735b76348b1854c982922ef681ebb7ba7d8b",
+      "exact_locked_rebuild": true,
+      "duplicate_and_occupied_output_refused": true
+    },
+    {
+      "target": "riscv64",
+      "selected_packages": 1024,
+      "lock_bytes": 207967,
+      "lock_sha256": "53bead7fd51a82f94c066f775e463adb0e79b5e48083bbdae2e9ed1ad1861927",
+      "runtime_output_hex": "2a00",
+      "image_sha256": "a243e8296ffafde8862afa7c904bb09107144eec4fd527fd0c363a84e62db4ee",
+      "exact_locked_rebuild": true,
+      "duplicate_and_occupied_output_refused": true
+    }
+  ]
+}

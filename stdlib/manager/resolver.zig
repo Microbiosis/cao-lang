@@ -12,7 +12,8 @@ const eq = struct {
 const fmt = std.fmt.allocPrint;
 const Dir = std.Io.Dir;
 const limit = 128;
-const package_limit = 48;
+// Independent fixed legacy native CDG2/CDL1 protocol capacity.
+const native_package_limit = 48;
 const search_limit = 12000;
 
 const Constraint = struct {
@@ -398,6 +399,24 @@ const VersionGate = struct {
         for (keys, raw[0..keys.len]) |key, v| try g.memo.put(c.a, key, v == 0xa8);
     }
 };
+// Registry is sorted by name first, then descending SemVer. Locate a
+// name's contiguous range once rather than scan unrelated candidates.
+fn candidateRange(reg: []Candidate, name: B) []Candidate {
+    var low: usize = 0;
+    var high = reg.len;
+    while (low < high) {
+        const mid = low + (high - low) / 2;
+        if (std.mem.order(u8, reg[mid].name, name) == .lt) low = mid + 1 else high = mid;
+    }
+    const begin = low;
+    high = reg.len;
+    while (low < high) {
+        const mid = low + (high - low) / 2;
+        if (std.mem.order(u8, reg[mid].name, name) != .gt) low = mid + 1 else high = mid;
+    }
+    return reg[begin..low];
+}
+
 const Why = struct {
     err: anyerror,
     need: Req,
@@ -410,6 +429,8 @@ const Solver = struct {
     uses: []Use,
     pending: std.ArrayList(Req) = .empty,
     selected: std.ArrayList(*Candidate) = .empty,
+    selected_by_name: std.StringHashMapUnmanaged(*Candidate) = .empty,
+    pin_versions: std.StringHashMapUnmanaged(B) = .empty,
     steps: usize = 0,
     why: ?Why = null,
     pins: ?[]Pin = null,
@@ -422,33 +443,66 @@ const Solver = struct {
     registry: ?RegistryGate = null,
 
     fn resolved(s: *const Solver, name: B) ?*Candidate {
-        for (s.selected.items) |p| if (eq(p.name, name)) return p;
-        return null;
+        return s.selected_by_name.get(name);
+    }
+    fn select(s: *Solver, p: *Candidate) !void {
+        const slot = try s.selected_by_name.getOrPut(s.c.a, p.name);
+        if (slot.found_existing) return error.DuplicateSelectedPackage;
+        slot.value_ptr.* = p;
+        errdefer _ = s.selected_by_name.remove(p.name);
+        try s.selected.append(s.c.a, p);
+    }
+    fn unselect(s: *Solver) void {
+        const p = s.selected.pop().?;
+        const removed = s.selected_by_name.remove(p.name);
+        std.debug.assert(removed);
     }
     fn allowedPin(s: *const Solver, p: *Candidate) bool {
-        for (s.pins orelse return true) |pin| {
-            if (eq(p.name, pin.name)) return eq(p.ver_raw, pin.version);
-        }
-        return false;
+        if (s.pins == null) return true;
+        const v = s.pin_versions.get(p.name) orelse return false;
+        return eq(v, p.ver_raw);
     }
     fn note(s: *Solver, why: Why) bool {
         // Keep the deepest cause, rather than reporting a parent candidate generically.
         if (s.why == null) s.why = why;
         return false;
     }
-    fn visit(s: *Solver, index: usize, state: *[package_limit]u2) ?Req {
-        if (state[index] == 2) return null;
-        state[index] = 1;
-        const p = s.selected.items[index];
-        for (p.deps) |req| {
-            for (s.selected.items, 0..) |next, j| {
-                if (!eq(next.name, req.name)) continue;
-                if (state[j] == 1) return req;
-                if (s.visit(j, state)) |bad| return bad;
-                break;
+    const WalkFrame = struct { index: usize, next_dep: usize = 0 };
+
+    // Iterative DFS over actual selected vertices and existing dependency lists.
+    // An edge is visited exactly once; no fixed bitset or process-stack depth.
+    fn checkGraph(s: *Solver) !?Req {
+        const allocator = s.c.a;
+        const packages = s.selected.items;
+        var index: std.StringHashMapUnmanaged(usize) = .empty;
+        defer index.deinit(allocator);
+        for (packages, 0..) |pkg, i| try index.put(allocator, pkg.name, i);
+        const state = try allocator.alloc(u2, packages.len);
+        defer allocator.free(state);
+        @memset(state, 0);
+        var stack: std.ArrayList(WalkFrame) = .empty;
+        defer stack.deinit(allocator);
+        for (0..packages.len) |start| {
+            if (state[start] != 0) continue;
+            state[start] = 1;
+            try stack.append(allocator, .{ .index = start });
+            while (stack.items.len != 0) {
+                const top = &stack.items[stack.items.len - 1];
+                const deps = packages[top.index].deps;
+                if (top.next_dep == deps.len) {
+                    state[top.index] = 2;
+                    _ = stack.pop();
+                    continue;
+                }
+                const req = deps[top.next_dep];
+                top.next_dep += 1;
+                const next = index.get(req.name) orelse return error.UnresolvedDependencies;
+                if (state[next] == 1) return req;
+                if (state[next] == 2) continue;
+                state[next] = 1;
+                try stack.append(allocator, .{ .index = next });
             }
         }
-        state[index] = 2;
         return null;
     }
     fn graphFinish(s: *Solver) !bool {
@@ -456,8 +510,9 @@ const Solver = struct {
         const c = s.c;
         const packages = s.selected.items;
         const n = packages.len;
-        if (n == 0 or n > package_limit) return error.BadNativeGraphInput;
-        var edges: [package_limit][package_limit]bool = @splat(@splat(false));
+        if (n == 0) return error.BadNativeGraphInput;
+        if (n > native_package_limit) return error.NativeGraphPackageLimit;
+        var edges: [native_package_limit][native_package_limit]bool = @splat(@splat(false));
         for (packages, 0..) |pkg, i| {
             for (pkg.deps) |dep| {
                 for (packages, 0..) |other, j| {
@@ -482,19 +537,19 @@ const Solver = struct {
         try env.put("PATH", "/nonexistent");
         s.graph_steps += 1;
         if (s.graph_steps > search_limit) return error.DependencySearchLimit;
-        var frame: [5 + package_limit * package_limit]u8 = undefined;
+        var frame: [5 + native_package_limit * native_package_limit]u8 = undefined;
         @memcpy(frame[0..4], "CDG2");
         for (edges, 0..) |row, i| for (row, 0..) |edge, j| {
-            frame[4 + i * package_limit + j] = if (edge) 2 else 1;
+            frame[4 + i * native_package_limit + j] = if (edge) 2 else 1;
         };
         frame[frame.len - 1] = 0xa5;
         try c.save(in_path, &frame);
         try runWinStep(c, &env, gate.runner, gate.exe, in_path, out_path);
-        const result = try c.read(out_path, package_limit + 1);
+        const result = try c.read(out_path, native_package_limit + 1);
         c.where = gate.exe;
-        if (result.len != package_limit + 1 or result[package_limit] != 0xa7)
+        if (result.len != native_package_limit + 1 or result[native_package_limit] != 0xa7)
             return error.BadNativeGraphReceipt;
-        for (result[0..package_limit], 0..) |code, i| {
+        for (result[0..native_package_limit], 0..) |code, i| {
             if (code != 1 and (code != 2 or i >= n)) return error.BadNativeGraphReceipt;
         }
         for (packages, 0..) |pkg, i| {
@@ -514,8 +569,7 @@ const Solver = struct {
             if (s.resolved(u.name) == null) return s.note(.{ .err = error.UndeclaredUse, .need = .{ .name = u.name, .con = .{ .raw = u.item, .ver = .{ .major = 0, .minor = 0, .patch = 0 }, .mode = .exact }, .from = "workspace use" } });
         }
         if (s.graph_gate != null) return s.graphFinish();
-        var state: [package_limit]u2 = @splat(0);
-        for (0..s.selected.items.len) |index| if (s.visit(index, &state)) |bad| return s.note(.{ .err = error.DependencyCycle, .need = bad });
+        if (try s.checkGraph()) |bad| return s.note(.{ .err = error.DependencyCycle, .need = bad });
         return true;
     }
     fn matches(s: *Solver, con: Constraint, p: *const Candidate) !bool {
@@ -526,8 +580,8 @@ const Solver = struct {
         const gate = s.version_gate orelse return;
         var batch: [VersionGate.max_batch]VersionGate.Key = undefined;
         var n: usize = 0;
-        for (s.reg) |*candidate| {
-            if (!eq(candidate.name, name) or !s.allowedPin(candidate)) continue;
+        for (candidateRange(s.reg, name)) |*candidate| {
+            if (!s.allowedPin(candidate)) continue;
             for (s.pending.items) |req| {
                 if (!eq(req.name, name)) continue;
                 const key = VersionGate.encode(req.con, candidate) orelse continue;
@@ -546,7 +600,20 @@ const Solver = struct {
         }
         try gate.submit(s.c, batch[0..n]);
     }
-    fn one(s: *Solver) !bool {
+    const Next = union(enum) { need: Req, done, conflict };
+    const ChoiceFrame = struct {
+        need: Req,
+        candidates: []Candidate,
+        next: usize = 0,
+        pending_before: usize = 0,
+        chosen: bool = false,
+        present: bool = false,
+        eligible: bool = false,
+        exports_miss: bool = false,
+        other: ?Req = null,
+    };
+
+    fn nextRequirement(s: *Solver) !Next {
         s.steps += 1;
         if (s.steps > search_limit) return error.DependencySearchLimit;
         var first: ?Req = null;
@@ -558,55 +625,81 @@ const Solver = struct {
                         other = prev;
                         break;
                     };
-                    return s.note(.{ .err = error.VersionConflict, .need = req, .other = other, .selected = p });
+                    _ = s.note(.{ .err = error.VersionConflict, .need = req, .other = other, .selected = p });
+                    return .conflict;
                 }
             } else if (first == null or std.mem.order(u8, req.name, first.?.name) == .lt) first = req;
         }
-        const need = first orelse return s.finish();
-        if (s.selected.items.len == package_limit) return error.TooManyResolvedPackages;
-        try s.prefetch(need.name);
-        var present = false;
-        var eligible = false;
-        var exports_miss = false;
-        var other: ?Req = null;
-        for (s.reg) |*p| {
-            if (!eq(p.name, need.name) or !s.allowedPin(p)) continue;
-            present = true;
-            if (!try s.matches(need.con, p)) continue;
-            var fits = true;
-            for (s.pending.items) |r| {
-                if (eq(r.name, p.name) and !try s.matches(r.con, p)) {
-                    fits = false;
-                    other = r;
-                    break;
+        return if (first) |need| .{ .need = need } else .done;
+    }
+
+    // The previous DFS's deterministic order is preserved, but its choices
+    // and rollback checkpoints are stored in an explicit growable vector.
+    fn search(s: *Solver) !bool {
+        var frames: std.ArrayList(ChoiceFrame) = .empty;
+        defer frames.deinit(s.c.a);
+        var descend = true;
+        while (true) {
+            if (descend) {
+                switch (try s.nextRequirement()) {
+                    .done => if (try s.finish()) return true,
+                    .conflict => {},
+                    .need => |need| {
+                        try s.prefetch(need.name);
+                        try frames.append(s.c.a, .{ .need = need, .candidates = candidateRange(s.reg, need.name) });
+                    },
                 }
             }
-            if (!fits) continue;
-            try materialize(s.c, p, s.deps_scan, s.registry);
-            for (s.uses) |u| if (eq(u.name, p.name) and M.find(p.pkg.?, u.kind, u.item) == null) {
-                fits = false;
-                exports_miss = true;
+            if (frames.items.len == 0) return false;
+            const frame = &frames.items[frames.items.len - 1];
+            if (frame.chosen) {
+                s.unselect();
+                s.pending.shrinkRetainingCapacity(frame.pending_before);
+                frame.chosen = false;
+            }
+            descend = false;
+            while (frame.next < frame.candidates.len) {
+                const p = &frame.candidates[frame.next];
+                frame.next += 1;
+                if (!s.allowedPin(p)) continue;
+                frame.present = true;
+                if (!try s.matches(frame.need.con, p)) continue;
+                var fits = true;
+                for (s.pending.items) |r| {
+                    if (eq(r.name, p.name) and !try s.matches(r.con, p)) {
+                        fits = false;
+                        frame.other = r;
+                        break;
+                    }
+                }
+                if (!fits) continue;
+                try materialize(s.c, p, s.deps_scan, s.registry);
+                for (s.uses) |u| if (eq(u.name, p.name) and M.find(p.pkg.?, u.kind, u.item) == null) {
+                    fits = false;
+                    frame.exports_miss = true;
+                    break;
+                };
+                if (!fits) continue;
+                frame.eligible = true;
+                frame.pending_before = s.pending.items.len;
+                try s.pending.appendSlice(s.c.a, p.deps);
+                try s.select(p);
+                frame.chosen = true;
+                descend = true;
                 break;
-            };
-            if (!fits) continue;
-            eligible = true;
-            const old_len = s.pending.items.len;
-            try s.pending.appendSlice(s.c.a, p.deps);
-            try s.selected.append(s.c.a, p);
-            if (try s.one()) return true;
-            _ = s.selected.pop();
-            s.pending.shrinkRetainingCapacity(old_len);
+            }
+            if (descend) continue;
+            if (!frame.eligible) _ = s.note(.{
+                .err = if (!frame.present) error.MissingPackage else if (frame.exports_miss) error.MissingExport else error.VersionConflict,
+                .need = frame.need,
+                .other = frame.other,
+            });
+            _ = frames.pop();
         }
-        if (!eligible) return s.note(.{
-            .err = if (!present) error.MissingPackage else if (exports_miss) error.MissingExport else error.VersionConflict,
-            .need = need,
-            .other = other,
-        });
-        return false;
     }
     fn solve(s: *Solver, ws: Workspace) !void {
         try s.pending.appendSlice(s.c.a, ws.req);
-        if (try s.one()) return;
+        if (try s.search()) return;
         const why = s.why orelse return error.UnresolvedDependencies;
         const base = try fmt(s.c.a, "{s} {s} required by {s}", .{ why.need.name, why.need.con.raw, why.need.from });
         const other = if (why.other) |o| try fmt(s.c.a, "; also {s} required by {s}", .{ o.con.raw, o.from }) else "";
@@ -722,7 +815,7 @@ fn solveNative(s: *Solver, ws: Workspace, tool: B, parent: B) !void {
         if (index == 255) continue;
         if (index >= plan.m or plan.owners[index] != owner) return error.BadNativeSolverReceipt;
         chosen |= NativePlan.bit(owner);
-        try s.selected.append(c.a, plan.candidates[index]);
+        try s.select(plan.candidates[index]);
     }
     // Check exactly the dependency closure of the roots, excluding extras.
     for (0..plan.n) |_| {
@@ -746,20 +839,21 @@ fn pinRows(c: *Ctx, raw: B, workspace: B) ![]Pin {
     if (!eq(ws[1], &expected_digest)) return error.WorkspaceLockMismatch;
     var pins: std.ArrayList(Pin) = .empty;
     var exports_started = false;
-    var rows: usize = 0;
+    var exports: usize = 0;
+    var names: std.StringHashMapUnmanaged(void) = .empty;
+    defer names.deinit(c.a);
     while (it.next()) |line| {
-        rows += 1;
-        if (rows > limit + package_limit) return error.BadDepsLock;
         if (std.mem.startsWith(u8, line, "package\t") and !exports_started) {
             const r = try M.columns(5, line);
             if (!component(r[1]) or !M.isHash(r[3]) or !(M.isHash(r[4]) or eq(r[4], "-"))) return error.BadDepsLock;
             if (r[2].len > 64) return error.BadDepsLock;
             _ = V.parse(r[2]) catch return error.BadDepsLock;
-            if (pins.items.len >= package_limit) return error.BadDepsLock;
-            for (pins.items) |pin| if (eq(pin.name, r[1])) return error.DuplicateLockPackage;
+            if ((try names.getOrPut(c.a, r[1])).found_existing) return error.DuplicateLockPackage;
             try pins.append(c.a, .{ .name = r[1], .version = r[2], .manifest = r[3], .deps = r[4] });
         } else {
             exports_started = true;
+            exports += 1;
+            if (exports > limit) return error.BadDepsLock;
             const r = try M.columns(6, line);
             if (!eq(r[0], "use") or !component(r[1]) or !M.isHash(r[5])) return error.BadDepsLock;
         }
@@ -769,8 +863,8 @@ fn pinRows(c: *Ctx, raw: B, workspace: B) ![]Pin {
 }
 fn verifyPins(c: *Ctx, candidates: []Candidate, pins: []Pin, scanner: ?DepsScan, registry: ?RegistryGate) !void {
     for (pins) |pin| {
-        const p = for (candidates) |*v| {
-            if (eq(v.name, pin.name) and eq(v.ver_raw, pin.version)) break v;
+        const p = for (candidateRange(candidates, pin.name)) |*v| {
+            if (eq(v.ver_raw, pin.version)) break v;
         } else {
             c.where = try fmt(c.a, "{s}@{s}", .{ pin.name, pin.version });
             return error.LockedVersionMissing;
@@ -794,17 +888,17 @@ fn lockBytes(s: *Solver, ws: Workspace) !B {
     const c = s.c;
     var out: std.ArrayList(u8) = .empty;
     const ws_hash = M.hash(ws.raw);
-    try append(c, &out, try fmt(c.a, "CAO-DEPS-LOCK\t1\nworkspace\t{s}\n", .{&ws_hash}), M.manifest_limit);
+    try out.appendSlice(c.a, try fmt(c.a, "CAO-DEPS-LOCK\t1\nworkspace\t{s}\n", .{&ws_hash}));
     std.mem.sort(*Candidate, s.selected.items, {}, packageBefore);
     for (s.selected.items) |p| {
         const pkg_hash = M.hash(p.pkg.?.raw);
         const dep_hash = if (p.deps_raw) |text| M.hash(text) else undefined;
-        try append(c, &out, try fmt(c.a, "package\t{s}\t{s}\t{s}\t{s}\n", .{ p.name, p.ver_raw, &pkg_hash, if (p.deps_raw != null) &dep_hash else "-" }), M.manifest_limit);
+        try out.appendSlice(c.a, try fmt(c.a, "package\t{s}\t{s}\t{s}\t{s}\n", .{ p.name, p.ver_raw, &pkg_hash, if (p.deps_raw != null) &dep_hash else "-" }));
     }
     for (ws.uses) |u| {
         const p = s.resolved(u.name).?;
         const e = M.find(p.pkg.?, u.kind, u.item).?;
-        try append(c, &out, try fmt(c.a, "use\t{s}\t{s}\t{s}\t{s}\t{s}\n", .{ p.name, p.ver_raw, @tagName(u.kind), u.item, e.hash }), M.manifest_limit);
+        try out.appendSlice(c.a, try fmt(c.a, "use\t{s}\t{s}\t{s}\t{s}\t{s}\n", .{ p.name, p.ver_raw, @tagName(u.kind), u.item, e.hash }));
     }
     return out.items;
 }
@@ -833,8 +927,8 @@ fn matchLine(comptime n: usize, line: B, expected: [n]B) !void {
 fn nativeLockBytes(s: *Solver, ws: Workspace, spec: WorkspaceLockWriter, lock_path: B, pinned: ?B) !B {
     const c = s.c;
     const cwd = Dir.cwd();
-    if (s.selected.items.len == 0 or s.selected.items.len > package_limit or ws.uses.len > limit)
-        return error.BadNativeLockField;
+    if (s.selected.items.len == 0 or ws.uses.len > limit) return error.BadNativeLockField;
+    if (s.selected.items.len > native_package_limit) return error.NativeLockPackageLimit;
     const ws_hash = M.hash(ws.raw);
     var frame: std.ArrayList(u8) = .empty;
     try frame.appendSlice(c.a, "CDL1");
@@ -1568,7 +1662,7 @@ fn vendor(s: *Solver, ws: Workspace, locked: B, dest: B) !void {
     try cwd.createDir(c.io, temp, .default_dir);
     errdefer cwd.deleteTree(c.io, temp) catch {};
     var idx: std.ArrayList(u8) = .empty;
-    try append(c, &idx, "CAO-REGISTRY\t1\n", M.manifest_limit);
+    try idx.appendSlice(c.a, "CAO-REGISTRY\t1\n");
     for (s.selected.items) |p| {
         const target = try std.fs.path.join(c.a, &.{ temp, p.name });
         var a = std.heap.ArenaAllocator.init(std.heap.page_allocator);
@@ -1581,7 +1675,7 @@ fn vendor(s: *Solver, ws: Workspace, locked: B, dest: B) !void {
         const copied_manifest = try std.fs.path.join(c.a, &.{ target, "cao.package" });
         if (!eq(try c.read(copied_manifest, M.manifest_limit), p.pkg.?.raw)) return error.LockedManifestMismatch;
         if (p.deps_raw) |raw| try c.save(try std.fs.path.join(c.a, &.{ target, "cao.deps" }), raw);
-        try append(c, &idx, try fmt(c.a, "package\t{s}\t{s}\t{s}\n", .{ p.name, p.ver_raw, p.name }), M.manifest_limit);
+        try idx.appendSlice(c.a, try fmt(c.a, "package\t{s}\t{s}\t{s}\n", .{ p.name, p.ver_raw, p.name }));
     }
     try c.save(try std.fs.path.join(c.a, &.{ temp, "cao.registry" }), idx.items);
     try c.save(try std.fs.path.join(c.a, &.{ temp, "cao.workspace" }), ws.raw);
@@ -1802,9 +1896,10 @@ pub fn run(c: *Ctx, original: []const [:0]const u8) !void {
     if (native_writer) |writer| if (writer.deps_scan) |tool| {
         s.deps_scan = .{ .exe = tool, .runner = writer.runner, .parent = std.fs.path.dirname(args[4]) orelse "." };
     };
-    const pinned: ?B = if (check or compile or copy or replay or (exe and (!win_bundle or !eq(args[4], "-")))) try c.read(args[4], M.manifest_limit) else null;
+    const pinned: ?B = if (check or compile or copy or replay or (exe and (!win_bundle or !eq(args[4], "-")))) try c.readPayload(args[4]) else null;
     if (pinned) |text| {
         s.pins = try pinRows(c, text, ws.raw);
+        for (s.pins.?) |pin| try s.pin_versions.put(c.a, pin.name, pin.version);
         try verifyPins(c, candidates, s.pins.?, s.deps_scan, registry_gate);
     }
     var gate: VersionGate = undefined;

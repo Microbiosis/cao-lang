@@ -1,0 +1,57 @@
+{
+  "schema": "cao-graph-manager-build-v1",
+  "products": [
+    {
+      "target": "x64",
+      "zig_target": "x86_64-linux-musl",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "output_sha256": "c5a46be8465f9c2deb74c6d01572aeac2c5a2018bbb0d4dd5fa8d0f437f3c134",
+      "bytes": 358160,
+      "independent_rebuild_equal": true,
+      "runtime": "native Linux x64"
+    },
+    {
+      "target": "arm64",
+      "zig_target": "aarch64-linux-musl",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "output_sha256": "f018f1dbc08544bae40e17e6543c27db3a9ca9a320466827747a2bcee3eade0b",
+      "bytes": 319592,
+      "independent_rebuild_equal": true,
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "riscv64",
+      "zig_target": "riscv64-linux-musl",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "output_sha256": "ada1d9c9c7cf08b403103291c7341be874f0577b17c0fcd0c69cef04154bfed2",
+      "bytes": 308760,
+      "independent_rebuild_equal": true,
+      "runtime": "QEMU-user"
+    },
+    {
+      "target": "win64",
+      "zig_target": "x86_64-windows-gnu",
+      "zig": "0.17.1",
+      "flags": [
+        "-O",
+        "ReleaseSmall"
+      ],
+      "output_sha256": "66733765b4897e7a6f4b1453abdaef4414b544751faca21d1c87f539048a95d0",
+      "bytes": 637440,
+      "independent_rebuild_equal": true,
+      "runtime": "cross-built PE only"
+    }
+  ]
+}

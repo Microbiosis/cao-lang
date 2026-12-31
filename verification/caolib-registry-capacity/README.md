@@ -18,7 +18,9 @@ retains 64 KiB segment alignment. C and Zig are development build tools; the
 released native scanner is reconstructed from Cao source.
 
 Scope: default registry ingestion (all manager targets) and the independent
-Linux registry gate only. The selected graph (48 packages), explicit rows
+Linux registry gate only at this milestone. The default caolib selected-graph
+limit (48 packages) was later removed in [the graph iteration](../caolib-graph-capacity/README.md).
+Explicit rows
 and target/ABI fields, 128 constraint batch, independent experimental
 CDP1 solver (16 slots and 32 candidates), and search guard are not removed.
 Standalone x64 native replay/range and package authoring have separate limits.
