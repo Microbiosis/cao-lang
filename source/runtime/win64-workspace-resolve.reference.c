@@ -21,10 +21,10 @@ typedef struct {char *name,*v;} Approved;
 typedef struct {B *p;Q cap,n;} MetaBuf;
 typedef struct {char *name;int kind,effect;} MetaEntry;
 typedef struct {
- const W *root; U nc,np,nr,nu,na,visits,loads;int exhausted,budget,reviewed,aslr;
- Candidate cs[MAXC];Req rs[MAXR];Pin ps[MAXP];Use use[MAXC];Approved approved[MAXP];
- char registry[ROW+1],workspace[ROW+1],review[ROW+1],out[ROW+1],digest[65];
- MetaBuf manifest,deps;MetaEntry *entries;Q entrycap;
+ const W *root; Q nc;U np,nr,nu,na,visits,loads;int exhausted,budget,reviewed,aslr;
+ Candidate *cs;Req rs[MAXR];Pin ps[MAXP];Use use[MAXC];Approved approved[MAXP];
+ char workspace[ROW+1],review[ROW+1],out[ROW+1],digest[65];
+ MetaBuf registry,manifest,deps;MetaEntry *entries;Q entrycap;
  Q *entry_index,indexcap,indexsize;
  B data[ROW+1],*objects;W path[PATHCAP];U outn,objectn,objectcap;
  B *composed;Q composedn,compose_cap,compose_limit;
@@ -54,7 +54,7 @@ static int safe_part(const char *p,U n){
  return 1;
 }
 static int safe_path(const char *p){
- for(;;){const char *s=p;while(*p&&*p!='/')p++;if(!safe_part(s,p-s))return 0;if(!*p)return 1;p++;}
+ for(;;){const char *s=p;while(*p&&*p!='/'){if(p-s==128)return 0;p++;}if(!safe_part(s,p-s))return 0;if(!*p)return 1;p++;}
 }
 static int wide_base(State *s,const W *r,U *n){
  *n=0;while(r[*n]){if(*n==PATHCAP-1)return 0;s->path[*n]=r[*n];(*n)++;}
@@ -165,6 +165,7 @@ static int meta_rows(MetaBuf *b,char hash[65],Q *lines){
   if(c=='\n')count++;
  }
  if(lines)*lines=count;
+ if(!hash)return 1;
  U h[8]={0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
  Q pos=0;for(;n-pos>=64;pos+=64)payload_block(h,b->p+pos);
  B tail[64];U rem=(U)(n-pos);
@@ -251,16 +252,52 @@ static int require(State *s,const char *name,const char *v,int parent){
  if(!parse_version(v+(r->mode!=0),&r->ver)||(r->mode&&(r->ver.pre||r->ver.build)))return 0;
  copystr(r->name,name);copystr(r->raw,v);r->parent=parent;s->nr++;return 1;
 }
+/* Sort before any pin can refer to candidates. Two in-place heap passes
+   check exact path and identity duplicates with bounded O(n log n) work;
+   final order groups names and ranks versions in the original best order. */
+static int compare(const struct parsed_version *a,const struct parsed_version *b);
+static int candidate_order(const Candidate *a,const Candidate *b,int by_path){
+ if(by_path)return rank(a->path,b->path);
+ int k=rank(a->name,b->name);if(k)return k;
+ k=compare(&a->ver,&b->ver);return k?-k:rank(a->v,b->v);
+}
+static void candidate_swap(Candidate *a,Candidate *b){Candidate t=*a;*a=*b;*b=t;}
+static void candidate_sift(Candidate *v,Q n,Q i,int by_path){
+ while(i<n/2){
+  Q c=i*2+1;
+  if(c+1<n&&candidate_order(v+c,v+c+1,by_path)<0)c++;
+  if(candidate_order(v+i,v+c,by_path)>=0)break;
+  candidate_swap(v+i,v+c);i=c;
+ }
+}
+static void candidate_sort(Candidate *v,Q n,int by_path){
+ for(Q i=n/2;i;i--)candidate_sift(v,n,i-1,by_path);
+ for(Q i=n;i>1;i--){candidate_swap(v,v+i-1);candidate_sift(v,i-1,0,by_path);}
+}
 static int registry(State *s){
- int n=pkg_file(s,0,0,"cao.registry",0,(B*)s->registry,ROW);
- if(!rows(s->registry,n,0))return 0;
- char *p=s->registry,*r[4];if(!eq(row(&p),"CAO-REGISTRY\t1"))return 0;
+ Q lines=0;
+ if(meta_file(s,0,"cao.registry",&s->registry)!=1||!meta_rows(&s->registry,0,&lines)||lines<2)return 0;
+ Q count=lines-1;
+ if(count>~0ull/sizeof(Candidate))return 0;
+ s->cs=meta_alloc(count*sizeof(Candidate));if(!s->cs)return 0;
+ char *p=(char*)s->registry.p,*r[4];if(!eq(row(&p),"CAO-REGISTRY\t1"))return 0;
  while(*p){
-  if(s->nc==MAXC||!columns(row(&p),r,4)||!eq(r[0],"package")||!ident(r[1])||len(r[2])>64||!safe_path(r[3]))return 0;
+  if(s->nc==count||!columns(row(&p),r,4)||!eq(r[0],"package")||!ident(r[1])||!safe_path(r[3]))return 0;
+  for(U k=0;r[2][k];k++)if(k==64)return 0;
   Candidate *c=s->cs+s->nc;if(!parse_version(r[2],&c->ver))return 0;
-  for(U i=0;i<s->nc;i++)if((eq(s->cs[i].name,r[1])&&eq(s->cs[i].v,r[2]))||eq(s->cs[i].path,r[3]))return 0;
   c->name=r[1];c->v=r[2];c->path=r[3];s->nc++;
- }return s->nc>0;
+ }
+ if(s->nc!=count)return 0;
+ candidate_sort(s->cs,count,1);
+ for(Q i=1;i<count;i++)if(eq(s->cs[i-1].path,s->cs[i].path))return 0;
+ candidate_sort(s->cs,count,0);
+ for(Q i=1;i<count;i++)if(eq(s->cs[i-1].name,s->cs[i].name)&&eq(s->cs[i-1].v,s->cs[i].v))return 0;
+ return 1;
+}
+static Q candidate_lower(State *s,const char *name){
+ Q a=0,b=s->nc;
+ while(a<b){Q m=a+(b-a)/2;if(rank(s->cs[m].name,name)<0)a=m+1;else b=m;}
+ return a;
 }
 static int workspace(State *s,const W *file){
  int n=read_file(file,(B*)s->workspace,ROW);if(!rows(s->workspace,n,s->digest))return 0;
@@ -360,9 +397,6 @@ static int matches(const Req *r,const Candidate *c){
   if(r->mode==1&&!r->ver.core[1]&&c->ver.core[2]!=r->ver.core[2])return 0;
  }return 1;
 }
-static int better(const Candidate *a,const Candidate *b){
- int k=compare(&a->ver,&b->ver);return k>0||(!k&&rank(a->v,b->v)<0);
-}
 static int acyclic(State *s,U i){
  Pin *p=s->ps+i;if(p->state)return p->state==2;p->state=1;
  for(U j=0;j<s->np;j++)if(p->edge[j]&&!acyclic(s,j))return 0;
@@ -387,18 +421,15 @@ static int solve(State *s){
  if(s->np==MAXP){s->exhausted=1;return 0;}
  const char *fixed=0;
  if(s->reviewed){for(U i=0;i<s->na;i++)if(eq(s->approved[i].name,need))fixed=s->approved[i].v;if(!fixed)return 0;}
- int ceiling=-1;
- while(!s->exhausted){
-  int best=-1;
-  for(U j=0;j<s->nc;j++){
-   Candidate *c=s->cs+j;
-   if(!eq(c->name,need)||(fixed&&!eq(c->v,fixed))||(ceiling>=0&&!better(s->cs+ceiling,c))||(best>=0&&!better(c,s->cs+best)))continue;
-   int fits=1;for(U i=0;i<s->nr;i++)if(eq(s->rs[i].name,need)&&!matches(s->rs+i,c))fits=0;
-   if(fits)best=j;
-  }
-  if(best<0)return 0;ceiling=best;
+ Q cursor_candidate=candidate_lower(s,need);
+ while(!s->exhausted&&cursor_candidate<s->nc){
+  Candidate *c=s->cs+cursor_candidate++;
+  if(!eq(c->name,need))break;
+  if(fixed&&!eq(c->v,fixed))continue;
+  int fits=1;for(U i=0;i<s->nr;i++)if(eq(s->rs[i].name,need)&&!matches(s->rs+i,c))fits=0;
+  if(!fits)continue;
   if(++s->loads>512){s->exhausted=1;return 0;}
-  U cursor=s->nr,slot=s->np++;s->ps[slot].c=s->cs+best;
+  U cursor=s->nr,slot=s->np++;s->ps[slot].c=c;
   if(load_pin(s,s->ps+slot,slot)&&solve(s))return 1;
   s->np=slot;s->nr=cursor;
  }
