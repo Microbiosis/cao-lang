@@ -469,7 +469,7 @@ static int ident(const char *s);
 #define OBJECT_EXPLICIT 3
 #define OBJECT_BASE discover_explicit
 #ifdef CAO_ACTIVE_ROLE_VECTOR
-#define OBJECT_CAP (CAO_ARM_RV_PLAN_NAMES-discover_explicit)
+#define OBJECT_CAP (CAO_ARM_RV_PLAN_ROLES-discover_explicit)
 #else
 /* Uncalled replay routines in the other target tool reference translation
    units retain their original dead storage layout. They are not role
@@ -853,7 +853,7 @@ static long locked(long argc,char **a V1_ARG) {
     if(manifest<0 || !write_full(manifest,"CSP1\n",5))goto done;
     while(*p) {
 #ifdef CAO_ACTIVE_ROLE_VECTOR
-        if(discover_mode&&uses==CAO_ARM_RV_PLAN_NAMES)goto done;
+        if(discover_mode&&uses==CAO_ARM_RV_PLAN_ROLES)goto done;
         if(!columns(row(&p),r,6)||!eq(r[0],"use")||
 #else
         if(!columns(row(&p),r,6)||!eq(r[0],"use")||

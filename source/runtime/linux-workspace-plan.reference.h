@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* CSP1 fragment names: at least three digits, full decimal above 999.
-   All ordinary producers/consumers/transaction cleanup use this spelling.
-   Object-specific fixed three-character role names are independent. */
+   All ordinary producers/consumers/transaction cleanup and ARM/RV object
+   plan consumers use this spelling. Other object ABI quotas are independent. */
 enum { CSP_NAME_BYTES = 27 };
 static void csp_name(char out[CSP_NAME_BYTES],unsigned long index,int slash){
     char digits[20];unsigned n=0,k=0;

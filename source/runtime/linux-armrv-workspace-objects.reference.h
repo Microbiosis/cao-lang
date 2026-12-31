@@ -36,7 +36,7 @@ static int ordered_roles(void) {
        Allocate role descriptors from actual metadata, not a fixed quota. */
     unsigned capacity=0;
     for(char *p=l;*p;){
-        if(same(p,"use\t",4)){if(capacity==CAO_ARM_RV_PLAN_NAMES)return 0;capacity++;}
+        if(same(p,"use\t",4)){if(capacity==CAO_ARM_RV_PLAN_ROLES)return 0;capacity++;}
         while(*p&&*p!='\n')p++;
         if(*p)p++;
     }
@@ -90,7 +90,9 @@ static int input_from(int fd) {
     return ok;
 }
 static int cached_path(unsigned role) {
-    char name[]="/obj000";number_name(name+4,role-1);
+    char name[CSP_NAME_BYTES+4]; name[0]='/';name[1]='o';name[2]='b';name[3]='j';
+    csp_name(name+4,role-1,0);
+    for(unsigned k=4;name[k];k++)if(name[k]=='.'){name[k]=0;break;}
     return join(object_cache_path,stage,name);
 }
 static void clean_object_stage(void) {
@@ -105,8 +107,7 @@ static void clean_object_stage(void) {
 }
 
 static int emit_object(char **a,unsigned role) {
-    char name[]="/000.cao";
-    number_name(name+1,role-1);
+    char name[CSP_NAME_BYTES];csp_name(name,role-1,1);
     if(!join(snap,res_plan,name)||!input_from(S(openat,AT_FDCWD,"/dev/null",O_RDONLY)))return 0;
     char *compile[]={a[3],snap,object_emitter,0};
     if(!child(compile,-1))return 0;
@@ -162,7 +163,7 @@ static unsigned role_source_length(const char *path,int metadata_only) {
 static int load_role_object(char **a,unsigned position,int metadata_only){
     unsigned role=role_order[position-1];
     if(automatic_roles&&role>1){
-        char name[]="/000.cao";number_name(name+1,role-1);
+        char name[CSP_NAME_BYTES];csp_name(name,role-1,1);
         if(!join(snap,res_plan,name)||!cached_path(role))return 0;
         object_payload_path=object_cache_path;
     }else{
@@ -184,17 +185,22 @@ static void set32(char *p,unsigned x) {
    exact verified CSP1 SHA-256 rows, then generate CMR1 directly from the
    per-fragment compiler outputs. No synthetic emitter or external packer. */
 static int transfer_object(int record,int out);
+static int exact_fd(int fd,char *p,unsigned n);
+static int exact_eof(int fd);
 static int prepare_role(char **a,unsigned role) {
     object_payload_path=0;
     if(role!=3||ordered_count==3)return load_role_object(a,role,0);
-    unsigned plan_size=5+65*ordered_count;
+    if(ordered_count>CAO_ARM_RV_PLAN_ROLES)return 0;
+    unsigned plan_size=5u+65u*ordered_count;
     unsigned count=ordered_count-2,srcat=8,objat=8;
     bundle_source_cap=8+68*count;
     bundle_plan=role_alloc((unsigned long)plan_size+1);
     bundle_source=role_alloc(bundle_source_cap);
     if(!bundle_plan||!bundle_source)return 0;
-    int pn=read_fixed(res_csp,bundle_plan,plan_size+1);
-    if(pn!=(int)plan_size||!same(bundle_plan,"CSP1\n",5))return 0;
+    int plan_fd=regular(AT_FDCWD,res_csp);
+    if(plan_fd<0)return 0;
+    int plan_ok=exact_fd(plan_fd,bundle_plan,plan_size)&&exact_eof(plan_fd);
+    if(S(close,plan_fd,0,0)<0||!plan_ok||!same(bundle_plan,"CSP1\n",5))return 0;
     char header[8]={'C','M','R','1'};
     for(unsigned j=0;j<4;j++)bundle_source[j]="CMS1"[j];
     set32(bundle_source+4,count);set32(header+4,count);
@@ -220,7 +226,7 @@ static int prepare_role(char **a,unsigned role) {
 // Exact-sized reads avoid the int-valued whole-file reader for wide
 // snapshots. The frame is private until the native linker accepts it.
 static int exact_fd(int fd,char *p,unsigned n) {
-    while(n){long z=S(read,fd,p,n);if(z==-4)continue;if(z<=0)return 0;p+=z;n-=(unsigned)z;}
+    while(n){unsigned chunk=n>65536u?65536u:n;long z=S(read,fd,p,chunk);if(z==-4)continue;if(z<=0)return 0;p+=z;n-=(unsigned)z;}
     return 1;
 }
 static int exact_eof(int fd) {

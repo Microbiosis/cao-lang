@@ -1,0 +1,19 @@
+{
+  "target": "arm64",
+  "roles": 999,
+  "packages": 16,
+  "explicit_owners": false,
+  "lock_bytes": 107568,
+  "lock_sha256": "136b631f2b823b2bd606cf8d34907faabee252da12dbc51da64f545dc582440d",
+  "plan_bytes": 64940,
+  "plan_sha256": "4928e4ab67a30979cbd609b27af071e84190a62b5b793cf24b6d1f2153ff53ad",
+  "old_refused": false,
+  "new_resolved_exact": true,
+  "runtime": "matching QEMU-user",
+  "path_empty": true,
+  "private_cleanup": true,
+  "elapsed_s": {
+    "old_resolve": 7.67,
+    "resolve": 6.985
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "target": "riscv64",
+  "roles": 1000,
+  "packages": 16,
+  "explicit_owners": false,
+  "lock_bytes": 107674,
+  "lock_sha256": "d4abc48d60de026a958a0295d161d55850034c681f36c58437e14b0d9236b77f",
+  "plan_bytes": 65005,
+  "plan_sha256": "f40bd6825dd3a2cf5e8952b5f1577dfa126739e083911f77ae4175661cd3f942",
+  "old_refused": false,
+  "new_resolved_exact": true,
+  "runtime": "matching QEMU-user",
+  "path_empty": true,
+  "private_cleanup": true,
+  "elapsed_s": {
+    "old_resolve": 5.526,
+    "resolve": 5.705
+  }
+}

@@ -16,11 +16,13 @@ CMR1 continues to spool the exact private object files. Cleanup walks the
 actual cache/plan extent rather than the old sixteen-role constant.
 The object linker from the preceding release remains unchanged.
 
-The three-digit private plan names (000..999), 64 KiB dependency metadata
+At that release, the three-digit private plan names (000..999), 64 KiB dependency metadata
 lock, per-package 128 file rows, 48 pinned packages and existing version
 solver/ABI constraints remain separate. No promise of unlimited workspace
 roles or removal of all metadata limits. Ordinary explicit source workspace
-and x64 profiles retain their independent previous contracts.
+and x64 profiles retain their independent previous contracts. The later
+[ARM/RV object plan upgrade](../armrv-object-plan-capacity/README.md)
+removes the three-digit naming ceiling.
 
 ## Test coverage
 

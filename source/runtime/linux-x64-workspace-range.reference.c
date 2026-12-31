@@ -256,7 +256,7 @@ __attribute__((used,noinline)) static long range_main(long argc,char **a){
         for(unsigned i=0;i<OBJECT_BASE;i++)if(!eq(raw_use[i].digest,requested[i].hash))goto out;
         /* Expand only the ordinary container; object role caps remain separate. */
 #ifdef CAO_TARGET_REPLAY
-        if(discovered_count>CAO_ARM_RV_PLAN_NAMES-use_len)goto out;
+        if(use_len>CAO_ARM_RV_PLAN_ROLES||discovered_count>CAO_ARM_RV_PLAN_ROLES-use_len)goto out;
         unsigned expanded=use_len+discovered_count;
 #else
         unsigned expanded=use_len+discovered_count+arc_count+dso_count;

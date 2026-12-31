@@ -23,8 +23,9 @@ producers and consumers rather than merely increasing those constants.
   each final plan or executable is published by no-replace rename.
   No absolute-source or symlink protections are relaxed.
 * Object-profile discovery and ABI roles retain their independent limits,
-  including ARM/RV's three-digit object-role plan and maximum 1,000 object
-  plan names. The ordinary plan capacity is not a claim that arbitrary
+  including ARM/RV's then-current three-digit object-role plan and maximum
+  1,000 object plan names. The later [ARM/RV object plan upgrade](../armrv-object-plan-capacity/README.md)
+  removes that filename ceiling. The ordinary plan capacity is not a claim that arbitrary
   numbers of linked objects are supported. Solver work guards, memory,
   filesystem and OS exec-argument limits remain separate.
 
