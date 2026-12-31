@@ -1,0 +1,10 @@
+stdlib-carry 19 fa8ed151283c12b8571da6670453df2948ce2cfb4a2eaedec3830f72ee7f4640
+stdlib-overflow 6 043e4b2796dd47560e99ae77c8118e0c7adfc7ad37b914c8342702fa548c9cd8
+stdlib-small 32 06188e1d43fe673c99fbb576d60e488bd0d1ebd8d3960dfad150deebbefb577c
+strict locked replay: missing author OK; wrong source, stale object/ABI, malformed frames and stale resolution refused
+fresh bundle: 3 locked app replays; changed provider; wrong ABI, truncated COFF, unresolved workspace, format 2 and occupied destination refused; concurrent writers leave one complete bundle
+source-to-COFF: three builds and revised provider matched raw-object route; six missing or invalid inputs refused
+COFF .lib: long and short names, direct build and locked replay pass; six bad selections refused
+reviewed lock: fresh 1.1.0 returns 19, pinned 1.0.0 returns 32; COFF and provider-source bundles match; damaged, stale and missing locks refused
+COFF symbol index: direct and bundled builds match reviewed object; ABI mismatch, missing index symbol, invalid count/offset, mismatched export and truncated archive refused
+fresh provider returns 33; Linux-hosted Win64 ABI harness, not Windows OS

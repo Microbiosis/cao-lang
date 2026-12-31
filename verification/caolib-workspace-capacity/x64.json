@@ -1,0 +1,50 @@
+{
+  "target": "x64",
+  "runtime": "Linux x64",
+  "profiles": [
+    {
+      "uses": 127,
+      "root_requirements": 1,
+      "workspace_bytes": 10334,
+      "lock_bytes": 19544,
+      "source_bytes": 1524,
+      "lock_sha256": "3d3ce206bc385af4ed229bef18c413746fa1ca7825fabf32fce57e235cec67da",
+      "app_sha256": "118f6c8329659bedd42326d3404385497156776096945ea03775e5deb7688609",
+      "runtime_output": "1"
+    },
+    {
+      "uses": 128,
+      "root_requirements": 1,
+      "workspace_bytes": 10415,
+      "lock_bytes": 19696,
+      "source_bytes": 1536,
+      "lock_sha256": "f9f775bb659d3ff16d39e4a7c5b7a5b586dc6dcd40efc0c9ab125827368643ea",
+      "app_sha256": "0486257c6298c1bab106759e5ee1f547edf43224b8ced89c894246478c3fdb82",
+      "runtime_output": "1"
+    },
+    {
+      "uses": 129,
+      "root_requirements": 1,
+      "workspace_bytes": 10496,
+      "lock_bytes": 19848,
+      "source_bytes": 1548,
+      "lock_sha256": "3086562d0bdde1e53166b219868edab7944c7860bf9340329a7004c7402c2ffb",
+      "app_sha256": "44f02d81395c74adcba8970990b0614c1a8a5c30df594e83b0f11432cc80857b",
+      "runtime_output": "1"
+    },
+    {
+      "uses": 4098,
+      "root_requirements": 1024,
+      "workspace_bytes": 351422,
+      "lock_bytes": 623136,
+      "source_bytes": 49176,
+      "lock_sha256": "20875103eee521b3953d38709dba3d9b5a55cc5396b6a348943b3795a53c5576",
+      "app_sha256": "b04961ad729f069928827245b43ca5c593742c2a6df5409b7524e9fbe492a6e5",
+      "runtime_output": "1"
+    }
+  ],
+  "offline_native_exact": true,
+  "late_effect_refusal": true,
+  "negative_cases": 17,
+  "seconds": 263.09
+}

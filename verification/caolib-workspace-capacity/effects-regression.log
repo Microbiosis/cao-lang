@@ -1,0 +1,16 @@
+OK: 1 locked packages, 2 build entries
+OK: 1 locked packages, 2 build entries
+caolib: effect-example@1.0.0/fragment/emit requires write: EffectNotAllowed
+caolib: <test-tmp>/lock: WorkspaceLockMismatch
+caolib: <test-tmp>/ok: UncheckedNativeEffects
+caolib: <test-tmp>/repeated: DuplicateEffect
+caolib: <test-tmp>/unknown: UnknownEffect
+caolib: <test-tmp>/no-budget: MissingEffectBudget
+caolib: effect-example@1.0.0: LockedDependencyMetadataMismatch
+OK: 1 locked packages, 2 build entries
+caolib: effect-example@1.0.0/fragment/emit: MissingEffectDeclaration
+caolib: <test-tmp>/lib/cao.deps: DuplicateEffectEntry
+caolib: <test-tmp>/lib/cao.deps: UnknownEffectEntry
+OK: 1 locked packages, 2 build entries
+OK: 1 locked packages, 1 build entries
+OK: strict library effect policy, locked declarations, vendored replay and legacy workspace

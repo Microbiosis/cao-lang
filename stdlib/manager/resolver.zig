@@ -11,7 +11,8 @@ const eq = struct {
 }.f;
 const fmt = std.fmt.allocPrint;
 const Dir = std.Io.Dir;
-const limit = 128;
+const native_batch_limit = 128; // CAC1/CEP1 per-frame count, not a workspace quota
+const replay_plan_limit = 128; // current independent CSP1 consumers
 const search_limit = 12000;
 
 const Constraint = struct {
@@ -78,7 +79,7 @@ fn reqRow(row: [3]B, from: B, defer_parse: bool) !Req {
         try Constraint.parse(row[2]), .from = from };
 }
 fn readWorkspace(c: *Ctx, path: B, gate: ?RegistryGate) !Workspace {
-    const raw = try c.read(path, M.manifest_limit);
+    const raw = try c.readPayload(path);
     const strict = std.mem.startsWith(u8, raw, "CAO-WORKSPACE\t2\n");
     var it = try M.records(raw, if (strict) "CAO-WORKSPACE\t2" else "CAO-WORKSPACE\t1");
     const budget: ?Effects.Mask = if (strict) blk: {
@@ -89,10 +90,7 @@ fn readWorkspace(c: *Ctx, path: B, gate: ?RegistryGate) !Workspace {
     } else null;
     var req: std.ArrayList(Req) = .empty;
     var uses: std.ArrayList(Use) = .empty;
-    var n: usize = 0;
     while (it.next()) |line| {
-        n += 1;
-        if (n > limit) return error.TooManyWorkspaceRows;
         if (std.mem.startsWith(u8, line, "require\t")) {
             try req.append(c.a, try reqRow(try M.columns(3, line), "workspace", gate != null));
         } else {
@@ -170,10 +168,10 @@ fn nativeConstraints(c: *Ctx, tool: RegistryGate, reqs: []Req) !void {
     if (reqs.len == 0) return;
     // The native constraint helper is invoked in bounded batches; the
     // manifest and its selected graph are not limited by a frame size.
-    if (reqs.len > limit) {
+    if (reqs.len > native_batch_limit) {
         var start: usize = 0;
         while (start < reqs.len) {
-            const count = @min(limit, reqs.len - start);
+            const count = @min(native_batch_limit, reqs.len - start);
             try nativeConstraints(c, tool, reqs[start..][0..count]);
             start += count;
         }
@@ -1007,7 +1005,6 @@ fn pinRows(c: *Ctx, raw: B, workspace: B) ![]Pin {
     if (!eq(ws[1], &expected_digest)) return error.WorkspaceLockMismatch;
     var pins: std.ArrayList(Pin) = .empty;
     var exports_started = false;
-    var exports: usize = 0;
     var names: std.StringHashMapUnmanaged(void) = .empty;
     defer names.deinit(c.a);
     while (it.next()) |line| {
@@ -1020,8 +1017,6 @@ fn pinRows(c: *Ctx, raw: B, workspace: B) ![]Pin {
             try pins.append(c.a, .{ .name = r[1], .version = r[2], .manifest = r[3], .deps = r[4] });
         } else {
             exports_started = true;
-            exports += 1;
-            if (exports > limit) return error.BadDepsLock;
             const r = try M.columns(6, line);
             if (!eq(r[0], "use") or !component(r[1]) or !M.isHash(r[5])) return error.BadDepsLock;
         }
@@ -1097,7 +1092,7 @@ fn rowSize(total: usize, fields: []const B) !usize {
 fn nativeLockBytes(s: *Solver, ws: Workspace, spec: WorkspaceLockWriter, lock_path: B, pinned: ?B) !B {
     const c = s.c;
     const cwd = Dir.cwd();
-    if (s.selected.items.len == 0 or ws.uses.len > limit) return error.BadNativeLockField;
+    if (s.selected.items.len == 0) return error.BadNativeLockField;
     const ws_hash = M.hash(ws.raw);
     var frame: std.ArrayList(u8) = .empty;
     try frame.appendSlice(c.a, "CDL2");
@@ -1787,7 +1782,9 @@ fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void 
 }
 fn exportReplay(s: *Solver, ws: Workspace, locked: B, dest: B) !void {
     const c = s.c;
-    if (ws.uses.len == 0 or ws.uses.len > limit) return error.NoBuildEntries;
+    if (ws.uses.len == 0) return error.NoBuildEntries;
+    // CSP1 replay consumers still have their own independent plan capacity.
+    if (ws.uses.len > replay_plan_limit) return error.ReplayPlanCapacity;
     c.where = dest;
     const cwd = Dir.cwd();
     const parent = std.fs.path.dirname(dest) orelse ".";
@@ -1880,31 +1877,44 @@ fn nativeEffectCheck(s: *Solver, ws: Workspace, path: B, runner: ?B, env: *const
     if (!std.fs.path.isAbsolute(path)) return error.TrustedEffectCheckerMustBeAbsolute;
     const checker = try Dir.cwd().realPathFileAlloc(c.io, path, c.a);
     const budget = ws.effect_budget orelse return;
-    var frame: [7 + limit]u8 = undefined;
-    @memcpy(frame[0..4], "CEP1");
-    frame[4] = budget + 1;
-    frame[5] = @intCast(ws.uses.len + 1);
-    for (ws.uses, 0..) |u, i| {
-        const pkg = s.resolved(u.name).?;
-        frame[6 + i] = if (pkg.effect_index[@intFromEnum(u.kind)].get(u.item)) |j| pkg.effects[j].mask + 1 else 9;
-    }
-    frame[6 + ws.uses.len] = 0xa5;
+    // CEP1 uses a byte count and local byte index. Chunk the ordered use
+    // vector, never the workspace policy, and require a fresh receipt per batch.
+    const cwd = Dir.cwd();
     const in_path = try std.fs.path.join(c.a, &.{ stage, "effect-input" });
     const out_path = try std.fs.path.join(c.a, &.{ stage, "effect-output" });
-    try c.save(in_path, frame[0 .. 7 + ws.uses.len]);
-    try runWinStep(c, env, runner, checker, in_path, out_path);
-    const receipt = try c.read(out_path, 3);
-    if (receipt.len != 3 or receipt[0] != 0xa8) return error.BadNativeEffectReceipt;
-    if (receipt[1] == 0 and receipt[2] == 0) return;
-    if (receipt[1] == 0 or receipt[1] > ws.uses.len or receipt[2] == 0 or receipt[2] > 4)
-        return error.BadNativeEffectReceipt;
-    const u = ws.uses[receipt[1] - 1];
-    const pkg = s.resolved(u.name).?;
-    c.where = try fmt(c.a, "{s}@{s}/{s}/{s}", .{ pkg.name, pkg.ver_raw, @tagName(u.kind), u.item });
-    if (receipt[2] == 4) return error.MissingEffectDeclaration;
-    const names = [_]B{ "read", "write", "spawn" };
-    c.where = try fmt(c.a, "{s} requires {s}", .{ c.where, names[receipt[2] - 1] });
-    return error.EffectNotAllowed;
+    var start: usize = 0;
+    while (true) {
+        const count = @min(native_batch_limit, ws.uses.len - start);
+        var frame: [7 + native_batch_limit]u8 = undefined;
+        @memcpy(frame[0..4], "CEP1");
+        frame[4] = budget + 1;
+        frame[5] = @intCast(count + 1);
+        for (ws.uses[start..][0..count], 0..) |u, i| {
+            const pkg = s.resolved(u.name).?;
+            frame[6 + i] = if (pkg.effect_index[@intFromEnum(u.kind)].get(u.item)) |j| pkg.effects[j].mask + 1 else 9;
+        }
+        frame[6 + count] = 0xa5;
+        try c.save(in_path, frame[0 .. 7 + count]);
+        try runWinStep(c, env, runner, checker, in_path, out_path);
+        const receipt = try c.readPayloadWithin(out_path, 3);
+        defer c.a.free(receipt);
+        if (receipt.len != 3 or receipt[0] != 0xa8) return error.BadNativeEffectReceipt;
+        if (receipt[1] != 0 or receipt[2] != 0) {
+            if (receipt[1] == 0 or receipt[1] > count or receipt[2] == 0 or receipt[2] > 4)
+                return error.BadNativeEffectReceipt;
+            const u = ws.uses[start + @as(usize, receipt[1]) - 1];
+            const pkg = s.resolved(u.name).?;
+            c.where = try fmt(c.a, "{s}@{s}/{s}/{s}", .{ pkg.name, pkg.ver_raw, @tagName(u.kind), u.item });
+            if (receipt[2] == 4) return error.MissingEffectDeclaration;
+            const names = [_]B{ "read", "write", "spawn" };
+            c.where = try fmt(c.a, "{s} requires {s}", .{ c.where, names[receipt[2] - 1] });
+            return error.EffectNotAllowed;
+        }
+        try cwd.deleteFile(c.io, in_path);
+        try cwd.deleteFile(c.io, out_path);
+        start += count;
+        if (start == ws.uses.len) break;
+    }
 }
 
 fn nativeWorkspaceProfile(c: *Ctx, root: B, runner: ?B, create: bool, builds_source: bool) !WorkspaceLockWriter {

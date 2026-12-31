@@ -1,0 +1,72 @@
+{
+  "schema": "cao-caolib-workspace-capacity-v1",
+  "zig": "0.17.1",
+  "flags": [
+    "-O",
+    "ReleaseSmall"
+  ],
+  "products": [
+    {
+      "target": "x64",
+      "zig_target": "x86_64-linux-musl",
+      "sha256": "30eec994f752c1518549c37b94490da8179dd52f3ba546eb328b71d53e5c7fa8",
+      "bytes": 376704,
+      "independent_rebuild_equal": true,
+      "tested_candidate_equal": true
+    },
+    {
+      "target": "arm64",
+      "zig_target": "aarch64-linux-musl",
+      "sha256": "849322f21091b3055f06b8ca252a9f55ed109a804e0a2462baf5c2145a553a53",
+      "bytes": 333496,
+      "independent_rebuild_equal": true,
+      "tested_candidate_equal": true
+    },
+    {
+      "target": "riscv64",
+      "zig_target": "riscv64-linux-musl",
+      "sha256": "eb6606de5c8669e32ae35ed232f6827605fdb8cde4cae747bdcecd17064c3bff",
+      "bytes": 323784,
+      "independent_rebuild_equal": true,
+      "tested_candidate_equal": true
+    },
+    {
+      "target": "win64",
+      "zig_target": "x86_64-windows-gnu",
+      "sha256": "e6c41066255c5d7f96d6a5326e9f0978a2e5c0370a87252411956cff30307091",
+      "bytes": 646144,
+      "independent_rebuild_equal": true,
+      "tested_candidate_equal": true
+    }
+  ],
+  "unchanged_compiler_source_sha256": "2184f1a0a035d6cffaa2c53b51f504f26b972949f005ad9d0a9679a4a04c70df",
+  "unchanged_compiler_products": [
+    {
+      "target": "linux-x64",
+      "sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26",
+      "source_generation_equal": true,
+      "mode": "native Linux x64 dual self-build"
+    },
+    {
+      "target": "linux-arm64",
+      "sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+      "source_generation_equal": true,
+      "mode": "cross emission from Linux x64 G1/G2"
+    },
+    {
+      "target": "linux-riscv64",
+      "sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+      "source_generation_equal": true,
+      "mode": "cross emission from Linux x64 G1/G2"
+    },
+    {
+      "target": "win64",
+      "sha256": "6bb0e32170f1e6592d822b97873fe53edd0556c07d877ae3dc9ee83062cf5ecd",
+      "source_generation_equal": true,
+      "mode": "cross emission from Linux x64 G1/G2"
+    }
+  ],
+  "win64_os_verified": false,
+  "armrv_native_compiler_two_generation_not_repeated": true,
+  "win64_compiler_dual_generation_linux_abi_harness_receipt": "win64-sdk.json"
+}

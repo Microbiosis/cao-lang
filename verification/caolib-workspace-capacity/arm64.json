@@ -1,0 +1,16 @@
+{
+  "target": "arm64",
+  "runtime": "QEMU-user",
+  "uses": 1026,
+  "distinct_fragments": 8,
+  "root_requirements": 1024,
+  "workspace_bytes": 102590,
+  "lock_bytes": 156192,
+  "source_bytes": 12312,
+  "lock_sha256": "57d10faadbbbcee6ffa76c118144266397c75a8e94bd0fe27d3e18ea997d6bbf",
+  "app_sha256": "21f44c263f46cfd4b05e901db54a2ecaad20707415edbb39c418991fb51b24ae",
+  "default_native_exact_runtime_output": "1",
+  "default_offline_vendor_rebuild": true,
+  "late_effect_default_native_refusals": true,
+  "corrupt_lock_and_plan_refusals": true
+}

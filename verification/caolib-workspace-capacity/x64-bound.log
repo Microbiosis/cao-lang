@@ -1,0 +1,30 @@
+f2d7c085295d05a1369509b6c58db0cf2805ac64592f64474c14b95a20d65b3f  <test-tmp>/app
+f1e7b2eba6f58b2e06ad4d05a19bc1e4d9730684259a5038f5b1c8aadd82fde1  <test-tmp>/app-ro
+cao-bound-two: locked multi-object build rejected
+caolib: <repo>/native-toolchain/experimental/linux-x64/cao-bound-schedule: NativeBuildFailed
+caolib: <test-tmp>/tensor-geometry.resolved: WorkspaceLockMismatch
+cao-bound-two: locked multi-object build rejected
+caolib: <repo>/native-toolchain/experimental/linux-x64/cao-bound-schedule: NativeBuildFailed
+cao-bound-two: locked multi-object build rejected
+caolib: <repo>/native-toolchain/experimental/linux-x64/cao-bound-schedule: NativeBuildFailed
+caolib: <test-tmp>/existing: PathAlreadyExists
+deps-exe: dual ELF and plain runtime pass, tensor matches golden, all five negatives refused
+caolib: ar:<test-tmp>/ar fixtures/libsample.a:missing.o: ArchiveMemberNotFound
+cao-bound-two: locked multi-object build rejected
+caolib: <repo>/native-toolchain/experimental/linux-x64/cao-bound-schedule: NativeBuildFailed
+caolib: ar:<test-tmp>/duplicate.a:provider_helper_with_a_long_archive_name.o: DuplicateArchiveMember
+caolib: ar:<test-tmp>/truncated.a:provider_helper_with_a_long_archive_name.o: InvalidStaticArchive
+caolib: ar:<test-tmp>/midname.a:provider_helper_with_a_long_archive_name.o: InvalidStaticArchive
+caolib: ar:<test-tmp>/thin.a:provider_helper_with_a_long_archive_name.o: InvalidStaticArchive
+cao-bound-two: locked multi-object build rejected
+caolib: <repo>/native-toolchain/experimental/linux-x64/cao-bound-schedule: NativeBuildFailed
+GNU ar: short and long locked members linked and ran; seven bad archive selections rejected
+caolib: ar-symbol:<test-tmp>/index-wrong-member.a:cao_test_bias: ArchiveSymbolNotDefined
+caolib: ar-symbol:<test-tmp>/index-odd-offset.a:cao_test_bias: InvalidElfArchiveIndex
+caolib: ar-symbol:<test-tmp>/index-body-offset.a:cao_test_bias: ArchiveMemberNotFound
+caolib: ar-symbol:<test-tmp>/index-count.a:cao_test_bias: InvalidElfArchiveIndex
+caolib: ar-symbol:<test-tmp>/ar fixtures/index.a:absent: ArchiveSymbolNotFound
+cao-bound-two: locked multi-object build rejected
+caolib: <repo>/native-toolchain/experimental/linux-x64/cao-bound-schedule: NativeBuildFailed
+caolib: ar-symbol:<test-tmp>/index-duplicate.a:cao_test_bias: DuplicateArchiveSymbol
+GNU ar symbol selection: 32/64-bit index products match direct link; seven invalid selections refused

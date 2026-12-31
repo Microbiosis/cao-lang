@@ -10,7 +10,6 @@ const eq = struct {
         return std.mem.eql(u8, a, b);
     }
 }.f;
-pub const manifest_limit = 64 * 1024;
 const usage =
     \\caolib 2.0.0 - offline Cao library manager
     \\  caolib list   <library-dir>

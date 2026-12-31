@@ -1,0 +1,16 @@
+{
+  "target": "riscv64",
+  "runtime": "QEMU-user",
+  "uses": 1026,
+  "distinct_fragments": 8,
+  "root_requirements": 1024,
+  "workspace_bytes": 102590,
+  "lock_bytes": 156192,
+  "source_bytes": 12312,
+  "lock_sha256": "57d10faadbbbcee6ffa76c118144266397c75a8e94bd0fe27d3e18ea997d6bbf",
+  "app_sha256": "4d155a148546ec1c082d2e656d89bae91fc54e9af9ecca6186a7b0f7a6b1dc6c",
+  "default_native_exact_runtime_output": "1",
+  "default_offline_vendor_rebuild": true,
+  "late_effect_default_native_refusals": true,
+  "corrupt_lock_and_plan_refusals": true
+}
