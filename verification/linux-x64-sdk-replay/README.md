@@ -130,8 +130,10 @@ input packages as test setup, not as part of the managed build.
 The explicit native workspace and bound scheduler many-object routes now
 also accept the existing dynamic suffix (`--shared` / `--dynamic`) after
 the entry symbol. Explicit independently locked objects and explicit imports no longer
-have a fixed eight-object quota; automatic DSO discovery and archive closure
-remain limited to eight objects. The private import list is delimited
+have a fixed eight-object quota. Explicit automatic DSO discovery now also
+allocates object snapshots by actual arity and indexes temporary ET_REL
+references; only the remaining dynamic symbols consume the eight import slots.
+Declared DSO workspace cohorts retain their independent eight-object bound. The private import list is delimited
 and object/lock pairs can never be consumed as imports. The existing
 dynamic writer still supports eight imported symbols and eight DSOs;
 the OS loader resolves the shared libraries at runtime. `verification/dynamic-versioned/verify-many.sh G1 G2 LINK_G1 LINK_G2`
@@ -207,3 +209,16 @@ same rebuilt G1/G2 tools. See
 The current SDK includes the source-to-IR fusion tool. The official bound lowerer calls it directly; the independently callable decoder/fold tools remain for diagnostics. The fixed-point catalogue includes the pure Cao fusion executable, lowerer, and rebuilder.
 
 The COPY profile supports 1/2-byte scalar exports in addition to 4/8 bytes, with matching byte/word MOV and MOVZX/MOVSX load encodings and bounded address-taking; see [narrow COPY acceptance](dynamic-copy-narrow-acceptance.json). The private import markers cannot be passed via the explicit public dynamic suffix.
+
+### Explicit automatic DSO object capacity (2027-01-01)
+Independent ET_REL snapshots are now allocated for their true arity. An
+indexed temporary symbol-reference vector gathers candidate references,
+marks internal definitions in a second pass and compacts unresolved records
+in original first-use order before validating DSO exports. Eight final
+dynamic symbols and eight libraries remain the separate writer limits.
+The [capacity receipt](dso-explicit-object-capacity-acceptance.json) records
+8/9/17/65/129 live objects, exact old eight-object output and old nine-object
+rejection, pinned/unpinned direct and locked workspace outputs, plus public
+caolib unpinned parity at 129 objects. Both full native SDK profiles were
+source-rebuilt twice and passed cumulative gates. Declared-source DSO
+cohorts, DSO bytes and ELF provider capacity are unchanged.

@@ -68,6 +68,12 @@ direct "$L1" "$w/three" "$w/spark0.o" "$w/spark0.o.lock" "$w/helper.o" "$w/helpe
 check "$w/three"
 fi
 counts=(4 5 6 7 8);if [[ ${CAO_TEST_ONLY_EIGHT:-0} == 1 ]];then counts=(8);fi
+# Capacity mode uses the same live relocations and eight import types, with
+# more private snapshots and temporary static references. Every object runs.
+if [[ ${CAO_TEST_OBJECT_CAPACITY:-0} == 1 ]];then
+ counts=(8 9 17 65 129)
+ if [[ ${CAO_TEST_CAPACITY_GATE:-0} == 1 ]];then counts=(8 65);fi
+fi
 for count in "${counts[@]}";do
  c=$((count-3))
  sed 's/call cao_test_bias/call chain_1/' verification/two-object-ro/spark.S | cat - verification/linux-x64-bound-writable/storage.inc | as --64 -o "$w/spark$count.o"
@@ -83,8 +89,44 @@ for count in "${counts[@]}";do
  managed "$G2" "$L2" "$w/build$count" "${args[@]}" cao_spark_provider "${pair[@]}"
  check "$w/build$count/app"
  cmp "$w/direct$count" "$w/build$count/app"
+ if [[ ${CAO_TEST_OBJECT_CAPACITY:-0} == 1 ]];then
+  pa=$(run "$G1/cao-integrity" sha256 "$w/libcao_a.so")
+  pb=$(run "$G1/cao-integrity" sha256 "$w/libcao_b.so")
+  pins=(--shared-pin "$w/libcao_a.so" "$pa" --shared-pin "$w/libcao_b.so" "$pb")
+  direct "$L2" "$w/cap-pin$count" "${args[@]}" cao_spark_provider "${pins[@]}"
+  managed "$G1" "$L1" "$w/cap-build$count" "${args[@]}" cao_spark_provider "${pins[@]}"
+  cmp "$w/direct$count" "$w/cap-pin$count"
+  cmp "$w/direct$count" "$w/cap-build$count/app"
+  check "$w/cap-pin$count";check "$w/cap-build$count/app"
+  sha256sum "$w/direct$count"
+  if [[ -n ${CAO_TEST_OLD_LINK:-} ]];then
+   if [[ $count == 8 ]];then
+    direct "$CAO_TEST_OLD_LINK" "$w/old$count" "${args[@]}" cao_spark_provider "${pins[@]}"
+    cmp "$w/old$count" "$w/direct$count"
+   elif [[ $count == 9 ]];then
+    if direct "$CAO_TEST_OLD_LINK" "$w/old$count" "${args[@]}" cao_spark_provider "${pins[@]}";then exit 1;fi
+    test ! -e "$w/old$count"
+   fi
+  fi
+ fi
  echo "$count independent objects, native workspace and direct byte-identical, eight versioned/function/data imports"
 done
+if [[ ${CAO_TEST_OBJECT_CAPACITY:-0} == 1 ]];then
+ bad=("${args[@]}");bad[${#bad[@]}-1]=${args[1]}
+ if direct "$L2" "$w/cap-bad-lock" "${bad[@]}" cao_spark_provider "${pins[@]}";then exit 1;fi
+ test ! -e "$w/cap-bad-lock"
+ if managed "$G2" "$L2" "$w/cap-missing" "${args[@]:0:${#args[@]}-2}" cao_spark_provider "${pins[@]}";then exit 1;fi
+ test ! -e "$w/cap-missing"
+ badpins=("${pins[@]}");badpins[5]=$pa
+ if direct "$L2" "$w/cap-bad-pin" "${args[@]}" cao_spark_provider "${badpins[@]}";then exit 1;fi
+ test ! -e "$w/cap-bad-pin"
+ if direct "$L2" "$w/direct$count" "${args[@]}" cao_spark_provider "${pins[@]}";then exit 1;fi
+ check "$w/direct$count"
+ if direct "$L2" "$w/cap-dup" "${args[@]}" "${args[@]:0:2}" cao_spark_provider "${pins[@]}";then exit 1;fi
+ test ! -e "$w/cap-dup"
+ echo 'Capacity: late object lock, missing link, DSO digest, output collision and duplicate symbol rejected.'
+ exit 0
+fi
 # 8 objects across both independently reconstructed generations.
 direct "$L2" "$w/gen2" "${args[@]}" cao_spark_provider "${pair[@]}"
 cmp "$w/direct8" "$w/gen2"

@@ -1,0 +1,92 @@
+{
+  "base": "1b28851c3a87a619dc47716f8916dc42268bfa0c",
+  "scope": "explicit native automatic and pinned DSO discovery; independently locked direct and workspace modes",
+  "runtime": "Linux x86-64",
+  "PATH": "/nonexistent",
+  "bound_driver_sha256": "c3c59b6a1931b8676227ca79c2b5e89e9aa4cb60351023acb923948b3aa714d3",
+  "counts": [
+    {
+      "objects": 8,
+      "sha256": "10e335bdce7a69df26fed9d0e68d6411b36078863badb0ac3eb71a40ad73bbf9",
+      "stdout_hex": "8f06ffff",
+      "native_direct_workspace_pinned_unpinned_exact": true
+    },
+    {
+      "objects": 9,
+      "sha256": "160f7196d9272f1e119950d6c52c4ad068c3528ce809a9b69d45f869c28e563b",
+      "stdout_hex": "8f06ffff",
+      "native_direct_workspace_pinned_unpinned_exact": true
+    },
+    {
+      "objects": 17,
+      "sha256": "342fe5c9f53d80c151a7d53b87db7f0755af689736142abc09d52057233c084f",
+      "stdout_hex": "8f06ffff",
+      "native_direct_workspace_pinned_unpinned_exact": true
+    },
+    {
+      "objects": 65,
+      "sha256": "137488c499faf36fc57a3615a07de3ab8e7e00bd07be975f0b00e84a9410b4a4",
+      "stdout_hex": "8f06ffff",
+      "native_direct_workspace_pinned_unpinned_exact": true
+    },
+    {
+      "objects": 129,
+      "sha256": "4306e10307fb76d62e1b771cae0b1fd1d32db3e5ab4361abd156be31a9d5d6db",
+      "stdout_hex": "8f06ffff",
+      "native_direct_workspace_pinned_unpinned_exact": true
+    }
+  ],
+  "dynamic_imports": 8,
+  "distinct_sectionless_shared_libraries": 2,
+  "old_eight_byte_exact": true,
+  "old_nine_refused": true,
+  "manager_unpinned_129_exact": true,
+  "refusals": [
+    "late object lock",
+    "missing link",
+    "DSO pin digest mismatch",
+    "output collision",
+    "duplicate object definition"
+  ],
+  "same_eight_pinned_benchmark": {
+    "old": {
+      "elapsed_seconds": [
+        0.157,
+        0.17,
+        0.152,
+        0.181,
+        0.183
+      ],
+      "median_seconds": 0.17,
+      "max_rss_kib": 5888
+    },
+    "new": {
+      "elapsed_seconds": [
+        0.167,
+        0.159,
+        0.188,
+        0.166,
+        0.159
+      ],
+      "median_seconds": 0.166,
+      "max_rss_kib": 5888
+    }
+  },
+  "benchmark_note": "Five interleaved full process runs each, concurrent builds; no speedup claim.",
+  "full_link_sdk_generation_products": 86,
+  "full_workspace_sdk_generation_products": 23,
+  "link_sdk_full_regression_passed": true,
+  "workspace_sdk_full_regression_passed": true,
+  "linux_x64_integer_comparisons": 22920,
+  "linux_x64_linear_algebra_comparisons": 1244,
+  "four_caolib_target_builds_dual_byte_exact": true,
+  "arm64_riscv64_qemu_compiler_dual_exact_and_fresh_workspace": true,
+  "win64_native_tool_dual_and_linux_abi_regression": true,
+  "native_windows_os_acceptance": false,
+  "remaining_limits": [
+    "declared-source DSO/mixed workspace object and archive cohorts: eight",
+    "final dynamic import and DSO count: eight each",
+    "DSO file cap 16 MiB unpinned and 0xffffff pinned",
+    "ET_REL snapshot 32768 bytes per object; ELF records and combined provider layout constraints"
+  ]
+}

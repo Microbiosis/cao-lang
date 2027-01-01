@@ -7,8 +7,8 @@ static long sc(long n,long a,long b,long c) {
     __asm__ volatile("syscall":"=a"(out):"a"(n),"D"(a),"S"(b),"d"(c),"r"(d):"rcx","r11","memory");
     return out;
 }
-static char t[36][96], dir[64], exe[6][4096], buf[8192];
-static const char * const names[]={ "source.cao","source.bind","abi.tsv","abi.lock","provider.objlock","provider.o","identity","digest","app","rw-app","dynamic-app","archive-0.o","archive-1.o","archive-2.o","archive-3.o","archive-4.o","archive-5.o","archive-6.o","archive-7.o","dso-0","dso-1","dso-2","dso-3","dso-4","dso-5","dso-6","dso-7","dso-digest","object-0","object-1","object-2","object-3","object-4","object-5","object-6","object-7" };
+static char t[28][96], dir[64], exe[6][4096], buf[8192];
+static const char * const names[]={ "source.cao","source.bind","abi.tsv","abi.lock","provider.objlock","provider.o","identity","digest","app","rw-app","dynamic-app","archive-0.o","archive-1.o","archive-2.o","archive-3.o","archive-4.o","archive-5.o","archive-6.o","archive-7.o","dso-0","dso-1","dso-2","dso-3","dso-4","dso-5","dso-6","dso-7","dso-digest" };
 static const char * const tools[] = {
  "/native-toolchain/experimental/linux-x64/cao-two-object",
  "/native-toolchain/experimental/linux-x64/cao-abi-envelope",
@@ -64,7 +64,7 @@ static int temp(void){
  if(sc(318,(long)random,sizeof random,0)!=sizeof random)return 1;
  for(U i=0;i<sizeof random;i++){*p++=hex[random[i]>>4];*p++=hex[random[i]&15];}
  *p=0;if(sc(83,(long)dir,0700,0))return 1;
- for(U i=0;i<36;i++){char suffix[48];if(join(suffix,sizeof suffix,"/",names[i])||join(t[i],sizeof t[i],dir,suffix))return 1;}
+ for(U i=0;i<28;i++){char suffix[48];if(join(suffix,sizeof suffix,"/",names[i])||join(t[i],sizeof t[i],dir,suffix))return 1;}
  return 0;
 }
 // The trailer comes only from the native lock-verifying prelinker. It is
@@ -101,6 +101,18 @@ static unsigned decimal(char *dst,U n){
  do{rev[i++]=(char)('0'+n%10);n/=10;}while(n);
  for(unsigned j=0;j<i;j++)dst[j]=rev[i-1-j];
  dst[i]=0;return i;
+}
+static char (*object_paths)[96];
+static U object_slots;
+static int allocate_objects(U count){
+ if(!count||count>~0UL/sizeof(*object_paths))return 1;
+ long p=map_image(count*sizeof(*object_paths));if(p<0)return 1;
+ object_paths=(void*)p;object_slots=count;
+ for(U j=0;j<count;j++){
+  char name[40]="/object-";decimal(name+8,j);
+  if(join(object_paths[j],sizeof(*object_paths),dir,name))return 1;
+ }
+ return 0;
 }
 static char (*archive_paths)[96];
 static U archive_slots;
@@ -310,8 +322,7 @@ __attribute__((used)) void start(U* sp) {
    for(int i=0;i<libs;i++)if(!equal(v[base+stride*i],shared==2?"--shared-pin":"--shared"))dynamic=-1;
   }
  }
- // DSO discovery and archive closure have independent bounded formats.
- if(count>8&&shared)dynamic=-1;
+ // Independent DSO and import limits do not constrain static object arity.
  if(count>=2&&dynamic>=0&&v[2][0]=='/'){
   U need=dynamic?6:5;U i=0;for(;i<need;i++)if(join(exe[i],sizeof exe[i],v[2],tools[i]))break;
   if(i==need&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(i?copy(v[i+4],t[i]):snapshot(v[i+4],t[i],(1UL<<61)-1)){fail=1;break;}if(!fail){
@@ -347,9 +358,10 @@ __attribute__((used)) void start(U* sp) {
       }
       if(!fail&&shared){
        const char *original[8],*dso[8];
+       if(allocate_objects((U)count))fail=1;
        for(int j=0;j<count&&!fail;j++){
-        fail=snapshot(v[8+2*j],t[28+j],32768);
-        inputs[8+2*j]=t[28+j];
+        fail=snapshot(v[8+2*j],object_paths[j],32768);
+        inputs[8+2*j]=object_paths[j];
        }
        for(int j=0;j<libs&&!fail;j++){
         U pos=base+(shared+1)*j;
@@ -377,8 +389,9 @@ __attribute__((used)) void start(U* sp) {
   }}
  }
  if(made){
+  for(U i=0;i<object_slots;i++)if(*object_paths[i])sc(87,(long)object_paths[i],0,0);
   for(U i=0;i<archive_slots;i++)if(*archive_paths[i])sc(87,(long)archive_paths[i],0,0);
-  for(U i=0;i<36;i++)sc(87,(long)t[i],0,0);
+  for(U i=0;i<28;i++)sc(87,(long)t[i],0,0);
   sc(84,(long)dir,0,0);
  }
  if(fail){static const char msg[]="cao-bound-two: locked multi-object build rejected\n";(void)write_all(2,msg,sizeof msg-1);}

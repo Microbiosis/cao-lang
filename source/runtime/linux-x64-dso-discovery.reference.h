@@ -52,12 +52,43 @@ static const Elf64_Shdr *strings(const Elf64_Shdr *s){
 static const unsigned char *records(const Elf64_Shdr *s,U size){
  return s&&s->sh_size&&s->sh_entsize==size&&!(s->sh_size%size)?section(s):0;
 }
-static char imports[64][128],soname[8][128], versions[64][64];
-static unsigned defined[64],needed[64],match[64],types[64],pointer_load[64],branch_reference[64],tls_reference[64],copy_reference[64],copy_size[64];
-static U nimports,absolute_addend[64];
+// Temporary ET_REL references include symbols eventually resolved by other
+// static objects. They must not consume the eight final dynamic import slots.
+struct import_ref {
+ char name[128],version[64];
+ unsigned defined,needed,match,types,pointer_load,branch_reference,tls_reference,copy_reference,copy_size;
+ U absolute_addend;
+};
+static struct import_ref *refs;
+static char soname[8][128];
+static U nimports,ref_capacity,*ref_index,index_capacity;
+static U ref_hash(const char *s){
+ U h=14695981039346656037UL;while(*s){h^=(unsigned char)*s++;h*=1099511628211UL;}return h;
+}
+static U ref_slot(const char *name){
+ U pos=ref_hash(name)&(index_capacity-1);
+ while(ref_index[pos]&&!equal(refs[ref_index[pos]-1].name,name))pos=(pos+1)&(index_capacity-1);
+ return pos;
+}
+static int reserve_ref(void){
+ if(nimports<ref_capacity)return 0;
+ U cap=ref_capacity?ref_capacity*2:64;
+ if(cap<=ref_capacity||cap>0x7fffffffUL||cap>~0UL/sizeof(*refs)||cap>~0UL/(2*sizeof(*ref_index)))return 1;
+ long storage=map_image(cap*sizeof(*refs));if(storage<0)return 1;
+ long index=map_image(cap*2*sizeof(*ref_index));
+ if(index<0){sc(11,storage,cap*sizeof(*refs),0);return 1;}
+ const unsigned char *old=(const void*)refs;unsigned char *next=(void*)storage;
+ for(U i=0;i<nimports*sizeof(*refs);i++)next[i]=old[i];
+ if(refs)sc(11,(long)refs,ref_capacity*sizeof(*refs),0);
+ if(ref_index)sc(11,(long)ref_index,index_capacity*sizeof(*ref_index),0);
+ refs=(void*)storage;ref_index=(void*)index;ref_capacity=cap;index_capacity=cap*2;
+ for(U i=0;i<nimports;i++)ref_index[ref_slot(refs[i].name)]=i+1;
+ return 0;
+}
 static int symbol_id(const char *name){
- for(U i=0;i<nimports;i++)if(equal(imports[i],name))return (int)i;
- if(nimports==64||!*name||join(imports[nimports],128,name,""))return -1;
+ if(index_capacity){U pos=ref_slot(name);if(ref_index[pos])return (int)(ref_index[pos]-1);}
+ if(!*name||reserve_ref()||join(refs[nimports].name,128,name,""))return -1;
+ ref_index[ref_slot(name)]=nimports+1;
  return (int)nimports++;
 }
 static int object_names(const char *path,int gather){
@@ -120,17 +151,17 @@ static int object_names(const char *path,int gather){
    if(!referenced[k/24])continue;
    if(kind!=STT_FUNC&&kind!=STT_OBJECT&&kind!=STT_NOTYPE&&kind!=STT_TLS)return 1;
    unsigned mode=binding==STB_WEAK?2:1;
-   int i=symbol_id(name);if(i<0||(needed[i]&&needed[i]!=mode))return 1;needed[i]=mode;
-   if(referenced[k/24]&2)pointer_load[i]=1;
-   if(referenced[k/24]&128)branch_reference[i]=1;
-   tls_reference[i]|=referenced[k/24]&12;
-   copy_reference[i]|=referenced[k/24]&112;
-   if(addends[k/24]>absolute_addend[i])absolute_addend[i]=addends[k/24];
+   int i=symbol_id(name);if(i<0||(refs[i].needed&&refs[i].needed!=mode))return 1;refs[i].needed=mode;
+   if(referenced[k/24]&2)refs[i].pointer_load=1;
+   if(referenced[k/24]&128)refs[i].branch_reference=1;
+   refs[i].tls_reference|=referenced[k/24]&12;
+   refs[i].copy_reference|=referenced[k/24]&112;
+   if(addends[k/24]>refs[i].absolute_addend)refs[i].absolute_addend=addends[k/24];
    if(kind!=STT_NOTYPE){
-    if(types[i]&&types[i]!=kind)return 1;
-    types[i]=(unsigned)kind;
+    if(refs[i].types&&refs[i].types!=kind)return 1;
+    refs[i].types=(unsigned)kind;
    }
-  }else for(U i=0;i<nimports;i++)if(equal(imports[i],name))defined[i]=1;
+  }else if(index_capacity){U pos=ref_slot(name);if(ref_index[pos])refs[ref_index[pos]-1].defined=1;}
  }
  return 0;
 }
@@ -318,9 +349,9 @@ static int dso_exports(const char *path,const char *original,U lib){
   if(kind==STT_GNU_IFUNC)kind=STT_FUNC;
   if(!g(p+k+6,2)||(bind!=STB_GLOBAL&&bind!=STB_WEAK)||(vis!=STV_DEFAULT&&vis!=STV_PROTECTED))continue;
   const char *sym=str_at(names,g(p+k,4));if(!sym)return 1;
-  for(U i=0;i<nimports;i++)if(needed[i]&&!defined[i]&&base_eq(sym,imports[i])){
+  for(U i=0;i<nimports;i++)if(refs[i].needed&&!refs[i].defined&&base_eq(sym,refs[i].name)){
    U vindex=ver?g(ver+2*(k/24),2):VER_NDX_GLOBAL;
-   const char *wanted=requested_version(imports[i]);
+   const char *wanted=requested_version(refs[i].name);
    if(!vindex||(!wanted&&(vindex&0x8000)))continue;
    U actual=vindex&0x7fff;
    const char *version=actual>1?version_name(vd,names,actual):"-";
@@ -328,21 +359,21 @@ static int dso_exports(const char *path,const char *original,U lib){
    // Explicit weak version requirements must match a pinned export.
    // Unversioned optional lookups cannot silently acquire a version.
    if(wanted&&(actual<=1||!equal(wanted,version)))continue;
-   if(needed[i]==2&&!wanted&&actual>1)return 1;
+   if(refs[i].needed==2&&!wanted&&actual>1)return 1;
    // A unique weak definition is valid; competing definitions are still ambiguous.
-   if(match[i]||(kind!=STT_FUNC&&kind!=STT_OBJECT&&kind!=STT_TLS)||
-      (types[i]&&types[i]!=kind)||join(versions[i],64,version,""))return 1;
+   if(refs[i].match||(kind!=STT_FUNC&&kind!=STT_OBJECT&&kind!=STT_TLS)||
+      (refs[i].types&&refs[i].types!=kind)||join(refs[i].version,64,version,""))return 1;
    if(kind==STT_TLS){
-    if(needed[i]!=1||tls_reference[i]!=4||!tls_export(g(p+k+8,8),g(p+k+16,8)))return 1;
-   }else if(tls_reference[i]&4)return 1;
-   if(kind==STT_OBJECT&&(copy_reference[i]&16)){
+    if(refs[i].needed!=1||refs[i].tls_reference!=4||!tls_export(g(p+k+8,8),g(p+k+16,8)))return 1;
+   }else if(refs[i].tls_reference&4)return 1;
+   if(kind==STT_OBJECT&&(refs[i].copy_reference&16)){
     U size=g(p+k+16,8);
-    if(needed[i]!=1||bind!=STB_GLOBAL||vis!=STV_DEFAULT||(copy_reference[i]&32)||
+    if(refs[i].needed!=1||bind!=STB_GLOBAL||vis!=STV_DEFAULT||(refs[i].copy_reference&32)||
        g(p+k+6,2)>=SHN_LORESERVE||!copy_export(g(p+k+8,8),size))return 1;
-    copy_size[i]=(unsigned)size;
+    refs[i].copy_size=(unsigned)size;
    }
-   if(absolute_addend[i]&&(needed[i]!=1||kind!=STT_OBJECT||absolute_addend[i]>0x7fffffffUL||absolute_addend[i]>=g(p+k+16,8)))return 1;
-   match[i]=(unsigned)lib+1; types[i]=(unsigned)kind;
+   if(refs[i].absolute_addend&&(refs[i].needed!=1||kind!=STT_OBJECT||refs[i].absolute_addend>0x7fffffffUL||refs[i].absolute_addend>=g(p+k+16,8)))return 1;
+   refs[i].match=(unsigned)lib+1; refs[i].types=(unsigned)kind;
   }
  }
  return 0;
@@ -351,31 +382,38 @@ static char link_name[8][129], elf_name[8][128];
 static int discover(const char*const *v,int count,int libs,const char **dso,const char **original,
                     const char **pnames,const char **dynamic){
  for(int phase=1;phase>=0;phase--)for(int i=0;i<count;i++)if(object_names(v[8+2*i],phase))return -1;
+ // Compact only after both ET_REL passes, preserving first-use order.
+ U unresolved=0;
+ for(U i=0;i<nimports;i++)if(refs[i].needed&&!refs[i].defined){
+  if(unresolved==8)return -1;
+  refs[unresolved++]=refs[i];
+ }
+ nimports=unresolved;
  for(int i=0;i<libs;i++)if(dso_exports(dso[i],original[i],i))return -1;
  int dyn=0;unsigned used=0;
- for(U i=0;i<nimports;i++)if(needed[i]&&!defined[i]){
-  const int weak=needed[i]==2;
-  const int tls=types[i]==STT_TLS;
-  if((tls_reference[i]&4)&&(!tls||weak||!match[i]||tls_reference[i]!=4))return -1;
-  if(tls&&tls_reference[i]!=4)return -1;
-  if((!match[i]&&(!weak||requested_version(imports[i])))||dyn==8)return -1;
-  if(match[i])used|=1U<<(match[i]-1);
-  const int object=types[i]==STT_OBJECT;
-  const int func_pointer=!weak&&!object&&pointer_load[i];
-  const int weak_call=weak&&branch_reference[i];
-  if(weak_call&&types[i]!=STT_FUNC)return -1;
-  if(join(link_name[dyn],129,tls?"~":copy_size[i]==1?":":copy_size[i]==2?";":copy_size[i]==4?"^":copy_size[i]==8?"%":weak_call?"&":weak?"?":object?"+":func_pointer?"!":"",imports[i]))return -1;
+ for(U i=0;i<nimports;i++)if(refs[i].needed&&!refs[i].defined){
+  const int weak=refs[i].needed==2;
+  const int tls=refs[i].types==STT_TLS;
+  if((refs[i].tls_reference&4)&&(!tls||weak||!refs[i].match||refs[i].tls_reference!=4))return -1;
+  if(tls&&refs[i].tls_reference!=4)return -1;
+  if((!refs[i].match&&(!weak||requested_version(refs[i].name)))||dyn==8)return -1;
+  if(refs[i].match)used|=1U<<(refs[i].match-1);
+  const int object=refs[i].types==STT_OBJECT;
+  const int func_pointer=!weak&&!object&&refs[i].pointer_load;
+  const int weak_call=weak&&refs[i].branch_reference;
+  if(weak_call&&refs[i].types!=STT_FUNC)return -1;
+  if(join(link_name[dyn],129,tls?"~":refs[i].copy_size==1?":":refs[i].copy_size==2?";":refs[i].copy_size==4?"^":refs[i].copy_size==8?"%":weak_call?"&":weak?"?":object?"+":func_pointer?"!":"",refs[i].name))return -1;
   U end=0;
-  for(;imports[i][end]&&imports[i][end]!='@';end++)elf_name[dyn][end]=imports[i][end];
+  for(;refs[i].name[end]&&refs[i].name[end]!='@';end++)elf_name[dyn][end]=refs[i].name[end];
   elf_name[dyn][end]=0;
   pnames[dyn]=link_name[dyn];
   // An unmatched weak lookup adds no new DT_NEEDED: attach its record
   // to an already supplied library while the actual lookup is unscoped.
   // Every supplied library still has to satisfy a real match below.
-  dynamic[4*dyn]=soname[match[i]?match[i]-1:0];
+  dynamic[4*dyn]=soname[refs[i].match?refs[i].match-1:0];
   dynamic[4*dyn+1]=elf_name[dyn];
-  dynamic[4*dyn+2]=tls?"tls":copy_size[i]==1?"copy1":copy_size[i]==2?"copy2":copy_size[i]==4?"copy4":copy_size[i]==8?"copy8":weak_call?"weak-call":weak?(object?"weak-object":types[i]==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
-  dynamic[4*dyn+3]=match[i]?versions[i]:"-";
+  dynamic[4*dyn+2]=tls?"tls":refs[i].copy_size==1?"copy1":refs[i].copy_size==2?"copy2":refs[i].copy_size==4?"copy4":refs[i].copy_size==8?"copy8":weak_call?"weak-call":weak?(object?"weak-object":refs[i].types==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
+  dynamic[4*dyn+3]=refs[i].match?refs[i].version:"-";
   dyn++;
  }
  if(used!=(1U<<libs)-1)return -1;

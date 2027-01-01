@@ -421,7 +421,7 @@ Zig caolib 的多对象参数同步扩容，明确归档成员按实际选中的
 
 Linux x86-64 原生管理器还接受 [声明式对象工作区](../../native-toolchain/driver/README.md#linux-x86-64-声明式对象工作区)：一个应用源码，锁定依赖图内的 `obj-*` 发射器片段各自编译、自动加锁及链接（至少 2 个普通对象，按实际数量分配；静态归档也动态扩展，含 DSO 的混合路径保留独立额度）。使用 `--sdk-managed-author` / `--sdk-managed-replay`，无需 Zig caolib 或手工传对象路径。
 
-原生显式锁定工作区的 `--sdk-locked-bound-many` 支持两个或更多独立对象，并可在 ENTRY 后追加 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...` 生成动态应用。新增 `--shared-pin LIB.so SHA256 ...` 允许此原生工作区固定每个构建期 DSO 的 SHA-256，通过私有快照完成核验和导出发现；运行时宿主加载器不受该摘要限制。显式 `--dynamic` 支持动态对象队列，但共享库自动发现仍限八个对象和八个导入；声明式自动对象包与组合锁支持锁定 DSO（仍限八个对象）。
+原生显式锁定工作区的 `--sdk-locked-bound-many` 支持两个或更多独立对象，并可在 ENTRY 后追加 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...` 生成动态应用。新增 `--shared-pin LIB.so SHA256 ...` 允许此原生工作区固定每个构建期 DSO 的 SHA-256，通过私有快照完成核验和导出发现；运行时宿主加载器不受该摘要限制。显式 `--dynamic` 与 `--shared` / `--shared-pin` 均支持按实际数量的独立对象队列；最终动态导入仍限八个，声明式自动对象包与组合锁锁定 DSO 仍限八个对象。
 
 原生显式锁定动态工作区也支持未版本化可选弱 GOT 数据/函数指针；`--shared-pin` 构建期校验后保留弱运行期查找，未找到时指针为零。版本化及直接弱调用不支持。另支持强动态初始化 RW 地址槽 R_X86_64_64（对齐、含版本化函数或数据；函数零加数，数据支持锁定 DSO 符号内非负偏移），自动发现及构建期 DSO pin 路径均可与 GOT 引用共用导入。[验收](../../verification/linux-x64-sdk-replay/dynamic-interior-pointer-acceptance.json)。
 
