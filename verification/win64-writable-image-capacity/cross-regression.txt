@@ -1,0 +1,20 @@
+Linux x64 link=0 workspace=0; 86 link and 23 workspace artifacts per generation, unchanged exact compiler pair from prior source rebuild verified against current catalogue; new full runtime regression.
+9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15  work/cross-arm64/g2
+8a658eaed6c22515e288df7afe9f78ddac5798f1f98f56124775cd0309dbb2f9  work/cross-arm64/sixteen-g2
+3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85  work/cross-riscv64/g2
+e36fda3f488749dc4f949175a621e7265d7b3390f9d976369658bb017a3d41ce  work/cross-riscv64/sixteen-g2
+arm64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused
+arm64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH
+riscv64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused
+riscv64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH
+ARM64=0 RV64=0; matching QEMU, not physical boards.
+4 native PE/Win64 ABI fixtures passed; 17 invalid fields and 218 truncations rejected without output
+4 direct generated PEs match staged path bit-for-bit and run; 218 truncations and wrong ELF/appended input rejected without output
+source-small 32 f28d3b532d456b4d98ef44efa528be3935910b2ca0aedf5cdb95c40ba8024438
+source-wide 51 933f0a11e8d87f35430591702e86aaef75c324fffc96d07a28f868a2fbb07a07
+Rejected 12 invalid source/frame/object cases without output
+Six data/BSS/RO combinations: separate RW/NX section, actual read/write and restart zero, 24 runtime checks
+49 malformed COFF/carrier attempts rejected before output
+Unified fresh/reviewed/replay with data and BSS passed; malformed object refused without partial output
+Linux Win64 ABI harness; not Windows OS
+Windows: G1/G2 compiler + 11 native tools exact, Linux ABI harness only; full fixture gate exit 0, wide-det separate old-version replay exit 0.

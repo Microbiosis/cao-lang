@@ -4,7 +4,9 @@
 
 ## 1. 架构与自举
 
-- [Win64 只读 PE 加载映像动态容量](../verification/win64-readonly-image-capacity/README.md)：原始只读 .text/.rdata 解除 1 MiB/64 KiB 固定节额度，独立 CWP1→PE 读入使用实际快照，64 位预布局校验 PE32+ 对齐与 signed REL32。2,097,153 字节 .text 与 1,048,577 字节 .rdata 在同一实际映像执行远端跳转/读数据；直接、分阶段、锁、原生工作区与 caolib 结果一致。ABI/CWP/CWB 不变；CWP2 可写节、CMX 映像及其导入/ASLR 限制仍独立。Linux Win64 ABI harness，非真实 Windows OS。
+- [Win64 原始可写 CWP2 动态映像](../verification/win64-writable-image-capacity/README.md)：普通原始 .text/.rdata/.data/.bss 取消各节 65,534 字节额度，独立 CWP2→PE 与直接路径共用 64 位全映像预布局与精确帧校验。实跑 4,196,864 字节 PE，2,097,153 字节代码、1,048,577 只读、1,048,579 初始化可写及 16,777,219 字节 BSS；远跳转、读写、BSS 零初始化通过。近 2 GiB BSS 只验格式算术（非实跑），再增一字节拒绝。ABI/CWP/CWB 不变；CMX、导入/ASLR/unwind 映像额度仍独立。Linux Win64 ABI harness，非真实 Windows OS。
+
+- [Win64 只读 PE 加载映像动态容量](../verification/win64-readonly-image-capacity/README.md)：原始只读 .text/.rdata 解除 1 MiB/64 KiB 固定节额度，独立 CWP1→PE 读入使用实际快照，64 位预布局校验 PE32+ 对齐与 signed REL32。2,097,153 字节 .text 与 1,048,577 字节 .rdata 在同一实际映像执行远端跳转/读数据；直接、分阶段、锁、原生工作区与 caolib 结果一致。ABI/CWP/CWB 不变；CWP2 可写节额度后续解除；CMX 映像及其导入/ASLR 限制仍独立。Linux Win64 ABI harness，非真实 Windows OS。
 
 - [Win64 原始只读 COFF 统一解析内核](../verification/win64-raw-readonly-capacity/README.md)：正式原始只读和可写入口共用动态 U32 符号/字符串表、独立排序索引和普通 U16 重定位校验；CWP1/CWP2 与 CWB3 不变。纯 .text 及 .text/.rdata 均实跑 16,388 符号、4,096 高位引用和 10,000 真实 REL32；原始只读对象可超过 1 MiB。旧只读加载映像和独立 PE carrier 读取额度后续解除；CMX 节/映像/导入限制仍独立。Linux Win64 ABI harness，非真实 Windows OS。
 

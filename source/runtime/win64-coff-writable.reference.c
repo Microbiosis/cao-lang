@@ -10,7 +10,7 @@ typedef unsigned long long Q;
 typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { SEC_CAP=65534, CWP1=0x31505743, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743 };
+enum { CWP1=0x31505743, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743 };
 
 #include "win64-unwind.reference.h"
 #define CAO_WIN_FRAME_NO_ENTRY
@@ -65,9 +65,35 @@ static int unique_names(const Sym*s,U*idx,U n){
 /* PE32+ loaded image must fit the signed 2 GiB RVA/code model.
  * Account for the caller stub, rounded section size and header RVAs in
  * 64-bit arithmetic before any narrowing, allocation or publication. */
-int win_cwp1_valid(U rx){
- Q end=0x2000ull+(((Q)rx+128+4095)&~4095ull);
- return rx&&end<0x80000000ull;
+static Q alignq(Q n,U a){return (n+a-1)&~((Q)a-1);}
+static int pe_layout_valid(Q rx,Q dl,Q mem){
+ if(!rx||rx>~0u||dl>~0u||mem>~0u||mem<dl)return 0;
+ Q rw=0x2000ull+alignq(rx+128,4096);
+ Q image=rw+alignq(mem,4096);
+ Q file=0x600ull+alignq(rx+128,512)+alignq(dl,512);
+ return image<0x80000000ull&&file<=~0u;
+}
+int win_cwp1_valid(U rx){return pe_layout_valid(rx,0,0);}
+/* Validate the shared frame shape before any 32-bit PE header arithmetic.
+ * CWP2 is the ordinary fixed image profile. The additional feature
+ * contracts remain bounded independently of raw section sizes. */
+static int writable_shape(U magic,U entry,U rx,U dl,U mem,U count){
+ if(entry>=rx||!pe_layout_valid(rx,dl,mem))return 0;
+ if(magic==CWP2)return mem&&!count;
+ if((Q)rx+mem>65536)return 0;
+ if(magic==CWP3)return count&&count<=256;
+ if(magic==CWP4)return count&&count<=96&&count%16==0;
+ if(magic==CWP5)return count>=19&&count<=354;
+ if(magic==CWP6)return count==4&&rx>=12;
+ return 0;
+}
+int win_pe_frame_valid(const B *p,U n){
+ if(n<13)return 0;
+ U magic=get(p),entry=get(p+4),rx=get(p+8);
+ if(magic==CWP1)return (Q)rx+12==n&&entry<rx&&win_cwp1_valid(rx);
+ if(n<25)return 0;
+ U dl=get(p+12),mem=get(p+16),count=get(p+20);
+ return (Q)rx+dl+24+4ull*count==n&&writable_shape(magic,entry,rx,dl,mem,count);
 }
 /* Independent PE-link stdin uses the same exact dynamic snapshot reader
  * as the COFF and lock paths; frame_alloc includes writable tail room. */
@@ -92,7 +118,6 @@ B *win_coff_parse(const B *b,U n){
  }
  if(!tx)return 0;
  int writable=da||bs;
- if(writable)for(U i=0;i<ns;i++)if(s[i].size>SEC_CAP)return 0;
  /* Preserve the established read-only relocation profile. The single
   * .text image and two-section image extents are separate PE limits,
   * not limits on the bytes occupied by COFF symbols or relocations. */
@@ -108,11 +133,12 @@ B *win_coff_parse(const B *b,U n){
  Q wide_rx=s[0].size;
  if(ro){Sec *a=s+ro-1;Q off=(wide_rx+a->align-1)&~((Q)a->align-1);wide_rx=off+a->size;
   if(off>~0u)return 0;a->off=(U)off;}
- if(wide_rx>~0u||!win_cwp1_valid((U)wide_rx))return 0;
- U rx=(U)wide_rx;
- U rw=up(128+rx,4096)-128,dl=da?s[da-1].size:0,mem=dl;
+ Q dl=da?s[da-1].size:0,wide_mem=dl,bs_off=0;
+ if(bs){Sec *a=s+bs-1;bs_off=alignq(dl,a->align);wide_mem=bs_off+a->size;}
+ if(!pe_layout_valid(wide_rx,dl,wide_mem))return 0;
+ U rx=(U)wide_rx,mem=(U)wide_mem,rw=up(128+rx,4096)-128;
  if(da)s[da-1].off=rw;
- if(bs){Sec *a=s+bs-1;U at=up(dl,a->align);a->off=rw+at;mem=at+a->size;}
+ if(bs)s[bs-1].off=rw+(U)bs_off;
  U entry=~0u,meta=0;
  for(U i=0;i<nr;i++){
   const B *row=b+sym+18*i;U sec=get16(row+12),v=get(row+8),typ=get16(row+14),cls=row[16],aux=row[17];
@@ -252,8 +278,7 @@ static U unwind_pe(B*h,B*payload,U rx,U dl,U mem,U ps){
 U win_writable_pe(B *h,B *payload,const B *frame){
  U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20),magic=get(frame);
  int unwind=magic==CWP6,both=magic==CWP5,aslr=magic==CWP3||both, imports=magic==CWP4||both;
- if((magic!=CWP2&&!aslr&&!imports&&!unwind)||!rx||rx>2*SEC_CAP+64||dl>SEC_CAP||mem<dl||mem>2*SEC_CAP+64||get(frame+4)>=rx||
-    (unwind?(count!=4||rx+mem>65536||rx<12):both?(count<19||count>354||rx+mem>65536):aslr?(!count||count>256||rx+mem>65536):imports?(!count||count>96||count%16||rx+mem>65536):(!mem||count)))return 0;
+ if(!writable_shape(magic,get(frame+4),rx,dl,mem,count))return 0;
  const B*tail=payload+rx+dl;
  if(unwind){
   U code=get(tail),xs=get(tail+4),xn=get(tail+8),ps=get(tail+12);

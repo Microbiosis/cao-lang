@@ -1,0 +1,237 @@
+{
+  "native_windows_os_acceptance": false,
+  "runtime": "Linux Win64 ABI harness",
+  "cases": [
+    {
+      "text": 65534,
+      "rdata": 0,
+      "data": 4,
+      "bss": 0,
+      "object_bytes": 65726,
+      "carrier_bytes": 65562,
+      "pe_bytes": 68096,
+      "far_jump_offset": 65515,
+      "relocation_targets": [
+        65515,
+        69504,
+        69504
+      ],
+      "size_of_image": 81920,
+      "exit": 11,
+      "sha256": "c161a619e4921542094becf65c98a34e775994ec12eb20442b2fc71e5d5a23ab"
+    },
+    {
+      "text": 65535,
+      "rdata": 0,
+      "data": 4,
+      "bss": 0,
+      "object_bytes": 65727,
+      "carrier_bytes": 65563,
+      "pe_bytes": 68096,
+      "far_jump_offset": 65516,
+      "relocation_targets": [
+        65516,
+        69504,
+        69504
+      ],
+      "size_of_image": 81920,
+      "exit": 11,
+      "sha256": "0aa3a454157c71f01114b3f8808c494542147a145bd9bf36fc758431a40b7c52"
+    },
+    {
+      "text": 64,
+      "rdata": 65534,
+      "data": 4,
+      "bss": 0,
+      "object_bytes": 65858,
+      "carrier_bytes": 65626,
+      "pe_bytes": 68096,
+      "far_jump_offset": 39,
+      "relocation_targets": [
+        39,
+        65594,
+        69504,
+        69504
+      ],
+      "size_of_image": 81920,
+      "exit": 16,
+      "sha256": "ab109f64531dfb41dba118fb919b669699a6a8b73bc1d4d93570b8e73e1fdbd9"
+    },
+    {
+      "text": 64,
+      "rdata": 65535,
+      "data": 4,
+      "bss": 0,
+      "object_bytes": 65859,
+      "carrier_bytes": 65627,
+      "pe_bytes": 68096,
+      "far_jump_offset": 39,
+      "relocation_targets": [
+        39,
+        65595,
+        69504,
+        69504
+      ],
+      "size_of_image": 81920,
+      "exit": 16,
+      "sha256": "8cf8a274d9c877c2ed80435c8b8238862d6337a713517432f59da7a15bb0e8e4"
+    },
+    {
+      "text": 64,
+      "rdata": 0,
+      "data": 65534,
+      "bss": 0,
+      "object_bytes": 65786,
+      "carrier_bytes": 65622,
+      "pe_bytes": 67584,
+      "far_jump_offset": 45,
+      "relocation_targets": [
+        45,
+        69498,
+        69498
+      ],
+      "size_of_image": 77824,
+      "exit": 11,
+      "sha256": "8a9d2b4f6020a821995d75cea97e1d5abdd2180a5e8c3a3afe2c2085b2afc688"
+    },
+    {
+      "text": 64,
+      "rdata": 0,
+      "data": 65535,
+      "bss": 0,
+      "object_bytes": 65787,
+      "carrier_bytes": 65623,
+      "pe_bytes": 67584,
+      "far_jump_offset": 45,
+      "relocation_targets": [
+        45,
+        69499,
+        69499
+      ],
+      "size_of_image": 77824,
+      "exit": 11,
+      "sha256": "1576433f6ffa7a915e3f48fcf995ba1ad45350ab9c4148581ff912b0b0fe1211"
+    },
+    {
+      "text": 64,
+      "rdata": 0,
+      "data": 0,
+      "bss": 65534,
+      "object_bytes": 262,
+      "carrier_bytes": 88,
+      "pe_bytes": 2048,
+      "far_jump_offset": 27,
+      "relocation_targets": [
+        27,
+        69498,
+        69498,
+        69498
+      ],
+      "size_of_image": 77824,
+      "exit": 14,
+      "sha256": "fc049bd07e393c58a159f636b74edc873c2d9163f37f39a861e5cd908ad7af5f"
+    },
+    {
+      "text": 64,
+      "rdata": 0,
+      "data": 0,
+      "bss": 65535,
+      "object_bytes": 262,
+      "carrier_bytes": 88,
+      "pe_bytes": 2048,
+      "far_jump_offset": 27,
+      "relocation_targets": [
+        27,
+        69499,
+        69499,
+        69499
+      ],
+      "size_of_image": 77824,
+      "exit": 14,
+      "sha256": "2058c8a39b1126cff1e569d0d08abe6f696a634b7c9847804c9389b878742fb4"
+    },
+    {
+      "text": 128,
+      "rdata": 0,
+      "data": 0,
+      "bss": 16777219,
+      "object_bytes": 326,
+      "carrier_bytes": 152,
+      "pe_bytes": 2048,
+      "far_jump_offset": 91,
+      "relocation_targets": [
+        91,
+        16781183,
+        16781183,
+        16781183
+      ],
+      "size_of_image": 16793600,
+      "exit": 14,
+      "sha256": "c0103ebf1ded2a639bac8be176f7c34e8a3993cbd9543119ffdbb7b7e0bb25d7"
+    },
+    {
+      "text": 2097153,
+      "rdata": 1048577,
+      "data": 1048579,
+      "bss": 16777219,
+      "object_bytes": 4194653,
+      "carrier_bytes": 4194396,
+      "pe_bytes": 4196864,
+      "far_jump_offset": 2097097,
+      "relocation_targets": [
+        2097097,
+        3145789,
+        4198271,
+        4198271,
+        20975551,
+        20975551,
+        20975551
+      ],
+      "size_of_image": 20987904,
+      "exit": 27,
+      "sha256": "0374cd1e7b284bde6096f2f5904aea86e2fdd356f6452b344fa358bfd1fd4a61"
+    }
+  ],
+  "negative": [
+    "object_truncated",
+    "object_appended",
+    "section_size_wrap",
+    "ro_size_wrap",
+    "data_size_wrap",
+    "BSS_size_wrap",
+    "BSS_signed_image_overflow",
+    "bad_signed_addend",
+    "bad_far_symbol",
+    "bad_relocation_end",
+    "bad_ro_offset",
+    "carrier_truncated",
+    "carrier_appended",
+    "carrier_rx_wrap",
+    "carrier_rx_zero",
+    "carrier_entry_end",
+    "carrier_bad_magic",
+    "carrier_dl_wrap",
+    "carrier_mem_less_than_dl",
+    "carrier_mem_wrap",
+    "carrier_signed_image_overflow",
+    "carrier_nonzero_tail_count",
+    "locked_tamper",
+    "allocation_failure"
+  ],
+  "signed_image_boundary": {
+    "bss_bytes": 2147467264,
+    "file_bytes": 2048,
+    "size_of_image": 2147479552,
+    "executed": false,
+    "one_byte_over_refused": true
+  },
+  "locked": {
+    "lock_bytes": 4195280,
+    "object_bytes": 4194653,
+    "image_bytes": 4196864,
+    "sha256": "c87dcdbefb86a2289810e497d6a6e8d2cf073d004332c54d80032126b7856720",
+    "exit": 27,
+    "file_managed_author_locked_replay_exact": true
+  },
+  "previous_release_boundary_checked": true
+}

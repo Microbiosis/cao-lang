@@ -68,59 +68,36 @@ _start:
     jmp fail
 #endif
 parse:
-    /* Reject all malformed frames before publishing any bytes. */
-    cmp ebx,13
-    jb fail
+    /* Shared checked frame layout before any narrowed PE arithmetic. */
 #ifdef WIN64
+    mov rdi,r12
+    mov esi,ebx
+    call win_pe_frame_valid
+    test eax,eax
+    jz fail
     mov qword ptr [rsp+56],0
-    cmp dword ptr [r12],0x32505743
-    je .extended_frame
-    cmp dword ptr [r12],0x33505743
-    je .extended_frame
-    cmp dword ptr [r12],0x34505743
-    je .extended_frame
-    cmp dword ptr [r12],0x35505743
-    je .extended_frame
-    cmp dword ptr [r12],0x36505743
-    jne .ordinary_frame
-.extended_frame:
-    cmp ebx,25
-    jb fail
     mov ebp,[r12+8]
-    mov eax,[r12+12]
-    cmp ebp,131132
-    ja fail
-    cmp eax,65534
-    ja fail
-    lea eax,[rax+rbp+24]
-    mov ecx,[r12+20]
-    cmp ecx,354
-    ja fail
-    lea eax,[rax+rcx*4]
-    cmp eax,ebx
-    jne fail
     mov r11d,[r12+4]
+    cmp dword ptr [r12],0x31505743
+    je .ordinary_frame
     mov [rsp+56],r12
     lea r14,[r12+24]
     jmp make_pe
 .ordinary_frame:
-#endif
+    lea r14,[r12+12]
+#else
+    cmp ebx,13
+    jb fail
     cmp dword ptr [r12],0x31505743
     jne fail
     mov ebp,[r12+8]
     lea eax,[rbx-12]
     cmp eax,ebp
     jne fail
-#ifdef WIN64
-    mov edi,ebp
-    call win_cwp1_valid
-    test eax,eax
-    jz fail
-    lea r14,[r12+12]
-#endif
     mov r11d,[r12+4]
     cmp r11d,ebp
     jae fail
+#endif
 #endif
 make_pe:
     /* Writable output metadata and caller prefix. The incoming file and
