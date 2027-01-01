@@ -1,0 +1,230 @@
+{
+  "base_commit": "e9194c4aee689f3c7e2bc55ffe612cfff49b59ca",
+  "scope": "Linux x86-64 raw provider ELF preflight and its native consumers; actual raw transaction U32 limits retained",
+  "focused": {
+    "receipt_positive": 271,
+    "receipt_negative": 464,
+    "raw_object_bytes": 33555852,
+    "section_header_offset": 16777944,
+    "max_live_relocation_offset": 16777356,
+    "min_live_name_offset": 16777217,
+    "actual_string_table_offset": 16778520,
+    "app_bytes": 16800100,
+    "app_sha256": "16b26a3bb7b73ea37560bf4f19ae5822bcaed11c624d2e84fabe6e82302e0a7c",
+    "stdout": "0c06ffff",
+    "old_refused": true,
+    "actual_negative_builds": 4,
+    "missing_rela_receipt_count_refused": true,
+    "old_header_cse4_crp3_refused": true
+  },
+  "small_four_object_app_sha256": "d83000340b34765eab1cdc943356f299d0a8baa6fb64d2af925d85e9a67aa33d",
+  "small_four_object_stdout_hex": "0c06ffff",
+  "receipt_widths_bytes": {
+    "header": 8,
+    "symbol": 24,
+    "rela": 11
+  },
+  "frame_versions": [
+    "CSE5",
+    "CSE6",
+    "CRP4",
+    "CRP5"
+  ],
+  "full_rebuild": {
+    "empty_path": true,
+    "link_products_per_generation": 86,
+    "workspace_products_per_generation": 23,
+    "g1_g2_exact": true,
+    "changed_link_products": {
+      "./cao-bound-schedule": "4c1cae088bae5995bfb91589151c411805bc4d588ff531e879a6583cda3e944a",
+      "./cao-bound-two": "e007a097f0494728b62829396497b9be38172a92d207168067e71be0fb764699",
+      "./cao-object-frames": "5d39c171e0b4592ad392137b93cec9d037bdd7e23e250848dafd225e3d8ae682",
+      "./cao-provider-entry": "ba9a8ed07ca944e8e25c71a5d15f72164b5bd74466109f874126b4f745681278",
+      "./cao-provider-reloc-plan": "7abb3323546184d44c045e9673edc62b4e06aeeda93d24902a63e089b3882588",
+      "./cao-two-object": "90d631cb679fa28c4b1b35e2a26b14557554778e2e4b41b176d0aa38f7769e16",
+      "./emit-bound-schedule": "68e2252529487519c3145e1f736c4e73766a0bec4b1a7d68e99e3a47a248e50d",
+      "./emit-provider-entry": "c0e44521ecbf07712ce6e3570a66e89f54ee6511e7dab8145a87b5660d30cd80",
+      "./emit-provider-frames": "b7a2fd1a226bc86940976c3b0bdf39de8e50c0fc346902ca1fe180fdb3d5cc6a",
+      "./emit-provider-reloc-plan": "bd66e0a32ea28222bdb5fd898243ec761fa733fa9ad47dcf787990eead9f9728",
+      "./emit-two-object": "b726fa234494a1d27c4c93cc7d2189281ade7224c2827783157e7ba702f6a4df",
+      "./native-provider-elf-header": "42fd33e08505806589c4189c222ee3df861ca131afc3778974ea9bf713339f34",
+      "./native-provider-elf-rela": "a984b9992fcf09f80a4599ddbfc60392d9281af586181aa07c8aac7029f626b6",
+      "./native-provider-elf-symbols": "32347a50dc7a0027391001090dd1d22f97e1bc1d34f9e5abf12d117e4fcccd9d"
+    },
+    "independent_emitter_count": 5,
+    "workspace_catalogue_unchanged": true,
+    "link_catalogue_sha256": "0da993d8e1f7098780d6b4690fdcae56db1588c3238d2eaa68383b48f478df3a",
+    "workspace_catalogue_sha256": "1c489d5319b1751c5decdffd37025e094aaf2f0751cae1e6e9b61bef151b7085"
+  },
+  "full_regressions": {
+    "link_exit": 0,
+    "workspace_exit": 0,
+    "integer_method_comparisons_lower_bound": 22920,
+    "linalg_method_comparisons_lower_bound": 1244
+  },
+  "cross_platform": {
+    "zig_manager_four_target_pairs_exact": true,
+    "arm64_qemu_g2_compiler_sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+    "riscv64_qemu_g2_compiler_sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+    "arm_riscv_cross_and_native_parser_binaries_equal": true,
+    "wide_parser_receipts_match_x64": true,
+    "fresh_lock_upgrade_stdout": [
+      42,
+      43
+    ],
+    "refusals_each": 5,
+    "real_arm_riscv_hardware": false,
+    "win64_abi_linux_harness_passed": true,
+    "windows_os_tested": false,
+    "windows_parser_cross_exe_sha256": {
+      "rela": "827493f7a0fc07ca5a4972159e61392c7639483f9d8eceefcb5e757e6f8f4793",
+      "symbols": "cb30df1c32c3302bad3f2794938b6629a9eab84a5397176edbc700ed77332850",
+      "header": "393377dcc10eaf9d95d8ee475928cd5c35b1fb2f786b62d2a8e1569c4e8ca5a4"
+    }
+  },
+  "performance": {
+    "workload": "1024 rows, five alternating runs; new records byte-identical after removing inserted high byte; concurrent build load, descriptive timings only",
+    "raw": {
+      "rela": [
+        [
+          "old",
+          0.3295867110000472,
+          7360
+        ],
+        [
+          "new",
+          0.20151954399989336,
+          7368
+        ],
+        [
+          "old",
+          0.2452830189999986,
+          7380
+        ],
+        [
+          "new",
+          0.2238649539999642,
+          7380
+        ],
+        [
+          "old",
+          0.24914093799998227,
+          7380
+        ],
+        [
+          "new",
+          0.19192859800023143,
+          7380
+        ],
+        [
+          "old",
+          0.24419034599986844,
+          7380
+        ],
+        [
+          "new",
+          0.18316554300008647,
+          7380
+        ],
+        [
+          "old",
+          0.27392805199997383,
+          7380
+        ],
+        [
+          "new",
+          0.187988624999889,
+          7380
+        ]
+      ],
+      "symbols": [
+        [
+          "old",
+          0.02001853100000517,
+          7380
+        ],
+        [
+          "new",
+          0.01282269900002575,
+          7380
+        ],
+        [
+          "old",
+          0.022021211000264884,
+          7388
+        ],
+        [
+          "new",
+          0.01400116699960563,
+          7388
+        ],
+        [
+          "old",
+          0.018060267999771895,
+          7396
+        ],
+        [
+          "new",
+          0.01650827899993601,
+          7396
+        ],
+        [
+          "old",
+          0.02495004999991579,
+          7396
+        ],
+        [
+          "new",
+          0.012815909999972064,
+          7396
+        ],
+        [
+          "old",
+          0.023549406999791245,
+          7396
+        ],
+        [
+          "new",
+          0.013659530000040832,
+          7396
+        ]
+      ]
+    },
+    "median": {
+      "rela": {
+        "old": {
+          "seconds_median": 0.24914093799998227,
+          "rss_kib_median": 7380
+        },
+        "new": {
+          "seconds_median": 0.19192859800023143,
+          "rss_kib_median": 7380
+        }
+      },
+      "symbols": {
+        "old": {
+          "seconds_median": 0.022021211000264884,
+          "rss_kib_median": 7396
+        },
+        "new": {
+          "seconds_median": 0.013659530000040832,
+          "rss_kib_median": 7396
+        }
+      }
+    }
+  },
+  "log_sha256": {
+    "wide-fields.log": "3dbb9b222bbc1f92ae1315db044f0910601a63169a5fbffe6ec4db4dfc20478d",
+    "small.log": "a5eb65f043befdae14767e12fd4d9525ee0cb0e30d2af95ea8c7b5b39b171209",
+    "link-regression.log": "00d43fbb7b0562bbeb40c5a2c6287ce7c19f781e82d3a32879d69bb55896b683",
+    "workspace-regression.log": "0098ba529f73bcfb248b590cc1e05c3bbf74fb41ea4b23d36f4b9d01e0d1c907",
+    "cross-arm64.log": "b446b196698e7fe5a47f13f94baf28eb8e5924cbfc01a6b88f430f2eb2e0582c",
+    "cross-riscv64.log": "8c4beb32b9795a270088d5fe581cdc6d393f663caa9ffe04d5ad0cacc8f89b69",
+    "cross.log": "fcec838dbcdee423219a10ff2e9f066a52d270cc701ceb51e8e32bd26d268adc",
+    "win.log": "2354ebfac4aaf13e82a8ed1e9bf88e0f49ceec7bbc3e96a1912aedb0c21e7087",
+    "manager-linux-x64.log": "1188785b9bd1114f8a2ad1a8bd69ffc2f28decfa1f5e78b1655feb13b6a6869f",
+    "manager-linux-arm64.log": "73334b9fb2f7839fe641d2b6472ec5f9d78419c3dea36769786a57a0a583c61e",
+    "manager-linux-riscv64.log": "f7cdf6f357c9fb1430a767fa1bc20856129db653688a180a87def5c3abf3f062",
+    "manager-win64.log": "752fb5bb47daa5174b22812e8a0e2047720c230a41f1dac17d923fbe3c71e855"
+  }
+}

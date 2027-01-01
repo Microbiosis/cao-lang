@@ -90,22 +90,21 @@ _start:
     call read_bounded
     cmp byte ptr [r15+MODE],'s'
     jne .section_facts
-    cmp rax,7
+    cmp rax,8
     jne fail
-    cmp byte ptr [r15+META+6],0xa8
+    cmp byte ptr [r15+META+7],0xa8
     jne fail
     mov eax,[r15+META]
-    and eax,0xffffff
     cmp eax,64
     jb fail
     cmp rax,r13
     ja fail
-    movzx r8d,word ptr [r15+META+3]
+    movzx r8d,word ptr [r15+META+4]
     cmp r8d,4
     jb fail
     cmp r8d,SECTION_LIMIT
     ja fail
-    movzx ecx,byte ptr [r15+META+5]
+    movzx ecx,byte ptr [r15+META+6]
     test ecx,ecx
     jz fail
     cmp ecx,r8d

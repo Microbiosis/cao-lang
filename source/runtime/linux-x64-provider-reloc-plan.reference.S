@@ -34,9 +34,9 @@ _start:
     cmp rax,29
     jb fail
     mov rbx,rdx
-    cmp dword ptr [rbx],0x32505243 # CRP2
+    cmp dword ptr [rbx],0x35505243 # CRP5: explicit map / 24-byte symbols
     je .frame_version
-    cmp dword ptr [rbx],0x33505243 # CRP3: compact CSM offsets
+    cmp dword ptr [rbx],0x34505243 # CRP4: compact offsets / 24-byte symbols
     jne fail
     mov byte ptr [r15+56],1
 .frame_version:
@@ -74,7 +74,7 @@ _start:
     je .packet_size
     lea r12d,[r8*4]
 .packet_size:
-    imul r13d,r9d,23
+    imul r13d,r9d,24
     mov r14d,[rbx+20]
     cmp r14d,64
     jb fail
@@ -260,7 +260,7 @@ _start:
     jz fail
     cmp eax,[r15+NSYMS]
     jae fail
-    imul eax,eax,23
+    imul eax,eax,24
     mov rdi,[r15+SYMS]
     add rdi,rax
     movzx eax,word ptr [rdi]     # defining section
@@ -274,8 +274,8 @@ _start:
     mov edx,[rsi+8]
     test edx,edx
     jz fail
-    mov r12,[rdi+7]              # symbol value within defining section
-    mov r13,[rdi+15]
+    mov r12,[rdi+8]              # symbol value within defining section
+    mov r13,[rdi+16]
     mov eax,[rsi]
     cmp r12,rax
     ja fail

@@ -38,9 +38,9 @@ _start:
     mov rbx,rdx
     cmp dword ptr [rbx],0x314d5343 # CSM1
     je section_map
-    cmp dword ptr [rbx],0x33455343 # CSE3
+    cmp dword ptr [rbx],0x36455343 # CSE6: explicit map / 24-byte symbols
     je .frame_version
-    cmp dword ptr [rbx],0x34455343 # CSE4: compact CSM offsets
+    cmp dword ptr [rbx],0x35455343 # CSE5: compact offsets / 24-byte symbols
     jne fail
     mov byte ptr [r15+72],1
 .frame_version:
@@ -163,7 +163,7 @@ _start:
     je .packet_size
     lea r12d,[r10*4]
 .packet_size:
-    imul r13d,r9d,23
+    imul r13d,r9d,24
     mov rdx,r14
     sub rdx,rbx
     lea rdx,[rdx+r11+1]
@@ -192,7 +192,7 @@ _start:
     jmp .symbol_head
 .direct_map:
     mov [r15+SECS],r14
-    # Every normalized section fits in the same 1 MiB image.
+    # Every normalized section fits in the checked U32 image.
     xor ecx,ecx
 .check_section:
     mov eax,[r14]
@@ -224,9 +224,9 @@ _start:
     mov rbx,r14                  # first symbol
     mov rax,[rbx]
     or rax,[rbx+8]
-    or rax,[rbx+15]
+    or rax,[rbx+16]
     jnz fail
-    add rbx,23
+    add rbx,24
     dec dword ptr [r15+REST]
 .symbol:
     movzx r8d,word ptr [rbx]
@@ -236,11 +236,10 @@ _start:
     cmp r9d,3
     ja fail
     mov r10d,[rbx+4]
-    and r10d,0xffffff
     cmp r10d,[r15+NSTR]
     jae fail
-    mov r12,[rbx+7]
-    mov r13,[rbx+15]
+    mov r12,[rbx+8]
+    mov r13,[rbx+16]
     xor r14d,r14d
     cmp r8d,[r15+NSECS]
     jb .section
@@ -290,7 +289,7 @@ _start:
     mov byte ptr [r15+ANSWER+8],0xa8
     inc dword ptr [r15+FOUND]
 .next_symbol:
-    add rbx,23
+    add rbx,24
     dec dword ptr [r15+REST]
     jnz .symbol
     cmp dword ptr [r15+FOUND],1
@@ -703,9 +702,9 @@ dispatch:
     mov [rbx+8],ecx
     lea rsi,[r15+DSYM_BUF]
     mov rdi,[r12+64]
-    mov edx,1004872
+    mov edx,1048562
     call snapshot_read
-    cmp eax,47
+    cmp eax,49
     jb fail
     dec eax
     cmp byte ptr [r15+DSYM_BUF+rax],0xa8
@@ -763,7 +762,7 @@ dispatch:
     pop r8
     pop rcx
 
-    # Read the relocation count from the exact locked bytes that CRP3 consumes.
+    # Read the relocation count from the exact locked bytes that CRP4 consumes.
     # The independent preflight still validates its sealed record receipt;
     # the bridge no longer reads it, converts its length, or supplies a count.
     dec ecx
@@ -795,7 +794,7 @@ dispatch:
     jnz .count_sections
     mov eax,ebp
     xor edx,edx
-    mov ecx,23
+    mov ecx,24
     div ecx
     test edx,edx
     jne fail
@@ -845,7 +844,7 @@ dispatch:
 
     # Stage 2: resolve the requested entry using the same layout.
     mov rdi,[r15+DFRAME_PTR]
-    mov dword ptr [rdi],0x34455343
+    mov dword ptr [rdi],0x35455343
     mov [rdi+4],r12d
     mov dword ptr [rdi+8],0
     mov eax,[r15+NSECS]
@@ -873,7 +872,7 @@ dispatch:
 
     # Stage 3: relocation uses the checked ordinal and offsets.
     mov rdi,[r15+DFRAME_PTR]
-    mov dword ptr [rdi],0x33505243
+    mov dword ptr [rdi],0x34505243
     mov eax,[r15+NSECS]
     mov [rdi+4],eax
     mov eax,[r15+REST]

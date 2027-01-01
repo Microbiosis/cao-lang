@@ -14,9 +14,9 @@ bytes separately and uses dynamic allocation, while final image creation
 checks the actual combined U32 layout (including app and metadata). No
 external tool is required by the SDK; GNU assembler is only a fixture generator.
 
-The legacy ELF-header, symbol-name and RELA preflight receipts still have
+At this milestone the legacy ELF-header, symbol-name and RELA preflight receipts still had
 independent u24 fields (respectively table offset, name offset and raw
-relocation place). A standalone raw object must satisfy those field profiles;
+relocation place). These u24 limits were subsequently removed by the [wide-field upgrade](../linux-x64-provider-wide-fields/README.md). A standalone raw object previously had to satisfy those field profiles;
 the synthetic merged object relocates all input references before the
 provider transaction, with its raw section table at offset 64 and no RELA
 rows. Thus it can carry real loaded >16 MiB data with no artificial 1 MiB

@@ -165,7 +165,7 @@ bound_two_path_end:
     mov ebp,6
     test eax,eax
     jz .role_ready
-    mov r14d,18
+    mov r14d,20
     lea rsi,[rip+super_provider]
     mov ebp,9
     jmp .role_ready
@@ -382,7 +382,7 @@ super_provider:
     .byte 2,255, 0,255
     .byte 255,255, 0,153,157,10,11,255
     .byte 15,255, 0,255
-    .byte 255,255, 0,153,158,16,17,255
+    .byte 255,255, 0,153,158,16,17,18,19,255
     .byte 3,255, 0,255
 workflow:
     # roles: lower, code, source, typed, qsource, bind, builtin, decisions,
@@ -1291,14 +1291,14 @@ pub_plan_descriptors:
  .byte 39,27,34,0
  .long pub_rows_3-pub_plan_descriptors
  .ascii "CBV1"
- .byte 44,12,18,0
+ .byte 44,12,20,0
  .long pub_rows_4-pub_plan_descriptors
 pub_rows_0: .byte 69,52,73,89,42,86,5,51,25,54,26,9,7,91,43,6,1,57,2,90,3,59,0,53,8,85,28,87,29,88,27,34,31,30,32
 pub_rows_1: .byte 63,16,42,0,9,26,58,60,69,19,17,50,35,20,12,48,49,83,84,11,34,29
 pub_rows_2: .byte 69,91,92,21,27,31,30,23,22,74,64,66,67,65,14,15,40,41,45,46,37,38,76,33,13,68,75
 pub_rows_3_builtin: .byte 63,73,72,61,71,70,55,12,49,16,42,0,9,26,11,10,36,47,56,83,84,60,91,92,13,14,15
 pub_rows_3: .byte 72,10,42,49,84,0,9,12,34,83,60,93,94,78,82,77,91,92,21,46,22,30,95,96,16,55,47,71,70,56,73,11,36,61
-pub_rows_4: .byte 62,18,4,39,9,7,6,43,3,0,49,11,34,31,30,24,22,15
+pub_rows_4: .byte 62,18,4,39,9,7,6,43,3,0,49,11,34,31,30,24,22,15,37,38
 receipts:
     cmp qword ptr [r12],5
     jb fail
@@ -1381,14 +1381,33 @@ receipts:
     call inspect_file
     jmp .ok
 .object:
-    cmp qword ptr [r12],5
+    cmp qword ptr [r12],7
     jne fail
     mov rdi,[r12+32]
     call digest_receipt
     mov rdi,[r12+40]
-    mov esi,7
-    mov edx,7
+    mov esi,8
+    mov edx,8
     mov ecx,0xa8
+    call inspect_file
+    # Independent pure Cao RELA preflight must seal exactly one
+    # widened 11-byte receipt for each framed 24-byte raw row.
+    mov rdi,[r12+48]
+    mov esi,1
+    mov edx,1092251
+    mov ecx,0xa6
+    call inspect_file
+    dec eax
+    xor edx,edx
+    mov ecx,25
+    div ecx
+    test edx,edx
+    jne fail
+    imul esi,eax,11
+    inc esi
+    mov edx,esi
+    mov ecx,0xa8
+    mov rdi,[r12+56]
     call inspect_file
 .ok:
     xor edi,edi

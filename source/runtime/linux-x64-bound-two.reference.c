@@ -83,7 +83,7 @@ static int trim_trailer(void) {
  // raw synthetic ELF (header plus payload) representable with bounded U32 frame metadata, not a second
  // packed-payload quota. Read the complete private trailer.
  U have=0;
- if(n>=544 && (U)n<=0xffffffffUL-150)while(have<sizeof m){
+ if(n>=544 && (U)n<=0xffffffffUL-152)while(have<sizeof m){
   long k=sc(0,f,(long)m+have,sizeof m-have);
   if(k==-4)continue;if(k<=0)break;have+=(U)k;
  }

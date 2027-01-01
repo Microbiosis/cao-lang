@@ -469,3 +469,7 @@ inputs as diagnostic `x`, but writes the unsealed finalizer input
 itself with exclusive creation and returns an acknowledgement only
 after closing the plan. The bridge retains package selection, its
 binding recheck, and transaction coordination.
+
+### x64 原始 ELF 宽字段回执
+
+原始文件头的节表位置、符号表的名字偏移、重定位位置从 u24 升级到 u32（回执分别为 8 字节、24 字节/行、11 字节/行）；CSE5/CSE6 与 CRP4/CRP5 使用新符号记录。旧 CSE3/CSE4、CRP2/CRP3 帧及旧头回执不接受。正式调度另外检查 RELA 回执的精确记录数和最终封口。对象、帧与镜像的真实 U32 字段、符号数、字符串范围、重定位位宽及 ABI 仍按原生规则校验。

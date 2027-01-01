@@ -8,7 +8,7 @@
 .equ COMMON_TABLE,0x11000
 .equ COMMON_COUNT,0x11800
 .equ ARENA_SIZE,0x12000
-.equ PROVIDER_FRAME_RAW_MAX,0xffffffff-150 # U32 CSE4: 20 header + 63 name + 20 map + 46 symbols + seal
+.equ PROVIDER_FRAME_RAW_MAX,0xffffffff-152 # U32 CSE5: 20 header + 63 name + 20 map + 48 symbols + seal
 // The metadata arena, loaded file bytes, patch claims and output have independent mappings.
 .equ DESCRIPTORS, 0xaf0
 .equ DESCRIPTOR_SIZE, 336

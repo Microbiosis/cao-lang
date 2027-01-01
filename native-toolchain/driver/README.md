@@ -77,7 +77,7 @@ cao-bound-schedule --native-bound-four ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A
 原生预链接器统一布局及查找符号（不是逐对合并），支持跨对象 PC32/PC64 和只指向代码的 PLT32。
 每个对象仍受限于单代码节以及各一个 RO、初始化 RW 与 BSS 节，代码、数据与对齐填充按实际布局检查。二、三、四对象正式入口均先分别验锁并预链接，再把二进制 ELF 对象和新内部锁交给原生提供者加载流程，不需要 `provider-hex` 或 `elf-object-pack`。默认路径为静态链接，仍不包括多 ABI 或任意 ELF；显式动态导入见下文。
 
-端到端验收：`CAO_TEST_LARGE_PROVIDER=2097152 bash verification/four-object/verify-entrypoints.sh`。验收夹具采用实际 2,097,152 字节填充；在移除了两个文本转换工具的 SDK 中，从普通草语言源码同时调用标准库和四对象提供者，直接入口与 `caolib deps-exe` 输出相同。16385 字节现在也可构建；旧额度已取消。下游 1 MiB 原始合并 ELF 与提供者镜像额度亦已取消，按实际帧和镜像长度动态分配；实测 2,097,668 及 16,777,732 字节实际合并载荷。直接单对象头/符号/重定位预解析的独立 u24 字段仍在。二、三对象等价覆盖见 `bash verification/multi-object-large/verify.sh`，同样在没有文本转换工具的 SDK 中运行。
+端到端验收：`CAO_TEST_LARGE_PROVIDER=2097152 bash verification/four-object/verify-entrypoints.sh`。验收夹具采用实际 2,097,152 字节填充；在移除了两个文本转换工具的 SDK 中，从普通草语言源码同时调用标准库和四对象提供者，直接入口与 `caolib deps-exe` 输出相同。16385 字节现在也可构建；旧额度已取消。下游 1 MiB 原始合并 ELF 与提供者镜像额度亦已取消，按实际帧和镜像长度动态分配；实测 2,097,668 及 16,777,732 字节实际合并载荷。直接单对象的头/符号/重定位预解析 u24 字段已升级为 u32，真实 33,555,852 字节原始 ELF 的三个字段均跨旧边界并通过实际执行。二、三对象等价覆盖见 `bash verification/multi-object-large/verify.sh`，同样在没有文本转换工具的 SDK 中运行。
 
 PC64 是 8 字节有符号相对重定位（S + A − P），源位置和目的地均可在代码或只读数据中。
 只读节的重定位表仅允许 PC32 和 PC64。各个表必须指向正确的节和符号表，拒绝重复表、
