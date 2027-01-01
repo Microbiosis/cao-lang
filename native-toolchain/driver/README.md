@@ -180,8 +180,8 @@ cao-two-object --locked-rel-many SDK SOURCE BIND ABI ABI_LOCK OBJECT OBJECT_LOCK
 取消固定八对象额度；最低两个对象，实际受进程参数、可用内存、单对象小于32 KiB、
 16 KiB 总有效载荷、受限重定位和固定提供者 ABI 约束。只读/可写布局及跨对象符号解析
 使用统一循环；不拼接输入对象、不跳过单对象锁。后两个为固定地址 ET_EXEC 和受限 ET_REL
-直接测试入口。原生归档选择器（含 `ar-closure:/absolute/archive.a:root` 和 `ar-next`）
-以及 DSO 自动发现仍限八个静态对象，属于独立待扩容的路径。
+直接测试入口。原生归档选择器（含 `ar-closure:/absolute/archive.a:root` 和 `ar-next`）支持静态 many 对象，归档快照、候选、实际闭包及私有路径动态分配；显式原始/组合锁保持兼容。
+声明式自动归档与 DSO 自动发现仍限八个静态对象，属于独立待扩容的路径。
 同一 many 入口也接受在 ENTRY 后的 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...`，最多八个导入、八个 DSO；显式 `--dynamic` 独立对象数量不再固定为八，
 `--shared` / `--shared-pin` 自动发现仍限八个独立对象。动态 many 的原生工作区使用 `--sdk-locked-bound-many` 同样追加后缀；动态路径可追加 `--shared-pin LIB.so SHA256 ...` 批准构建期每个 DSO 的字节，DSO 运行时仍由宿主加载器按 SONAME 解析，可能替换，显式 many 的 DSO 后缀不与静态组合锁 author/replay 混用；包内 DSO 自动发现及动态组合锁由下文声明式对象工作区提供。Zig caolib 的 `--provider-objects` 同步扩容，并缓存实际选择的归档，非自动递归归档抽取。
 
@@ -193,8 +193,7 @@ cao-workspace-build --sdk-locked-bound-many WORKSPACE_SDK LINK_SDK REGISTRY WORK
 
 显式静态组合锁沿用 CAO-COHORT 1，N 为十进制对象数，按实际 5+2N 个输入哈希
 动态创建与逐字节重放。旧 2–8 对象锁保持字节一致；对象改变时须重新生成新锁。
-取消固定 4096 字节锁记录和 21 项私有快照限制。原生归档选择、DSO 自动发现和下述
-声明式源码对象仍有独立的八对象限制。
+取消固定 4096 字节锁记录和 21 项私有快照限制。显式原生归档选择和下述声明式普通对象均按实际数量扩展；声明式归档、DSO 自动发现仍有独立的八对象额度。
 
 
 ### Linux x86-64 声明式对象工作区

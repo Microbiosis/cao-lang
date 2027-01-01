@@ -132,11 +132,7 @@ emit_begin:
 .emit_next:
     mov eax,[r12]
     test eax,eax
-.ifdef CAO_WORKSPACE_REBUILD
     jz stream_begin
-.else
-    jz install_begin
-.endif
     lea rdx,[rip+labels_base]
     add rdx,rax
     lea rdi,[r15+SOURCE]
@@ -153,18 +149,25 @@ emit_begin:
     jc fail_job
     add r12,8
     jmp .emit_next
- .ifdef CAO_WORKSPACE_REBUILD
 stream_begin:
     lea rdi,[r15+PATH_LOWER]
     lea rsi,[r15+STAGE]
+.ifdef CAO_WORKSPACE_REBUILD
     lea rdx,[rip+w40]
+.else
+    lea rdx,[rip+lstream_tool]
+.endif
     call join_path
     jc fail
     lea r12,[rip+stream_jobs]
 .stream_next:
     mov eax,[r12]
     test eax,eax
+.ifdef CAO_WORKSPACE_REBUILD
     jz finish_private
+.else
+    jz install_begin
+.endif
     lea rdx,[rip+labels_base]
     add rdx,rax
     lea rdi,[r15+SOURCE]
@@ -187,7 +190,6 @@ stream_begin:
     jc fail_job
     add r12,8
     jmp .stream_next
-.endif
 install_begin:
     lea rdi,[r15+COUNT_FILE]
     lea rsi,[r15+STAGE]
@@ -512,10 +514,8 @@ fail:
     call unlink_jobs
     lea r12,[rip+emit_jobs]
     call unlink_jobs
- .ifdef CAO_WORKSPACE_REBUILD
     lea r12,[rip+stream_jobs]
     call unlink_jobs
-.endif
     lea r12,[rip+install_jobs]
     call unlink_jobs
     lea r12,[rip+runtime_cleanup]
@@ -738,7 +738,6 @@ s126: .asciz "/source/runtime/linux-x64-query-source.cao"
 s127: .asciz "/emit-query-source"
 s128: .asciz "/cao-query-source"
 s129: .asciz "/source/runtime/linux-x64-bound-two.cao"
-s130: .asciz "/emit-bound-two"
 s131: .asciz "/cao-bound-two"
 s132: .asciz "/source/runtime/linux-x64-two-object.cao"
 s133: .asciz "/emit-two-object"
@@ -751,6 +750,9 @@ s138: .asciz "/source/tools/native-source-ir.cao"
 s139: .asciz "/native-source-ir"
 s140: .asciz "/source/tools/native-source-plan.cao"
 s141: .asciz "/native-source-plan"
+lstream_src: .asciz "/source/runtime/linux-x64-workspace-stream.cao"
+lstream_emit: .asciz "/emit-workspace-stream"
+lstream_tool: .asciz "/cao-workspace-stream"
 .endif
 .ifdef CAO_WORKSPACE_REBUILD
 w0: .asciz "/source/tools/workspace-lock-write.cao"
@@ -862,7 +864,7 @@ compile_jobs:
  .long s120-labels_base,s121-labels_base
  .long s123-labels_base,s124-labels_base
  .long s126-labels_base,s127-labels_base
- .long s129-labels_base,s130-labels_base
+ .long lstream_src-labels_base,lstream_emit-labels_base
  .long s132-labels_base,s133-labels_base
  .long s135-labels_base,s136-labels_base
  .long s138-labels_base,s139-labels_base
@@ -900,19 +902,21 @@ emit_jobs:
  .long s121-labels_base,s122-labels_base
  .long s124-labels_base,s125-labels_base
  .long s127-labels_base,s128-labels_base
- .long s130-labels_base,s131-labels_base
+ .long lstream_emit-labels_base,lstream_tool-labels_base
  .long s133-labels_base,s134-labels_base
  .long s136-labels_base,s137-labels_base
 .endif
  .long 0,0
-.ifdef CAO_WORKSPACE_REBUILD
 stream_jobs:
+.ifdef CAO_WORKSPACE_REBUILD
  .long w26-labels_base,w28-labels_base
  .long w23-labels_base,w25-labels_base
  .long w29-labels_base,w31-labels_base
+.else
+ .long s129-labels_base,s131-labels_base
+.endif
  .long 0,0
 .balign 4
-.endif
 install_jobs:
 .ifndef CAO_WORKSPACE_REBUILD
  .long s70-labels_base,s79-labels_base

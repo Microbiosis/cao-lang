@@ -109,7 +109,8 @@ static int eq(const char *a,const char *b) {
 // the workspace lock. Hash exactly the private snapshots used by the build.
 static int cohort_mode,cohort_n,cohort_len,dynamic_work;
 static const char *approved_cohort;
-static char (*cohort_paths)[4096],cohort_digest[4096],cohort_published[4096],closure_paths[8][4096];
+static char (*cohort_paths)[4096],cohort_digest[4096],cohort_published[4096],(*closure_paths)[4096];
+static unsigned long closure_count;
 static char *cohort_record;
 static unsigned long cohort_capacity,record_capacity;
 static void *memory(unsigned long size){
@@ -200,21 +201,33 @@ static int cohort_prepare(long argc,char **a,int count) {
     if(!join(cohort_digest,stage,"/digest")||
        !cohort_snapshot(&a[6],&total,0)||!cohort_snapshot(&a[7],&total,0))return 0;
     if(selector_prefix(a[14],"ar-closure:")){
-        if(count>8)return 0;
-        char helper[4096],selector[4352],arity[2]={(char)('0'+count),0};
+        char helper[4096],arity[21];
+        decimal(arity,(unsigned long)count);
         for(int j=1;j<count;j++)if(!eq(a[14+2*j],"ar-next"))return 0;
+        if((unsigned long)count>~0UL/sizeof(*closure_paths))return 0;
+        closure_paths=memory((unsigned long)count*sizeof(*closure_paths));
+        if(!closure_paths)return 0;
+        closure_count=(unsigned long)count;
         for(int j=0;j<count;j++){
-            char name[]="/archive-0.o";name[9]=(char)('0'+j);
+            char name[40]="/archive-";
+            unsigned n=9+decimal(name+9,(unsigned long)j);
+            name[n++]='.';name[n++]='o';name[n]=0;
             if(!join(closure_paths[j],stage,name))return 0;
         }
         if(!join(helper,a[9],"/native-toolchain/experimental/linux-x64/cao-archive")||
            !sdk_executable(helper))return 0;
-        const char *root=a[14]+11;int i=0;const char *prefix="ar-symbol:";
-        while(*prefix)selector[i++]=*prefix++;
-        while(*root){if(i>=4351)return 0;selector[i++]=*root++;}
-        selector[i]=0;
+        const char *root=a[14]+11;unsigned long len=0;
+        while(root[len])len++;
+        if(len>~0UL-11)return 0;
+        char *selector=memory(len+11);
+        if(!selector)return 0;
+        const char *prefix="ar-symbol:";
+        for(unsigned i=0;i<10;i++)selector[i]=prefix[i];
+        for(unsigned long i=0;i<=len;i++)selector[10+i]=root[i];
         char *cmd[]={helper,"--closure",selector,arity,stage,0};
-        if(!child(cmd,-1))return 0;
+        int ok=child(cmd,-1);
+        S(munmap,selector,len+11,0);
+        if(!ok)return 0;
         for(int j=0;j<count;j++)a[14+2*j]=closure_paths[j];
     }
     for(int i=11;i<argc-1;i++){
@@ -274,7 +287,8 @@ static int cohort_publish(const char *base) {
 }
 static void cohort_cleanup(void) {
     if(*cohort_digest)S(unlink,cohort_digest,0,0);
-    for(int i=0;i<8;i++)if(*closure_paths[i])S(unlink,closure_paths[i],0,0);
+    for(unsigned long i=0;i<closure_count;i++)if(*closure_paths[i])S(unlink,closure_paths[i],0,0);
+    if(closure_paths)S(munmap,closure_paths,closure_count*sizeof(*closure_paths),0);
     for(int i=0;i<cohort_n;i++)if(*cohort_paths[i])S(unlink,cohort_paths[i],0,0);
     if(cohort_paths)S(munmap,cohort_paths,cohort_capacity*sizeof(*cohort_paths),0);
     if(cohort_record)S(munmap,cohort_record,record_capacity,0);
@@ -387,7 +401,7 @@ static long sdk_bound(long argc,char **a,int count) {
     if(argc!=base+dynamic_work || !*a[base-1])return 1;
     for(int i=2;i<base-1;i++){
         int object=i>=11&&!((i-11)&1);
-        if((dynamic_work||count>8)&&object&&a[i][0]!='/')return 1;
+        if(dynamic_work&&object&&a[i][0]!='/')return 1;
         if(object&&selector_prefix(a[11],"ar-closure:")){
             if(i!=11&&!eq(a[i],"ar-next"))return 1;
         }else if(a[i][0]!='/'&&!(object&&archive_selector(a[i])))return 1;

@@ -55,7 +55,7 @@ for dir in "$sdk/native-toolchain/linux-x64" "$sdk/native-toolchain/experimental
   for target in "$dir"/*; do
     [[ -f $target && -x $target ]] || continue
     # The standalone registry writer belongs to the separate workspace
-    # profile, not this 85-product linker catalogue.
+    # profile, not this 86-product linker catalogue.
     if [[ ${target##*/} == cao-workspace-registry ]]; then
       rm -- "$target"
       continue
@@ -65,7 +65,7 @@ for dir in "$sdk/native-toolchain/linux-x64" "$sdk/native-toolchain/experimental
     install -m755 -- "$rebuilt" "$target"
   done
 done
-# These optional runtime writers are outside the core 85 products. Rebuild
+# These optional runtime writers are outside the core 86 products. Rebuild
 # them with both generations and actually execute G2's bytes in the isolated SDK.
 mkdir -p "$sdk/source/runtime" "$result/dynamic-g1" "$result/dynamic-g2"
 for spec in 'dynamic-fixture:cao-dyn-call' 'dynamic-bound:cao-dyn-bound'; do

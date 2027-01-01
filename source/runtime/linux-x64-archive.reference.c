@@ -17,15 +17,51 @@ static int write_all(long fd,const char *b,U n) {
    Index records are not trusted as symbol authority: inspect every ET_REL
    symbol table for an explicit, unique definition. */
 #include <sys/stat.h>
-enum { ARCHIVE_LIMIT=8*1024*1024, ARCHIVE_MEMBER_MAX=4096, ARCHIVE_OBJECT_MAX=65536, ARCHIVE_FILES_MAX=8, ARCHIVE_REF_MAX=256 };
-static unsigned char ar_bytes[ARCHIVE_LIMIT+1];
+enum { ARCHIVE_OBJECT_MAX=65536 };
+static unsigned char *ar_bytes;
+static U ar_capacity;
 static char ar_path[4096];
 struct member { U off,len; };
-static struct member members[ARCHIVE_MEMBER_MAX];
-static U member_count, ar_used, ar_records, archive_count, explicit_count;
+static struct member *members;
+static U member_count,member_capacity,ar_used,archive_count,archive_capacity,explicit_count;
 static int defer_dynamic;
-static U archive_dev[ARCHIVE_FILES_MAX], archive_ino[ARCHIVE_FILES_MAX];
+struct archive_id { U dev,ino; };
+static struct archive_id *archive_ids;
 static char symbol_name[256], output_name[4096];
+static void *ar_map(U size){
+ if(!size)return 0;
+ register long r10 asm("r10")=0x22,r8 asm("r8")=-1,r9 asm("r9")=0;
+ long p;asm volatile("syscall":"=a"(p):"a"(9L),"D"(0L),"S"(size),"d"(3L),"r"(r10),"r"(r8),"r"(r9):"rcx","r11","memory");
+ return p<0?0:(void*)p;
+}
+static int ar_reserve(void **ptr,U *capacity,U need,U width){
+ if(need<=*capacity)return 0;
+ U max=0x7fffffffffffffffUL/width;
+ if(need>max)return 1;
+ U next=*capacity?*capacity:16;
+ while(next<need){if(next>max/2){next=need;break;}next*=2;}
+ U size=next*width;long p;
+ if(*ptr){
+  register long d asm("r10")=1,r8 asm("r8")=0;
+  asm volatile("syscall":"=a"(p):"a"(25L),"D"((long)*ptr),"S"(*capacity*width),"d"(size),"r"(d),"r"(r8):"rcx","r11","memory");
+  if(p<0)return 1;
+ }else{
+  p=(long)ar_map(size);if(!p)return 1;
+ }
+ *ptr=(void*)p;*capacity=next;return 0;
+}
+static int append_member(U off,U len){
+ // member_for returns a signed int; -1 and -2 are not valid indices.
+ if(member_count==0x7fffffffUL||ar_reserve((void**)&members,&member_capacity,member_count+1,sizeof *members))return 1;
+ members[member_count++]=(struct member){off,len};return 0;
+}
+static int read_snapshot(long fd,U n){
+ if(!n||n>0x7fffffffffffffffUL-ar_used||ar_reserve((void**)&ar_bytes,&ar_capacity,ar_used+n,1)){sc(3,fd,0,0);return 1;}
+ U at=0;long k;unsigned char extra;
+ while(at<n){k=sc(0,fd,(long)(ar_bytes+ar_used+at),n-at);if(k==-4)continue;if(k<=0){sc(3,fd,0,0);return 1;}at+=(U)k;}
+ do{k=sc(0,fd,(long)&extra,1);}while(k==-4);
+ int bad=sc(3,fd,0,0)!=0;return bad||k!=0;
+}
 static int ar_prefix(const char *s,const char *prefix){
  while(*prefix)if(*s++!=*prefix++)return 0;
  return 1;
@@ -47,7 +83,7 @@ static int ar_decimal(const unsigned char *p,U n,U *v){
  if(!n)return 0;
  U x=0;
  for(U i=0;i<n;i++){
-  if(p[i]<'0'||p[i]>'9'||x>(ARCHIVE_LIMIT-(p[i]-'0'))/10)return 0;
+  if(p[i]<'0'||p[i]>'9'||x>(~0UL-(p[i]-'0'))/10)return 0;
   x=x*10+p[i]-'0';
  }
  *v=x;return 1;
@@ -119,11 +155,18 @@ static int member_for(const char *wanted){
  }
  return tie?-2:found;
 }
+static unsigned ar_digits(char *dst,U value){
+ char rev[20];unsigned n=0;
+ do{rev[n++]=(char)('0'+value%10);value/=10;}while(value);
+ for(unsigned i=0;i<n;i++)dst[i]=rev[n-1-i];
+ dst[n]=0;return n;
+}
 static int output_path(const char *dir,int index){
- U n=0;while(dir[n]){if(n>=sizeof output_name-16)return 1;output_name[n]=dir[n];n++;}
- const char suffix[]="/archive-0.o";
- for(U j=0;j<sizeof suffix;j++)output_name[n+j]=suffix[j];
- output_name[n+9]=(char)('0'+index);
+ U n=0;while(dir[n]){if(n>=sizeof output_name-33)return 1;output_name[n]=dir[n];n++;}
+ const char suffix[]="/archive-";
+ for(U j=0;j<sizeof suffix-1;j++)output_name[n++]=suffix[j];
+ n+=ar_digits(output_name+n,(U)index);
+ output_name[n++]='.';output_name[n++]='o';output_name[n]=0;
  return 0;
 }
 static int write_member(const char *path,U off,U len){
@@ -156,11 +199,18 @@ static int unused_got_marker(const unsigned char *p,U n,const struct symtab *v,U
    order. Already-selected definitions close cycles; weak undefineds do not
    pull members. All selections must fit the locked arity before any write. */
 static int ar_closure(const char *wanted,const char *dir,int expected){
- int chosen[8],count=0,refs=0;
- int automatic=expected==9;if(automatic)expected=8;
+ int count=0;
+ // Legacy managed auto/mixed/dynamic protocols still promise a single
+ // digit and at most eight selected objects. Explicit closure takes decimal N.
+ int automatic=expected<0;if(automatic)expected=8;
+ if((U)expected>member_count){if(!automatic)return 1;expected=(int)member_count;}
+ if(expected<2||explicit_count>(U)expected)return 1;
+ int *chosen=ar_map((U)expected*sizeof *chosen);
+ unsigned char *marked=ar_map(member_count);
+ if(!chosen||!marked)return 1;
  int first=member_for(wanted);if(first<0)return 1;
- for(U j=0;j<explicit_count;j++)chosen[count++]=(int)j;
- if((U)first>=explicit_count){if(count==expected)return 1;chosen[count++]=first;}
+ for(U j=0;j<explicit_count;j++){marked[j]=1;chosen[count++]=(int)j;}
+ if((U)first>=explicit_count){if(count==expected)return 1;marked[first]=1;chosen[count++]=first;}
  for(int i=0;i<count;i++){
   const unsigned char *p=ar_bytes+members[chosen[i]].off;
   struct symtab v;if(ar_symtab(p,members[chosen[i]].len,&v))return 1;
@@ -176,7 +226,6 @@ static int ar_closure(const char *wanted,const char *dir,int expected){
        !unused_got_marker(p,members[chosen[i]].len,&v,k/24))return 1;
     continue;
    }
-   if(++refs>ARCHIVE_REF_MAX)return 1;
    for(U n=0;n<end-key;n++)symbol_name[n]=(char)p[v.str+key+n];
    symbol_name[end-key]=0;
    int found=member_for(symbol_name);
@@ -184,8 +233,7 @@ static int ar_closure(const char *wanted,const char *dir,int expected){
       Final native DSO discovery and relocation must resolve the demand. */
    if(found==-1&&defer_dynamic)continue;
    if(found<0)return 1;
-   int exists=0;for(int j=0;j<count;j++)if(chosen[j]==found)exists=1;
-   if(!exists){if(count==expected)return 1;chosen[count++]=found;}
+   if(!marked[found]){if(count==expected)return 1;marked[found]=1;chosen[count++]=found;}
   }
  }
  if(automatic?count<2:count!=expected)return 1;
@@ -211,17 +259,18 @@ static int ar_bsd_index(const unsigned char *p,U n){
 static int ar_read(const char *path,const char *wanted,const char *out,int symbol,int expected){
  long fd=sc(2,(long)path,0xa0800,0);if(fd<0)return 1;
  struct stat st;
- if(sc(5,fd,(long)&st,0)<0||!S_ISREG(st.st_mode)||st.st_size<8||
-    (U)st.st_size>ARCHIVE_LIMIT-ar_used||archive_count==ARCHIVE_FILES_MAX){sc(3,fd,0,0);return 1;}
- for(U i=0;i<archive_count;i++)if(archive_dev[i]==(U)st.st_dev&&archive_ino[i]==(U)st.st_ino){sc(3,fd,0,0);return 1;}
- archive_dev[archive_count]=(U)st.st_dev;archive_ino[archive_count++]=(U)st.st_ino;
- unsigned char *bytes=ar_bytes+ar_used;U cap=sizeof ar_bytes-ar_used,n=0;long k;
- do{k=sc(0,fd,(long)(bytes+n),cap-n);if(k>0)n+=(U)k;}while((k>0||k==-4)&&n<cap);
- if(sc(3,fd,0,0)||k!=0||n!=(U)st.st_size||n>ARCHIVE_LIMIT-ar_used||!ar_equal(bytes,8,"!<arch>\n"))return 1;
+ if(sc(5,fd,(long)&st,0)<0||!S_ISREG(st.st_mode)||st.st_size<8){sc(3,fd,0,0);return 1;}
+ for(U i=0;i<archive_count;i++)if(archive_ids[i].dev==(U)st.st_dev&&archive_ids[i].ino==(U)st.st_ino){sc(3,fd,0,0);return 1;}
+ if(archive_count==~0UL||ar_reserve((void**)&archive_ids,&archive_capacity,archive_count+1,sizeof *archive_ids)){sc(3,fd,0,0);return 1;}
+ archive_ids[archive_count++]=(struct archive_id){(U)st.st_dev,(U)st.st_ino};
+ U n=(U)st.st_size;
+ if(read_snapshot(fd,n))return 1;
+ unsigned char *bytes=ar_bytes+ar_used;
+ if(!ar_equal(bytes,8,"!<arch>\n"))return 1;
  U at=8,table=0,tablelen=0,selected=0,selected_len=0;
  int rank=0,tie=0;
  while(at<n){
-  if(++ar_records>ARCHIVE_MEMBER_MAX||!ar_range(at,60,n))return 1;
+  if(!ar_range(at,60,n))return 1;
   const unsigned char *h=bytes+at;U width=10,size=0,nn=16;
   while(width&&h[48+width-1]==' ')width--;
   while(nn&&h[nn-1]==' ')nn--;
@@ -250,8 +299,8 @@ static int ar_read(const char *path,const char *wanted,const char *out,int symbo
   }else if(h[nn-1]=='/')nn--;
   if(!ar_name(name,nn,0)||!ar_elf(bytes+obj,len))return 1;
   if(expected){
-   if(member_count==ARCHIVE_MEMBER_MAX||ar_export(bytes+obj,len,wanted)<0)return 1;
-   members[member_count++]=(struct member){ar_used+obj,len};continue;
+   if(ar_export(bytes+obj,len,wanted)<0||append_member(ar_used+obj,len))return 1;
+   continue;
   }
   int hit=symbol?ar_export(bytes+obj,len,wanted):ar_equal(name,nn,wanted);
   if(hit<0)return 1;
@@ -268,19 +317,17 @@ static int load_explicit(const char *path){
  long fd=sc(2,(long)path,0xa0800,0);if(fd<0)return 1;
  struct stat st;
  if(sc(5,fd,(long)&st,0)<0||!S_ISREG(st.st_mode)||st.st_size<64||
-    (U)st.st_size>ARCHIVE_OBJECT_MAX||(U)st.st_size>ARCHIVE_LIMIT-ar_used){sc(3,fd,0,0);return 1;}
- unsigned char *bytes=ar_bytes+ar_used;U cap=(U)st.st_size+1,n=0;long k;
- do{k=sc(0,fd,(long)(bytes+n),cap-n);if(k>0)n+=(U)k;}while((k>0||k==-4)&&n<cap);
- if(sc(3,fd,0,0)||k!=0||n!=(U)st.st_size||ar_export(bytes,n,"")<0)return 1;
- members[member_count++]=(struct member){ar_used,n};ar_used+=n;explicit_count++;
+    (U)st.st_size>ARCHIVE_OBJECT_MAX){sc(3,fd,0,0);return 1;}
+ U n=(U)st.st_size;
+ if(read_snapshot(fd,n)||ar_export(ar_bytes+ar_used,n,"")<0||append_member(ar_used,n))return 1;
+ ar_used+=n;explicit_count++;
  return 0;
 }
 static int ar_select(const char *spec,const char *out,int expected){
  int symbol=ar_prefix(spec,"ar-symbol:");
  const char *p=spec+(symbol?10:3),*last=0;
- U pathlen=0;
- for(const char *x=p;*x;x++){if(*x==':')last=x;if(++pathlen>4096+256)return 1;}
- if(!last||last==p||*p!='/'||(U)(last-p)>=sizeof ar_path)return 1;
+ for(const char *x=p;*x;x++)if(*x==':')last=x;
+ if(!last||last==p||*p!='/'||(!expected&&(U)(last-p)>=sizeof ar_path))return 1;
  U wlen=0;const char *wanted=last+1;
  while(wanted[wlen])wlen++;
  if(!ar_name((const unsigned char*)wanted,wlen,symbol))return 1;
@@ -305,16 +352,18 @@ __attribute__((used)) void start(U *sp){
  int rc=1;
  if(*sp==3&&(ar_prefix(v[1],"ar:")||ar_prefix(v[1],"ar-symbol:"))&&v[2][0]=='/')
     rc=ar_select(v[1],v[2],0);
- if(*sp==5&&ar_prefix(v[1],"--closure")&&!v[1][9]&&ar_prefix(v[2],"ar-symbol:")&&
-    v[3][0]>='2'&&v[3][0]<='8'&&!v[3][1]&&v[4][0]=='/')
-    rc=ar_select(v[2],v[4],v[3][0]-'0');
+ if(*sp==5&&ar_prefix(v[1],"--closure")&&!v[1][9]&&ar_prefix(v[2],"ar-symbol:")&&v[4][0]=='/'){
+    U n=0,arity=0;while(v[3][n]&&n<11)n++;
+    if(n&&n<=10&&v[3][0]!='0'&&ar_decimal((const unsigned char*)v[3],n,&arity)&&arity>=2&&arity<=0x7fffffffU)
+      rc=ar_select(v[2],v[4],(int)arity);
+ }
  if(*sp==4&&ar_prefix(v[1],"--closure-auto")&&!v[1][14]&&ar_prefix(v[2],"ar-symbol:")&&v[3][0]=='/')
-    rc=ar_select(v[2],v[3],9);
+    rc=ar_select(v[2],v[3],-1);
  if(*sp>=4&&*sp<=12&&ar_prefix(v[2],"ar-symbol:")&&v[3][0]=='/'&&
     ((ar_prefix(v[1],"--closure-mixed")&&!v[1][15]&&*sp>=5)||
      (defer_dynamic=(ar_prefix(v[1],"--closure-dynamic")&&!v[1][17])))){
     int ok=1;for(U i=4;i<*sp;i++)if(load_explicit(v[i])){ok=0;break;}
-    if(ok)rc=ar_select(v[2],v[3],9);
+    if(ok)rc=ar_select(v[2],v[3],-1);
  }
  sc(60,rc,0,0);__builtin_unreachable();
 }

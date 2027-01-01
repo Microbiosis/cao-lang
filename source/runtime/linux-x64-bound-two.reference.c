@@ -96,6 +96,33 @@ static long map_image(U n){
  register long r10 asm("r10")=34,r8 asm("r8")=-1,r9 asm("r9")=0;
  long ret;asm volatile("syscall":"=a"(ret):"a"(9L),"D"(0L),"S"(n),"d"(3L),"r"(r10),"r"(r8),"r"(r9):"rcx","r11","memory");return ret;
 }
+static unsigned decimal(char *dst,U n){
+ char rev[20];unsigned i=0;
+ do{rev[i++]=(char)('0'+n%10);n/=10;}while(n);
+ for(unsigned j=0;j<i;j++)dst[j]=rev[i-1-j];
+ dst[i]=0;return i;
+}
+static char (*archive_paths)[96];
+static U archive_slots;
+static int allocate_archives(U count){
+ if(!count||count>~0UL/sizeof(*archive_paths))return 1;
+ long p=map_image(count*sizeof(*archive_paths));
+ if(p<0)return 1;
+ archive_paths=(void*)p;archive_slots=count;
+ for(U j=0;j<count;j++){
+  char name[40]="/archive-";unsigned n=9+decimal(name+9,j);
+  name[n++]='.';name[n++]='o';name[n]=0;
+  if(join(archive_paths[j],sizeof(*archive_paths),dir,name))return 1;
+ }
+ return 0;
+}
+static char *closure_selector(const char *s){
+ U n=0;while(s[n])n++;
+ if(n>~0UL-11)return 0;
+ long p=map_image(n+11);if(p<0)return 0;
+ char *dst=(char*)p;
+ return join(dst,n+11,"ar-symbol:",s)?0:dst;
+}
 static int resize_image(U size){
  long p=map_image(size);if(p<0)return 1;
  unsigned char *next=(unsigned char*)p;
@@ -291,28 +318,31 @@ __attribute__((used)) void start(U* sp) {
       const char **inputs=(const char**)map_image(base*sizeof(*inputs));
       if((long)inputs<0)fail=1;
       if(!fail)for(U j=0;j<base;j++)inputs[j]=v[j];
-      // Scope: ordinary static locked build. Archive selectors are rejected
-      // for dynamic/shared discovery until that path has its own snapshot.
-      if(!fail&&count>8){
-       for(int j=0;j<count;j++)if(ar_prefix(v[8+2*j],"ar:")||ar_prefix(v[8+2*j],"ar-symbol:")||
-             ar_prefix(v[8+2*j],"ar-closure:")||equal(v[8+2*j],"ar-next")){fail=1;break;}
+      // Static archive extraction uses actual object slots. Dynamic/shared
+      // discovery is still independent and rejects all archive selectors.
+      int use_archive=0;
+      if(!fail)for(int j=0;j<count;j++){
+       const char *x=v[8+2*j];
+       if(ar_prefix(x,"ar:")||ar_prefix(x,"ar-symbol:")||ar_prefix(x,"ar-closure:")||equal(x,"ar-next"))use_archive=1;
       }
+      if(!fail&&use_archive&&(dynamic||allocate_archives((U)count)))fail=1;
       if(!fail&&ar_prefix(v[8],"ar-closure:")){
-        char archiver[4096],selector[4352],arity[2]={(char)('0'+count),0};
+        char archiver[4096],arity[21];decimal(arity,(U)count);
+        char *selector=closure_selector(v[8]+11);
         for(int j=1;j<count;j++)if(!equal(v[8+2*j],"ar-next"))fail=1;
         const char *const args[]={archiver,"--closure",selector,arity,dir,0};
-        if(dynamic||fail||join(archiver,sizeof archiver,v[2],"/native-toolchain/experimental/linux-x64/cao-archive")||
-           join(selector,sizeof selector,"ar-symbol:",v[8]+11)||run(archiver,args,0,0))fail=1;
-        if(!fail)for(int j=0;j<count;j++)inputs[8+2*j]=t[11+j];
+        if(!selector||fail||join(archiver,sizeof archiver,v[2],"/native-toolchain/experimental/linux-x64/cao-archive")||
+           run(archiver,args,0,0))fail=1;
+        if(!fail)for(int j=0;j<count;j++)inputs[8+2*j]=archive_paths[j];
       }else for(int j=0;j<count&&!fail;j++){
        U arg=8+2*j;
        if(ar_prefix(v[arg],"ar-closure:")||equal(v[arg],"ar-next")){fail=1;break;}
        if(ar_prefix(v[arg],"ar:")||ar_prefix(v[arg],"ar-symbol:")){
         char archiver[4096];
-        const char *const args[]={archiver,v[arg],t[11+j],0};
-        if(dynamic||join(archiver,sizeof archiver,v[2],"/native-toolchain/experimental/linux-x64/cao-archive")||
+        const char *const args[]={archiver,v[arg],archive_paths[j],0};
+        if(join(archiver,sizeof archiver,v[2],"/native-toolchain/experimental/linux-x64/cao-archive")||
            run(archiver,args,0,0)){fail=1;break;}
-        inputs[arg]=t[11+j];
+        inputs[arg]=archive_paths[j];
        }
       }
       if(!fail&&shared){
@@ -346,7 +376,11 @@ __attribute__((used)) void start(U* sp) {
       if(!fail)fail=build(inputs,count,dynamic,pnames,imports,shared);
   }}
  }
- if(made){for(U i=0;i<36;i++)sc(87,(long)t[i],0,0);sc(84,(long)dir,0,0);}
+ if(made){
+  for(U i=0;i<archive_slots;i++)if(*archive_paths[i])sc(87,(long)archive_paths[i],0,0);
+  for(U i=0;i<36;i++)sc(87,(long)t[i],0,0);
+  sc(84,(long)dir,0,0);
+ }
  if(fail){static const char msg[]="cao-bound-two: locked multi-object build rejected\n";(void)write_all(2,msg,sizeof msg-1);}
  sc(60,fail,0,0);__builtin_unreachable();
 }

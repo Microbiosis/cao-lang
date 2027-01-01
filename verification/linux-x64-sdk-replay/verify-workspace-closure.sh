@@ -52,7 +52,7 @@ for g in 0 1; do
       fi
     done
   done
-  # Dynamic writers are outside the 85-file linker catalogue. Build them
+  # Dynamic writers are outside the 86-file linker catalogue. Build them
   # from the corresponding native generation rather than using shipped bytes.
   mkdir -p "$out/native-toolchain/dynamic/linux-x64"
   for spec in dynamic-fixture:cao-dyn-call dynamic-bound:cao-dyn-bound; do
@@ -87,6 +87,7 @@ bash verification/dynamic-versioned/verify-tls-imports.sh "$a" "$b" "$a" "$b"
 CAO_TEST_ABS_NARROW=1 python3 verification/workspace-replay/verify-x64-managed-objects.py "$a" "$b" "$a" "$b"
 # Exercise the newly unbounded ordinary managed profile in every SDK gate.
 CAO_TEST_POSITIVE_ONLY=1 python3 verification/linux-x64-managed-object-capacity/verify.py "$a" "$a" "$b" "$b" 17
+CAO_ARCHIVE_GATE=1 python3 verification/linux-x64-static-archive-capacity/verify.py "$b" "$b" "$a" "$a" "$b"
 python3 verification/workspace-replay/verify-x64-managed-archive.py "$a" "$b" --receipt "$result/managed-archive.json"
 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
 CAO_TEST_INTERIOR_POINTERS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
@@ -104,4 +105,4 @@ python3 -B verification/linux-x64-integer/verify.py "$a" "$b" --receipt "$result
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite legacy --receipt "$result/linalg-legacy.json"
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite geometry --receipt "$result/linalg-geometry.json"
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite composition --receipt "$result/linalg-composition.json"
-echo 'Both rebuilt static profiles combined: 85 linker SDK and 23 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.'
+echo 'Both rebuilt static profiles combined: 86 linker SDK and 23 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.'

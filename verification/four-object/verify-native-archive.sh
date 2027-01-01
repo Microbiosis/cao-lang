@@ -198,7 +198,7 @@ closure_reject cross-duplicate-inode "ar-closure:$cross|$w/alias.a:cao_spark_pro
 closure_reject cross-malformed "ar-closure:$cross|$w/truncated.a:cao_spark_provider" ar-next ar-next ar-next
 closure_reject cross-trailing "ar-closure:$cross|:cao_spark_provider" ar-next ar-next ar-next
 closure_reject cross-relative "ar-closure:$cross|relative.a:cao_spark_provider" ar-next ar-next ar-next
-# Eight independent archives can be searched; the ninth fails even if unused.
+# Archive input count is independent of selected closure arity.
 for i in 1 2 3 4 5; do
  printf '.text\n.global unused_%s\n unused_%s: ret\n' "$i" "$i" >"$w/u$i.S"
  as --64 "$w/u$i.S" -o "$w/u$i.o"; ar rcs "$w/u$i.a" "$w/u$i.o"
@@ -206,14 +206,15 @@ done
 eight="$cross|$w/u1.a|$w/u2.a|$w/u3.a|$w/u4.a"
 formal "$w/cross-eight" "ar-closure:$eight:cao_spark_provider" ar-next ar-next ar-next
 check "$w/cross-eight"
-closure_reject cross-nine "ar-closure:$eight|$w/u5.a:cao_spark_provider" ar-next ar-next ar-next
-# Aggregate byte allowance is not a per-archive allowance.
+formal "$w/cross-nine" "ar-closure:$eight|$w/u5.a:cao_spark_provider" ar-next ar-next ar-next
+check "$w/cross-nine"
+# Malformed archive magic must fail even beyond the old size allowance.
 truncate -s 8388608 "$w/oversized.a"
 closure_reject cross-over-budget "ar-closure:$cross|$w/oversized.a:cao_spark_provider" ar-next ar-next ar-next
-printf 'cross archive: 4 independent GNU/mixed BSD/no-index and 8 archives, reordered byte-identical execution, 8 negative cases refused\n'
+printf 'cross archive: 4 independent GNU/mixed BSD/no-index and 8/9 archives, reordered byte-identical execution, malformed inputs refused\n'
 
-# Bound aggregate search work for hostile/huge symbol tables. The 256-reference
-# boundary works; the 257th strong undefined symbol is rejected before writes.
+# Closure references are bounded by validated actual symbol tables rather
+# than a global fixed work counter; both old boundary and next row must pass.
 for size in 256 257; do
  {
   printf '.text\n.global cap_root\ncap_root: ret\n.section .data,"aw",@progbits\n'
@@ -228,16 +229,11 @@ for size in 256 257; do
  ar rcs "$w/cap-root-$size.a" "$w/cap-root-$size.o"
  ar rcs "$w/cap-dep-$size.a" "$w/cap-dep-$size.o"
  mkdir "$w/cap-slots-$size"
- if [[ $size == 256 ]]; then
-  run "$n/cao-archive" --closure "ar-symbol:$w/cap-root-$size.a|$w/cap-dep-$size.a:cap_root" 2 "$w/cap-slots-$size"
-  cmp "$w/cap-root-$size.o" "$w/cap-slots-$size/archive-0.o"
-  cmp "$w/cap-dep-$size.o" "$w/cap-slots-$size/archive-1.o"
- else
-  if run "$n/cao-archive" --closure "ar-symbol:$w/cap-root-$size.a|$w/cap-dep-$size.a:cap_root" 2 "$w/cap-slots-$size"; then exit 1; fi
-  test -z "$(ls -A "$w/cap-slots-$size")"
- fi
+ run "$n/cao-archive" --closure "ar-symbol:$w/cap-root-$size.a|$w/cap-dep-$size.a:cap_root" 2 "$w/cap-slots-$size"
+ cmp "$w/cap-root-$size.o" "$w/cap-slots-$size/archive-0.o"
+ cmp "$w/cap-dep-$size.o" "$w/cap-slots-$size/archive-1.o"
 done
-printf 'cross archive: 256 strong-reference boundary accepted, 257 refused before output\n'
+printf 'cross archive: 256 and 257 strong references resolved from actual tables\n'
 
 # PIC closure with a weak optional address. No real reference targets the
 # GNU synthetic GOT marker; do not demand an archive member for that marker.
