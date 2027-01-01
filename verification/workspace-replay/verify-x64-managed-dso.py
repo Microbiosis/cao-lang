@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """Declared object/DSO source workspaces: native lock, emit, link, run."""
-import hashlib, pathlib, subprocess, sys, tempfile, os
+import hashlib, pathlib, subprocess, sys, tempfile, os, struct, time
 P=pathlib.Path
 R=P(__file__).resolve().parents[2]
 G1,G2,L1,L2=map(lambda x:P(x).resolve(),sys.argv[1:])
@@ -19,6 +19,8 @@ with tempfile.TemporaryDirectory(prefix='cao-managed-dso-') as temp:
         p=w/(name+'.o');subprocess.run(['as','--64','-o',p],input=text,check=True);return p.read_bytes()
     archive_only=os.environ.get('CAO_TEST_ARCHIVE_DSO_ONLY')=='1'
     mixed=archive_only or os.environ.get('CAO_TEST_MIXED_ARCHIVE')=='1'
+    large_dso=os.environ.get('CAO_TEST_DSO_SOURCE_BYTES')=='1'
+    old_workspace=os.environ.get('CAO_TEST_OLD_WORKSPACE')
     spark=assemble('spark',(R/'verification/two-object-ro/spark.S').read_bytes())
     bridge=assemble('bridge',(R/'verification/dynamic-auto/bridge.S').read_bytes())
     helper_src=b'''
@@ -66,13 +68,14 @@ cao_external_bias:
     if narrow_copy:
         helper_src=helper_src.replace(b'mov external_data(%rip),%eax',b'movzbl external_data(%rip),%eax').replace(b'mov choice(%rip),%eax',b'movzwl choice(%rip),%eax')
     helper=assemble('helper',helper_src)
-    def dso(name,first,soname,version=False):
+    def dso(name,first,soname,version=False,wide=None,data_value=3):
+        if wide is None:wide=large_dso and not version
         p=w/(name+'.so');o=w/(name+'.o')
         if version:
             text=f'.text\n.globl old_impl\n.type old_impl,@function\nold_impl: mov ${first},%eax; ret\n.symver old_impl,choice_cao@CAO_1\n'
             ver=w/'version';ver.write_text('CAO_1 { global: choice_cao; local: *; };\n')
         else:
-            text=f'.text\n.globl first_cao\n.type first_cao,@function\nfirst_cao: mov ${first},%eax; ret\n.data\n.globl external_data\n.type external_data,@object\nexternal_data: .long 3\n.size external_data,4\n'
+            text=f'.text\n.globl first_cao\n.type first_cao,@function\nfirst_cao: mov ${first},%eax; ret\n.data\n.globl external_data\n.type external_data,@object\nexternal_data: .long {data_value}\n.size external_data,4\n'
         if tls:
             if version:text=f'.section .tdata,"awT",@progbits\n.globl old_impl\n.type old_impl,@tls_object\nold_impl: .long {first}\n.size old_impl,4\n.symver old_impl,choice_cao@CAO_1\n'
             else:text=text.replace('.data\n.globl external_data','.section .tdata,"awT",@progbits\n.globl external_data').replace('.type external_data,@object','.type external_data,@tls_object')+'.section .tbss,"awT",@nobits\n.globl zero_tls\n.type zero_tls,@tls_object\nzero_tls: .zero 4\n.size zero_tls,4\n'
@@ -87,10 +90,25 @@ cao_external_bias:
             ver=w/'data-version'
             # Keep first_cao globally visible and unversioned (no local: * rule).
             ver.write_text('CAO_DATA_1 {};\n')
+        if wide:
+            assert not (version or tls or copy_imports or version_weak or initialized)
+            text=text.replace('.data\n','.section .rodata,"a"\n.zero 16777216\n.byte 0x5a\n.data\n',1)
         subprocess.run(['as','--64','-o',o],input=text.encode(),check=True)
         args=['ld','-shared','-s','-z','noseparate-code','--hash-style=sysv','-soname',soname,'-o',p,o]
         if version or version_weak:args+=['--version-script',ver]
         subprocess.run(args,check=True)
+        if wide:
+            b=p.read_bytes()
+            # Independent loader view: actual referenced storage past the old
+            # size boundary, with a real file-backed dynamic metadata segment.
+            symbols=[line.split() for line in subprocess.check_output(['readelf','-sDW',p],text=True).splitlines() if line.split()[-1:]==['external_data']]
+            assert symbols
+            va=int(symbols[0][1],16);phoff=struct.unpack_from('<Q',b,32)[0];phnum=struct.unpack_from('<H',b,56)[0]
+            ph=[struct.unpack_from('<II6Q',b,phoff+56*i) for i in range(phnum)]
+            offsets=[off+va-v for t,f,off,v,_,filesz,memsz,a in ph if t==1 and v<=va and va+4<=v+filesz]
+            assert len(offsets)==1 and offsets[0]>0xffffff and b[offsets[0]:offsets[0]+4]==struct.pack('<I',data_value)
+            assert any(t==2 and off>0xffffff for t,f,off,v,_,filesz,memsz,a in ph)
+            print(f'{name}: {len(b)} DSO bytes, actual external_data file offset {offsets[0]} (value {data_value})',flush=True)
         subprocess.run([sys.executable,R/'verification/dynamic-versioned/strip-sections.py',p],check=True)
         return p.read_bytes()
     def archive(name,*objs):
@@ -114,7 +132,10 @@ cao_external_bias:
             src=p/'fragments'/(entry+'.cao')
             if emit:
                 raw=w/'encode';raw.write_bytes(data)
-                subprocess.run([sys.executable,R/'verification/armrv-pair/emit.py',*(['--archive'] if entry.startswith('arc-') else []),raw,src],check=True)
+                if entry.startswith('dso-') and len(data)>=65536:
+                    subprocess.run([sys.executable,R/'verification/workspace-replay/emit-zero-runs.py',raw,src],check=True)
+                else:
+                    subprocess.run([sys.executable,R/'verification/armrv-pair/emit.py',*(['--archive'] if entry.startswith('arc-') else []),raw,src],check=True)
             else:src.write_bytes(data)
             manifest+=f'file\tfragment\t{entry}\t{h(src.read_bytes())}\n'
         (p/'fragments'/'dso-untracked.cao').write_bytes(b'ignored')
@@ -126,7 +147,7 @@ cao_external_bias:
           pack('obj-pack','1.0.0',arc_items(arc) if mixed else [('obj-spark',spark,True),('obj-helper',helper,True),('obj-bridge',bridge,True)]),
           pack('shared-a','1.0.0',[('dso-a',liba,True)],['shared-b']),
           pack('shared-b','1.0.0',[('dso-b',libb,True)]),
-          pack('unused','1.0.0',[('dso-unused',liba,True)])]
+          pack('unused','1.0.0',[('dso-unused',libb if large_dso else liba,True)])]
     registry=reg/'cao.registry'
     def registry_rows(rows):registry.write_text('CAO-REGISTRY\t1\n'+''.join(rows))
     registry_rows(rows[::-1])
@@ -143,7 +164,23 @@ cao_external_bias:
         run(g/'cao-workspace-build','--sdk-managed-replay',g,l,reg,ws,w/out,bind,abi,al,'cao_spark_provider',lock or w/approved/'cao.resolved',cohort or w/approved/'cao.cohort',ok=ok)
         if not ok:assert not (w/out).exists()
     def invoke(out):return run(w/out/'app',inp=b'\x01',lib=w/out/'lib')
+    start=time.perf_counter()
     author(G1,L1,'first')
+    if large_dso:
+        print(f'Large author {time.perf_counter()-start:.3f}s; Cao source {(reg/"shared-a-1.0.0/fragments/dso-a.cao").stat().st_size} bytes',flush=True)
+        if old_workspace:
+            author(P(old_workspace).resolve(),L1,'old-large-refused',False)
+    if old_workspace and not large_dso:
+        # Same normal source fixture, alternating prior and new workspace
+        # drivers; each complete output is compared rather than timing a stub.
+        profiler='import resource,subprocess,sys,time; t=time.perf_counter(); subprocess.run(sys.argv[1:],env={"PATH":"/nonexistent"},check=True); print(time.perf_counter()-t,resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)'
+        for iteration in range(3):
+            for label,g in [('old',P(old_workspace).resolve()),('new',G1)]:
+                out=w/f'profile-{label}-{iteration}'
+                cmd=[g/'cao-workspace-build','--sdk-managed-author',g,L1,reg,ws,out,bind,abi,al,'cao_spark_provider']
+                elapsed,rss=subprocess.check_output([sys.executable,'-c',profiler,*map(str,cmd)],text=True).split()
+                assert tree(out)==tree(w/'first')
+                print(f'Small {label}: {float(elapsed):.3f}s, {rss} KiB',flush=True)
     replay(G2,L2,'second','first')
     assert tree(w/'first')==tree(w/'second')
     assert invoke('first')==bytes.fromhex('8f06ffff')
@@ -191,7 +228,31 @@ cao_external_bias:
     run(native/'cao-bound-schedule','--native-bound-many',L1,w/'oracle',R/'examples/native/static-provider.cao',bind,abi,al,*pair,'cao_spark_provider',
         '--shared-pin',w/'first/lib/libcao_managed_a.so',h(liba),'--shared-pin',w/'first/lib/libcao_managed_b.so',h(libb))
     assert (w/'oracle').read_bytes()==(w/'first/app').read_bytes()
-    liba2=dso('a2',5,'libcao_managed_a.so')
+    if large_dso:
+        # Compare the exact old header boundary with the first rejected byte,
+        # using a valid sectionless small DSO plus trailing file padding.
+        # The genuine large file above separately exercises late live data.
+        small=dso('boundary',4,'libcao_managed_a.so',wide=False)
+        base_rows=[x for x in rows if not x.startswith('package\tshared-a\t')]
+        for size in (0xffffff,0x1000000):
+            raw=small+bytes(size-len(small))
+            row=pack('shared-a','1.2.0',[('dso-a',raw,True)],['shared-b'])
+            registry_rows([*base_rows,row])
+            out='boundary-'+str(size);author(G1,L1,out)
+            assert invoke(out)==bytes.fromhex('8f06ffff') and (w/out/'lib/libcao_managed_a.so').read_bytes()==raw
+            assert (w/out/'app').read_bytes()==(w/'first/app').read_bytes()
+            if old_workspace:
+                old=P(old_workspace).resolve()
+                author(old,L1,out+'-old',ok=size==0xffffff)
+                if size==0xffffff:assert tree(w/out)==tree(w/(out+'-old'))
+            print(f'Legacy declared DSO boundary {size} bytes: native author exact',flush=True)
+        registry_rows(rows[::-1])
+        # Change only a real late imported data value in the next DSO. It
+        # must change runtime output and cohort digest; old replay stays exact.
+        liba2=dso('a2',4,'libcao_managed_a.so',data_value=4)
+        assert len(liba2)==len(liba) and liba2[:0xffffff]==liba[:0xffffff] and liba2!=liba
+    else:
+        liba2=dso('a2',5,'libcao_managed_a.so')
     up=pack('shared-a','1.1.0',[('dso-a',liba2,True)],['shared-b'])
     registry_rows([*rows,up])
     author(G2,L2,'new');assert invoke('new')==bytes.fromhex('8e06ffff')
@@ -208,12 +269,25 @@ cao_external_bias:
     base=[x for x in rows if not x.startswith('package\tshared-a\t')]
     badrow=pack('shared-a','1.1.0',[('dso-a',spark,True)],['shared-b'])
     registry_rows([*base,badrow]);author(G2,L2,'wrong-type',False)
-    dup=dso('duplicate',4,'libcao_managed_b.so')
+    dup=dso('duplicate',4,'libcao_managed_b.so',wide=False)
     badrow=pack('shared-a','1.1.0',[('dso-a',dup,True)],['shared-b'])
     registry_rows([*base,badrow]);author(G2,L2,'duplicate',False)
-    badrow=pack('shared-a','1.1.0',[(f'dso-{i}',liba,True) for i in range(8)],['shared-b'])
+    badrow=pack('shared-a','1.1.0',[(f'dso-{i}',libb if large_dso else liba,True) for i in range(8)],['shared-b'])
     registry_rows([*base,badrow]);author(G2,L2,'nine-dsos',False)
-    print('Upgrade 8f06ffff -> 8e06ffff, old replay exact, raw parity; seven refusals',flush=True)
+    if large_dso:
+        # A valid emitter of a >16 MiB but truncated load segment must fail
+        # even though the new header check no longer imposes a small cap.
+        badrow=pack('shared-a','1.1.0',[('dso-a',liba[:0x1000001],True)],['shared-b'])
+        registry_rows([*base,badrow]);author(G2,L2,'large-truncated',False)
+        registry_rows(rows[::-1])
+        before=tree(w/'first')
+        run(G2/'cao-workspace-build','--sdk-managed-author',G2,L2,reg,ws,w/'first',bind,abi,al,'cao_spark_provider',ok=False)
+        assert tree(w/'first')==before
+        assert (w/'new/lib/libcao_managed_a.so').read_bytes()==liba2
+        record={'dso_bytes':len(liba),'dso_sha256':h(liba),'upgraded_dso_sha256':h(liba2),'app_sha256':h((w/'first/app').read_bytes()),'lock_bytes':len((w/'first/cao.resolved').read_bytes()),'cohort_bytes':len((w/'first/cao.cohort').read_bytes()),'cohort_sha256':h((w/'first/cao.cohort').read_bytes()),'original_stdout':'8f06ffff','upgrade_stdout':'8e06ffff','mixed_archive':mixed,'source_bytes':len(original),'refusals':9,'prior_boundary_checked':bool(old_workspace)}
+        import json
+        print(json.dumps(record),flush=True)
+    print('Upgrade 8f06ffff -> 8e06ffff, old replay exact, raw parity; seven refusals'+(' plus truncated large DSO and collision' if large_dso else ''),flush=True)
     if mixed:
         # Archive definitions remain authoritative; absent strong references are
         # resolved only by the pinned DSO linker. Mutate only an unused member.

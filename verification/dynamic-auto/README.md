@@ -18,7 +18,7 @@ take precedence. A referenced import must have exactly one matching visible glob
 at least one import. Up to eight imports and eight DSOs are accepted.
 See [versioned functions and direct GOT data](../dynamic-versioned/README.md)
 for the additional ELF forms and bounds. The scanner uses PT_DYNAMIC and accepts DSOs without a section table.
-Explicit DSO discovery uses private actual-length snapshots and no fixed 16 MiB buffer. It does not chase transitive dependencies. Discovery cannot be mixed with explicit binding. Declared DSO source output and the import/table profile retain their independent bounds.
+Explicit DSO discovery uses private actual-length snapshots and no fixed 16 MiB buffer. It does not chase transitive dependencies. Discovery cannot be mixed with explicit binding. Declared DSO source output now uses the same SHA length and actual resource bounds; independent import/table profiles remain.
 
 Run again with `CAO_TEST_DYNAMIC_NO_PLT=1` for GCC's GOTPCRELX call and
 tail-jump encodings. Explicit binding requires a relative call or

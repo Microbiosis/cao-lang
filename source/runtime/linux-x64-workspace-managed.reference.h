@@ -27,7 +27,10 @@ static int managed_header(const char *path,int type){
     if(fd<0)return 0;
     struct stat st;
     int ok=f_read(fd,h,sizeof h)==sizeof h&&S(fstat,fd,&st,0)==0&&
-        st.st_size<=(type==3?0xffffff:32768)&&h[0]==127&&h[1]=='E'&&h[2]=='L'&&h[3]=='F'&&
+        // DSO output uses the same SHA-256 length boundary as the bound driver.
+        // Identity and link stages independently validate the actual ELF bytes.
+        st.st_size>=(long)sizeof h&&
+        (type==3?(unsigned long)st.st_size<=(1UL<<61)-1:st.st_size<=32768)&&h[0]==127&&h[1]=='E'&&h[2]=='L'&&h[3]=='F'&&
         h[4]==2&&h[5]==1&&h[6]==1&&h[16]==type&&!h[17]&&h[18]==62&&!h[19];
     S(close,fd,0,0);return ok;
 }

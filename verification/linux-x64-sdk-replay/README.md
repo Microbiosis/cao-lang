@@ -221,4 +221,4 @@ The [capacity receipt](dso-explicit-object-capacity-acceptance.json) records
 rejection, pinned/unpinned direct and locked workspace outputs, plus public
 caolib unpinned parity at 129 objects. Both full native SDK profiles were
 source-rebuilt twice and passed cumulative gates. This earlier receipt covers only explicit discovery; the later declared-source
-capacity extension has separate verification. DSO bytes and ELF provider capacity remain bounded.
+capacity extension has separate verification. Subsequent [explicit DSO byte capacity](../linux-x64-dso-byte-capacity/README.md) and [declared DSO source capacity](../linux-x64-declared-dso-byte-capacity/README.md) remove the fixed file-size quotas; actual ELF and system-resource constraints remain.

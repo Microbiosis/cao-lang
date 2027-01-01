@@ -11,7 +11,7 @@ member count, preserving highest-ranked unique static definitions, order,
 and the requirement that unresolved demands are accepted only by subsequent
 DSO discovery and relocation. Legacy short archive commands retain their
 old bounds. The dynamic writer retains its independent eight-import and
-eight-DSO limits, DSO file size caps and all ELF/ABI/loader checks.
+eight-DSO limits and all ELF/ABI/loader checks. The file-size caps retained in this earlier release are removed by the subsequent [explicit](../linux-x64-dso-byte-capacity/README.md) and [declared](../linux-x64-declared-dso-byte-capacity/README.md) capacity releases.
 
 The full independent fixture reaches 1,001 ordinary selected objects,
 two sectionless DSOs, and 128 reachable source packages, with 1,004

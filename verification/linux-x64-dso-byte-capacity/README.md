@@ -30,7 +30,7 @@ CAO_TEST_DSO_BYTES=1 CAO_TEST_OLD_LINK=/absolute/prior/root bash verification/dy
 External C/assembler tools produce fixture inputs only; native build and
 execution use an empty PATH. The full workspace gate includes this fixture.
 The declared `dso-*` source emitter output still has its independent
-0xffffff-byte header cap; this release does not lift it. Eight final
+0xffffff-byte header cap in this release; the subsequent [declared source capacity](../linux-x64-declared-dso-byte-capacity/README.md) release lifts it. Eight final
 imports, eight DSOs, ELF table/profile sizes and independent ET_REL and
 linker payload constraints remain. The host loader still selects the
 runtime DSO by SONAME; a build-time digest is not a runtime integrity lock.
