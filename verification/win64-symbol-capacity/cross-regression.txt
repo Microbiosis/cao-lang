@@ -1,0 +1,23 @@
+Win64 changed tools: native G1/G2 source rebuild 12 products identical to distribution; full Win64 ABI fixture SDK tests exit 0.
+Win64 current linalg 1.13.0: four actual applications / 244 wide determinant comparisons, 1.12.0 upgrade and old lock replay exit 0.
+ARM64/RISC-V64 compiler source and SDK unchanged; previously reconstructed G1/G2 compiler binaries independently cmp-equal to each other and current distribution. Both generations compiled and ran the sixteen sample in matching QEMU (output 20).
+9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15  work/cross-arm64/g2
+8a658eaed6c22515e288df7afe9f78ddac5798f1f98f56124775cd0309dbb2f9  work/cross-arm64/sixteen-g2
+3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85  work/cross-riscv64/g2
+e36fda3f488749dc4f949175a621e7265d7b3390f9d976369658bb017a3d41ce  work/cross-riscv64/sixteen-g2
+ARM64 and RISC-V64 installed native package and bound application verification (matching QEMU, not physical hardware), fresh exit 0:
+arm64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused
+arm64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH
+riscv64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused
+riscv64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH
+Linux x64 compiler, SDK and all libraries unchanged; prior G1/G2 pair catalogue verified by diff and cmp. Full link and workspace regressions run using those exact previously rebuilt products, not falsely described as fresh x64 full builds.
+Complete link regression exit 0; exact prior G1/G2 86-file catalogue.
+Complete workspace regression exit 0; exact prior G1/G2 23-file catalogue and current library execution.
+integer: {'path_empty': True, 'methods': ['uadd', 'usub', 'umul', 'sadd', 'ssub', 'smul', 'sneg', 'sabs', 'ucmp', 'scmp', 'udivmod', 'sdivmod', 'ugcd', 'uisqrt', 'uand', 'uor', 'uxor', 'unot', 'ushiftl', 'ushiftr', 'sshiftr', 'upopcount', 'uclz', 'uctz', 'urotl', 'urotr', 'umin', 'umax', 'smin', 'smax'], 'managed_workspace_verified': True, 'provider_upgrade_and_old_lock': True, 'case_count': 191, 'application_runs': 8, 'method_comparisons_lower_bound': 22920}
+linalg-legacy: {'path_empty': True, 'methods': ['cross3', 'matmul', 'vadd', 'vdot', 'vsub'], 'case_count': 172, 'application_runs': 4, 'method_comparisons_lower_bound': 688, 'managed_workspace_verified': True, 'provider_upgrade_and_old_lock': True}
+linalg-geometry: {'path_empty': True, 'methods': ['transpose', 'det'], 'case_count': 100, 'application_runs': 4, 'method_comparisons_lower_bound': 400, 'managed_workspace_verified': True, 'provider_upgrade_and_old_lock': True}
+linalg-composition: {'path_empty': True, 'methods': ['matmul u16'], 'case_count': 39, 'application_runs': 4, 'method_comparisons_lower_bound': 156, 'managed_workspace_verified': True, 'provider_upgrade_and_old_lock': True}
+linalg-wide-det: {'path_empty': True, 'methods': ['det 1–8'], 'case_count': 61, 'application_runs': 4, 'method_comparisons_lower_bound': 244, 'managed_workspace_verified': True, 'provider_upgrade_and_old_lock': True}
+cec66ee95188b8893617ace1c01591eebf9ba44e49741e75813705483a6eeacb  work/link-regression.log
+493ecdecf68b0e3a85fe5c8648b5b3b2ef81e8b97cae29dc84f6c3c6358fa8f0  work/workspace-regression.log
+ef7efa877164dc5eadab0ecbc5045b66706ec502c70da7ea7447a70261f27939  work/win-symbol-sdk-final.log

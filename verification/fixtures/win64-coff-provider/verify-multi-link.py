@@ -1078,7 +1078,12 @@ with tempfile.TemporaryDirectory() as td:
     if not native:
         fault={'CAO_PE_ALLOC_FAIL_ABOVE':'1048576'}
         assert run(link,data=frame(app,*live),extra=fault).returncode==0
-        for pkt in (frame(app,*wide),frame(app,ar(*reversed(wide)))):
+        # Dynamic symbol storage shrinks each object descriptor. The
+        # previous 65-object cohort now fits the injected 1 MiB allocation
+        # ceiling; a 257-object cohort still exercises vector growth.
+        assert run(link,data=frame(app,*wide),extra=fault).returncode==0
+        fault_chain=make_chain(256,7)
+        for pkt in (frame(app,*fault_chain),frame(app,ar(*reversed(fault_chain)))):
             denied=run(link,data=pkt,extra=fault)
             assert denied.returncode==1 and not denied.stdout
     for packet in (frame(app,*wide[:-1]),frame(app,*wide[:-1],wide[-2]),
@@ -1161,7 +1166,14 @@ with tempfile.TemporaryDirectory() as td:
     late.write_bytes(saved)
     if not native:
         fault={'CAO_PE_ALLOC_FAIL_ABOVE':'1048576'}
-        denied=run(tool,'--fresh-managed',mgr,wide_ws,aa,*denied,extra=fault)
+        # The reduced 65-object descriptor vector also fits here; force
+        # failure on a genuinely larger managed cohort without publishing.
+        large_all=package('wide-all','2.0.0',[(f'part-{i:03}',x) for i,x in enumerate(fault_chain)],effect='pure')
+        large_entry=package('wide-entry','2.0.0',source_objects=[('entry',emitter(app))],deps=[('wide-all','2.0.0')],effect='pure')
+        large_root=package('wide-root','2.0.0',source=stdlib,deps=[('wide-entry','2.0.0')],effect='pure')
+        registry([large_root,large_entry,large_all])
+        fault_ws=d/'fault.workspace';fault_ws.write_text(wide_ws.read_text().replace('1.0.0','2.0.0'),newline='\n')
+        denied=run(tool,'--fresh-managed',mgr,fault_ws,aa,*denied,extra=fault)
         assert denied.returncode==1 and not denied.stdout
         assert not any((d/name).exists() for name in ('wide-denied.dep','wide-denied.lock','wide-denied.exe'))
     # Managed source archive expands the 65-object cohort in the linker.

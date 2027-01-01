@@ -4,6 +4,8 @@
 
 ## 1. 架构与自举
 
+- [Win64 原生 CMX COFF 符号与字符串表动态容量](../verification/win64-symbol-capacity/README.md)：按实际文件长度分配符号行，稳定保留辅助记录与重定位行号，独立堆排序名称索引及二分查找；取消 256 符号、16 KiB 字符串表限制，支持规范 U32 ULEB128 符号索引。16,388 符号行、360,502 字节字符串表、实际高位重定位和显式/归档/声明式锁重放成功。CMX/CWB 与 ABI 不变；旧非 CMX 单对象、独立节、重定位、镜像及导入限制仍保留。Linux Win64 ABI harness，非真实 Windows OS。
+
 - [线性代数精确行列式](../verification/linalg-wide-determinant/README.md)：cao-linalg 1.13.0 将方法 38 扩展至 1–8 阶同类方阵，采用分层子集递推、160 位精确整数中间量以及 i64 最终溢出检测；不改变公开 ABI、结果标签或方法号。
 
 - [Linux x64 原始 ELF 预解析宽字段](../verification/linux-x64-provider-wide-fields/README.md)：三份纯草语言回执的节表偏移、符号名偏移和 RELA 位置由 u24 升至 u32；同步驱动及 CSE5/CRP4 消费者，RELA 预检回执按真实行数核验。实测 33,555,852 字节原始 ELF 三种偏移均超过 16,777,215，正式锁定带库构建执行。

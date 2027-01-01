@@ -15,7 +15,8 @@ The public CMX and CWB3 formats are unchanged.
   packet with checked length arithmetic. Keep selected package order,
   exact source and provider locks, and atomic output behavior.
 * Independent limits remain: u32 frame length, actual allocation/I/O,
-  16 supported sections and 256 symbol/relocation rows per object/section,
+  16 supported sections and the then-current 256 symbol/relocation rows per object/section
+  (symbol rows later made dynamic: [symbol capacity](../win64-symbol-capacity/README.md)),
   4,096 archive records/candidates, six short imports, fixed scalar-pair
   ABI, and 64 KiB linked image. These are not all format-level limits.
   No expanded cap has merely been replaced with a larger fixed count.

@@ -230,6 +230,12 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         check=True, timeout=900)
     addrsig_result = json.loads(addrsig_receipt.read_text())
     assert addrsig_result["native_windows_os_acceptance"] == native
+    symbols_receipt = root / "win64-symbol-capacity.json"
+    subprocess.run([sys.executable, "-B", repo / "verification/win64-symbol-capacity/verify.py", "--receipt", symbols_receipt],
+        env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
+        check=True, timeout=900)
+    symbols_result = json.loads(symbols_receipt.read_text())
+    assert symbols_result["native_windows_os_acceptance"] == native
     common_receipt = root / "win64-common.json"
     subprocess.run([sys.executable, "-B", here / "verify-common.py", "--receipt", common_receipt],
         env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
@@ -299,6 +305,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "wide_import_linux_load_bases": 0 if native else 3,
             "native_coff_ordinal_imports_verified": True,
             "native_coff_addrsig": addrsig_result,
+            "native_coff_symbol_capacity": symbols_result,
             "native_coff_version1_unwind": unwind_result,
             "native_coff_import_archives_verified": True,
             "native_coff_recursive_static_archives_verified": True,

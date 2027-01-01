@@ -7,7 +7,6 @@ typedef long long I;
 #define CAO_WIN_FRAME_NO_ENTRY
 #include "win64-coff-frame.reference.h"
 #include "win64-coff-limits.reference.h"
-#define MAXSYM 256
 #define MAXSEC 16
 #define MAXIMG 65536u
 #define ABSSEC 0xffffu
@@ -20,8 +19,8 @@ typedef long long I;
 #define CWP6 0x36505743u
 #include "win64-unwind.reference.h"
 typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root,unwind;B name[64];} Sec;
-typedef struct {B name[64]; U section,value,cls,type,aux,alias,common_off;} Sym;
-typedef struct {Sec s[MAXSEC]; Sym sym[MAXSYM]; U nsec,nsym,stamp;} Obj;
+typedef struct {B name[64]; U section,value,cls,type,aux,alias,common_off,section_record;} Sym;
+typedef struct {Sec s[MAXSEC]; Sym *sym; U *index; U nsec,nsym,stamp,cap,nindex;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
 typedef struct {const B *raw; U len,used;} ArchiveObj;
 typedef struct {Obj scratch,*objs; U capacity; B image[MAXIMG+24+4096]; U count,size,entry,nimp,narch,nstatic,arrecords; ArchiveObj statics[MAXARCHMEM]; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
@@ -51,14 +50,69 @@ static int ident(B c,U j){return c=='_'||(c>=65&&c<=90)||(c>=97&&c<=122)||(j&&c>
 static int symchar(B c,U j){return ident(c,j)||c=='?'||c=='@'||c=='$'||c=='.';}
 static int name(Sym *s,const B*p,const B*str,U stlen){
  if(!u32(p)){U off=u32(p+4);if(off<4||off>=stlen||(off>4&&str[off-1]))return 0;
-  U j=0;for(;j<63&&off+j<stlen&&str[off+j];j++){if(!symchar(str[off+j],j))return 0;s->name[j]=str[off+j];}
-  return j>=9&&off+j<stlen&&!str[off+j];
+  U j=0;for(;j<63&&j<stlen-off&&str[off+j];j++){if(!symchar(str[off+j],j))return 0;s->name[j]=str[off+j];}
+  return j>=9&&j<stlen-off&&!str[off+j];
  }
  U j=0;for(;j<8&&p[j];j++){if(!symchar(p[j],j))return 0;s->name[j]=p[j];}
  for(U k=j;k<8;k++)if(p[k])return 0;
  return j>0;
 }
 static int same(const Sym*s,const Sym*t){return eq(s->name,t->name,64);}
+/* Object-local row IDs remain stable for relocations and auxiliary
+ * references. The independent name index gives bounded O(n log n)
+ * validation and logarithmic exact lookup. A scratch parser reuses its
+ * allocation until ownership is transferred to a selected archive member. */
+static int reserve_symbols(Obj*o,U n){
+ if(n>o->cap){
+  U cap=o->cap?o->cap:1;
+  while(cap<n)cap=cap>~0u/2?n:cap*2;
+  Q bytes=(Q)cap*(sizeof(Sym)+sizeof(U));
+  Sym*next=API(0x401098,Sym*,void*,Q,U,U)(0,bytes,0x3000,4);
+  if(!next)return 0;
+  o->sym=next;o->index=(U*)(next+cap);o->cap=cap;
+ }else for(U i=0;i<n;i++)o->sym[i]=(Sym){0};
+ for(U i=0;i<MAXSEC;i++)o->s[i]=(Sec){0};
+ o->nindex=0;
+ return 1;
+}
+static int name_order(const Sym*a,const Sym*b){
+ for(U i=0;i<64;i++){if(a->name[i]!=b->name[i])return a->name[i]<b->name[i]?-1:1;}
+ return 0;
+}
+static int row_less(const Obj*o,U a,U b){
+ int c=name_order(&o->sym[a],&o->sym[b]);return c<0||(!c&&a<b);
+}
+static void sift_rows(Obj*o,U root,U n){
+ for(;;){
+  if(root>=n/2)return;
+  U child=root*2+1;
+  if(child+1<n&&row_less(o,o->index[child],o->index[child+1]))child++;
+  if(!row_less(o,o->index[root],o->index[child]))return;
+  U t=o->index[root];o->index[root]=o->index[child];o->index[child]=t;root=child;
+ }
+}
+static int index_symbols(Obj*o){
+ for(U i=0;i<o->nsym;i++)if(!o->sym[i].aux)o->index[o->nindex++]=i;
+ U n=o->nindex;
+ for(U i=n/2;i;i--)sift_rows(o,i-1,n);
+ for(U i=n;i>1;){--i;U x=o->index[0];o->index[0]=o->index[i];o->index[i]=x;sift_rows(o,0,i);}
+ // The former parser rejected a normal or weak row if any previous
+ // primary row had the same name. Section auxiliary primaries were
+ // exempt on insertion; stable row order preserves exactly that rule.
+ for(U i=1;i<n;i++)if(!o->sym[o->index[i]].section_record&&
+    same(&o->sym[o->index[i-1]],&o->sym[o->index[i]]))return 0;
+ return 1;
+}
+static Sym* find_symbol(const Obj*o,const Sym*s){
+ U lo=0,hi=o->nindex;
+ while(lo<hi){
+  U mid=lo+(hi-lo)/2;
+  if(name_order(&o->sym[o->index[mid]],s)<0)lo=mid+1;else hi=mid;
+ }
+ if(lo<o->nindex&&same(&o->sym[o->index[lo]],s))return &o->sym[o->index[lo]];
+ return 0;
+}
+
 // Canonical COFF names: literal short section name or a decimal
 // string-table offset in the section header. Symbol auxiliary names
 // use the ordinary 0/offset encoding instead.
@@ -68,15 +122,15 @@ static int section_name(B*out,const B*p,const B*str,U stlen,int symbol){
  else if(!symbol&&p[0]=='/'){
   if(p[1]<'1'||p[1]>'9')return 0;
   for(j=1;j<8&&p[j];j++){
-   if(p[j]<'0'||p[j]>'9'||off>16384/10)return 0;
+   if(p[j]<'0'||p[j]>'9'||off>(~0u-(p[j]-'0'))/10)return 0;
    off=off*10+p[j]-'0';
   }
   for(U k=j;k<8;k++)if(p[k])return 0;
  }
  if(off){
   if(off<4||off>=stlen||(off>4&&str[off-1]))return 0;
-  for(j=0;j<63&&off+j<stlen&&str[off+j];j++)out[j]=str[off+j];
-  return j>=9&&off+j<stlen&&!str[off+j];
+  for(j=0;j<63&&j<stlen-off&&str[off+j];j++)out[j]=str[off+j];
+  return j>=9&&j<stlen-off&&!str[off+j];
  }
  for(j=0;j<8&&p[j];j++)out[j]=p[j];
  for(U k=j;k<8;k++)if(p[k])return 0;
@@ -104,9 +158,10 @@ static int section_less(const Sec*a,const Sec*b){
 static int parse(Obj *o,const B*p,U n){
  if(n<64||u16(p)!=0x8664||u32(p+16))return 0;
  U count=u16(p+2),ns=u32(p+12),so=u32(p+8),at=20+40*count;
- if(!count||count>MAXSEC||!ns||ns>MAXSYM||so<at||!range(at,0,n)||!range(so,ns*18+4,n))return 0;
+ if(!count||count>MAXSEC||!ns||so<at||!range(at,0,n)||!range(so,4,n)||ns>(n-so-4)/18)return 0;
+ const B*str=p+so+ns*18;U stlen=u32(str);if(stlen<4||stlen!=n-(so+ns*18)||str[stlen-1])return 0;
+ if(!reserve_symbols(o,ns))return 0;
  o->nsec=count;o->nsym=ns;o->stamp=u32(p+4);
- const B*str=p+so+ns*18;U stlen=u32(str);if(stlen<4||stlen>16384||stlen!=n-(so+ns*18)||str[stlen-1])return 0;
  /* COFF permits data and relocation tables in either file order.
     Track every occupied span, then require disjoint, bounded ranges.
     Padding between occupied spans must be zero. */
@@ -179,7 +234,6 @@ static int parse(Obj *o,const B*p,U n){
    if(r[17]!=1||i+1>=ns||s->section||s->value||!name(s,r,str,stlen))return 0;
    const B*aux=r+18;s->alias=u32(aux);
    if(s->alias>=ns||u32(aux+4)!=3||u64(aux+8)||u16(aux+16))return 0;
-   for(U j=0;j<i;j++)if(!o->sym[j].aux&&same(s,&o->sym[j]))return 0;
    o->sym[++i].aux=1;continue;
   }
   if(r[17]){
@@ -192,7 +246,7 @@ static int parse(Obj *o,const B*p,U n){
    U num=u16(aux+12);
    if(q->selection==5){if(!num||num>count||num==s->section)return 0;q->parent=num;}
    else if(num&&num!=s->section)return 0;
-   secaux|=1u<<s->section;s->name[0]='.';s->name[1]=(B)('0'+s->section);
+   secaux|=1u<<s->section;s->section_record=1;s->name[0]='.';s->name[1]=(B)('0'+s->section);
    if(q->kind==ADDRSIG_SECTION)s->aux=1;
    o->sym[++i].aux=1;continue;
   }
@@ -200,20 +254,23 @@ static int parse(Obj *o,const B*p,U n){
   if(!s->section){if(s->cls!=2||(s->value&&(s->type||s->value>65534)))return 0;}
   else if(s->section==ABSSEC){if(s->type)return 0;}
   else if(o->s[s->section-1].unwind||o->s[s->section-1].kind==ADDRSIG_SECTION||s->value>=o->s[s->section-1].len||(s->type==0x20&&o->s[s->section-1].kind!=1))return 0;
-  for(U j=0;j<i;j++)if(!o->sym[j].aux&&same(s,&o->sym[j]))return 0;
  }
- /* COFF addrsig is a sequence of canonical ULEB128 symbol row indices.
-    With MAXSYM=256 each occupies one or two bytes. Reject auxiliary
+ if(!index_symbols(o))return 0;
+ /* COFF addrsig is a sequence of canonical unsigned 32-bit LEB128
+    symbol row indices. Reject overflow, redundant encodings, auxiliary
     rows, file records, metadata itself and out-of-range indices. */
  if(addrsig){
   if(!(secaux&(1u<<addrsig)))return 0;
   const Sec*q=&o->s[addrsig-1];
   for(U i=0;i<q->len;){
-   U v=q->raw[i++];
-   if(v&128){
-    if(i==q->len||q->raw[i]!=1)return 0;
-    v=(v&127)|((U)q->raw[i++]<<7);
-   }
+   U v=0,k=0,b;
+   do{
+    if(i==q->len||k==35)return 0;
+    b=q->raw[i++];
+    if(k==28&&(b&0xf0))return 0;
+    v|=(b&127)<<k;k+=7;
+   }while(b&128);
+   if(k>7&&!b)return 0;
    if(v>=ns||o->sym[v].aux||o->sym[v].section==ABSSEC)return 0;
   }
   /* A section record is not a relocation or weak fallback target. */
@@ -357,18 +414,19 @@ static int import_slot(const Sec*q,U pos,U typ,I add,U last,U data){
 static int common(const Sym*s){return !s->aux&&s->cls==2&&!s->section&&s->value;}
 static Sym *common_choice(State*m,const Sym*s){
  Sym*best=0;
- for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsym;j++){
-  Sym*t=&o->sym[j];
-  if(t->aux||t->cls!=2||!same(t,s))continue;
+ for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];
+  Sym*t=find_symbol(o,s);
+  if(!t||t->cls!=2)continue;
   if(t->section&&(t->section==ABSSEC||!o->s[t->section-1].drop))return 0;
   if(common(t)&&(!best||t->value>best->value))best=t;
- }}
+ }
  return best;
 }
 static int lookup(State*m,const Sym*s,U *out,U *kind,U *begin,U *end){
  U found=0,strong_size=0;Sym*tentative=0;
- for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsym;j++){Sym*t=&o->sym[j];
-  if(t->aux||t->cls!=2||!same(t,s))continue;
+ for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];
+  Sym*t=find_symbol(o,s);
+  if(!t||t->cls!=2)continue;
   if(common(t)){if(!tentative||t->value>tentative->value)tentative=t;continue;}
   if(!t->section)continue;
   if(t->section==ABSSEC){if(found++||s->type)return -1;*out=t->value;*kind=0;*begin=0;*end=~0u;continue;}
@@ -377,7 +435,7 @@ static int lookup(State*m,const Sym*s,U *out,U *kind,U *begin,U *end){
   if(s->type==0x20&&(q->kind!=1||t->type!=0x20))return -1;
   *out=q->off+t->value;*kind=q->kind;*begin=q->off;*end=q->off+q->len;
   strong_size=q->len-t->value;
- }}
+ }
  if(tentative){
   if(s->type)return -1;
   if(found){if(*kind<3||strong_size<tentative->value)return -1;}
@@ -403,10 +461,9 @@ static int resolve(State*m,Obj*o,const Sym*s,U *out,U *kind,U *begin,U *end){
  if(s->cls!=105||!o)return 0;
  // Do not guess which fallback wins if different objects declare
  // the same unresolved weak external. A strong definition wins first.
- for(U i=0;i<m->count;i++)if(&m->objs[i]!=o)
-  for(U j=0;j<m->objs[i].nsym;j++){
-   Sym*w=&m->objs[i].sym[j];if(w->cls==105&&!w->aux&&same(w,s))return 0;
-  }
+ for(U i=0;i<m->count;i++)if(&m->objs[i]!=o){
+  Sym*w=find_symbol(&m->objs[i],s);if(w&&w->cls==105)return 0;
+ }
  const Sym*t=&o->sym[s->alias];Sec*q=&o->s[t->section-1];
  if(q->drop)return t->cls==2&&lookup(m,t,out,kind,begin,end)==1;
  *out=q->off+t->value;*kind=q->kind;*begin=q->off;*end=q->off+q->len;
@@ -484,7 +541,6 @@ static int archive_read(State*m,const B*p,U n){
    m->narch++;
   }else if(!archive_meta(q,z)){
    // Validate all ordinary candidates, even when not eventually selected.
-   m->scratch=(Obj){0};
    if(m->nstatic==MAXARCHMEM||!parse(&m->scratch,q,z))return 0;
    m->statics[m->nstatic++]=(ArchiveObj){q,z,0};
   }
@@ -504,20 +560,19 @@ static int archive_static_select(State*m){
   int changed=0;
   for(U i=0;i<m->nstatic;i++){
    ArchiveObj*a=&m->statics[i];if(a->used)continue;
-   m->scratch=(Obj){0};if(!parse(&m->scratch,a->raw,a->len))return 0;
+   if(!parse(&m->scratch,a->raw,a->len))return 0;
    int demand=0;
    for(U j=0;j<m->count&&!demand;j++)for(U k=0;k<m->objs[j].nsym&&!demand;k++){
     Sym*s=&m->objs[j].sym[k];U x,y,z,w;
     if(s->aux||s->section||s->cls!=2)continue;
     int defined=lookup(m,s,&x,&y,&z,&w);if(defined<0)return 0;
     if(defined||import_index(m,s)>=0||import_direct(m,s)>=0)continue;
-    for(U l=0;l<m->scratch.nsym;l++){
-     Sym*t=&m->scratch.sym[l];if(!t->aux&&t->cls==2&&(t->section||common(t))&&same(s,t)){demand=1;break;}
-    }
+    Sym*t=find_symbol(&m->scratch,s);
+    if(t&&t->cls==2&&(t->section||common(t)))demand=1;
    }
    if(!demand)continue;
    if(!reserve_object(m))return 0;
-   m->objs[m->count++]=m->scratch;a->used=1;changed=1;
+   m->objs[m->count++]=m->scratch;m->scratch=(Obj){0};a->used=1;changed=1;
    if(!select_comdats(m))return 0;
   }
   if(!changed)return 1;

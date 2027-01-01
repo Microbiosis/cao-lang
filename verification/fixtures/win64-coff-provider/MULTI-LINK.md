@@ -18,7 +18,11 @@ This bounded native linker also enters the existing CWB3 locked workspace
 through a CMX1 provider packet; the object digest covers the full packet,
 including every constituent byte and order. It supports up to 16 nonempty input sections per object using .text, .rdata, .data and .bss base names or grouped contributions, canonical contiguous
 raw data followed by relocation tables, then symbol/string tables,
-256 symbol rows and 256 relocations per section, 65536 total linked bytes.
+symbol rows and their string table bounded by the actual COFF file,
+u32 frame and allocation resources (no fixed 256-row or 16 KiB quota);
+256 relocations per section, 65536 total linked bytes. The original COFF
+row indices remain stable and a separately sorted exact name index checks
+duplicates and resolves lookup in logarithmic time per object.
 Static and strong external symbols (short or canonical 9–63 character
 long names), ordinary section definition auxiliary rows, forward/backward
 references and cross-object RO data references are accepted. Every
@@ -342,9 +346,8 @@ relocations, ASLR, package upgrade and exact old-lock replay.
 
 The native multi-object COFF linker recognizes the exact
 `.llvm_addrsig` link-remove section (one-byte alignment, no relocations,
-one section auxiliary record). It accepts empty tables and canonical
-one- or two-byte ULEB128 indices within the existing 256-row symbol
-limit. Indices must identify primary, non-absolute, non-metadata
+one section auxiliary record). It accepts empty tables and
+canonical u32 ULEB128 indices within the actual symbol table. Indices must identify primary, non-absolute, non-metadata
 symbols. Metadata participates in raw-file range validation but is
 excluded from PE image layout, symbol definitions, relocation targets,
 weak aliases and COMDAT selection. Identical-code/data folding is not
