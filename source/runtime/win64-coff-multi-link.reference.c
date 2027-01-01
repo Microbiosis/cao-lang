@@ -183,7 +183,7 @@ static int parse(Obj *o,const B*p,U n){
   }else if((s->kind=section_kind(s->name,flag&~0x1000u))==0)return 0;
   s->align=a?1u<<(a-1):16;s->len=u32(h+16);s->nrel=u16(h+32);
   U raw=u32(h+20),rel=u32(h+24);
-  if(s->len>65534||s->nrel>256||(!s->len&&(s->nrel||s->comdat)))return 0;
+  if(s->len>65534||(!s->len&&(s->nrel||s->comdat)))return 0;
   if(s->unwind&&(!s->len||(s->unwind==1?s->nrel:(s->len%12||s->nrel!=s->len/4))))return 0;
   if(s->kind==4){if(raw||s->nrel||rel)return 0;}
   else if(s->len){
@@ -191,6 +191,8 @@ static int parse(Obj *o,const B*p,U n){
    s->raw=p+raw;starts[nranges]=raw;ends[nranges++]=raw+s->len;
    if(s->unwind==1&&!uw_xdata(s->raw,s->len))return 0;
   }else if(raw&&(raw<at||raw>so))return 0;
+  /* The count is the ordinary COFF U16 field. Extended relocation
+   * counts are rejected by the section flag rules, not a 256-row quota. */
   if(s->nrel){
    if(rel<at||!range(rel,s->nrel*10,so))return 0;
    s->rel=p+rel;starts[nranges]=rel;ends[nranges++]=rel+s->nrel*10;

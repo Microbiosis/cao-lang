@@ -4,7 +4,9 @@
 
 ## 1. 架构与自举
 
-- [Win64 原生 CMX COFF 符号与字符串表动态容量](../verification/win64-symbol-capacity/README.md)：按实际文件长度分配符号行，稳定保留辅助记录与重定位行号，独立堆排序名称索引及二分查找；取消 256 符号、16 KiB 字符串表限制，支持规范 U32 ULEB128 符号索引。16,388 符号行、360,502 字节字符串表、实际高位重定位和显式/归档/声明式锁重放成功。CMX/CWB 与 ABI 不变；旧非 CMX 单对象、独立节、重定位、镜像及导入限制仍保留。Linux Win64 ABI harness，非真实 Windows OS。
+- [Win64 原始可写 COFF 与 CMX 重定位容量](../verification/win64-raw-writable-capacity/README.md)：可写单对象解除固定 1 MiB 快照、64 符号、4 KiB 字符串表，按真实 U32 文件和 18 字节行分配，以独立堆排序索引核查重复；原始可写及 CMX 每节重定位按普通 COFF U16 计数、真实节范围与非重叠位置处理。实测 1,343,674 字节单对象、16,388 符号、4,096 实际重定位；另实跑单节 10,000 处实际 REL32 和独立超过 1 MiB 字符串表。CWP/CWB 与 ABI 不变，旧纯只读单对象解析、节/映像、ASLR 站点/导入限制仍独立。Linux Win64 ABI harness，非真实 Windows OS。
+
+- [Win64 原生 CMX COFF 符号与字符串表动态容量](../verification/win64-symbol-capacity/README.md)：按实际文件长度分配符号行，稳定保留辅助记录与重定位行号，独立堆排序名称索引及二分查找；取消 256 符号、16 KiB 字符串表限制，支持规范 U32 ULEB128 符号索引。16,388 符号行、360,502 字节字符串表、实际高位重定位和显式/归档/声明式锁重放成功。CMX/CWB 与 ABI 不变；当时旧非 CMX 单对象及每节固定重定位额度后续部分解除；独立节、镜像及导入限制仍保留。Linux Win64 ABI harness，非真实 Windows OS。
 
 - [线性代数精确行列式](../verification/linalg-wide-determinant/README.md)：cao-linalg 1.13.0 将方法 38 扩展至 1–8 阶同类方阵，采用分层子集递推、160 位精确整数中间量以及 i64 最终溢出检测；不改变公开 ABI、结果标签或方法号。
 

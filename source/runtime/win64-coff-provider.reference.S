@@ -187,8 +187,8 @@ parse_coff:
     lea r14,[rax+24]
     jmp .parsed
 .not_multi:
-    cmp ebx,LIMIT
-    ja fail
+    /* The writable C reader validates the actual U32 snapshot. Only the
+     * independent legacy read-only assembly profile still has LIMIT. */
     cmp ebx,100
     jb .ordinary_coff
     movzx eax,word ptr [r12+2]

@@ -9,7 +9,7 @@ typedef unsigned long long Q;
 typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { LIMIT=1048576, SEC_CAP=65534, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743 };
+enum { SEC_CAP=65534, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743 };
 
 #include "win64-unwind.reference.h"
 typedef struct {U size,raw,rel,nrel,align,off,kind;} Sec;
@@ -37,12 +37,34 @@ static int symbol_name(const B *row,const B *st,U sl,const B **name,U *len){
  else if(n<9||n==max)return 0;
  *name=p;*len=n;return 1;
 }
+/* Keep source COFF row numbers independent of the exact sorted name
+ * index.  No hash collision or row count can change duplicate detection. */
+static int name_order(const Sym *a,const Sym *b){
+ U n=a->n<b->n?a->n:b->n;
+ for(U i=0;i<n;i++)if(a->name[i]!=b->name[i])return a->name[i]<b->name[i]?-1:1;
+ return a->n<b->n?-1:a->n>b->n;
+}
+static void sift_names(const Sym *s,U *idx,U root,U n){
+ for(;;){
+  if(root>=n/2)return;
+  U c=2*root+1;
+  if(c+1<n&&name_order(s+idx[c],s+idx[c+1])<0)c++;
+  if(name_order(s+idx[root],s+idx[c])>=0)return;
+  U x=idx[root];idx[root]=idx[c];idx[c]=x;root=c;
+ }
+}
+static int unique_names(const Sym*s,U*idx,U n){
+ for(U i=n/2;i;i--)sift_names(s,idx,i-1,n);
+ for(U i=n;i>1;){--i;U x=idx[0];idx[0]=idx[i];idx[i]=x;sift_names(s,idx,0,i);}
+ for(U i=1;i<n;i++)if(!name_order(s+idx[i-1],s+idx[i]))return 0;
+ return 1;
+}
 /* Return a fully validated CWP2 allocation, never modify locked input. */
 B *win_writable_parse(const B *b,U n){
- if(n<100||n>LIMIT||get16(b)!=0x8664||get(b+16))return 0;
+ if(n<100||get16(b)!=0x8664||get(b+16))return 0;
  U ns=get16(b+2),nr=get(b+12),sym=get(b+8);
- if(ns<2||ns>4||!nr||nr>64||!span(20,40*ns,n))return 0;
- Sec s[4];Sym sy[64];zero((B*)s,sizeof s);zero((B*)sy,sizeof sy);
+ if(ns<2||ns>4||!nr||!span(20,40*ns,n))return 0;
+ Sec s[4];zero((B*)s,sizeof s);
  U raw=20+40*ns,prev=0,tx=0,ro=0,da=0,bs=0;
  for(U i=0;i<ns;i++){
   const B *h=b+20+40*i;U k=section_kind(h),ch=get(h+36),flag=(ch>>20)&15;
@@ -50,15 +72,20 @@ B *win_writable_parse(const B *b,U n){
   U bits=ch&0xff0fffff;U want=k==1?0x60000020:k==2?0x40000040:k==3?0xc0000040:0xc0000080;
   if(bits!=want)return 0;prev=k;
   Sec *a=s+i;a->kind=k;a->size=get(h+16);a->raw=get(h+20);a->rel=get(h+24);a->nrel=get16(h+32);a->align=flag?1u<<(flag-1):16;
-  if(!a->size||a->size>SEC_CAP||a->nrel>256)return 0;
+  if(!a->size||a->size>SEC_CAP)return 0;
   if(k==4){if(a->raw||a->rel||a->nrel)return 0;bs=i+1;}
   else {if(a->raw!=raw||!span(raw,a->size,n))return 0;raw+=a->size;}
   if(k==1)tx=i+1;else if(k==2)ro=i+1;else if(k==3)da=i+1;
  }
  if(!tx||(!da&&!bs))return 0;
  for(U i=0;i<ns;i++){Sec *a=s+i;if(a->nrel){if(a->rel!=raw||!span(raw,10*a->nrel,n))return 0;raw+=10*a->nrel;}else if(a->rel)return 0;}
- if(raw!=sym||!span(sym,18*nr+4,n))return 0;
- const B *st=b+sym+18*nr;U sl=get(st);if(sl<4||sl>4096||!span(sym+18*nr,sl,n)||sym+18*nr+sl!=n||st[sl-1])return 0;
+ if(raw!=sym||!span(sym,4,n)||nr>(n-sym-4)/18)return 0;
+ const B *st=b+sym+18*nr;U sl=get(st);if(sl<4||sl!=n-(sym+18*nr)||st[sl-1])return 0;
+ /* All offsets and the full table have now been validated. Allocate
+  * exactly the rows and independent index; VirtualAlloc zeroes auxiliary
+  * row state. Q arithmetic prevents a host-size multiplication wrap. */
+ Sym *sy=API(0x401098,Sym*,void*,Q,U,U)(0,(Q)nr*(sizeof(Sym)+sizeof(U)),0x3000,4);
+ if(!sy)return 0;U *idx=(U*)(sy+nr),ni=0;
  U rx=s[0].size;if(ro){Sec *a=s+ro-1;a->off=up(rx,a->align);rx=a->off+a->size;}
  U rw=up(128+rx,4096)-128,dl=da?s[da-1].size:0,mem=dl;
  if(da)s[da-1].off=rw;
@@ -79,10 +106,9 @@ B *win_writable_parse(const B *b,U n){
   }
   if(cls!=3||aux||(a->kind==1?(typ!=0&&typ!=0x20):typ!=0))return 0;
   if(!symbol_name(row,st,sl,&y->name,&y->n))return 0;
-  for(U j=0;j<i;j++)if(sy[j].n==y->n&&identical(sy[j].name,y->name,y->n))return 0;
-  y->kind=1;
+  idx[ni++]=i;y->kind=1;
  }
- if(entry==~0u)return 0;
+ if(entry==~0u||!unique_names(sy,idx,ni))return 0;
  /* Validate every relocation before making a publishable carrier. */
  for(U i=0;i<ns;i++){
   Sec *a=s+i;U end=0;

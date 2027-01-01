@@ -20,7 +20,7 @@ including every constituent byte and order. It supports up to 16 nonempty input 
 raw data followed by relocation tables, then symbol/string tables,
 symbol rows and their string table bounded by the actual COFF file,
 u32 frame and allocation resources (no fixed 256-row or 16 KiB quota);
-256 relocations per section, 65536 total linked bytes. The original COFF
+ordinary u16 relocation count per section, checked against its actual file table and nonoverlapping relocation spans; 65536 total linked bytes. Extended COFF relocation-count overflow records are not supported. The original COFF
 row indices remain stable and a separately sorted exact name index checks
 duplicates and resolves lookup in logarithmic time per object.
 Static and strong external symbols (short or canonical 9–63 character
