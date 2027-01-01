@@ -38,18 +38,33 @@ static int uw_xdata(const B*p,U n){
  for(U i=0;i<n;){U z=uw_record(p+i,n-i);if(!z)return 0;i+=z;}
  return 1;
 }
+/* Every legal record starts at a four-byte boundary. Index exactly
+ * those starts once using one bit per aligned offset, not a linear
+ * rescan for each .pdata entry. A reference to a slot within an
+ * otherwise valid record must still be rejected. */
+static B*uw_index(const B*p,U n){
+ if(!n||(n&3))return 0;
+ B*bits=API(0x401098,B*,void*,Q,U,U)(0,(Q)(n-1)/32+1,0x3000,4);
+ if(!bits)return 0;
+ for(U i=0;i<n;){
+  U z=uw_record(p+i,n-i);if(!z)return 0;
+  bits[i>>5]|=(B)(1u<<((i>>2)&7));i+=z;
+ }
+ return bits;
+}
+static int uw_start(const B*bits,U off){return !(off&3)&&(bits[off>>5]&(1u<<((off>>2)&7)));}
 static int uw_table(const B*payload,U rx,U code,U xs,U xn,U ps){
  if(!code||code>xs||xs>rx||xn>rx-xs||ps!=xs+xn||(xs&3)||(ps&3)||
-    ps>=rx||(rx-ps)%12||(rx-ps)/12>256||!uw_xdata(payload+xs,xn))return 0;
+    ps>=rx||(rx-ps)%12)return 0;
+ B*bits=uw_index(payload+xs,xn);if(!bits)return 0;
  U prev=UW_RVA;
  for(U at=ps;at<rx;at+=12){
   const B*r=payload+at;
   U begin=uw32(r),end=uw32(r+4),unwind=uw32(r+8);
   if(begin<prev||end<=begin||end>UW_RVA+code||unwind<UW_RVA+xs||
      unwind>=UW_RVA+ps)return 0;
-  U x=xs,want=unwind-UW_RVA;
-  while(x<want){U z=uw_record(payload+x,ps-x);if(!z)return 0;x+=z;}
-  if(x!=want||payload[x+1]>end-begin)return 0;
+  U x=unwind-UW_RVA;
+  if(!uw_start(bits,x-xs)||payload[x+1]>end-begin)return 0;
   prev=end;
  }
  return 1;

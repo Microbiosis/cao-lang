@@ -1,0 +1,57 @@
+{
+  "runtime": "Linux Win64 ABI harness; includes process startup, validation, and output",
+  "measurements": [
+    {
+      "rows": 256,
+      "order": "original",
+      "packet_bytes": 16947,
+      "output_bytes": 11264,
+      "runs": 12,
+      "measurements": [
+        {
+          "version": "previous",
+          "median_elapsed_ms": 4.475626999999999,
+          "median_cpu_ms": 3.7989999999999995,
+          "median_max_rss_kib": 31956.0
+        },
+        {
+          "version": "new",
+          "median_elapsed_ms": 3.3735485,
+          "median_cpu_ms": 2.5615,
+          "median_max_rss_kib": 31956.0
+        }
+      ]
+    },
+    {
+      "rows": 43688,
+      "order": "original",
+      "packet_bytes": 3845762,
+      "output_bytes": 2536960,
+      "runs": 12,
+      "measurements": [
+        {
+          "version": "new",
+          "median_elapsed_ms": 32.330259999999996,
+          "median_cpu_ms": 30.9805,
+          "median_max_rss_kib": 31960.0
+        }
+      ]
+    },
+    {
+      "rows": 43688,
+      "order": "reversed",
+      "packet_bytes": 3845762,
+      "output_bytes": 2536960,
+      "runs": 12,
+      "measurements": [
+        {
+          "version": "new",
+          "median_elapsed_ms": 34.420648,
+          "median_cpu_ms": 32.90299999999999,
+          "median_max_rss_kib": 31960.0
+        }
+      ]
+    }
+  ],
+  "prior_rejects_rows_above_256": true
+}

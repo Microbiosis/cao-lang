@@ -36,7 +36,16 @@ static U pe_dir64_size(const B*rows,U n){
  bytes+=8+alignq(2ull*entries,4);
  return bytes<=~0u?(U)bytes:0;
 }
-/* Unwind independently remains limited to 256 twelve-byte rows.
- * Fixed import directory continues to occupy the original .idata. */
+/* Fixed import directory continues to occupy the original .idata. */
 static int pe_layout_valid(Q rx,Q dl,Q mem){return pe_feature_layout_valid(rx,dl,mem,0,0);}
+/* CWP6 keeps original RX-relative code/xdata and planned RW RVAs.
+ * .pdata moves behind RW; use its exact extent, without counting its
+ * carrier bytes twice in the raw file layout. */
+static int pe_unwind_layout_valid(Q rx,Q dl,Q mem,Q ps){
+ if(!ps||ps>=rx||(rx-ps)%12||!pe_layout_valid(rx,dl,mem))return 0;
+ Q pn=rx-ps,rw=0x2000ull+alignq(rx+128,4096);
+ Q image=rw+alignq(mem,4096)+alignq(pn,4096);
+ Q file=0x800ull+alignq(ps+128,512)+alignq(dl,512)+alignq(pn,512);
+ return image<0x80000000ull&&file<=~0u;
+}
 #endif

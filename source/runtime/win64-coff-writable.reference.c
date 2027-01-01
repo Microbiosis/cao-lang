@@ -65,12 +65,12 @@ static int unique_names(const Sym*s,U*idx,U n){
 }
 int win_cwp1_valid(U rx){return pe_layout_valid(rx,0,0);}
 /* Validate the shared frame shape before any 32-bit PE header arithmetic.
- * ASLR has actual-sized page blocks; unwind still occupies one page.
+ * ASLR and unwind have actual-sized metadata sections.
  * Exact counts and directory size are validated before output. */
 static int writable_shape(U magic,U entry,U rx,U dl,U mem,U count){
  if(entry>=rx||!pe_layout_valid(rx,dl,mem))return 0;
  if(magic==CWP2)return mem&&!count;
- if((magic==CWP3||magic==CWP5||magic==CWP6)&&!pe_feature_layout_valid(rx,dl,mem,magic==CWP6?3072:12,1))return 0;
+ if((magic==CWP3||magic==CWP5||magic==CWP6)&&!pe_feature_layout_valid(rx,dl,mem,12,1))return 0;
  if(magic==CWP3)return count&&count<=((Q)rx+dl)/8;
  if(magic==CWP4)return count&&count<=96&&count%16==0;
  if(magic==CWP5)return count>=19&&count<=((Q)rx+dl)/8+98;
@@ -241,12 +241,25 @@ static int import_table(B*h,const B*records,U count){
 static U unwind_pe(B*h,B*payload,U rx,U dl,U mem,U ps){
  U pn=rx-ps,code=128+ps,cr=up(code,512),pad=cr-code,dr=up(dl,512),pr=up(pn,512);
  U rw_rva=0x2000+up(128+rx,4096),pdata_rva=rw_rva+up(mem,4096);
- B rows[256*12];cp(rows,payload+ps,pn);
  U dest=ps+pad;
- if(dest>rx){for(U i=dl;i;i--)payload[dest+i-1]=payload[rx+i-1];}
- else for(U i=0;i<dl;i++)payload[dest+i]=payload[rx+i];
+ /* Both rotations preserve the exact initialized bytes. Save the
+  * smaller actual contribution; a BSS-only image needs no scratch.
+  * Three raw alignment pads fit within the explicit frame tail. */
+ if((Q)dest+dr+pr>(Q)rx+dl+16+4096)return 0;
+ if(dl<=pn){
+  B*data=0;
+  if(dl){data=API(0x401098,B*,void*,Q,U,U)(0,dl,0x3000,4);if(!data)return 0;cp(data,payload+rx,dl);}
+  if(dest+dr>ps)for(U i=pn;i;i--)payload[dest+dr+i-1]=payload[ps+i-1];
+  if(dl)cp(payload+dest,data,dl);
+ }else{
+  B*rows=API(0x401098,B*,void*,Q,U,U)(0,pn,0x3000,4);if(!rows)return 0;
+  cp(rows,payload+ps,pn);
+  if(dest>rx){for(U i=dl;i;i--)payload[dest+i-1]=payload[rx+i-1];}
+  else for(U i=0;i<dl;i++)payload[dest+i]=payload[rx+i];
+  cp(payload+dest+dr,rows,pn);
+ }
  zero(payload+ps,pad);zero(payload+dest+dl,dr-dl);
- cp(payload+dest+dr,rows,pn);zero(payload+dest+dr+pn,pr-pn);
+ zero(payload+dest+dr+pn,pr-pn);
  /* Four section descriptors may not fit in the original 512-byte
     header. Move raw .idata and its provider-call stub, not the RVAs. */
  for(U i=0x480;i;i--)h[0x400+i-1]=h[0x200+i-1];
@@ -273,7 +286,7 @@ U win_writable_pe(B *h,B *payload,const B *frame,B**outpayload){
  U tail_count=count;*outpayload=payload;
  if(unwind){
   U code=get(tail),xs=get(tail+4),xn=get(tail+8),ps=get(tail+12);
-  if(get(frame+4)>=code||!uw_table(payload,rx,code,xs,xn,ps)||get(h+0x120)||get(h+0x124))return 0;
+  if(get(frame+4)>=code||!pe_unwind_layout_valid(rx,dl,mem,ps)||!uw_table(payload,rx,code,xs,xn,ps)||get(h+0x120)||get(h+0x124))return 0;
   return unwind_pe(h,payload,rx,dl,mem,ps);
  }
  if(both){

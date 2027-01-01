@@ -40,8 +40,10 @@ Acceptance:
 
 The [subsequent DIR64 metadata upgrade](../win64-dir64-capacity/README.md)
 removed the 256-site cap and now reserves the exact encoded directory.
+At that milestone 256 unwind rows remained; the
+[subsequent CWP6 upgrade](../win64-unwind-capacity/README.md) removed the quota.
 Other independent metadata limits remain: six short imports
-and name area, 256 non-handler unwind rows, fixed-only
+and name area, fixed-only
 unwind profile, 16 input sections per object, U16 COFF relocations
 (no extended overflow table), archive limitations and exact ABI.
 This is not unlimited memory or general Windows linkage. Tests use the

@@ -1,0 +1,133 @@
+{
+  "runtime": "Linux Win64 ABI harness",
+  "native_windows_os_acceptance": false,
+  "compiler": "LLVM MC 19.1.7 x86_64-pc-windows-msvc",
+  "cases": [
+    {
+      "rows": 255,
+      "packet_bytes": 16883,
+      "carrier_bytes": 8728,
+      "PE_bytes": 11264,
+      "pdata_rva": 20480,
+      "pdata_bytes": 3060,
+      "image_bytes": 24576,
+      "rw": 0,
+      "exit": 42,
+      "sha256": "de165a4c9b070a3520bc753e6add292c7fe17224ba065088dc0044536353580b"
+    },
+    {
+      "rows": 256,
+      "packet_bytes": 16947,
+      "carrier_bytes": 8760,
+      "PE_bytes": 11264,
+      "pdata_rva": 20480,
+      "pdata_bytes": 3072,
+      "image_bytes": 24576,
+      "rw": 0,
+      "exit": 42,
+      "sha256": "9e17a36dff539af69e8e2c4f0723ff4f2a73a2093fd651f690fbeba445e8f06c"
+    },
+    {
+      "rows": 257,
+      "packet_bytes": 17011,
+      "carrier_bytes": 8796,
+      "PE_bytes": 11776,
+      "pdata_rva": 20480,
+      "pdata_bytes": 3084,
+      "image_bytes": 24576,
+      "rw": 0,
+      "exit": 42,
+      "sha256": "5660699e62691e4321d3e02e5d31b3cf035fbe9feaef46b9415b1385ac302282"
+    },
+    {
+      "rows": 4097,
+      "packet_bytes": 262771,
+      "carrier_bytes": 139356,
+      "PE_bytes": 142336,
+      "pdata_rva": 151552,
+      "pdata_bytes": 49164,
+      "image_bytes": 204800,
+      "rw": 0,
+      "exit": 42,
+      "sha256": "d843a015d7afef1652c2104a85b1fd2cc58f017b5e4c3cd7f6d63ec4d1065609"
+    },
+    {
+      "rows": 4097,
+      "packet_bytes": 263405,
+      "PE_bytes": 143360,
+      "pdata_rva": 155648,
+      "pdata_bytes": 49164,
+      "image_bytes": 208896,
+      "rw": 513,
+      "exit": 49,
+      "sha256": "c00df0cf2f79a773a2665fd3706476a716f02d98918ba0e4b0398fd58bdbbcf5"
+    },
+    {
+      "rows": 4097,
+      "packet_bytes": 1311471,
+      "PE_bytes": 1191424,
+      "pdata_rva": 1204224,
+      "pdata_bytes": 49164,
+      "image_bytes": 1257472,
+      "rw": 1048579,
+      "exit": 49,
+      "sha256": "2241d411897b58c4289dd94992112e6081340343c024fce3070f56d39864c7dc"
+    }
+  ],
+  "negative": [
+    "overlap",
+    "duplicate_start",
+    "late_xdata_interior",
+    "late_xdata_outside",
+    "late_prolog_invalid",
+    "bad_pdata_start",
+    "truncated",
+    "appended",
+    "count_overflow",
+    "late_raw_xdata_interior",
+    "late_raw_bad_prolog",
+    "late_raw_reloc_type",
+    "unwind_aslr_incompatible",
+    "record_index_allocation",
+    "permutation_scratch_allocation",
+    "lock_tamper"
+  ],
+  "large": {
+    "rows": 43688,
+    "rows_per_object": [
+      21844,
+      21844
+    ],
+    "relocs_per_pdata": [
+      65532,
+      65532
+    ],
+    "packet_bytes": 3845762,
+    "carrier_bytes": 2534047,
+    "PE_bytes": 2536960,
+    "pdata_rva": 2547712,
+    "pdata_bytes": 524256,
+    "xdata_bytes": 349504,
+    "image_bytes": 3072000,
+    "rw": 1048579,
+    "reverse_exact": true,
+    "exit": 49,
+    "sha256": "aca5126404c63d709c50539919b9cfc76206ca769d022ecd7172a189e0b51339"
+  },
+  "signed_boundary": {
+    "pdata_bytes": 49164,
+    "pdata_pages": 13,
+    "image_bytes": 2147479552,
+    "one_byte_over_refused": true,
+    "layout_only": true
+  },
+  "managed": {
+    "rows": 4097,
+    "objects": 3,
+    "lock_bytes": 264032,
+    "image_bytes": 143360,
+    "exact_author_review_replay_caolib": true,
+    "exit": 49
+  },
+  "prior_checked": true
+}

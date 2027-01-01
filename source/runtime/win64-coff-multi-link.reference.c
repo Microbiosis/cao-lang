@@ -17,7 +17,7 @@ typedef long long I;
 #define ADDRSIG_SECTION 7u
 #define CWP6 0x36505743u
 #include "win64-unwind.reference.h"
-typedef struct {const B *raw,*rel; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root,unwind;B name[64];} Sec;
+typedef struct {const B *raw,*rel; B*uw_idx; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root,unwind;B name[64];} Sec;
 typedef struct {B name[64]; U section,value,cls,type,aux,alias,common_off,section_record;} Sym;
 typedef struct {Sec s[MAXSEC]; Sym *sym; U *index; U nsec,nsym,stamp,cap,nindex;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
@@ -608,9 +608,9 @@ static int unwind_rows(Obj*o,Sec*q,B*dest){
    if(k==2?(t->unwind!=1||(v&3)):t->kind!=1)return 0;
   }
   if(targets[0]!=targets[1]||vals[0]>=vals[1])return 0;
-  Sec*x=targets[2];U start=0;
-  while(start<vals[2]){U z=uw_record(x->raw+start,x->len-start);if(!z)return 0;start+=z;}
-  if(start!=vals[2]||x->raw[start+1]>vals[1]-vals[0])return 0;
+  Sec*x=targets[2];
+  if(!x->uw_idx)x->uw_idx=uw_index(x->raw,x->len);
+  if(!x->uw_idx||!uw_start(x->uw_idx,vals[2])||x->raw[vals[2]+1]>vals[1]-vals[0])return 0;
   if(!q->drop)for(U k=0;k<3;k++)put(dest+at+4*k,UW_RVA+targets[k]->off+vals[k]);
  }
  return 1;
@@ -630,6 +630,24 @@ static void sift_sites(U*s,U root,U n){
 static void sort_sites(U*s,U n){
  for(U i=n/2;i;i--)sift_sites(s,i-1,n);
  for(U i=n;i>1;){--i;U t=s[0];s[0]=s[i];s[i]=t;sift_sites(s,0,i);}
+}
+/* The order of input .pdata records is independent of final code
+ * order. Sort whole triples, retaining all paired code/xdata RVAs. */
+static void swap_unwind(B*a,B*b){
+ for(U j=0;j<12;j++){B t=a[j];a[j]=b[j];b[j]=t;}
+}
+static void sift_unwind(B*p,U root,U n){
+ for(;;){
+  if(root>=n/2)return;
+  U c=2*root+1;
+  if(c+1<n&&u32(p+12*c)<u32(p+12*(c+1)))c++;
+  if(u32(p+12*root)>=u32(p+12*c))return;
+  swap_unwind(p+12*root,p+12*c);root=c;
+ }
+}
+static void sort_unwind(B*p,U n){
+ for(U i=n/2;i;i--)sift_unwind(p,i-1,n);
+ for(U i=n;i>1;){--i;swap_unwind(p,p+12*i);sift_unwind(p,0,i);}
 }
 static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x32584d43))return 0;
  U aslr=u32(p)==0x32584d43,nsite=0;U*sites=0;Q sitecap=0;
@@ -663,7 +681,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
  /* First plan the selected contributions, then allocate once. All
   * narrowing is preceded by a signed image bound; BSS and tentative
   * storage contribute virtual extent only. The exact ASLR directory
-  * extent is finalized after relocation; unwind needs at most a page. */
+  * extent is finalized after relocation; unwind uses the actual rows. */
  U feature=aslr||m->nimp||unwind;
  U hdr=(writable||feature)?24:12,k=0;
  Q used=0;
@@ -701,7 +719,8 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   if((Q)rw+mem+s->value>=0x80000000ull)return 0;
   s->common_off=(U)(rw+mem);mem+=s->value;
  }
- if(!pe_feature_layout_valid(rx,dl,mem,aslr?12:unwind?3072:0,aslr||unwind)||(writable&&!mem))return 0;
+ if((writable&&!mem)||!pe_feature_layout_valid(rx,dl,mem,aslr?12:0,aslr||unwind))return 0;
+ if(unwind&&(!xn||ps!=xs+xn||!pe_unwind_layout_valid(rx,dl,mem,ps)))return 0;
  /* Count potentially live ADDR64 records from the actual selected
   * section tables. Scalar absolute rows do not consume claim slots;
   * other resolved scalar references can further reduce the final count. */
@@ -838,15 +857,8 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   }
  }}
  if(unwind){
-  if(!ps||!xn||ps!=xs+xn||ps>=rx||(rx-ps)%12||(rx-ps)/12>256)return 0;
   B*payload=m->image+hdr;
-  for(U at=ps+12;at<rx;at+=12){
-   U b=u32(payload+at),e=u32(payload+at+4),x=u32(payload+at+8),j=at;
-   while(j>ps&&u32(payload+j-12)>b){
-    for(U k=0;k<12;k++)payload[j+k]=payload[j-12+k];j-=12;
-   }
-   put(payload+j,b);put(payload+j+4,e);put(payload+j+8,x);
-  }
+  sort_unwind(payload+ps,(rx-ps)/12);
   if(!uw_table(payload,rx,code_end,xs,xn,ps))return 0;
  }
  if(aslr){

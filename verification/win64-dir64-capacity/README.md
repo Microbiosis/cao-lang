@@ -57,7 +57,9 @@ protections in the Linux Win64 ABI harness.
   startup and writing; no isolated speedup claim. New large cases
   measured separately. See performance.json.
 
-Independent limits still present: six short imports, 256 unwind rows and
+At that milestone the independent unwind row quota remained; the
+[subsequent CWP6 upgrade](../win64-unwind-capacity/README.md) removed it.
+Independent remaining limits include six short imports and the
 fixed-only non-handler unwind profile, 16 input sections per COFF object,
 ordinary U16 relocation count per input section (no overflow records),
 archive and ABI constraints. No language instruction or CWP/CWB version

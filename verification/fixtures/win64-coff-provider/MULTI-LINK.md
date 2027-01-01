@@ -371,12 +371,12 @@ The fixed-address multi-object profile recognizes ordinary or associative
 COMDAT `.xdata` / `.pdata` contributions, aligned to four bytes. Each procedure
 record has three same-object ADDR32NB section-relative relocations. The
 exclusive end may equal the code contribution's length. The linker validates
-version-1 unwind codes and record boundaries, drops metadata with discarded
-COMDAT roots, sorts non-overlapping procedure ranges by final code RVA,
+version-1 unwind codes and indexes actual record boundaries, drops metadata with discarded
+COMDAT roots, heap-sorts and validates non-overlapping procedure ranges by final code RVA,
 and emits a CWP6 carrier. The four trailer words after RX and initialized RW
 are code end, xdata start, xdata size and pdata start (payload-relative).
 The independent PE writer validates the same bounds and emits the exception
-directory and a distinct read-only `.pdata` section. The xdata bytes remain in
+directory and a distinct dynamically sized read-only `.pdata` section. No fixed procedure-row quota remains. The xdata bytes remain in
 the merged RX contribution, with their original RVAs preserved.
 
 The [Microsoft x64 unwind format](https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64) defines the record layout. The bounded metadata profile accepts non-handler prolog records
