@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Native managed object workspace: one explicit app source, independently
 // discovered and verified obj-* source emitters, all in pinned lexical order.
-static char managed_paths[8][4096],managed_locks[8][4096],managed_inputs[4][4096];
+static char (*managed_paths)[4096],(*managed_locks)[4096],managed_inputs[4][4096];
 static char managed_tools[7][4096],managed_target[4096],managed_emitter[4096],managed_id[4096],managed_digest[4096];
-static char managed_plan[5+25*65+10+1];
+static char *managed_plan;
 static char managed_arc_selector[4353],managed_arc_result[4096];
 static char managed_libdir[4096],managed_dso_temp[4096],managed_dso_identity[4096];
 static int managed_run_output(char **cmd,const char *path){
@@ -31,6 +31,23 @@ static int managed_header(const char *path,int type){
         h[4]==2&&h[5]==1&&h[6]==1&&h[16]==type&&!h[17]&&h[18]==62&&!h[19];
     S(close,fd,0,0);return ok;
 }
+// Decimal names retain the existing 0..7 spelling and support larger cohorts.
+static void managed_name(char *name,const char *prefix,unsigned index,const char *suffix){
+    while(*prefix)*name++=*prefix++;
+    name+=decimal(name,index);
+    while((*name++=*suffix++)){}
+}
+static int managed_read_plan(void){
+    int fd=regular(AT_FDCWD,bundle_csp);
+    if(fd<0)return -1;
+    struct stat st;int n=-1;char extra;
+    if(S(fstat,fd,&st,0)==0&&st.st_size>=5+2*65&&st.st_size<0x7fffffffL){
+        managed_plan=memory((unsigned long)st.st_size+1);
+        if(managed_plan&&f_read(fd,managed_plan,(unsigned long)st.st_size)==st.st_size&&
+           f_read(fd,&extra,1)==0)n=(int)st.st_size;
+    }
+    S(close,fd,0,0);return n;
+}
 static long managed_build(long argc,char **a,int replay_mode){
     // SDK LINK_ROOT REGISTRY WORKSPACE OUT BIND ABI ABI_LOCK ENTRY
     // replay adds approved dependency lock and cohort record.
@@ -47,6 +64,8 @@ static long managed_build(long argc,char **a,int replay_mode){
        !sdk_executable(managed_tools[4])||!sdk_executable(managed_tools[5])||!sdk_executable(managed_tools[6])||
        !sdk_executable(sdk_paths[2])||!set_stage(a[6]))return 1;
     int ok=0,count=0,owned=0;
+    unsigned long plan_rows=0,object_slots=0,args_slots=0,link_slots=0;
+    char **args=0,**link=0;
     unsigned long total=0;
     if(!join(bundle,stage,"/build")||!join(fresh_lock,bundle,"/cao.resolved")||
        !join(fresh_plan,bundle,"/plan")||!join(bundle_csp,fresh_plan,"/build.csp")||
@@ -71,24 +90,25 @@ static long managed_build(long argc,char **a,int replay_mode){
         if(!child(cmd,-1))goto done;
         owned=1;
     }
-    int fd=regular(AT_FDCWD,bundle_csp);
-    int n=fd<0?-1:f_read(fd,managed_plan,sizeof managed_plan);
-    if(fd>=0)S(close,fd,0,0);
-    if(n<5+2*65||n>(int)sizeof managed_plan-1)goto done;
+    int fd;
+    int n=managed_read_plan();
+    if(n>=5)plan_rows=(unsigned long)(n-5)/65;
+    if(n<0)goto done;
     if(managed_plan[0]!='C'||managed_plan[1]!='S'||managed_plan[2]!='P'||managed_plan[3]!='1'||managed_plan[4]!='\n')goto done;
     int at=5;
-    while(at+65<=n&&managed_plan[at]!='D'&&managed_plan[at]!='A'){
+    while(n-at>=65&&managed_plan[at]!='D'&&managed_plan[at]!='A'){
         if(managed_plan[at+64]!='\n')goto done;
         at+=65;
     }
     count=(at-5)/65-1;
-    if(count<0||count>8)goto done;
+    if(count<0)goto done;
     int dso_first=count+1;
     if(at<n&&managed_plan[at]=='A'){
         if(n-at<5+65||!selector_prefix(managed_plan+at,"ARC1\n"))goto done;
         at+=5;
-        while(at+65<=n&&managed_plan[at]!='D'){
-            if(managed_plan[at+64]!='\n'||++managed_arc_count>8)goto done;
+        while(n-at>=65&&managed_plan[at]!='D'){
+            if(managed_plan[at+64]!='\n'||managed_arc_count==8)goto done;
+            managed_arc_count++;
             at+=65;
         }
         if(!managed_arc_count)goto done;
@@ -96,11 +116,17 @@ static long managed_build(long argc,char **a,int replay_mode){
     }
     if(at<n){
         if(n-at<5+65||!selector_prefix(managed_plan+at,"DSO1\n")||(n-at-5)%65)goto done;
+        if((n-at-5)/65>8)goto done;
         managed_dso_count=(n-at-5)/65;
-        if(managed_dso_count>8)goto done;
         for(int p=at+5;p<n;p+=65)if(managed_plan[p+64]!='\n')goto done;
     }
+    if((managed_arc_count||managed_dso_count)&&count>8)goto done;
     if(!managed_arc_count&&count<2)goto done;
+    object_slots=managed_arc_count?8:(unsigned long)count;
+    if(object_slots>~0UL/sizeof(*managed_paths))goto done;
+    managed_paths=memory(object_slots*sizeof(*managed_paths));
+    managed_locks=memory(object_slots*sizeof(*managed_locks));
+    if(!managed_paths||!managed_locks)goto done;
     // The verified plan holds one application followed by sorted object
     // emitters. Compile each verified source once and capture its actual bytes.
     char *digest_cmd[]={managed_tools[4],managed_target,managed_inputs[2],0};
@@ -149,8 +175,10 @@ static long managed_build(long argc,char **a,int replay_mode){
         count=digits[0]-'0';
     }
     for(int i=0;i<count;i++){
-        char name[]="/object-0.o",lock[]="/object-0.lock",source[]="/000.cao";
-        name[8]='0'+i;lock[8]='0'+i;number_name(source+1,i+1);
+        char name[32],lock[32],source[CSP_NAME_BYTES];
+        managed_name(name,"/object-",(unsigned)i,".o");
+        managed_name(lock,"/object-",(unsigned)i,".lock");
+        csp_name(source,(unsigned long)i+1,1);
         if(managed_arc_count){
             char arc[]="/archive-0.o";arc[9]='0'+i;
             if(!join(managed_paths[i],stage,arc)||!join(managed_locks[i],stage,lock))goto done;
@@ -198,14 +226,19 @@ static long managed_build(long argc,char **a,int replay_mode){
     }
     // Reuse the existing ordered cohort record, covering all inputs and the
     // exact emitted object/lock snapshots, before consuming them.
-    char *args[33]={0};
+    // argv and cohort record use the actual number of compiled providers.
+    args_slots=16+2*(unsigned long)count;
+    link_slots=10+2*(unsigned long)count+3*(unsigned long)managed_dso_count;
+    if(args_slots>0x7fffffffUL||link_slots>0x7fffffffUL)goto done;
+    args=arguments(args_slots);link=arguments(link_slots);
+    if(!args||!link)goto done;
     args[4]=managed_tools[1];args[6]=managed_inputs[0];args[7]=fresh_lock;args[9]=a[3];
     args[11]=managed_inputs[1];args[12]=managed_inputs[2];args[13]=managed_inputs[3];
     for(int i=0;i<count;i++){args[14+2*i]=managed_paths[i];args[15+2*i]=managed_locks[i];}
     args[14+2*count]=a[10];
     cohort_mode=replay_mode?2:1;
     if(!cohort_prepare(15+2*count,args,count))goto done;
-    char *link[50]={sdk_paths[2],"--native-bound-many",a[3],bundle_app,bundle_src};
+    link[0]=sdk_paths[2];link[1]="--native-bound-many";link[2]=a[3];link[3]=bundle_app;link[4]=bundle_src;
     for(int i=11;i<15+2*count;i++)link[i-6]=args[i];
     int end=9+2*count;
     for(unsigned i=0;i<managed_dso_count;i++){
@@ -217,8 +250,18 @@ static long managed_build(long argc,char **a,int replay_mode){
     ok=1;
 done:
     if(!ok&&owned){
-        for(int i=0;i<25;i++){
-            char name[]="/000.cao";number_name(name+1,i);
+        if(!plan_rows){
+            int f=regular(AT_FDCWD,bundle_csp);struct stat st;
+            if(f>=0){
+                if(S(fstat,f,&st,0)==0&&st.st_size>=5){
+                    // At most two five-byte group headers; floor division gives row count.
+                    plan_rows=((unsigned long)st.st_size-5)/65;
+                }
+                S(close,f,0,0);
+            }
+        }
+        for(unsigned long i=0;i<plan_rows;i++){
+            char name[CSP_NAME_BYTES];csp_name(name,i,1);
             if(join(snap,fresh_plan,name))S(unlink,snap,0,0);
         }
         S(unlink,bundle_csp,0,0);S(rmdir,fresh_plan,0,0);
@@ -229,9 +272,9 @@ done:
         S(rmdir,bundle,0,0);
     }
     for(int i=0;i<4;i++)if(*managed_inputs[i])S(unlink,managed_inputs[i],0,0);
-    for(int i=0;i<8;i++){
-        if(*managed_paths[i])S(unlink,managed_paths[i],0,0);
-        if(*managed_locks[i])S(unlink,managed_locks[i],0,0);
+    for(unsigned long i=0;i<object_slots;i++){
+        if(managed_paths&&*managed_paths[i])S(unlink,managed_paths[i],0,0);
+        if(managed_locks&&*managed_locks[i])S(unlink,managed_locks[i],0,0);
     }
     if(managed_arc_count){
         for(unsigned i=0;i<managed_arc_count;i++)if(*managed_arc_paths[i])S(unlink,managed_arc_paths[i],0,0);
@@ -243,6 +286,10 @@ done:
     if(*managed_emitter)S(unlink,managed_emitter,0,0);
     if(*managed_id)S(unlink,managed_id,0,0);
     if(*managed_digest)S(unlink,managed_digest,0,0);
+    if(args)S(munmap,args,args_slots*sizeof(char*),0);
+    if(link)S(munmap,link,link_slots*sizeof(char*),0);
+    if(managed_paths)S(munmap,managed_paths,object_slots*sizeof(*managed_paths),0);
+    if(managed_locks)S(munmap,managed_locks,object_slots*sizeof(*managed_locks),0);
     if(cohort_mode)cohort_cleanup();
     S(rmdir,stage,0,0);return !ok;
 }

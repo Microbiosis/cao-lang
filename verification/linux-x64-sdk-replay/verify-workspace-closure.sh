@@ -18,7 +18,7 @@ diff -qr -- "${workspace[@]}"
 (cd "${link[1]}"; find . -maxdepth 1 -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) >"$result/link.sha256"
 cmp "$result/link.sha256" "$root/verification/linux-x64-sdk-replay/linux-x64-g2.sha256"
 (cd "${workspace[1]}"; find . -maxdepth 1 -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) >"$result/workspace.sha256"
-[[ $(wc -l <"$result/workspace.sha256") -eq 24 ]]
+[[ $(wc -l <"$result/workspace.sha256") -eq 23 ]]
 # The same source compiler is rebuilt by both profiles.
 cmp "${link[1]}/cao" "${workspace[1]}/cao"
 cd "$root"
@@ -85,6 +85,8 @@ bash verification/dynamic-versioned/verify-weak-initialized.sh "$a" "$b" "$a" "$
 CAO_WEAK_POINTER_VERSIONED=1 bash verification/dynamic-versioned/verify-weak-initialized.sh "$a" "$b" "$a" "$b"
 bash verification/dynamic-versioned/verify-tls-imports.sh "$a" "$b" "$a" "$b"
 CAO_TEST_ABS_NARROW=1 python3 verification/workspace-replay/verify-x64-managed-objects.py "$a" "$b" "$a" "$b"
+# Exercise the newly unbounded ordinary managed profile in every SDK gate.
+CAO_TEST_POSITIVE_ONLY=1 python3 verification/linux-x64-managed-object-capacity/verify.py "$a" "$a" "$b" "$b" 17
 python3 verification/workspace-replay/verify-x64-managed-archive.py "$a" "$b" --receipt "$result/managed-archive.json"
 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
 CAO_TEST_INTERIOR_POINTERS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
@@ -102,4 +104,4 @@ python3 -B verification/linux-x64-integer/verify.py "$a" "$b" --receipt "$result
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite legacy --receipt "$result/linalg-legacy.json"
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite geometry --receipt "$result/linalg-geometry.json"
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite composition --receipt "$result/linalg-composition.json"
-echo 'Both rebuilt static profiles combined: 85 linker SDK and 24 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.'
+echo 'Both rebuilt static profiles combined: 85 linker SDK and 23 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.'

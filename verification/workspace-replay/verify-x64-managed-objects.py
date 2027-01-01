@@ -117,7 +117,7 @@ with tempfile.TemporaryDirectory(prefix="cao-managed-x64-") as tmp:
     replay(G2,L2,"missing-pin","first",False,lock=bad)
     lines[-1],lines[-2]=lines[-2],lines[-1];bad.write_text("\n".join(lines)+"\n")
     replay(G2,L2,"reordered","first",False,lock=bad)
-    # A ninth declared object exceeds the bounded linker; no output.
+    # A ninth declared object repeats an existing strong symbol; no output.
     ninth=reg/"pkg-e-1.1.0";manifest=ninth/"cao.package"
     original_manifest=manifest.read_text();extra=ninth/"fragments/obj-ninth.cao"
     extra.write_bytes((ninth/"fragments/obj-00-extra4.cao").read_bytes())

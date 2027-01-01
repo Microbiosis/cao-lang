@@ -44,8 +44,8 @@ during concurrent regressions and is not evidence of a speed improvement.
 Scope: process argument, allocation, 32-KiB per-object snapshot, 16-KiB
 effective provider payload, relocation, symbol and ABI constraints remain.
 Native archive selection/recursive closure, automatic pinned/unpinned DSO
-discovery, and managed source-object discovery still have their separate
-eight-object limits. Explicit caolib archive member selection is not
+discovery, and managed source-object discovery had their separate
+eight-object limits in this release. The later [declared source-object upgrade](../linux-x64-managed-object-capacity/README.md) removes the plain managed limit; automatic mixed archive/DSO discovery remains bounded. Explicit caolib archive member selection is not
 recursive archive discovery; explicit dynamic imports still have eight import
 slots. This is not unrestricted ELF linking or an unlimited object count.
 

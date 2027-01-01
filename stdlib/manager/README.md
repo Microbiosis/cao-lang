@@ -419,7 +419,7 @@ Linux x86-64 原生 SDK 的 `--sdk-locked-bound-many`、`--sdk-cohort-author-man
 原生归档递归抽取仍限八个对象。详见 [原生驱动](../../native-toolchain/driver/README.md)。
 Zig caolib 的多对象参数同步扩容，明确归档成员按实际选中的归档路径缓存；原生入口无需调用 caolib。
 
-Linux x86-64 原生管理器还接受 [声明式对象工作区](../../native-toolchain/driver/README.md#linux-x86-64-声明式对象工作区)：一个应用源码，锁定依赖图内的 `obj-*` 发射器片段各自编译、自动加锁及链接（2–8 对象）。使用 `--sdk-managed-author` / `--sdk-managed-replay`，无需 Zig caolib 或手工传对象路径。
+Linux x86-64 原生管理器还接受 [声明式对象工作区](../../native-toolchain/driver/README.md#linux-x86-64-声明式对象工作区)：一个应用源码，锁定依赖图内的 `obj-*` 发射器片段各自编译、自动加锁及链接（至少 2 个普通对象，按实际数量分配；混合归档/DSO 仍保留独立额度）。使用 `--sdk-managed-author` / `--sdk-managed-replay`，无需 Zig caolib 或手工传对象路径。
 
 原生显式锁定工作区的 `--sdk-locked-bound-many` 支持两个或更多独立对象，并可在 ENTRY 后追加 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...` 生成动态应用。新增 `--shared-pin LIB.so SHA256 ...` 允许此原生工作区固定每个构建期 DSO 的 SHA-256，通过私有快照完成核验和导出发现；运行时宿主加载器不受该摘要限制。显式 `--dynamic` 支持动态对象队列，但共享库自动发现仍限八个对象和八个导入；声明式自动对象包与组合锁支持锁定 DSO（仍限八个对象）。
 

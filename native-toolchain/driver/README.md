@@ -205,7 +205,7 @@ require	app	^1.0.0
 use	app	fragment	app
 ```
 
-上面字段之间为实际制表符。必须显式选择一个普通应用源码片段。已解析的根和传递依赖包清单中所有 `file	fragment	obj-名称	SHA256` 行自动按包名、片段名排序并验证。每个 `obj-*` 是可由 Cao 编译成独立字节发射器的源码，发射结果须为 AMD64 ELF ET_REL；不是任意高层函数的目标文件编译。仅选取可达、已锁定的包版本，不扫描目录；无清单或不可达片段不会纳入。2–8 个对象、单对象 32 KiB、总有效载荷 16 KiB、固定提供者 ABI（普通工作区格式 1/2 不进入此路径）。
+上面字段之间为实际制表符。必须显式选择一个普通应用源码片段。已解析的根和传递依赖包清单中所有 `file	fragment	obj-名称	SHA256` 行自动按包名、片段名排序并验证。每个 `obj-*` 是可由 Cao 编译成独立字节发射器的源码，发射结果须为 AMD64 ELF ET_REL；不是任意高层函数的目标文件编译。仅选取可达、已锁定的包版本，不扫描目录；无清单或不可达片段不会纳入。至少 2 个普通对象，按实际数量分配；每个对象小于 32 KiB、总有效载荷 16 KiB、固定提供者 ABI（普通工作区格式 1/2 不进入此路径）。混合归档或 DSO 的自动发现仍受其独立八对象额度约束。
 
 ```text
 cao-workspace-build --sdk-managed-author WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE NEW_DIR BIND ABI ABI_LOCK ENTRY
@@ -214,7 +214,7 @@ cao-workspace-build --sdk-managed-replay WORKSPACE_SDK LINK_SDK REGISTRY WORKSPA
 
 新建入口从清单解析范围、生成依赖锁；重放只使用批准的已锁定包版本，重新验证依赖图及片段哈希。原生驱动分别编译发射器、自动生成每个对象的 ABI 锁、组合锁、链接标准库及第三方代码，并原子发布 `NEW_DIR/app`、`cao.resolved`、`cao.cohort`、`plan/`。组合锁含工作区、依赖锁、绑定、ABI、ABI 锁与按顺序的对象和锁哈希；版本更新必须生成新的批准记录。既有普通源码与显式对象入口保持不变；静态归档和共享库分别可使用下文的声明式入口。
 
-验证：`python3 verification/workspace-replay/verify-x64-managed-objects.py G1 G2 LINK_G1 LINK_G2`（测试样本的汇编与编码属于开发期，正式入口不调用外部汇编器）。
+验证：`python3 verification/workspace-replay/verify-x64-managed-objects.py G1 G2 LINK_G1 LINK_G2`（测试样本的汇编与编码属于开发期，正式入口不调用外部汇编器）。大对象组独立验收见 [声明式工作区对象容量](../../verification/linux-x64-managed-object-capacity/README.md)。
 
 动态自动发现支持可选弱数据/函数 GOT 指针读取（`STB_WEAK`、`R_X86_64_GLOB_DAT`）。已知函数类型的可选弱符号可使用规范的 CALL/JMP（PLT32、PC32 或 GOT 间接分支），调用跳板与函数指针读取共用同一装载器槽；GNU 显式版本引用在构建时要求精确匹配，运行时仍可以缺失（版本节点须保留）。缺失时槽为零，**应用必须先检查函数地址再调用，或保证当前路径不调用缺失函数**；弱数据不能用作控制转移。此能力适用于 `--shared`、`--shared-pin` 及声明式工作区，不增加运行期 DSO 内容锁。
 

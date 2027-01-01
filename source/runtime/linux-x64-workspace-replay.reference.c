@@ -480,9 +480,9 @@ static int ident(const char *s);
 #define OBJECT_EXPLICIT_OK(n) ((n)==1||(n)==3)
 #else
 #define OBJECT_EXPLICIT 1
-#define OBJECT_DISCOVERED 8
 #define OBJECT_BASE OBJECT_EXPLICIT
-#define OBJECT_CAP OBJECT_DISCOVERED
+/* Signed replay row count, including app and bounded mixed roles. */
+#define OBJECT_CAP (0x7fffffffU-1-16)
 #define OBJECT_EXPLICIT_OK(n) ((n)==OBJECT_EXPLICIT)
 #endif
 // Object workspace discovers explicitly declared obj-* fragments.
@@ -506,6 +506,9 @@ static int reserve_discovered(void){
     if(!p)return 0;
     discovered=p;discovered_capacity=next;return 1;
 }
+#elif !defined(CAO_TARGET_REPLAY)
+static struct discovered_object *discovered;
+static unsigned discovered_capacity;
 #else
 static struct discovered_object discovered[OBJECT_DISCOVERED];
 #endif
@@ -657,15 +660,21 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
         string_copy(discovered[j].hash,r[3]);
 #else
         if(!discover_mode||explicit||!r[2][0])continue;
-        struct discovered_object *list=discovered;
-        unsigned *count=&discovered_count,cap=OBJECT_CAP;
-#ifndef CAO_TARGET_REPLAY
-        if(same(r[2],"dso-",4)&&r[2][4]){list=discovered_dso;count=&dso_count;cap=8;}
-        else if(same(r[2],"arc-",4)&&r[2][4]){list=discovered_arc;count=&arc_count;cap=8;}
-        else
-#endif
-        if(!same(r[2],"obj-",4)||!r[2][4])continue;
-        if(*count>=cap)goto out;
+        struct discovered_object *list;
+        unsigned *count;
+        if(same(r[2],"dso-",4)&&r[2][4]){
+            if(discovered_count>8||dso_count==8)goto out;
+            list=discovered_dso;count=&dso_count;
+        }else if(same(r[2],"arc-",4)&&r[2][4]){
+            if(discovered_count>8||arc_count==8)goto out;
+            list=discovered_arc;count=&arc_count;
+        }else{
+            if(!same(r[2],"obj-",4)||!r[2][4])continue;
+            if(discovered_count==OBJECT_CAP||
+               ((arc_count||dso_count)&&discovered_count==8)||
+               !grow_vector((void**)&discovered,&discovered_capacity,discovered_count+1,sizeof *discovered))goto out;
+            list=discovered;count=&discovered_count;
+        }
         unsigned j=(*count)++;
         // Each group is canonical by (package, fragment).
         while(j){

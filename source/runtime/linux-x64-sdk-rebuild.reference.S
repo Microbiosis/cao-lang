@@ -780,7 +780,6 @@ w23: .asciz "/source/runtime/linux-x64-workspace-replay.cao"
 w24: .asciz "/emit-workspace-replay"
 w25: .asciz "/cao-workspace-replay"
 w26: .asciz "/source/runtime/linux-x64-workspace-build.cao"
-w27: .asciz "/emit-workspace-build"
 w28: .asciz "/cao-workspace-build"
 w29: .asciz "/source/runtime/linux-x64-workspace-range.cao"
 w30: .asciz "/emit-workspace-range"
@@ -810,7 +809,6 @@ compile_jobs:
  .long w17-labels_base,w18-labels_base
  .long w20-labels_base,w21-labels_base
  .long w38-labels_base,w39-labels_base
- .long w26-labels_base,w27-labels_base
  .long w32-labels_base,w33-labels_base
  .long w35-labels_base,w36-labels_base
 .else
@@ -878,7 +876,6 @@ emit_jobs:
  .long w18-labels_base,w19-labels_base
  .long w21-labels_base,w22-labels_base
  .long w39-labels_base,w40-labels_base
- .long w27-labels_base,w28-labels_base
  .long w33-labels_base,w34-labels_base
  .long w36-labels_base,w37-labels_base
 .else
@@ -910,6 +907,7 @@ emit_jobs:
  .long 0,0
 .ifdef CAO_WORKSPACE_REBUILD
 stream_jobs:
+ .long w26-labels_base,w28-labels_base
  .long w23-labels_base,w25-labels_base
  .long w29-labels_base,w31-labels_base
  .long 0,0

@@ -1,0 +1,217 @@
+{
+  "counts": [
+    {
+      "objects": 4,
+      "packages": 2,
+      "result_hex": "0c06ffff",
+      "app_sha256": "387655d642d547eab5b6f0db54c10064e1a0871c51ae8614869a59015accd02e",
+      "plan_bytes": 330,
+      "cohort_bytes": 886,
+      "dependency_lock_bytes": 833,
+      "legacy_exact": true,
+      "author_seconds": 2.463,
+      "replay_exact": true
+    },
+    {
+      "objects": 8,
+      "packages": 2,
+      "result_hex": "7006ffff",
+      "app_sha256": "09bd511f8b700ea393f1d70339a00617a22e1171207f79409a1ef7060f59b7f3",
+      "plan_bytes": 590,
+      "cohort_bytes": 1406,
+      "dependency_lock_bytes": 1245,
+      "legacy_exact": true,
+      "author_seconds": 4.182,
+      "replay_exact": true
+    },
+    {
+      "objects": 9,
+      "packages": 3,
+      "result_hex": "4906ffff",
+      "app_sha256": "63e316a3545090fc71c0b3e7b43e1e61107458f78d9e48902138476fdcce5997",
+      "plan_bytes": 655,
+      "cohort_bytes": 1536,
+      "dependency_lock_bytes": 1501,
+      "legacy_exact": false,
+      "author_seconds": 4.354,
+      "replay_exact": true
+    },
+    {
+      "objects": 17,
+      "packages": 4,
+      "result_hex": "1106ffff",
+      "app_sha256": "2ebe3d5ad06a344371552b7c89672bda084a8b7d3c634186de380f5fb9992244",
+      "plan_bytes": 1175,
+      "cohort_bytes": 2577,
+      "dependency_lock_bytes": 2478,
+      "legacy_exact": false,
+      "author_seconds": 7.681,
+      "replay_exact": true
+    },
+    {
+      "objects": 65,
+      "packages": 10,
+      "result_hex": "c106ffff",
+      "app_sha256": "160c3848817d7f2861ef76eeea9ef1440b4f50d1a45b535a2f9662744d2135aa",
+      "plan_bytes": 4295,
+      "cohort_bytes": 8817,
+      "dependency_lock_bytes": 8340,
+      "legacy_exact": false,
+      "author_seconds": 27.56,
+      "replay_exact": true
+    },
+    {
+      "objects": 129,
+      "packages": 18,
+      "result_hex": "0106ffff",
+      "app_sha256": "2484495eee6897291711c82e205cfcfebc9951c9ec6575f1a1a590fdbad312b4",
+      "plan_bytes": 8455,
+      "cohort_bytes": 17138,
+      "dependency_lock_bytes": 16156,
+      "legacy_exact": false,
+      "author_seconds": 52.413,
+      "replay_exact": true
+    },
+    {
+      "objects": 257,
+      "packages": 34,
+      "result_hex": "8106ffff",
+      "app_sha256": "768d12e3e5145ea9ab821b4731472e6842fd3e8ddaaf55bc72ecbe6a73e25de0",
+      "plan_bytes": 16775,
+      "cohort_bytes": 33778,
+      "dependency_lock_bytes": 31788,
+      "legacy_exact": false,
+      "author_seconds": 109.94,
+      "replay_exact": true
+    },
+    {
+      "objects": 1001,
+      "packages": 127,
+      "result_hex": "2906ffff",
+      "app_sha256": "90620b83f4ac197fd3118a32a964afcf59cf67abe626710a9eeba7696f3987e7",
+      "plan_bytes": 65135,
+      "cohort_bytes": 130499,
+      "dependency_lock_bytes": 122649,
+      "legacy_exact": false,
+      "author_seconds": 425.929,
+      "replay_exact": true
+    }
+  ],
+  "refusals": [
+    "missing-last-use",
+    "reordered-last-use",
+    "late-cohort-digest",
+    "last-source-changed",
+    "no-overwrite",
+    "bounded-mixed-arc",
+    "bounded-mixed-dso"
+  ],
+  "base_commit": "47c9af21f2c0e8ea7ab973107d32e696d841c1ad",
+  "source_sdk": {
+    "workspace_products_per_generation": 23,
+    "linker_products_per_generation": 85,
+    "workspace_generations_byte_exact": true,
+    "linker_generations_byte_exact": true,
+    "linker_catalogue_matches_published": true,
+    "large_driver_rebuilt_by_native_stream": true,
+    "old_source_sdk_rebuilt": true
+  },
+  "verified_boundary": {
+    "ordinary_declared_objects": 1001,
+    "source_roles": 1002,
+    "source_name_1000_and_1001": true,
+    "legacy_valid_eight_byte_exact": true,
+    "legacy_valid_nine_rejected": true,
+    "mixed_archive_dso_object_cap": 8,
+    "provider_payload_bytes": 16384,
+    "per_object_snapshot_exclusive_bytes": 32768
+  },
+  "windows": {
+    "mode": "Linux Win64 ABI fixture, not real Windows OS",
+    "source_dual_native_tools": 11,
+    "regression_pass": true
+  },
+  "arm_rv_target_objects": {
+    "mode": "matching architecture QEMU, not physical hardware",
+    "fresh_parity": [
+      42,
+      43
+    ],
+    "refusals_each": 5,
+    "matching_compiler_generations_exact": true,
+    "compiler_sha256": {
+      "arm64": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+      "riscv64": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85"
+    },
+    "second_generation_app_output": "1\n"
+  },
+  "zig_manager": {
+    "targets": [
+      "linux-x64",
+      "linux-arm64",
+      "linux-riscv64",
+      "win64"
+    ],
+    "two_generation_match_distribution": true,
+    "sha256": {
+      "arm64": "5b915e97758c9d22f12a968701f615fbcc85c1cd7e827a9695b7ddc23244a559",
+      "x64": "00eab806cc25bf2189563abb30ca999983490f5ca1b8f23cd319d1377b60ad64",
+      "riscv64": "0e159b83c4247be14f8acc5bed4b5b80dfd6f3896014894f3287c42c6650b0ee",
+      "win64": "35ce7d529b90306106fa3de9dcba0cc03b94af71e6585bd1bda294f3427bb84e"
+    }
+  },
+  "sdk_link_regression": true,
+  "same_eight_object_benchmark": {
+    "old": {
+      "samples": [
+        {
+          "seconds": 3.779,
+          "max_rss_kib": 14720
+        },
+        {
+          "seconds": 3.939,
+          "max_rss_kib": 14720
+        },
+        {
+          "seconds": 3.655,
+          "max_rss_kib": 14720
+        }
+      ],
+      "median_seconds": 3.779,
+      "max_rss_kib": 14720
+    },
+    "new": {
+      "samples": [
+        {
+          "seconds": 3.891,
+          "max_rss_kib": 14720
+        },
+        {
+          "seconds": 4.048,
+          "max_rss_kib": 14720
+        },
+        {
+          "seconds": 3.764,
+          "max_rss_kib": 14720
+        }
+      ],
+      "median_seconds": 3.891,
+      "max_rss_kib": 14720
+    }
+  },
+  "benchmark_note": "Three alternating author runs, identical published bundle; concurrently running SDK gates add noise. No speed improvement claimed.",
+  "sdk_workspace_regression": {
+    "passed": true,
+    "embedded_17_object_gate_passed": true,
+    "integer_comparisons": 22920,
+    "linalg_comparisons": 1244,
+    "legacy_archive_and_dso_passed": true,
+    "receipt_sha256": {
+      "managed-archive.json": "b7ffb885e54deaa705d0d8bbccdb5d2aad207758ad01247035d58860bdd9f22f",
+      "linalg-legacy.json": "c9fb45cc0e99469ecf18163d1a0c61695c390ae1ef46af3aa7f73a456356fdc0",
+      "linalg-composition.json": "7df6e01e98586b7fa0cee43b949d8350ba6d305b0c46b3bf6e0855ed1cf30237",
+      "linalg-geometry.json": "43defaaf7b1b7cd7e5103292b2a0234e119aa9c59720372761aae4da6e94ee68",
+      "integer.json": "64cf4197b9d99482e2ea72ba64a39f35da01b66f85b88b2006e6eac1e44b48e3"
+    }
+  }
+}
