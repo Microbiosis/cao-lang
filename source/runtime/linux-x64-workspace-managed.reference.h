@@ -122,7 +122,6 @@ static long managed_build(long argc,char **a,int replay_mode){
         managed_dso_count=(n-at-5)/65;
         for(int p=at+5;p<n;p+=65)if(managed_plan[p+64]!='\n')goto done;
     }
-    if(managed_dso_count&&(count>8||managed_arc_count>8))goto done;
     if(!managed_arc_count&&count<2)goto done;
     // The verified plan holds one application followed by sorted object
     // emitters. Compile each verified source once and capture its actual bytes.
@@ -171,9 +170,10 @@ static long managed_build(long argc,char **a,int replay_mode){
         unsigned long selected=0;
         for(int i=0;i<n;i++){if(digits[i]<'0'||digits[i]>'9'||selected>(0x7fffffffUL-(digits[i]-'0'))/10)goto done;selected=selected*10+digits[i]-'0';}
         archive_selected=selected;
-        if(selected<2||(managed_dso_count&&selected>8))goto done;
+        if(selected<2||selected>(0x7fffffffUL-32)/2)goto done;
         count=(int)selected;
     }
+    if((unsigned long)count>(0x7fffffffUL-32)/2)goto done;
     object_slots=(unsigned long)count;
     if(object_slots>~0UL/sizeof(*managed_paths))goto done;
     managed_paths=memory(object_slots*sizeof(*managed_paths));
@@ -202,7 +202,7 @@ static long managed_build(long argc,char **a,int replay_mode){
         if(!join(managed_libdir,bundle,"/lib")||S(mkdir,managed_libdir,0700,0)||
            !join(managed_dso_identity,stage,"/soname"))goto done;
         for(unsigned i=0;i<managed_dso_count;i++){
-            char leaf[]="/dso-0.so",source[]="/000.cao";leaf[5]='0'+i;number_name(source+1,dso_first+i);
+            char leaf[]="/dso-0.so",source[CSP_NAME_BYTES];leaf[5]='0'+i;csp_name(source,(unsigned long)dso_first+i,1);
             if(!join(managed_dso_temp,stage,leaf)||!join(snap,fresh_plan,source))goto done;
             char *compile[]={managed_tools[2],"linux-x64",snap,managed_emitter,0};
             char *emit[]={managed_emitter,0};

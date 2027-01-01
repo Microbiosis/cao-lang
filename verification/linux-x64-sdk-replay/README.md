@@ -133,7 +133,7 @@ the entry symbol. Explicit independently locked objects and explicit imports no 
 have a fixed eight-object quota. Explicit automatic DSO discovery now also
 allocates object snapshots by actual arity and indexes temporary ET_REL
 references; only the remaining dynamic symbols consume the eight import slots.
-Declared DSO workspace cohorts retain their independent eight-object bound. The private import list is delimited
+Declared DSO workspace cohorts also allocate actual object and archive counts, using decimal cohort arity. The private import list is delimited
 and object/lock pairs can never be consumed as imports. The existing
 dynamic writer still supports eight imported symbols and eight DSOs;
 the OS loader resolves the shared libraries at runtime. `verification/dynamic-versioned/verify-many.sh G1 G2 LINK_G1 LINK_G2`
@@ -220,5 +220,5 @@ The [capacity receipt](dso-explicit-object-capacity-acceptance.json) records
 8/9/17/65/129 live objects, exact old eight-object output and old nine-object
 rejection, pinned/unpinned direct and locked workspace outputs, plus public
 caolib unpinned parity at 129 objects. Both full native SDK profiles were
-source-rebuilt twice and passed cumulative gates. Declared-source DSO
-cohorts, DSO bytes and ELF provider capacity are unchanged.
+source-rebuilt twice and passed cumulative gates. This earlier receipt covers only explicit discovery; the later declared-source
+capacity extension has separate verification. DSO bytes and ELF provider capacity remain bounded.

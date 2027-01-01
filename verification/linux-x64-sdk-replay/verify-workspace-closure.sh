@@ -92,6 +92,7 @@ CAO_ARCHIVE_GATE=1 python3 verification/linux-x64-static-archive-capacity/verify
 CAO_MANAGED_ARCHIVE_GATE=1 python3 verification/linux-x64-managed-archive-capacity/verify.py "$a" "$a" "$b" "$b" "$b"
 python3 verification/workspace-replay/verify-x64-managed-archive.py "$a" "$b" --receipt "$result/managed-archive.json"
 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
+CAO_DSO_GATE=1 python3 verification/linux-x64-managed-dso-capacity/verify.py "$a" "$a" "$b" "$a" "$b" "$a"
 CAO_TEST_INTERIOR_POINTERS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
 CAO_TEST_TLS_IMPORTS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
 CAO_TEST_VERSIONED_WEAK=1 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"

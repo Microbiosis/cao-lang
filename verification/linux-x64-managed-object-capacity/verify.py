@@ -124,14 +124,13 @@ with tempfile.TemporaryDirectory(prefix='cao-native-managed-many-') as td:
             src=last.read_bytes();last.write_bytes(src+b' ');bad('last-source-changed');last.write_bytes(src)
             before=tree(first);author(G2,first,False);assert tree(first)==before and not list(base.glob('first.cao-replay.*'));receipt['refusals'].append('no-overwrite')
             if n>8:
-                # A plain object emitter is not an archive. DSO-mixed discovery
-                # still has its independent eight-object bound.
+                # A plain ET_REL emitter is neither an archive nor an ELF DSO.
                 for kind,group in [('arc',groups[0][0]),('dso',groups[-1][0])]:
                     pkg=reg/(group+'-1.0.0');m=pkg/'cao.package';prior=m.read_text()
                     extra=pkg/'fragments'/f'{kind}-capacity.cao';extra.write_bytes(src)
                     m.write_text(prior+f'file\tfragment\t{kind}-capacity\t{h(src)}\n')
                     out=base/f'bad-mixed-{kind}';author(G2,out,False);absent(out)
-                    m.write_text(prior);extra.unlink();receipt['refusals'].append('invalid-archive-emitter' if kind=='arc' else 'bounded-mixed-dso')
+                    m.write_text(prior);extra.unlink();receipt['refusals'].append('invalid-archive-emitter' if kind=='arc' else 'invalid-dso-emitter')
         return record
     for n in counts: fixture(n)
     print(json.dumps(receipt,indent=2),flush=True)

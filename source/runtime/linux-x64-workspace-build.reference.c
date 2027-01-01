@@ -91,9 +91,7 @@ static int set_stage(const char *out) {
     return S(mkdir,stage,0700,0)==0;
 }
 #include "linux-workspace-plan.reference.h"
-static void number_name(char *name,int k) {
-    name[0]='0'+k/100; name[1]='0'+(k/10)%10; name[2]='0'+k%10;
-}
+
 static int snapshot(int fd,const char *path,unsigned long *total) {
     if(fd<0)return 0;
     int out=create(path),ok=out>=0 && copy(fd,out,total);
@@ -187,7 +185,7 @@ static int cohort_hash(const char *tool,char *file) {
 }
 static int cohort_prepare(long argc,char **a,int count) {
     unsigned long total=0;
-    if(count<2||(managed_dso_count&&(count>8||managed_arc_count>8)))return 0;
+    if(count<2||managed_dso_count>8)return 0;
     cohort_capacity=5+2*(unsigned long)count;
     if(cohort_capacity>~0UL/sizeof(*cohort_paths))return 0;
     // 65 bytes per input digest; exact upper bound on small headers/name rows.
@@ -246,15 +244,18 @@ static int cohort_prepare(long argc,char **a,int count) {
     }
     if(!len||!cohort_append(head,20))return 0;
     if(managed_dso_count&&managed_arc_count){
-        char shape[6]={'0'+count,'\t','0'+managed_arc_count,'\t','0'+managed_dso_count,'\n'};
-        if(!cohort_append(shape,6))return 0;
+        char shape[65];unsigned n=decimal(shape,(unsigned long)count);
+        shape[n++]='\t';n+=decimal(shape+n,managed_arc_count);shape[n++]='\t';
+        n+=decimal(shape+n,managed_dso_count);shape[n++]='\n';
+        if(!cohort_append(shape,n))return 0;
     }else if(managed_arc_count){
         char shape[44];unsigned n=decimal(shape,(unsigned long)count);
         shape[n++]='\t';n+=decimal(shape+n,managed_arc_count);shape[n++]='\n';
         if(!cohort_append(shape,n))return 0;
     }else if(managed_dso_count){
-        char shape[4]={'0'+count,'\t','0'+managed_dso_count,'\n'};
-        if(!cohort_append(shape,4))return 0;
+        char shape[44];unsigned n=decimal(shape,(unsigned long)count);
+        shape[n++]='\t';n+=decimal(shape+n,managed_dso_count);shape[n++]='\n';
+        if(!cohort_append(shape,n))return 0;
     }else if(!cohort_append(arity,arity_len))return 0;
     if(!cohort_append(entry,len)||!cohort_append("\n",1))return 0;
     for(int i=0;i<cohort_n;i++)if(!cohort_hash(a[4],cohort_paths[i]))return 0;

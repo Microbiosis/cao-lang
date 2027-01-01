@@ -663,16 +663,15 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
         struct discovered_object *list;
         unsigned *count;
         if(same(r[2],"dso-",4)&&r[2][4]){
-            if(discovered_count>8||arc_count>8||dso_count==8)goto out;
+            if(dso_count==8)goto out;
             list=discovered_dso;count=&dso_count;
         }else if(same(r[2],"arc-",4)&&r[2][4]){
-            if(arc_count>=OBJECT_CAP-discovered_count||(dso_count&&arc_count==8)||
+            if(arc_count>=OBJECT_CAP-discovered_count||
                !grow_vector((void**)&discovered_arc,&arc_capacity,arc_count+1,sizeof *discovered_arc))goto out;
             list=discovered_arc;count=&arc_count;
         }else{
             if(!same(r[2],"obj-",4)||!r[2][4])continue;
             if(discovered_count>=OBJECT_CAP-arc_count||
-               (dso_count&&discovered_count==8)||
                !grow_vector((void**)&discovered,&discovered_capacity,discovered_count+1,sizeof *discovered))goto out;
             list=discovered;count=&discovered_count;
         }

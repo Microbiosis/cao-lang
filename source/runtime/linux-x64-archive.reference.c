@@ -200,8 +200,8 @@ static int unused_got_marker(const unsigned char *p,U n,const struct symtab *v,U
    pull members. All selections must fit the locked arity before any write. */
 static int ar_closure(const char *wanted,const char *dir,int expected){
  int count=0;
- // Legacy managed auto/mixed/dynamic protocols still promise a single
- // digit and at most eight selected objects. Explicit closure takes decimal N.
+ // Legacy short auto/mixed/dynamic protocols retain their eight-object
+ // boundary. Both list protocols allocate for actual member count.
  int wide=expected==-2,automatic=expected<0;if(automatic)expected=wide?(int)member_count:8;
  if((U)expected>member_count){if(!automatic)return 1;expected=(int)member_count;}
  if(expected<2||explicit_count>(U)expected)return 1;
@@ -366,11 +366,10 @@ __attribute__((used)) void start(U *sp){
     while(v[4][len]&&len<11)len++;
     while(v[2][wlen]&&wlen<256)wlen++;
     if(len&&len<=10&&(len==1||v[4][0]!='0')&&ar_decimal((const unsigned char*)v[4],len,&n)&&
-       n<*sp-5&&ar_name((const unsigned char*)v[2],wlen,1)&&
-       (!defer_dynamic||(n<=8&&*sp-5-n<=8))){
+       n<*sp-5&&ar_name((const unsigned char*)v[2],wlen,1)){
        int ok=1;for(U i=5;i<5+n;i++)if(load_explicit(v[i])){ok=0;break;}
        for(U i=5+n;ok&&i<*sp;i++)if(v[i][0]!='/'||ar_read(v[i],v[2],v[3],1,-1))ok=0;
-       if(ok)rc=ar_closure(v[2],v[3],defer_dynamic?-1:-2);
+       if(ok)rc=ar_closure(v[2],v[3],-2);
     }
  }
  if(*sp==4&&ar_prefix(v[1],"--closure-auto")&&!v[1][14]&&ar_prefix(v[2],"ar-symbol:")&&v[3][0]=='/')

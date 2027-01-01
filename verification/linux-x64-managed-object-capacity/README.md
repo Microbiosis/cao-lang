@@ -10,9 +10,10 @@ sized object paths, ABI lock paths, argument vectors, and cleanup by the
 actual provider/plan count instead of the former eight/25 slots. Existing
 CAO-COHORT 1 records remain identical at the old arity.
 
-The independent archive and DSO discovery paths retain eight-object quotas:
-the common discovery pass rejects over-limit mixed plans in either group
-order before any bounded array is indexed. The native linker retains
+At the time of the ordinary-object capacity receipt, the independent archive
+and DSO discovery paths retained eight-object quotas. Those quotas have since
+been removed in the dedicated archive and declared-DSO capacity extensions.
+The native linker retains
 its separate effective payload (16 KiB), per-object snapshot (<32 KiB),
 target relocation, ABI, symbol, process argument, allocation and signed
 plan byte count constraints. This is not an unlimited ELF linker.

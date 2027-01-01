@@ -95,9 +95,9 @@ with tempfile.TemporaryDirectory(prefix='cao-managed-arc-') as td:
             last=reg/(groups[-1][0]+'-1.0.0')/'fragments'/f'arc-{n-1:05d}.cao';src=last.read_bytes()
             last.write_bytes(src+b' ');bad('last-source-mutated');last.write_bytes(src)
             before=tree(first);author(G2,L,first,False);assert tree(first)==before and not list(base.glob('first.cao-replay.*'));receipt['refusals'].append('no-overwrite')
-            # A DSO role still imposes the old bounded mixed discovery.
+            # A non-ELF archive masquerading as a DSO must still be refused.
             m=last.parent.parent/'cao.package';orig=m.read_text();extra=last.parent/'dso-cap.cao';extra.write_bytes(src)
             m.write_text(orig+f'file\tfragment\tdso-cap\t{h(src)}\n')
-            dest=base/'bad-dso-mixed';author(G2,L,dest,False);absent(dest);receipt['refusals'].append('mixed-dso-bound')
+            dest=base/'bad-dso-mixed';author(G2,L,dest,False);absent(dest);receipt['refusals'].append('mixed-dso-wrong-type')
             m.write_text(orig);extra.unlink()
     print(json.dumps(receipt,indent=2),flush=True)

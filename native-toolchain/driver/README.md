@@ -181,7 +181,7 @@ cao-two-object --locked-rel-many SDK SOURCE BIND ABI ABI_LOCK OBJECT OBJECT_LOCK
 16 KiB 总有效载荷、受限重定位和固定提供者 ABI 约束。只读/可写布局及跨对象符号解析
 使用统一循环；不拼接输入对象、不跳过单对象锁。后两个为固定地址 ET_EXEC 和受限 ET_REL
 直接测试入口。原生归档选择器（含 `ar-closure:/absolute/archive.a:root` 和 `ar-next`）支持静态 many 对象，归档快照、候选、实际闭包及私有路径动态分配；显式原始/组合锁保持兼容。
-含 DSO 的声明式混合工作区仍限八个静态对象，属于独立待扩容的路径。显式 DSO 自动发现按实际对象数量分配私有快照，并以哈希索引管理暂时未定义的符号。
+含 DSO 的声明式混合工作区也按实际对象和归档数量扩容。显式 DSO 自动发现按实际对象数量分配私有快照，并以哈希索引管理暂时未定义的符号。
 同一 many 入口也接受在 ENTRY 后的 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...`，最多八个导入、八个 DSO；显式 `--dynamic` 独立对象数量不再固定为八，
 `--shared` / `--shared-pin` 自动发现也不再固定八个独立对象；静态解析结束后仍最多八个动态导入。动态 many 的原生工作区使用 `--sdk-locked-bound-many` 同样追加后缀；动态路径可追加 `--shared-pin LIB.so SHA256 ...` 批准构建期每个 DSO 的字节，DSO 运行时仍由宿主加载器按 SONAME 解析，可能替换，显式 many 的 DSO 后缀不与静态组合锁 author/replay 混用；包内 DSO 自动发现及动态组合锁由下文声明式对象工作区提供。Zig caolib 的 `--provider-objects` 同步扩容，并缓存实际选择的归档，非自动递归归档抽取。
 
@@ -193,7 +193,7 @@ cao-workspace-build --sdk-locked-bound-many WORKSPACE_SDK LINK_SDK REGISTRY WORK
 
 显式静态组合锁沿用 CAO-COHORT 1，N 为十进制对象数，按实际 5+2N 个输入哈希
 动态创建与逐字节重放。旧 2–8 对象锁保持字节一致；对象改变时须重新生成新锁。
-取消固定 4096 字节锁记录和 21 项私有快照限制。显式原生归档选择和下述声明式普通对象均按实际数量扩展；声明式静态归档也按实际数量扩展；声明式含 DSO 的工作区仍有独立的八对象额度。
+取消固定 4096 字节锁记录和 21 项私有快照限制。显式原生归档选择和下述声明式普通对象均按实际数量扩展；声明式静态归档也按实际数量扩展；声明式含 DSO 的工作区按实际对象、归档数量及真实资源/格式边界扩容，最多八个动态导入和八个 DSO。
 
 
 ### Linux x86-64 声明式对象工作区
@@ -204,7 +204,7 @@ require	app	^1.0.0
 use	app	fragment	app
 ```
 
-上面字段之间为实际制表符。必须显式选择一个普通应用源码片段。已解析的根和传递依赖包清单中所有 `file	fragment	obj-名称	SHA256` 行自动按包名、片段名排序并验证。每个 `obj-*` 是可由 Cao 编译成独立字节发射器的源码，发射结果须为 AMD64 ELF ET_REL；不是任意高层函数的目标文件编译。仅选取可达、已锁定的包版本，不扫描目录；无清单或不可达片段不会纳入。至少 2 个普通对象，按实际数量分配；每个对象小于 32 KiB、总有效载荷 16 KiB、固定提供者 ABI（普通工作区格式 1/2 不进入此路径）。静态归档也可动态扩展，含 DSO 的自动发现仍受独立八对象额度约束。
+上面字段之间为实际制表符。必须显式选择一个普通应用源码片段。已解析的根和传递依赖包清单中所有 `file	fragment	obj-名称	SHA256` 行自动按包名、片段名排序并验证。每个 `obj-*` 是可由 Cao 编译成独立字节发射器的源码，发射结果须为 AMD64 ELF ET_REL；不是任意高层函数的目标文件编译。仅选取可达、已锁定的包版本，不扫描目录；无清单或不可达片段不会纳入。至少 2 个普通对象，按实际数量分配；每个对象小于 32 KiB、总有效载荷 16 KiB、固定提供者 ABI（普通工作区格式 1/2 不进入此路径）。静态归档和含 DSO 的自动发现均可动态扩展；最终动态导入和 DSO 仍各限八个。
 
 ```text
 cao-workspace-build --sdk-managed-author WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE NEW_DIR BIND ABI ABI_LOCK ENTRY
@@ -229,7 +229,7 @@ cao-workspace-build --sdk-managed-replay WORKSPACE_SDK LINK_SDK REGISTRY WORKSPA
 
 ### 普通对象、归档及 DSO 混合工作区
 
-同一工作区可声明 `obj-*`、`arc-*`、`dso-*`。先纳入锁定普通对象，归档按现有强 > COMMON > 弱的唯一最高定义规则递归抽取，未找到静态定义的强引用交给锁定 DSO 的原生符号解析和重定位阶段；入口仍必须由静态对象定义，歧义直接拒绝。最终 2–8 个静态对象与最多 8 个 DSO 链接；动态导入数量及重定位沿用现有入口。计划顺序为普通对象、`ARC1` 区、`DSO1` 区；组合锁版本 4 的首行为 `CAO-COHORT\t4\tx86-64\tN\tA\tD`（N 选取对象、A 归档、D DSO 数），记录所有对象、完整归档摘要及 SONAME 和 DSO 字节摘要。单独静态归档 v3、单独 DSO v2 格式保持原样。运行时由宿主装载 DSO。
+同一工作区可声明 `obj-*`、`arc-*`、`dso-*`。先纳入锁定普通对象，归档按现有强 > COMMON > 弱的唯一最高定义规则递归抽取，未找到静态定义的强引用交给锁定 DSO 的原生符号解析和重定位阶段；入口仍必须由静态对象定义，歧义直接拒绝。最终至少 2 个静态对象（实际数量）与最多 8 个 DSO 链接；动态导入数量及重定位沿用现有入口。计划顺序为普通对象、`ARC1` 区、`DSO1` 区；组合锁版本 4 的首行为 `CAO-COHORT\t4\tx86-64\tN\tA\tD`（N 选取对象、A 归档、D DSO 数，均为十进制），记录所有对象、完整归档摘要及 SONAME 和 DSO 字节摘要。单独静态归档 v3、单独 DSO v2 格式保持原样。运行时由宿主装载 DSO。
 
 验收：`CAO_TEST_MIXED_ARCHIVE=1 python3 -B verification/workspace-replay/verify-x64-managed-dso.py G1 G2 G1 G2`。
 
@@ -237,7 +237,7 @@ cao-workspace-build --sdk-managed-replay WORKSPACE_SDK LINK_SDK REGISTRY WORKSPA
 
 沿用 `--sdk-managed-author SDK LINK_ROOT REGISTRY WORKSPACE NEW_DIR BIND ABI ABI_LOCK ENTRY` 与 `--sdk-managed-replay ... APPROVED_DEPS_LOCK APPROVED_COHORT`。依赖包在原 `file fragment ENTRY SHA256` 清单中声明 `obj-*` ELF ET_REL 发射器和 `dso-*` ELF ET_DYN 发射器，显式 `use` 仍只指定应用。原生解析器按照对象组、共享库组内的包名/入口稳定排序，将所有源码快照与哈希绑定至依赖锁；后者在 `build.csp` 以 `DSO1` 标记。
 
-驱动编译并运行锁定的字节发射器，解析生成的加载器视图，按 SONAME（无 SONAME 时为 dso-N.so）写入 `lib/`，同名库拒绝。组合锁版本 2 的首行是 `CAO-COHORT\t2\tx86-64\tN\tM`（N 对象、M DSO），随后入口、原有 5+2N 个输入摘要，再逐个记录 DSO 文件名与 64 位十六进制摘要（各占一行）。同时固定对象、DSO 名称和实际生成字节的 SHA-256，原生构建使用 `--shared-pin` 复核同一字节。静态工作区仍生成原生组合锁版本 1。应用和库、两份锁、计划一起原子发布。示例运行：`LD_LIBRARY_PATH=/absolute/NEW_DIR/lib /absolute/NEW_DIR/app`。限制：2–8 对象、1–8 DSO，Cao 字节发射器而非通用高级源编译成共享库；不自动链接任意共享库依赖树，也不保证宿主运行期字节不被替换。
+驱动编译并运行锁定的字节发射器，解析生成的加载器视图，按 SONAME（无 SONAME 时为 dso-N.so）写入 `lib/`，同名库拒绝。组合锁版本 2 的首行是 `CAO-COHORT\t2\tx86-64\tN\tM`（N 对象、M DSO，均为十进制），随后入口、原有 5+2N 个输入摘要，再逐个记录 DSO 文件名与 64 位十六进制摘要（各占一行）。同时固定对象、DSO 名称和实际生成字节的 SHA-256，原生构建使用 `--shared-pin` 复核同一字节。静态工作区仍生成原生组合锁版本 1。应用和库、两份锁、计划一起原子发布。示例运行：`LD_LIBRARY_PATH=/absolute/NEW_DIR/lib /absolute/NEW_DIR/app`。限制：至少 2 个对象、1–8 DSO，Cao 字节发射器而非通用高级源编译成共享库；不自动链接任意共享库依赖树，也不保证宿主运行期字节不被替换。
 
 Linux x86-64 原生自动 DSO 发现和构建期摘要锁定也支持初始化 RW 中
 强动态 `R_X86_64_64` 指针槽（含版本函数及数据）。函数仅零加数；
