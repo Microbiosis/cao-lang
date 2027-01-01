@@ -1,0 +1,123 @@
+{
+  "base": "b2ee972cac648ca2563975ff8979a87c933b3f79",
+  "scope": "locked freestanding ET_EXEC, four/many; not ordinary bound provider ET_REL",
+  "old_packed_limit": 16384,
+  "new_layout": "checked independent file payload, bit-per-file-byte claims, output mmap; BSS/COMMON not file bytes; <=0x7fffffbff000 mapped bytes with 0x401000 base and actual relocation widths",
+  "old_exact_outputs": 7,
+  "old_rejects_16385": true,
+  "new_accepts_16385": true,
+  "loaded_readonly_packed_bytes": 1048964,
+  "readonly_high_value_exit": 49,
+  "readonly_image_sha256": "98efb8711152e1155d923d4dba7504bea5490144bee78e2c22dc52c72c7d52cd",
+  "wide_fixed": {
+    "file_bytes": 2109444,
+    "rx_file_bytes_including_header": 1056768,
+    "ro_file_bytes": 4096,
+    "rw_file_bytes": 1048580,
+    "rw_memory_bytes": 17825812,
+    "exit": 44,
+    "four_and_many_exact": true,
+    "sha256": "7bfdfc12659a373a2ce70099610fdf71ba20c2c12e57ae03bf3ed38b96354f62"
+  },
+  "refusals": [
+    "stale object lock",
+    "impossible canonical VA extent",
+    "excessive alignment",
+    "writable executable section",
+    "PLT32 to writable data",
+    "unresolved/noncode entry",
+    "bound ET_REL 16385"
+  ],
+  "source_generations": {
+    "link_count": 86,
+    "workspace_count": 23,
+    "g1_g2_identical": true,
+    "link_catalogue_sha256": "c117455f68e3c66c1ccf36e9f039898b1230a1a09492b05f5b0b435a1656665b",
+    "workspace_catalogue_sha256": "1c489d5319b1751c5decdffd37025e094aaf2f0751cae1e6e9b61bef151b7085",
+    "native_prelink": "71f658489bf3297cdade70bb0fcef5427b2b3c70a37c21923349434b5f41d31d",
+    "native_emitter": "c29ee46beaefcdeb885d6883664354a16add60be2fac1a84b4d6f8b8b59d3e96"
+  },
+  "full_regression": {
+    "link_exit": 0,
+    "workspace_exit": 0,
+    "integer_comparisons": 22920,
+    "linalg_legacy_comparisons": 1244,
+    "link_log_sha256": "ea6f66230fea9001d94a523ac833d171ed2ad9429f62a0fb0a092319b9eda948",
+    "workspace_log_sha256": "f8a9584370569057e18c0988f1b25b510e820c6bc0a9a91525ca61a899074552"
+  },
+  "matched_small_eight_object_fixture": {
+    "runs": [
+      [
+        "old",
+        0.11341118699999697,
+        8160
+      ],
+      [
+        "new",
+        0.10539346100000557,
+        8168
+      ],
+      [
+        "old",
+        0.10465652499999578,
+        8168
+      ],
+      [
+        "new",
+        0.10947997899995698,
+        8168
+      ],
+      [
+        "old",
+        0.11173979500000542,
+        8168
+      ],
+      [
+        "new",
+        0.11797973099999126,
+        8168
+      ],
+      [
+        "old",
+        0.11832547599999543,
+        8168
+      ],
+      [
+        "new",
+        0.11267381599998316,
+        8168
+      ],
+      [
+        "old",
+        0.16788760399998637,
+        8168
+      ],
+      [
+        "new",
+        0.12376009199999771,
+        8168
+      ]
+    ],
+    "old_median_s": 0.11341118699999697,
+    "new_median_s": 0.11267381599998316,
+    "old_median_maxrss_kib": 8168,
+    "new_median_maxrss_kib": 8168,
+    "concurrent_rebuild_load": true,
+    "speedup_claim": false
+  },
+  "cross_targets": {
+    "arm64_qemu_dual_seed_identical": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+    "riscv64_qemu_dual_seed_identical": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+    "real_board": false,
+    "fresh_locked_42_to_43_five_refusals_each": true,
+    "win64_dual_tools_linux_abi_only": true,
+    "native_windows_os": false,
+    "win64_receipt_sha256": "92ca5b5e8bae70cbcad144bd1212ebe4c05307cfe3b3670a09e300b0f935ead7",
+    "four_zig_managers_dual_exact": {
+      "linux-x64": "00eab806cc25bf2189563abb30ca999983490f5ca1b8f23cd319d1377b60ad64",
+      "linux-arm64": "5b915e97758c9d22f12a968701f615fbcc85c1cd7e827a9695b7ddc23244a559",
+      "linux-riscv64": "0e159b83c4247be14f8acc5bed4b5b80dfd6f3896014894f3287c42c6650b0ee",
+      "win64": "35ce7d529b90306106fa3de9dcba0cc03b94af71e6585bd1bda294f3427bb84e"
+    }
+  }
+}

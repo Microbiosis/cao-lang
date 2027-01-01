@@ -3,21 +3,16 @@
 .intel_syntax noprefix
 .text
 .global _start
-.equ CODE, 0x10000
-.equ CLAIMS, 0x17000
-.equ OUTPUT, 0x18000
-.equ COMMON_TABLE,0x22000
-.equ COMMON_COUNT,0x22800
-.equ ARENA_SIZE,0x23000
+.equ CLAIM_MAP, 0x10000
+.equ OUTPUT_MAP, 0x10008
+.equ COMMON_TABLE,0x11000
+.equ COMMON_COUNT,0x11800
+.equ ARENA_SIZE,0x12000
 .equ BINARY_LIMIT,0x4000
 .equ IMAGE_LIMIT,BINARY_LIMIT+8190
-// The variable object arena is separate from fixed payload/metadata scratch.
+// The metadata arena, loaded file bytes, patch claims and output have independent mappings.
 .equ DESCRIPTORS, 0xaf0
 .equ DESCRIPTOR_SIZE, 336
-// Keep the code, one-bit-per-byte relocation map, and ELF output disjoint.
-.if CODE+IMAGE_LIMIT > CLAIMS || CLAIMS+(IMAGE_LIMIT+7)/8 > OUTPUT || OUTPUT+4096+IMAGE_LIMIT+40 > ARENA_SIZE
-    .error "insufficient native prelink arena"
-.endif
 _start:
     cld
     mov r12,rsp
@@ -38,11 +33,13 @@ _start:
     mov r13,[r15+DESCRIPTORS]
 .layout_code:
     add rax,[r13+120]
+    jc fail
     mov rdx,[r13+120]
     not rdx
     and rax,rdx
     mov [r13+80],rax
     add rax,[r13+16]
+    jc fail
     add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .layout_code
@@ -55,6 +52,7 @@ _start:
     mov [r15+rcx*8+0xb40],rax
     mov rdx,[r15+rcx*8+0xb00]
     add rax,18
+    jc fail
     cmp byte ptr [rdx],'+'
     je .import_pointer
     cmp byte ptr [rdx],'?'
@@ -75,6 +73,7 @@ _start:
     jne .next_import
 .import_pointer:
     add rax,130
+    jc fail
 .next_import:
     inc ecx
     jmp .layout_import
@@ -107,20 +106,25 @@ _start:
     jmp .data_ready
 .align_ro:
     add rax,4095
+    jc fail
     and rax,-4096
     mov [r15+0xa90],rax
 .data_ready:
     mov r13,[r15+DESCRIPTORS]
 .layout_data:
     add rax,[r13+160]
+    jc fail
     add r9,[r13+160]
+    jc fail
     mov rdx,[r13+160]
     not rdx
     and rax,rdx
     mov [r13+144],rax
     add rax,[r13+136]
+    jc fail
     and r9,rdx
     add r9,[r13+136]
+    jc fail
     add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .layout_data
@@ -140,19 +144,24 @@ _start:
     jmp .bounds
 .align_rw:
     add rax,4095
+    jc fail
     and rax,-4096
     mov [r15+0xaa0],rax
     mov r13,[r15+DESCRIPTORS]
 .layout_rw_file:
     add rax,[r13+224]
+    jc fail
     add r9,[r13+224]
+    jc fail
     mov rdx,[r13+224]
     not rdx
     and rax,rdx
     and r9,rdx
     mov [r13+208],rax
     add rax,[r13+200]
+    jc fail
     add r9,[r13+200]
+    jc fail
     add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .layout_rw_file
@@ -160,14 +169,18 @@ _start:
     mov r13,[r15+DESCRIPTORS]
 .layout_bss:
     add rax,[r13+256]
+    jc fail
     add r9,[r13+256]
+    jc fail
     mov rdx,[r13+256]
     not rdx
     and rax,rdx
     and r9,rdx
     mov [r13+240],rax
     add rax,[r13+232]
+    jc fail
     add r9,[r13+232]
+    jc fail
     add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .layout_bss
@@ -181,13 +194,17 @@ _start:
     mov rdx,[rsi+16]
     dec rdx
     add rax,rdx
+    jc fail
     add r9,rdx
+    jc fail
     not rdx
     and rax,rdx
     and r9,rdx
     mov [rsi+24],rax
     add rax,[rsi+8]
+    jc fail
     add r9,[rsi+8]
+    jc fail
     inc ecx
     jmp .layout_common
 .bounds:
@@ -197,25 +214,52 @@ _start:
     ja fail
     jmp .bound_ok
 .large_bound:
+    cmp byte ptr [r15+0xa68],2
+    je .exec_bound
+    // ET_REL/BOUNDWR1 consumers still use the original bounded carrier.
     cmp r9,BINARY_LIMIT
     ja fail
     cmp rax,IMAGE_LIMIT
     ja fail
+    jmp .bound_ok
+.exec_bound:
+    // Fixed low-half x86-64 canonical image, including the 0x401000 base.
+    // Relocations separately check each actual encoded width and addend.
+    movabs rdx,0x7fffffbff000
+    cmp rax,rdx
+    ja fail
 .bound_ok:
     mov [r15+0xa60],rax
+    mov rsi,rax
+    cmp byte ptr [r15+0xa68],2
+    cmove rsi,[r15+0xaa8] # BSS/COMMON are not file-backed or patchable.
+    push rsi
+    call .allocate
+    mov r12,rax
+    mov rsi,[rsp]
+    // bts reads a full qword, round its allocation to complete words.
+    add rsi,63
+    shr rsi,6
+    shl rsi,3
+    call .allocate
+    mov [r15+CLAIM_MAP],rax
+    pop rsi
+    add rsi,4096+40 # largest header plus BOUNDWR1 trailer
+    call .allocate
+    mov [r15+OUTPUT_MAP],rax
     mov r13,[r15+DESCRIPTORS]
 .copy_all:
-    lea rdi,[r15+CODE]
+    mov rdi,r12
     add rdi,[r13+80]
     mov rsi,[r13+8]
     mov rcx,[r13+16]
     rep movsb
-    lea rdi,[r15+CODE]
+    mov rdi,r12
     add rdi,[r13+144]
     mov rsi,[r13+128]
     mov rcx,[r13+136]
     rep movsb
-    lea rdi,[r15+CODE]
+    mov rdi,r12
     add rdi,[r13+208]
     mov rsi,[r13+192]
     mov rcx,[r13+200]
@@ -267,7 +311,8 @@ _start:
     je emit_rel
     cmp byte ptr [r15+0xa68],2
     je emit_exec
-    lea rdi,[r15+OUTPUT]
+    mov r14,[r15+OUTPUT_MAP]
+    mov rdi,r14
     movzx eax,byte ptr [r15+0xa60]
     lea rdx,[rip+hex]
     mov ebx,eax
@@ -290,7 +335,7 @@ _start:
 .entend:
     mov al,10
     stosb
-    lea rsi,[r15+CODE]
+    mov rsi,r12
     mov rcx,[r15+0xa60]
     lea rdx,[rip+hex]
 .he:
@@ -306,7 +351,7 @@ _start:
     loop .he
     mov al,10
     stosb
-    lea rsi,[r15+OUTPUT]
+    mov rsi,r14
     mov rdx,rdi
     sub rdx,rsi
 .write:
@@ -322,6 +367,19 @@ _start:
     jnz .write
     xor edi,edi
     jmp quit
+.allocate:
+    test rsi,rsi
+    jz fail
+    mov eax,9
+    xor edi,edi
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    syscall
+    cmp rax,-4095
+    jae fail
+    ret
 // r13 object descriptor; r14 returns the private, exact-size snapshot.
 // Keep each mapping live until process exit because descriptors retain pointers.
 load_obj:
@@ -513,8 +571,11 @@ load_obj:
 .rw:
     cmp byte ptr [r15+0xa68],2
     jb fail
+    cmp byte ptr [r15+0xa68],2
+    je .rw_size_ok
     cmp qword ptr [r10+32],BINARY_LIMIT
     ja fail
+.rw_size_ok:
     mov rax,[r10+48]
     dec rax
     cmp rax,15
@@ -728,9 +789,13 @@ collect_common:
     test rax,rdx
     jnz fail
     mov rdx,[rbp+16]
-    lea rax,[rdx-1]
-    cmp rax,BINARY_LIMIT-1
+    test rdx,rdx
+    jz fail
+    cmp byte ptr [r15+0xa68],2
+    je .cc_extent_ok
+    cmp rdx,BINARY_LIMIT
     ja fail
+.cc_extent_ok:
     mov eax,[rbp]
     add rax,[r13+40]
     cmp rax,[r13+48]
@@ -1409,7 +1474,7 @@ patch:
     ja fail
     test bl,7
     jnz fail
-    cmp qword ptr [r15+rbx+CODE],0
+    cmp qword ptr [r12+rbx],0
     jne fail
     jmp .dyn_match_begin
 .dyn_pc_reference:
@@ -1757,7 +1822,7 @@ patch:
     jne fail
 .dyn_absolute_data:
     mov rax,[r15+r10*8+0xb40]
-    lea rdi,[r15+CODE]
+    mov rdi,r12
     add rdi,rax
     movzx ecx,word ptr [rdi+18]
     cmp ecx,32
@@ -1785,7 +1850,7 @@ patch:
 .dyn_record_pointer:
     mov byte ptr [r15+0xad0],1
     mov rax,[r15+r10*8+0xb40]
-    lea rdi,[r15+CODE]
+    mov rdi,r12
     add rdi,rax
     movzx ecx,word ptr [rdi+18]
     cmp ecx,32
@@ -1798,7 +1863,7 @@ patch:
     lea rsi,[rip+dyn_data_one]
 .dyn_emit:
     mov rax,[r15+r10*8+0xb40]
-    lea rdi,[r15+CODE]
+    mov rdi,r12
     add rdi,rax
     mov ecx,18
     rep movsb
@@ -1990,7 +2055,8 @@ patch:
 .claim_rex:
     sub rcx,3
 .claim_byte:
-    bts qword ptr [r15+CLAIMS],rcx
+    mov rdi,[r15+CLAIM_MAP]
+    bts qword ptr [rdi],rcx
     jc fail
     inc rcx
     cmp rcx,rsi
@@ -2001,7 +2067,7 @@ patch:
     je .store_half
     cmp edx,1
     je .store_byte
-    mov [r15+rbx+CODE],eax
+    mov [r12+rbx],eax
     cmp byte ptr [r15+0xad1],41
     je .store_branch
     cmp byte ptr [r15+0xad1],45
@@ -2014,40 +2080,40 @@ patch:
     jne .advance_reloc
     // This statically bound reference needs no GOT entry at runtime.
 .store_lea:
-    mov byte ptr [r15+rbx+CODE-2],0x8d
+    mov byte ptr [r12+rbx-2],0x8d
     jmp .advance_reloc
 .store_weak_got:
     // REX.R from the original destination becomes REX.B for C7 /0.
-    mov dl,[r15+rbx+CODE-3]
+    mov dl,[r12+rbx-3]
     shr dl,2
     and dl,1
     or dl,0x48
-    mov [r15+rbx+CODE-3],dl
-    mov byte ptr [r15+rbx+CODE-2],0xc7
-    mov dl,[r15+rbx+CODE-1]
+    mov [r12+rbx-3],dl
+    mov byte ptr [r12+rbx-2],0xc7
+    mov dl,[r12+rbx-1]
     shr dl,3
     and dl,7
     or dl,0xc0
-    mov [r15+rbx+CODE-1],dl
+    mov [r12+rbx-1],dl
     jmp .advance_reloc
 .store_branch:
     // Preserve the 6-byte extent and P with an address-size prefix.
     mov dl,0xe8
-    cmp byte ptr [r15+rbx+CODE-1],0x15
+    cmp byte ptr [r12+rbx-1],0x15
     je .direct_branch
     mov dl,0xe9
 .direct_branch:
-    mov byte ptr [r15+rbx+CODE-2],0x67
-    mov byte ptr [r15+rbx+CODE-1],dl
+    mov byte ptr [r12+rbx-2],0x67
+    mov byte ptr [r12+rbx-1],dl
     jmp .advance_reloc
 .store_half:
-    mov [r15+rbx+CODE],ax
+    mov [r12+rbx],ax
     jmp .advance_reloc
 .store_byte:
-    mov [r15+rbx+CODE],al
+    mov [r12+rbx],al
     jmp .advance_reloc
 .store_wide:
-    mov [r15+rbx+CODE],rax
+    mov [r12+rbx],rax
 .advance_reloc:
     add r14,24
     dec rbp
@@ -2671,17 +2737,18 @@ memname: .asciz "cao-lock-snapshot"
 // A standalone ET_REL product, with one exported entry and no unresolved
 // relocations. The old 8-bit text carrier is not used in this mode.
 emit_rel:
-    lea rdi,[r15+OUTPUT]
+    mov r14,[r15+OUTPUT_MAP]
+    mov rdi,r14
     lea rsi,[rip+rel_header]
     mov ecx,rel_header_end-rel_header
     rep movsb
     mov rax,[r15+0xa60]
-    mov [r15+OUTPUT+rel_text_size-rel_header],rax
+    mov [r14+rel_text_size-rel_header],rax
     mov rax,[r15+0xa78]
-    mov [r15+OUTPUT+rel_symbol_value-rel_header],rax
+    mov [r14+rel_symbol_value-rel_header],rax
     mov rax,[r15+0xa80]
-    mov [r15+OUTPUT+rel_symbol_value-rel_header+8],rax
-    lea rdi,[r15+OUTPUT+rel_name-rel_header+1]
+    mov [r14+rel_symbol_value-rel_header+8],rax
+    lea rdi,[r14+rel_name-rel_header+1]
     mov rsi,[r15+0xd70]
     mov ecx,64
 .rel_name_copy:
@@ -2689,8 +2756,8 @@ emit_rel:
     stosb
     test al,al
     jnz .rel_name_copy
-    lea rdi,[r15+OUTPUT+rel_header_end-rel_header]
-    lea rsi,[r15+CODE]
+    lea rdi,[r14+rel_header_end-rel_header]
+    mov rsi,r12
     mov rcx,[r15+0xa60]
     rep movsb
     cmp byte ptr [r15+0xa68],3
@@ -2706,7 +2773,7 @@ emit_rel:
     mov rax,[r15+0xa60]
     stosq
 .rel_written:
-    lea rsi,[r15+OUTPUT]
+    mov rsi,r14
     mov rdx,rdi
     sub rdx,rsi
     jmp .write
@@ -2760,18 +2827,19 @@ rel_header_end:
 // Freestanding ET_EXEC: the explicitly selected ABI export is the Linux
 // process entry, not a SysV library call. No interpreter or writable segment.
 emit_exec:
-    lea rdi,[r15+OUTPUT]
+    mov r14,[r15+OUTPUT_MAP]
+    mov rdi,r14
     lea rsi,[rip+exe_header]
     mov ecx,exe_header_end-exe_header
     rep movsb
     mov rax,[r15+0xa78]
     add rax,0x401000
-    mov [r15+OUTPUT+24],rax
-    lea rdi,[r15+OUTPUT+176]
+    mov [r14+24],rax
+    lea rdi,[r14+176]
     mov ecx,14
     xor eax,eax
     rep stosq
-    lea rdi,[r15+OUTPUT+176]
+    lea rdi,[r14+176]
     mov rax,[r15+0xaa8]
     mov rbx,[r15+0xa90]
     test rbx,rbx
@@ -2785,7 +2853,7 @@ emit_exec:
     mov rdx,rcx
     call .load_header
     add rdi,56
-    inc word ptr [r15+OUTPUT+56]
+    inc word ptr [r14+56]
     mov rax,rbx
 .maybe_rw:
     mov rbx,[r15+0xaa0]
@@ -2798,19 +2866,19 @@ emit_exec:
     sub rcx,rbx
     sub rdx,rbx
     call .load_header
-    inc word ptr [r15+OUTPUT+56]
+    inc word ptr [r14+56]
     pop rax
     cmp qword ptr [r15+0xa90],0
     cmovz rax,rbx
 .rx_size:
     add rax,4096
-    mov [r15+OUTPUT+96],rax
-    mov [r15+OUTPUT+104],rax
-    lea rdi,[r15+OUTPUT+4096]
-    lea rsi,[r15+CODE]
+    mov [r14+96],rax
+    mov [r14+104],rax
+    lea rdi,[r14+4096]
+    mov rsi,r12
     mov rcx,[r15+0xaa8]
     rep movsb
-    lea rsi,[r15+OUTPUT]
+    mov rsi,r14
     mov rdx,rdi
     sub rdx,rsi
     jmp .write

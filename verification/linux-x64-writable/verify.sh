@@ -119,7 +119,41 @@ cp "$w/data.o.lock" "$w/orig.lock"
 sed 's/\.skip 8192/.skip 16384/' "$w/data.S" | as --64 -o "$w/data.o"
 reject --locked-exec-four # stale lock
 lock "$w/data.o"
-reject --locked-exec-four # oversized BSS even after relocking
+emit --locked-exec-four "$w/wide-bss"
+check_run "$w/wide-bss" 1 1 # actual BSS greater than old section limit
+# The layout must reject an impossible low-half VA extent before
+# publishing bytes, not attempt a massive zero-filled output.
+sed 's/\.skip 8192/.skip 0x7ffffffff000/' "$w/data.S" | as --64 -o "$w/data.o"
+lock "$w/data.o"
+reject --locked-exec-four
+# Relocations at high initialized-data and code offsets, with BSS much
+# larger than the file, use distinct exact-sized scratch mappings.
+sed '/^\.globl tick/i\.skip 1048576,0x90' "$w/tick.S" | as --64 -o "$w/tick.o"
+lock "$w/tick.o"
+sed '/^\.globl counter/i\.skip 1048576' "$w/data.S" | sed 's/\.skip 8192/.skip 16777216/' | as --64 -o "$w/data.o"
+lock "$w/data.o"
+emit --locked-exec-four "$w/high-layout"
+emit --locked-exec-many "$w/high-layout-many"
+cmp "$w/high-layout" "$w/high-layout-many"
+chmod +x "$w/high-layout"
+ec=0; run "$w/high-layout" || ec=$?
+test "$ec" = 44
+python3 - "$w/high-layout" <<'PYTEST'
+import struct,sys
+from pathlib import Path
+p=Path(sys.argv[1]).read_bytes()
+loads=[struct.unpack_from('<II6Q',p,64+i*56) for i in range(struct.unpack_from('<H',p,56)[0])]
+loads=[x for x in loads if x[0]==1]
+assert [x[1] for x in loads]==[5,4,6]
+rx,ro,rw=loads
+assert rx[5]>1048576 and rw[5]==1048580 and rw[6]>=rw[5]+16777216+4
+assert rw[2]+rw[5]==len(p)
+assert struct.unpack_from('<I',p,rw[2]+1048576)[0]==3
+import hashlib
+print('wide: ELF file=%d RX=%d R=%d RW_file=%d RW_mem=%d SHA256=%s' % (len(p),rx[5],ro[5],rw[5],rw[6],hashlib.sha256(p).hexdigest()))
+PYTEST
+as --64 "$w/tick.S" -o "$w/tick.o"; lock "$w/tick.o"
+
 sed 's/\.p2align 4/.p2align 5/' "$w/data.S" | as --64 -o "$w/data.o"
 lock "$w/data.o"
 reject --locked-exec-four # unsupported alignment

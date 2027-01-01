@@ -203,7 +203,9 @@ reject --locked-exec-four cao_spark_provider
 mv "$w/fresh-large.lock" "$w/d.o.lock"
 check_exec 16384 9
 make_d 15997
-reject --locked-exec-four cao_spark_provider
+check_exec 16385
+make_d 1048576 9
+check_exec 1048964 9
 make_d 2000
 sed 's/call relay/call not_defined/' "$w/entry.S" | as --64 -o "$w/a.o"
 lock "$w/a.o"
@@ -229,4 +231,4 @@ PYTEST
 chmod +x "$w/no-ro"
 ec=0; run "$w/no-ro" || ec=$?
 test "$ec" = 43
-echo '4 objects: native ET_EXEC exits 43 at 2388, 4096 and 16384 bytes; changed distant constant with fresh lock exits 49; six invalid inputs emit nothing'
+echo '4 objects: native ET_EXEC executes at 2388, 4096, 16384, 16385 and 1048964 packed bytes; changed distant constant with fresh lock exits 49; invalid inputs emit nothing'
