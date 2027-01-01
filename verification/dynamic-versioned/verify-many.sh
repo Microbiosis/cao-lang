@@ -61,6 +61,104 @@ managed(){ local g=$1 l=$2 output=$3;shift 3;run "$g/cao-workspace-build" --sdk-
 invoke(){ printf '\001' | env -i PATH=/nonexistent LD_LIBRARY_PATH="$w" "$1"; }
 printf '\217\006\377\377' >"$w/expected"
 check(){ invoke "$1" | cmp "$w/expected" -;test "$(readelf -rWD "$1" | grep -c GLOB_DAT)" = 8;readelf -rWD "$1" | grep -q 'cao_choice@CAO_1'; }
+# A real >16 MiB file-backed payload precedes the imported data and dynamic
+# metadata, so discovery cannot succeed by reading only an old-size prefix.
+if [[ ${CAO_TEST_DSO_BYTES:-0} == 1 ]];then
+ args=("$w/spark0.o" "$w/spark0.o.lock" "$w/helper.o" "$w/helper.o.lock" "$w/bridge.o" "$w/bridge.o.lock")
+ pb=$(run "$G1/cao-integrity" sha256 "$w/libcao_b.so")
+ cp "$w/libcao_a.so" "$w/small-a"
+ # Old exact boundary: the fixed snapshot accepted 0xffffff pinned bytes
+ # and 0x1000000 unpinned bytes; no semantic change for a valid smaller DSO.
+ direct "$L1" "$w/small" "${args[@]}" cao_spark_provider "${pair[@]}"
+ check "$w/small"
+ if [[ -n ${CAO_TEST_OLD_LINK:-} ]];then
+  # Compare identical small inputs and full native driver entry points,
+  # alternating generations. Peak RSS includes the native child pipeline.
+  pa=$(sha256sum "$w/libcao_a.so" | cut -d' ' -f1)
+  for i in 1 2 3;do
+   for g in old new;do
+    localroot=$L1;[[ $g != old ]] || localroot=$CAO_TEST_OLD_LINK
+    python3 - "$g" "$localroot/native-toolchain/experimental/linux-x64/cao-bound-schedule" --native-bound-many "$localroot" "$w/perf-$g-$i" "$s" "$w/bind" "$w/abi" "$w/abi.lock" "${args[@]}" cao_spark_provider --shared-pin "$w/libcao_a.so" "$pa" --shared-pin "$w/libcao_b.so" "$pb" <<'PYPERF'
+import resource,subprocess,sys,time
+start=time.perf_counter()
+subprocess.run(sys.argv[2:],env={'PATH':'/nonexistent'},check=True)
+print(f'{sys.argv[1]} {time.perf_counter()-start:.3f} s {resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss} KiB')
+PYPERF
+    cmp "$w/small" "$w/perf-$g-$i"
+   done
+  done
+ fi
+ for size in 16777215 16777216;do
+  cp "$w/small-a" "$w/libcao_a.so";truncate -s "$size" "$w/libcao_a.so"
+  pa=$(sha256sum "$w/libcao_a.so" | cut -d' ' -f1)
+  pins=(--shared-pin "$w/libcao_a.so" "$pa" --shared-pin "$w/libcao_b.so" "$pb")
+  direct "$L1" "$w/boundary-$size" "${args[@]}" cao_spark_provider "${pins[@]}"
+  cmp "$w/small" "$w/boundary-$size";check "$w/boundary-$size"
+  if [[ -n ${CAO_TEST_OLD_LINK:-} ]];then
+   direct "$CAO_TEST_OLD_LINK" "$w/old-raw-$size" "${args[@]}" cao_spark_provider "${pair[@]}"
+   cmp "$w/small" "$w/old-raw-$size"
+   if [[ $size == 16777215 ]];then
+    direct "$CAO_TEST_OLD_LINK" "$w/old-pin-$size" "${args[@]}" cao_spark_provider "${pins[@]}"
+    cmp "$w/small" "$w/old-pin-$size"
+   else
+    if direct "$CAO_TEST_OLD_LINK" "$w/old-pin-$size" "${args[@]}" cao_spark_provider "${pins[@]}";then exit 1;fi
+    test ! -e "$w/old-pin-$size"
+   fi
+  fi
+ done
+ printf '.section .rodata,"a"\n.zero 16777216\n.byte 0x5a\n.section .note.GNU-stack,"",@progbits\n' >"$w/payload.S"
+ cc -shared -nostdlib -fPIC -Wl,--hash-style=sysv,-soname,libcao_a.so "$w/a.c" "$w/payload.S" -o "$w/libcao_a.so"
+ # Verify independent ELF metadata before erasing the section table: actual
+ # imported initialized data is file-backed beyond the former input ceiling.
+ python3 - "$w/libcao_a.so" <<'PYFIX'
+import struct,sys,subprocess
+from pathlib import Path
+p=Path(sys.argv[1]);b=p.read_bytes()
+sym=[x.split() for x in subprocess.check_output(['readelf','-sW',str(p)],text=True).splitlines() if x.split()[-1:] == ['external_value']]
+assert sym
+value=int(sym[0][1],16)
+phoff=struct.unpack_from('<Q',b,32)[0];phnum=struct.unpack_from('<H',b,56)[0]
+loads=[struct.unpack_from('<II6Q',b,phoff+56*i) for i in range(phnum)]
+pos=[o+value-v for t,f,o,v,_,filesz,memsz,a in loads if t==1 and v<=value and value+4<=v+filesz]
+assert len(pos)==1 and pos[0]>16777216 and b[pos[0]:pos[0]+4]==b'\x06\0\0\0'
+print(f'Actual DSO {len(b)} bytes; external_value file offset {pos[0]}')
+PYFIX
+ python3 verification/dynamic-versioned/strip-sections.py "$w/libcao_a.so"
+ pa=$(run "$G1/cao-integrity" sha256 "$w/libcao_a.so")
+ test "$pa" = "$(sha256sum "$w/libcao_a.so" | cut -d' ' -f1)"
+ pins=(--shared-pin "$w/libcao_a.so" "$pa" --shared-pin "$w/libcao_b.so" "$pb")
+ direct "$L1" "$w/large-raw" "${args[@]}" cao_spark_provider "${pair[@]}"
+ direct "$L2" "$w/large-pin" "${args[@]}" cao_spark_provider "${pins[@]}"
+ managed "$G2" "$L2" "$w/large-workspace" "${args[@]}" cao_spark_provider "${pins[@]}"
+ for f in "$w/large-raw" "$w/large-pin" "$w/large-workspace/app";do cmp "$w/small" "$f";check "$f";done
+ if [[ -n ${CAO_TEST_OLD_LINK:-} ]];then
+  for profile in raw pin;do
+   if [[ $profile == raw ]];then q=("${pair[@]}");else q=("${pins[@]}");fi
+   if direct "$CAO_TEST_OLD_LINK" "$w/old-large-$profile" "${args[@]}" cao_spark_provider "${q[@]}";then exit 1;fi
+   test ! -e "$w/old-large-$profile"
+  done
+ fi
+ cp "$w/libcao_a.so" "$w/large-a"
+ # Change a genuinely late byte without changing length; pinned paths must
+ # reject it before discovery rather than approving only the prefix.
+ printf '\245' | dd of="$w/libcao_a.so" bs=1 seek=16777217 conv=notrunc status=none
+ if direct "$L2" "$w/bad-late-pin" "${args[@]}" cao_spark_provider "${pins[@]}";then exit 1;fi
+ test ! -e "$w/bad-late-pin"
+ if managed "$G1" "$L1" "$w/bad-late-workspace" "${args[@]}" cao_spark_provider "${pins[@]}";then exit 1;fi
+ test ! -e "$w/bad-late-workspace"
+ cp "$w/large-a" "$w/libcao_a.so";truncate -s 16777217 "$w/libcao_a.so"
+ if direct "$L2" "$w/bad-truncated" "${args[@]}" cao_spark_provider "${pair[@]}";then exit 1;fi
+ test ! -e "$w/bad-truncated"
+ rm "$w/libcao_a.so";mkfifo "$w/libcao_a.so"
+ if direct "$L2" "$w/bad-fifo" "${args[@]}" cao_spark_provider "${pair[@]}";then exit 1;fi
+ test ! -e "$w/bad-fifo"
+ rm "$w/libcao_a.so";cp "$w/large-a" "$w/libcao_a.so"
+ if direct "$L2" "$w/large-pin" "${args[@]}" cao_spark_provider "${pins[@]}";then exit 1;fi
+ check "$w/large-pin"
+ sha256sum "$w/large-pin";stat -c '%s bytes' "$w/libcao_a.so"
+ echo 'DSO byte capacity: both legacy boundaries, real >16MiB data, eight imports, direct/locked/pinned exact; five refusals.'
+ exit 0
+fi
 if [[ ${CAO_TEST_ONLY_EIGHT:-0} != 1 ]];then
 direct "$L1" "$w/two" "$w/spark0.o" "$w/spark0.o.lock" "$w/merged.o" "$w/merged.o.lock" cao_spark_provider "${pair[@]}"
 check "$w/two"

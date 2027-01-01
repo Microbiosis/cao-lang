@@ -152,7 +152,7 @@ ELF64 可重定位对象，不经单字节长度的十六进制中间格式；�
 有可写数据时，应用与提供者代码为 RX，只读数据及绑定表为 R--，可写存储为 RW-。
 
 命令末尾追加 `--dynamic SONAME SYMBOL` 可显式导入共享库函数。也可追加 `--shared PATH.so` 自动发现；未声明 SONAME 的库按文件名写入运行时依赖，不写入构建路径。
-最多 8 个动态导入和 8 个 DSO；自动发现入口支持 [PIC 数据和 GNU 版本符号](../../verification/dynamic-versioned/README.md)。三种方式不可混用。新增 `--shared-pin PATH.so SHA256`：每个库指定 64 位小写十六进制 SHA-256；先将独立对象和 DSO 读入私有快照，原生摘要工具验 DSO 后再从相同快照读取导出；错误摘要或改变的文件拒绝构建。DSO 上限 0xffffff 字节，仍按 SONAME（或原文件名）运行时加载，不对运行时 DSO 做哈希校验。
+最多 8 个动态导入和 8 个 DSO；自动发现入口支持 [PIC 数据和 GNU 版本符号](../../verification/dynamic-versioned/README.md)。三种方式不可混用。新增 `--shared-pin PATH.so SHA256`：每个库指定 64 位小写十六进制 SHA-256；先将独立对象和 DSO 读入私有快照，原生摘要工具验 DSO 后再从相同快照读取导出；错误摘要或改变的文件拒绝构建。显式 DSO 及显式锁定工作区已取消固定 16 MiB / 0xffffff 字节文件额度：按实际文件长度进行私有快照及映射，校验完整长度；受 SHA-256 位长度、真实系统资源及 ELF 表结构约束。声明式 DSO 源码仍有独立产物额度。仍按 SONAME（或原文件名）运行时加载，不对运行时 DSO 做哈希校验。
 链接器会把已验锁对象里的受支持外部函数调用转换为链接器生成的跳板，或沿用显式跳板。运行依赖宿主的 glibc ELF 装载器；动态库文件
 由可信运行环境提供，原对象锁不包含它。用法与测试见
 [动态带库构建](../../verification/dynamic-bound/README.md)。

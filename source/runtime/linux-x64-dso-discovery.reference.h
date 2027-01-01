@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Development reference, encoded in the Cao bound-driver emitter.
 #include <elf.h>
-#define DSO_LIMIT (16UL*1024*1024)
-static _Alignas(8) unsigned char elf[DSO_LIMIT+1];
+static unsigned char *elf;
 static U elf_size;
 static const Elf64_Shdr *sections;
 static U sh_count;
@@ -12,19 +11,34 @@ static const unsigned char *span(U off,U n) {
 static const unsigned char *section(const Elf64_Shdr *s){
  return s->sh_type!=SHT_NOBITS ? span(s->sh_offset,s->sh_size) : 0;
 }
+// The driver already owns a private file snapshot. Read its exact bytes into
+// an anonymous, page-aligned mapping sized to this ELF, never a mutable file
+// mapping. Parser pointers are valid only until the next open.
+static void close_elf(void){
+ if(elf)sc(11,(long)elf,elf_size,0);
+ elf=0;elf_size=0;sections=0;sh_count=0;
+}
 static int open_elf(const char *path,int kind){
+ close_elf();
  long f=sc(2,(long)path,0xa0800,0); if(f<0)return 1;
- long end=sc(8,f,0,2);
- if(end<64||(U)end>DSO_LIMIT||sc(8,f,0,0)){sc(3,f,0,0);return 1;}
- elf_size=0;long n;
- while(elf_size<(U)end){
-  n=sc(0,f,(long)elf+elf_size,(U)end-elf_size);
+ struct stat st={0};
+ if(sc(5,f,(long)&st,0)||!S_ISREG(st.st_mode)||st.st_size<64){
+  sc(3,f,0,0);return 1;
+ }
+ long storage=map_image((U)st.st_size);
+ if(storage<0){sc(3,f,0,0);return 1;}
+ elf=(void*)storage;elf_size=(U)st.st_size;
+ U total=0;long n;
+ while(total<elf_size){
+  n=sc(0,f,(long)elf+total,elf_size-total);
   if(n==-4)continue;
   if(n<=0)break;
-  elf_size+=(U)n;
+  total+=(U)n;
  }
+ unsigned char extra;
+ do{n=sc(0,f,(long)&extra,1);}while(n==-4);
  sc(3,f,0,0);
- if(elf_size!=(U)end)return 1;
+ if(total!=elf_size||n){close_elf();return 1;}
  const Elf64_Ehdr *e=(const void*)elf;
  if(g(elf,7)!=0x010102464c457fUL||e->e_type!=kind||e->e_machine!=EM_X86_64||
     e->e_version!=EV_CURRENT||e->e_ehsize!=64)return 1;
@@ -390,6 +404,7 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
  }
  nimports=unresolved;
  for(int i=0;i<libs;i++)if(dso_exports(dso[i],original[i],i))return -1;
+ close_elf();
  int dyn=0;unsigned used=0;
  for(U i=0;i<nimports;i++)if(refs[i].needed&&!refs[i].defined){
   const int weak=refs[i].needed==2;

@@ -366,7 +366,7 @@ __attribute__((used)) void start(U* sp) {
        for(int j=0;j<libs&&!fail;j++){
         U pos=base+(shared+1)*j;
         original[j]=v[pos+1];dso[j]=t[19+j];
-        fail=snapshot(original[j],dso[j],shared==2?0xffffff:DSO_LIMIT);
+        fail=snapshot(original[j],dso[j],(1UL<<61)-1);
         if(!fail&&shared==2){
          const char *hash=v[pos+2],*hex="0123456789abcdef";
          U n=0;while(hash[n]&&n<65)n++;
