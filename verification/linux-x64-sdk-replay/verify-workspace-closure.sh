@@ -19,7 +19,7 @@ diff -qr -- "${workspace[@]}"
 cmp "$result/link.sha256" "$root/verification/linux-x64-sdk-replay/linux-x64-g2.sha256"
 (cd "${workspace[1]}"; find . -maxdepth 1 -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) >"$result/workspace.sha256"
 [[ $(wc -l <"$result/workspace.sha256") -eq 23 ]]
-cmp "$result/workspace.sha256" "$root/verification/linux-x64-declared-dso-byte-capacity/workspace-g2.sha256"
+cmp "$result/workspace.sha256" "$root/verification/linux-x64-object-byte-capacity/workspace-g2.sha256"
 # The same source compiler is rebuilt by both profiles.
 cmp "${link[1]}/cao" "${workspace[1]}/cao"
 cd "$root"
@@ -90,11 +90,13 @@ bash verification/dynamic-versioned/verify-tls-imports.sh "$a" "$b" "$a" "$b"
 CAO_TEST_ABS_NARROW=1 python3 verification/workspace-replay/verify-x64-managed-objects.py "$a" "$b" "$a" "$b"
 # Exercise the newly unbounded ordinary managed profile in every SDK gate.
 CAO_TEST_POSITIVE_ONLY=1 python3 verification/linux-x64-managed-object-capacity/verify.py "$a" "$a" "$b" "$b" 17
+CAO_TEST_OBJECT_BYTES=1 python3 verification/linux-x64-managed-object-capacity/verify.py "$a" "$a" "$b" "$b" 4
 CAO_ARCHIVE_GATE=1 python3 verification/linux-x64-static-archive-capacity/verify.py "$b" "$b" "$a" "$a" "$b"
 CAO_MANAGED_ARCHIVE_GATE=1 python3 verification/linux-x64-managed-archive-capacity/verify.py "$a" "$a" "$b" "$b" "$b"
 python3 verification/workspace-replay/verify-x64-managed-archive.py "$a" "$b" --receipt "$result/managed-archive.json"
 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
 CAO_TEST_DSO_SOURCE_BYTES=1 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
+CAO_TEST_OBJECT_BYTES=1 CAO_TEST_MIXED_ARCHIVE=1 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
 CAO_DSO_GATE=1 python3 verification/linux-x64-managed-dso-capacity/verify.py "$a" "$a" "$b" "$a" "$b" "$a"
 CAO_TEST_INTERIOR_POINTERS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
 CAO_TEST_TLS_IMPORTS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"

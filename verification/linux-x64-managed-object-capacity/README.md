@@ -14,7 +14,7 @@ At the time of the ordinary-object capacity receipt, the independent archive
 and DSO discovery paths retained eight-object quotas. Those quotas have since
 been removed in the dedicated archive and declared-DSO capacity extensions.
 The native linker retains
-its separate effective payload (16 KiB), per-object snapshot (<32 KiB),
+its separate effective payload (16 KiB), per-object snapshot (<32 KiB at that stage, [subsequently upgraded](../linux-x64-object-byte-capacity/README.md)),
 target relocation, ABI, symbol, process argument, allocation and signed
 plan byte count constraints. This is not an unlimited ELF linker.
 

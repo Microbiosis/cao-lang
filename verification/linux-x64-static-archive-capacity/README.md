@@ -24,8 +24,8 @@ the individually locked and extracted object bytes remain the authority.
 The independent **managed automatic** archive/mixed dynamic and DSO
 protocols retain their existing eight-object and eight archive slots.
 The old automatic extractor still returns one digit for these consumers.
-This change does not widen individual candidate ELF (≤64 KiB), actual
-selected linker snapshot (<32 KiB), provider payload (16 KiB), ELF/ABI,
+This earlier change did not widen individual candidate ELF (≤64 KiB) or actual
+selected linker snapshot (<32 KiB); [the later object byte capacity](../linux-x64-object-byte-capacity/README.md) removes those fixed file-size quotas. Provider payload (16 KiB), ELF/ABI,
 process argument, path-component, allocation and representational limits.
 Actual available memory constrains the private archive snapshots.
 

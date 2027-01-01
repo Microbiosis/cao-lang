@@ -4,6 +4,8 @@
 
 ## 1. 架构与自举
 
+- [Linux x64 单个 ELF 目标文件快照容量](../verification/linux-x64-object-byte-capacity/README.md)：取消固定 32 KiB 目标文件快照和 64 KiB 归档成员额度，按实际文件大小分配独立快照，检查完整长度及 SHA-256，普通、归档、DSO 与声明式工作区共用同一实际资源边界。实测 1,049,568 和 16,778,208 字节真实 ET_REL 的符号表、重定位表与节表均超过旧额度；保留独立加载段、ELF 表结构及 ABI 限制。
+
 - [Linux x64 声明式 DSO 源码产物容量](../verification/linux-x64-declared-dso-byte-capacity/README.md)：解除声明式 DSO 源码发射后固定 0xffffff 字节检查，与显式 DSO 入口统一为真实文件尺寸、SHA-256 位长度、ELF 结构和系统资源约束；原组合锁格式不变。20,174 字节 Cao 源码实际发射 16,782,032 字节无节表 DSO，导入数据文件偏移 16,781,312，双代原生 author/replay、原始 pin 输出一致；超过旧限额的有效输入、旧边界与后部数据升级均通过。
 
 - [Linux x64 显式 DSO 文件容量](../verification/linux-x64-dso-byte-capacity/README.md)：解除显式 DSO 自动发现、SHA pin 与原生显式锁定工作区的固定 16 MiB / 0xffffff 字节文件额度；对真实文件长度做私有快照及按尺寸映射，校验完整读取与 EOF，保留 SHA 长度、ELF 结构和系统资源约束。真实 16,791,040 字节无节表 DSO，实际导入变量文件偏移 16,789,504，八个函数/数据/版本导入和三个对象正常运行，显式原始、锁定、pin 输出完全一致，旧边界及负例通过。本轮当时的声明式 DSO 源码产物额度已由后续版本解除；八最终导入/八 DSO 及其他目标格式限制仍独立。

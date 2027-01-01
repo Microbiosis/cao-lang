@@ -6,7 +6,6 @@
 .equ CODE, 0x10000
 .equ CLAIMS, 0x17000
 .equ OUTPUT, 0x18000
-.equ CAP, 0x8000
 .equ COMMON_TABLE,0x22000
 .equ COMMON_COUNT,0x22800
 .equ ARENA_SIZE,0x23000
@@ -14,7 +13,6 @@
 .equ IMAGE_LIMIT,BINARY_LIMIT+8190
 // The variable object arena is separate from fixed payload/metadata scratch.
 .equ DESCRIPTORS, 0xaf0
-.equ SNAPSHOTS, 0xaf8
 .equ DESCRIPTOR_SIZE, 336
 // Keep the code, one-bit-per-byte relocation map, and ELF output disjoint.
 .if CODE+IMAGE_LIMIT > CLAIMS || CLAIMS+(IMAGE_LIMIT+7)/8 > OUTPUT || OUTPUT+4096+IMAGE_LIMIT+40 > ARENA_SIZE
@@ -324,36 +322,75 @@ _start:
     jnz .write
     xor edi,edi
     jmp quit
-// r14 buffer; r13 object descriptor. Tables cannot escape the input.
+// r13 object descriptor; r14 returns the private, exact-size snapshot.
+// Keep each mapping live until process exit because descriptors retain pointers.
 load_obj:
     mov eax,2
     mov esi,0xa0800
     xor edx,edx
     syscall
-    test eax,eax
+    test rax,rax
     js fail
+    push rax
     mov edi,eax
+    sub rsp,144
+    mov rsi,rsp
+    mov eax,5
+    syscall
+    test rax,rax
+    jne fail
+    mov eax,[rsp+24]
+    and eax,0xf000
+    cmp eax,0x8000
+    jne fail
+    mov rsi,[rsp+48]
+    cmp rsi,64
+    jl fail
+    movabs rax,0x1fffffffffffffff
+    cmp rsi,rax
+    ja fail
+    mov [r13],rsi
+    add rsp,144
+    // Map anonymous storage, not the mutable original file.
+    mov eax,9
+    xor edi,edi
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    syscall
+    cmp rax,-4095
+    jae fail
+    mov r14,rax
+    pop rdi
     mov rsi,r14
-    mov edx,CAP
+    mov rdx,[r13]
 .read:
     xor eax,eax
     syscall
     cmp rax,-4
     je .read
     test rax,rax
-    js fail
-    jz .close
+    jle fail
     add rsi,rax
     sub rdx,rax
     jnz .read
-    jmp fail
-.close:
+    // Exact length: reject growth, truncation and read errors.
+    sub rsp,8
+    mov rsi,rsp
+    mov edx,1
+.eof:
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .eof
+    test rax,rax
+    jne fail
+    add rsp,8
     mov eax,3
     syscall
-    sub rsi,r14
-    mov [r13],rsi
-    cmp rsi,64
-    jb fail
+    test rax,rax
+    jne fail
     movabs rax,0x00010102464c457f
     cmp [r14],rax
     jne fail
@@ -554,7 +591,7 @@ load_obj:
     div rcx
     test edx,edx
     jnz fail
-    cmp eax,256
+    cmp rax,256
     ja fail
     mov [r8+8],rax
     mov [r13+104],rbp
@@ -633,7 +670,7 @@ load_rela:
     div rcx
     test edx,edx
     jnz fail
-    cmp eax,256
+    cmp rax,256
     ja fail
     mov [r8+8],rax
 .loaded:
@@ -2235,11 +2272,10 @@ locked_init:
     jne fail
 .arg_verified:
     mov [r15+0xd70],rdx
-    // mmap exactly the count of descriptors and independently locked
-    // 32-KiB snapshot slots. Checked arithmetic; kernel allocation failure
-    // rejects before reading or publishing any object.
+    // Allocate descriptors by actual arity. Each independently locked
+    // object gets its own actual-size anonymous snapshot in load_obj.
     mov rbx,rax
-    imul rsi,rax,DESCRIPTOR_SIZE+CAP
+    imul rsi,rax,DESCRIPTOR_SIZE
     jo fail
     test rsi,rsi
     jle fail
@@ -2256,7 +2292,6 @@ locked_init:
     imul rbx,DESCRIPTOR_SIZE
     add rax,rbx
     mov [r15+0xa70],rax
-    mov [r15+SNAPSHOTS],rax
     mov rsi,[r12+24]
     cmp byte ptr [rsi],47
     jne fail
@@ -2356,7 +2391,6 @@ locked_init:
     jne fail
     // All object paths and locks use the same bounded descriptor loop.
     lea rbx,[r12+64]
-    mov r14,[r15+SNAPSHOTS]
     mov r13,[r15+DESCRIPTORS]
 .load_locked_object:
     push rbx
@@ -2368,7 +2402,6 @@ locked_init:
     call verify_object_lock
     pop rbx
     add rbx,16
-    add r14,CAP
     add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .load_locked_object
@@ -2393,7 +2426,7 @@ sdk_path:
 verify_object_lock:
     push rdi
     mov rsi,r14
-    mov edx,[r13]
+    mov rdx,[r13]
     call sha_snapshot
     pop rdi
     call read_work
@@ -2517,7 +2550,7 @@ sha_snapshot:
     mov edi,eax
     pop rdx
     pop rsi
-    test edx,edx
+    test rdx,rdx
     jz fail
 .w:
     mov eax,1
@@ -2527,7 +2560,7 @@ sha_snapshot:
     test rax,rax
     jle fail
     add rsi,rax
-    sub edx,eax
+    sub rdx,rax
     jne .w
     xor esi,esi
     xor edx,edx

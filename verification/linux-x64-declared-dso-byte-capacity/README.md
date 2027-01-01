@@ -7,7 +7,7 @@ same SHA-256 64-bit bit-length representability boundary as
 the ordinary DSO driver. Independently, the native identity probe checks
 the loader-view metadata, the cohort hashes the exact emitted bytes, and
 the native `--shared-pin` link path reads the verified private snapshot.
-ET_REL output retains its independent 32768-byte bound; the eight final
+ET_REL output retained its independent 32768-byte bound in that release; [the subsequent object snapshot capacity extension](../linux-x64-object-byte-capacity/README.md) removes it. The eight final
 imports, eight DSOs, ELF structure limits and system resources still
 apply. No lock format, ABI or Cao16 change is required.
 

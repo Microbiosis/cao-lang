@@ -1,0 +1,205 @@
+{
+  "base": "cba0d09b2086e470c697ded9a2dc107aa1ada08e",
+  "runtime": "native Linux x86-64, PATH=/nonexistent",
+  "native_products": {
+    "cao-two-object": "3338bfbd4319173d02d8d7d077d4c7a64c65146404178690b0e152be5138fef8",
+    "cao-archive": "5f276c87050dc204cbcd736a15d9c69e1ecd280dd285c8842472acd4bd5b2e64",
+    "cao-bound-two": "433d4183bdc6a166bddd28ac7dcf71607b98054211e27f71d2a2a446e07e9c19",
+    "cao-workspace-build": "05006d34ac12f2d68ab2a7cd2c93f1975d00af3a36f417872b2a8b4b0731c91a"
+  },
+  "legacy_snapshot_boundary": {
+    "old_accepts": 32767,
+    "old_rejects": 32768,
+    "new_accepts_both": true,
+    "old_smaller_executable_exact": true
+  },
+  "legacy_archive_candidate_boundary": {
+    "old_accepts": 65536,
+    "old_rejects": 65537,
+    "new_accepts_both": true
+  },
+  "actual_1MiB_object": {
+    "receipt": {
+      "counts": [
+        {
+          "objects": 4,
+          "packages": 2,
+          "result_hex": "0c06ffff",
+          "app_sha256": "387655d642d547eab5b6f0db54c10064e1a0871c51ae8614869a59015accd02e",
+          "plan_bytes": 330,
+          "cohort_bytes": 886,
+          "dependency_lock_bytes": 833,
+          "legacy_exact": false,
+          "author_seconds": 4.562,
+          "replay_exact": true
+        }
+      ],
+      "refusals": [
+        "truncated_object",
+        "late_object_mutation",
+        "nonregular_object",
+        "missing-last-use",
+        "reordered-last-use",
+        "late-cohort-digest",
+        "last-source-changed",
+        "no-overwrite"
+      ],
+      "small_fixed_input_profile": {
+        "old": {
+          "samples": [
+            {
+              "seconds": 0.461,
+              "max_rss_kib": 19088
+            },
+            {
+              "seconds": 0.317,
+              "max_rss_kib": 19088
+            },
+            {
+              "seconds": 0.719,
+              "max_rss_kib": 19088
+            }
+          ],
+          "median_seconds": 0.461,
+          "max_rss_kib": 19088
+        },
+        "new": {
+          "samples": [
+            {
+              "seconds": 0.224,
+              "max_rss_kib": 19088
+            },
+            {
+              "seconds": 0.463,
+              "max_rss_kib": 19088
+            },
+            {
+              "seconds": 0.681,
+              "max_rss_kib": 19088
+            }
+          ],
+          "median_seconds": 0.463,
+          "max_rss_kib": 19088
+        }
+      },
+      "archive_boundary_checked": true,
+      "archive_member_matches": true,
+      "object_file_bytes": 1049568,
+      "old_snapshot_boundary": 32767,
+      "object_source_bytes": 15000,
+      "old_boundary_checked": true
+    },
+    "symtab_offset": 1048680,
+    "relocation_offset": 1048856,
+    "section_header_offset": 1048992,
+    "distinct_source_built_G1_G2": true
+  },
+  "actual_16MiB_object": {
+    "receipt": {
+      "counts": [
+        {
+          "objects": 4,
+          "packages": 2,
+          "result_hex": "0c06ffff",
+          "app_sha256": "387655d642d547eab5b6f0db54c10064e1a0871c51ae8614869a59015accd02e",
+          "plan_bytes": 330,
+          "cohort_bytes": 886,
+          "dependency_lock_bytes": 833,
+          "legacy_exact": false,
+          "author_seconds": 8.367,
+          "replay_exact": true
+        }
+      ],
+      "refusals": [
+        "truncated_object",
+        "late_object_mutation",
+        "nonregular_object",
+        "missing-last-use",
+        "reordered-last-use",
+        "late-cohort-digest",
+        "last-source-changed",
+        "no-overwrite"
+      ],
+      "archive_boundary_checked": false,
+      "archive_member_matches": true,
+      "object_file_bytes": 16778208,
+      "old_snapshot_boundary": 32767,
+      "object_source_bytes": 14979,
+      "old_boundary_checked": false
+    },
+    "symtab_offset": 16777320,
+    "relocation_offset": 16777496,
+    "section_header_offset": 16777632,
+    "distinct_source_built_G1_G2": true
+  },
+  "wide_DSO_object": {
+    "bytes": 1049616,
+    "section_header_offset": 1049040,
+    "ordinary_staged_G1_G2_exact": true,
+    "pinned_and_raw_exact": true,
+    "versioned_data_and_functions": true,
+    "output_upgrade": [
+      "8f06ffff",
+      "8e06ffff"
+    ],
+    "ordinary_refusals": 7,
+    "mixed_staged_G1_G2_exact": true,
+    "mixed_archive_extra_checks": [
+      "unused_member_hash_pin",
+      "unchanged_image",
+      "old_replay",
+      "unresolved_DSO",
+      "duplicate_archive"
+    ]
+  },
+  "profile_scope": "alternating small fixed-input four-object native entrypoint, concurrent jobs; no speedup claim",
+  "source_rebuild": {
+    "link_g1_g2_files": 86,
+    "changed_link_products": [
+      "cao-two-object",
+      "cao-bound-two",
+      "cao-archive",
+      "emit-two-object",
+      "emit-archive"
+    ],
+    "workspace_g1_g2_files": 23,
+    "only_workspace_build_product_changed": true,
+    "armrv_fresh_locked_app": {
+      "original": 42,
+      "upgrade": 43,
+      "refusals_per_target": 5
+    },
+    "win64_native_tools_dual_rebuild": 11,
+    "win64_linux_abi_harness_only": true,
+    "win64_integer_comparisons": 22920,
+    "win64_linalg_comparisons": 1244,
+    "zig_manager_two_builds_identical_targets": [
+      "x86_64-linux-musl",
+      "aarch64-linux-musl",
+      "riscv64-linux-musl",
+      "x86_64-windows-gnu"
+    ],
+    "arm64_qemu_dual_compiler_sha256": "9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15",
+    "riscv64_qemu_dual_compiler_sha256": "3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85",
+    "armrv_g2_apps_stdout_hex": "310a"
+  },
+  "retained_boundaries": [
+    "effective_loaded_provider_payload_16KiB",
+    "ELF_section_symbol_relocation_profiles",
+    "8_final_imports",
+    "8_DSO",
+    "ABI_and_system_resources",
+    "SHA256_64_bit_length"
+  ],
+  "full_native_regression": {
+    "link_gate_exit": 0,
+    "workspace_gate_exit": 0,
+    "integer_comparisons_lower_bound": 22920,
+    "linalg_comparisons_lower_bound": 1244,
+    "linalg_suites": {
+      "legacy": 688,
+      "geometry": 400,
+      "composition": 156
+    }
+  }
+}

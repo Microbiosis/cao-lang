@@ -360,7 +360,7 @@ __attribute__((used)) void start(U* sp) {
        const char *original[8],*dso[8];
        if(allocate_objects((U)count))fail=1;
        for(int j=0;j<count&&!fail;j++){
-        fail=snapshot(v[8+2*j],object_paths[j],32768);
+        fail=snapshot(v[8+2*j],object_paths[j],(1UL<<61)-1);
         inputs[8+2*j]=object_paths[j];
        }
        for(int j=0;j<libs&&!fail;j++){

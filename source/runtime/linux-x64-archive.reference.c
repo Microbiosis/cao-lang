@@ -17,7 +17,8 @@ static int write_all(long fd,const char *b,U n) {
    Index records are not trusted as symbol authority: inspect every ET_REL
    symbol table for an explicit, unique definition. */
 #include <sys/stat.h>
-enum { ARCHIVE_OBJECT_MAX=65536 };
+// Match the full SHA-256 bit-length representability boundary, not a fixed slot.
+#define ARCHIVE_OBJECT_MAX ((1UL<<61)-1)
 static unsigned char *ar_bytes;
 static U ar_capacity;
 static char ar_path[4096];

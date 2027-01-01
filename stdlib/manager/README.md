@@ -350,7 +350,7 @@ Malformed version tags are rejected. Native Linux range resolution uses a dynami
 `ar-symbol:/absolute/lib.a:defined_symbol`。由草语言源码重建的独立 `cao-archive`
 读取完整 GNU/BSD ELF 归档，按真实 ELF 符号定义唯一选取对象，不把归档索引当作可信定义，
 在私有目录生成所选对象并使用原成员对象锁独立验证。整个路径无需 Zig、ar、nm 或系统链接器。
-归档快照及成员目录按实际大小分配，不再固定限制 8 MiB 或 4096 条记录；归档解析的单对象 64 KiB、正式链接器的单对象小于 32 KiB 和总载荷 16 KiB 是独立限制。成员名称限普通 .o 文件名。
+归档快照及成员目录按实际大小分配，不再固定限制 8 MiB 或 4096 条记录；归档解析的单对象 64 KiB 和正式链接器的单对象 32 KiB 固定文件额度已取消，统一按实际文件尺寸、SHA-256 长度和 ELF 边界校验；总载荷 16 KiB 仍是独立限制。成员名称限普通 .o 文件名。
 此显式静态入口支持普通 ELF 归档；混合 DSO 使用下文声明式工作区。
 这不是整个归档的锁。原生工作区 `cao-workspace-build --sdk-locked-bound-two/three/four`
 与 `--sdk-cohort-author-two/three/four`、`--sdk-cohort-replay-two/three/four`
@@ -375,7 +375,7 @@ ar-closure:/absolute/lib.a:cao_spark_provider ROOT_LOCK ar-next DEP1_LOCK ar-nex
 ```text
 'ar-closure:/absolute/root.a|/absolute/dep.a:root_symbol'
 ```
-归档列表、候选、强未定义引用及显式递归选中对象按真实输入处理，不再受固定八归档、8 MiB、4096 记录、256 引用或八选中对象的额度限制；每个候选对象仍限 64 KiB，实际链接边界另计。
+归档列表、候选、强未定义引用及显式递归选中对象按真实输入处理，不再受固定八归档、8 MiB、4096 记录、256 引用或八选中对象的额度限制；每个候选对象按实际字节及 ELF 结构校验，固定 64 KiB 文件额度已取消，实际加载段边界另计。
 重复文件身份、缺失、格式不符、资源或格式计数溢出均拒绝。依赖顺序由根符号及引用顺序决定，而非归档顺序。
 单个归档路径中的 `|` 仅在递归选择器保留为分隔符；明确成员选择器不变。
 此能力适用于原生显式静态入口及显式工作区组合锁，不是 caolib 的 Zig 归档模式，不自动发现归档路径。声明式静态归档亦已扩容；含 DSO 的混合发现同样按实际对象及归档数量扩展，仍受动态导入与格式边界限制。
