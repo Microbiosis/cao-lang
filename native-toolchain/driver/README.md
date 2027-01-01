@@ -181,7 +181,7 @@ cao-two-object --locked-rel-many SDK SOURCE BIND ABI ABI_LOCK OBJECT OBJECT_LOCK
 16 KiB 总有效载荷、受限重定位和固定提供者 ABI 约束。只读/可写布局及跨对象符号解析
 使用统一循环；不拼接输入对象、不跳过单对象锁。后两个为固定地址 ET_EXEC 和受限 ET_REL
 直接测试入口。原生归档选择器（含 `ar-closure:/absolute/archive.a:root` 和 `ar-next`）支持静态 many 对象，归档快照、候选、实际闭包及私有路径动态分配；显式原始/组合锁保持兼容。
-声明式自动归档与 DSO 自动发现仍限八个静态对象，属于独立待扩容的路径。
+DSO 自动发现和含 DSO 的声明式混合工作区仍限八个静态对象，属于独立待扩容的路径。
 同一 many 入口也接受在 ENTRY 后的 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...`，最多八个导入、八个 DSO；显式 `--dynamic` 独立对象数量不再固定为八，
 `--shared` / `--shared-pin` 自动发现仍限八个独立对象。动态 many 的原生工作区使用 `--sdk-locked-bound-many` 同样追加后缀；动态路径可追加 `--shared-pin LIB.so SHA256 ...` 批准构建期每个 DSO 的字节，DSO 运行时仍由宿主加载器按 SONAME 解析，可能替换，显式 many 的 DSO 后缀不与静态组合锁 author/replay 混用；包内 DSO 自动发现及动态组合锁由下文声明式对象工作区提供。Zig caolib 的 `--provider-objects` 同步扩容，并缓存实际选择的归档，非自动递归归档抽取。
 
@@ -193,7 +193,7 @@ cao-workspace-build --sdk-locked-bound-many WORKSPACE_SDK LINK_SDK REGISTRY WORK
 
 显式静态组合锁沿用 CAO-COHORT 1，N 为十进制对象数，按实际 5+2N 个输入哈希
 动态创建与逐字节重放。旧 2–8 对象锁保持字节一致；对象改变时须重新生成新锁。
-取消固定 4096 字节锁记录和 21 项私有快照限制。显式原生归档选择和下述声明式普通对象均按实际数量扩展；声明式归档、DSO 自动发现仍有独立的八对象额度。
+取消固定 4096 字节锁记录和 21 项私有快照限制。显式原生归档选择和下述声明式普通对象均按实际数量扩展；声明式静态归档也按实际数量扩展；DSO 自动发现仍有独立的八对象额度。
 
 
 ### Linux x86-64 声明式对象工作区
@@ -204,7 +204,7 @@ require	app	^1.0.0
 use	app	fragment	app
 ```
 
-上面字段之间为实际制表符。必须显式选择一个普通应用源码片段。已解析的根和传递依赖包清单中所有 `file	fragment	obj-名称	SHA256` 行自动按包名、片段名排序并验证。每个 `obj-*` 是可由 Cao 编译成独立字节发射器的源码，发射结果须为 AMD64 ELF ET_REL；不是任意高层函数的目标文件编译。仅选取可达、已锁定的包版本，不扫描目录；无清单或不可达片段不会纳入。至少 2 个普通对象，按实际数量分配；每个对象小于 32 KiB、总有效载荷 16 KiB、固定提供者 ABI（普通工作区格式 1/2 不进入此路径）。混合归档或 DSO 的自动发现仍受其独立八对象额度约束。
+上面字段之间为实际制表符。必须显式选择一个普通应用源码片段。已解析的根和传递依赖包清单中所有 `file	fragment	obj-名称	SHA256` 行自动按包名、片段名排序并验证。每个 `obj-*` 是可由 Cao 编译成独立字节发射器的源码，发射结果须为 AMD64 ELF ET_REL；不是任意高层函数的目标文件编译。仅选取可达、已锁定的包版本，不扫描目录；无清单或不可达片段不会纳入。至少 2 个普通对象，按实际数量分配；每个对象小于 32 KiB、总有效载荷 16 KiB、固定提供者 ABI（普通工作区格式 1/2 不进入此路径）。静态归档也可动态扩展，含 DSO 的自动发现仍受独立八对象额度约束。
 
 ```text
 cao-workspace-build --sdk-managed-author WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE NEW_DIR BIND ABI ABI_LOCK ENTRY
@@ -221,9 +221,9 @@ cao-workspace-build --sdk-managed-replay WORKSPACE_SDK LINK_SDK REGISTRY WORKSPA
 
 ### 声明式静态归档工作区（Linux x86-64）
 
-沿用上述 `CAO-OBJECT-WORKSPACE` 和 `--sdk-managed-author/replay`。依赖包在清单中声明 `file fragment arc-名称 SHA256`，草语言发射器产出 GNU/BSD 静态 ELF 对象归档。解析器在可达且锁定的包内按包名和片段名选定归档源；驱动从 ENTRY 自动递归选择唯一最高优先级定义（强 > COMMON > 弱），可与普通 `obj-*` 发射对象组成同一静态闭包，共 2–8 个对象，生成独立对象锁，链接及原子发布程序。
+沿用上述 `CAO-OBJECT-WORKSPACE` 和 `--sdk-managed-author/replay`。依赖包在清单中声明 `file fragment arc-名称 SHA256`，草语言发射器产出 GNU/BSD 静态 ELF 对象归档。解析器在可达且锁定的包内按包名和片段名选定归档源；驱动从 ENTRY 自动递归选择唯一最高优先级定义（强 > COMMON > 弱），可与普通 `obj-*` 发射对象组成同一静态闭包，共至少 2 个选中对象，归档清单、显式对象及递归选中对象按实际数量分配，生成独立对象锁，链接及原子发布程序。
 
-计划以 `ARC1` 标记；组合锁版本 3 首行 `CAO-COHORT	3	x86-64	N	M`（N 选取对象、M 归档），其余按顺序锁定工作区、依赖锁、绑定、ABI、ABI 锁、对象和对象锁，再附 M 个完整归档字节摘要，包括未选取成员。升级或任何锁/源摘要变化需重新批准；旧锁可复建。普通对象按锁定顺序先纳入闭包，已存在的普通对象定义优先满足引用；归档补齐入口及所有普通对象的强未定义引用，按强 > COMMON > 弱选取唯一成员。
+计划以 `ARC1` 标记；组合锁版本 3 首行 `CAO-COHORT	3	x86-64	N	M`（N 为选取对象数、M 为归档数，均为规范十进制），其余按顺序锁定工作区、依赖锁、绑定、ABI、ABI 锁、对象和对象锁，再附 M 个完整归档字节摘要，包括未选取成员。升级或任何锁/源摘要变化需重新批准；旧锁可复建。普通对象按锁定顺序先纳入闭包，已存在的普通对象定义优先满足引用；归档补齐入口及所有普通对象的强未定义引用，按强 > COMMON > 弱选取唯一成员。
 
 验收：`python3 verification/workspace-replay/verify-x64-managed-archive.py G1 G2 --receipt receipt.json`。
 

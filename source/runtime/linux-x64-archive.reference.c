@@ -202,7 +202,7 @@ static int ar_closure(const char *wanted,const char *dir,int expected){
  int count=0;
  // Legacy managed auto/mixed/dynamic protocols still promise a single
  // digit and at most eight selected objects. Explicit closure takes decimal N.
- int automatic=expected<0;if(automatic)expected=8;
+ int wide=expected==-2,automatic=expected<0;if(automatic)expected=wide?(int)member_count:8;
  if((U)expected>member_count){if(!automatic)return 1;expected=(int)member_count;}
  if(expected<2||explicit_count>(U)expected)return 1;
  int *chosen=ar_map((U)expected*sizeof *chosen);
@@ -244,7 +244,7 @@ static int ar_closure(const char *wanted,const char *dir,int expected){
  }
  if(written==count){
   if(!automatic)return 0;
-  char digit=(char)(48+count);if(!write_all(1,&digit,1))return 0;
+  char digits[21];unsigned len=ar_digits(digits,(U)count);if(!write_all(1,digits,len))return 0;
  }
  while(written){if(!output_path(dir,--written))sc(87,(long)output_name,0,0);}
  return 1;
@@ -313,7 +313,7 @@ static int ar_read(const char *path,const char *wanted,const char *out,int symbo
  return !selected||tie||write_member(out,base+selected,selected_len);
 }
 static int load_explicit(const char *path){
- if(*path!='/'||explicit_count==8)return 1;
+ if(*path!='/')return 1;
  long fd=sc(2,(long)path,0xa0800,0);if(fd<0)return 1;
  struct stat st;
  if(sc(5,fd,(long)&st,0)<0||!S_ISREG(st.st_mode)||st.st_size<64||
@@ -356,6 +356,22 @@ __attribute__((used)) void start(U *sp){
     U n=0,arity=0;while(v[3][n]&&n<11)n++;
     if(n&&n<=10&&v[3][0]!='0'&&ar_decimal((const unsigned char*)v[3],n,&arity)&&arity>=2&&arity<=0x7fffffffU)
       rc=ar_select(v[2],v[4],(int)arity);
+ }
+ // Internal list protocol avoids a concatenated path argument. Count
+ // identifies the first group; the remaining paths are distinct archives.
+ if(*sp>=6&&v[3][0]=='/'&&
+    ((ar_prefix(v[1],"--closure-static-list")&&!v[1][21])||
+     (defer_dynamic=(ar_prefix(v[1],"--closure-dynamic-list")&&!v[1][22])))){
+    U len=0,n=0,wlen=0;
+    while(v[4][len]&&len<11)len++;
+    while(v[2][wlen]&&wlen<256)wlen++;
+    if(len&&len<=10&&(len==1||v[4][0]!='0')&&ar_decimal((const unsigned char*)v[4],len,&n)&&
+       n<*sp-5&&ar_name((const unsigned char*)v[2],wlen,1)&&
+       (!defer_dynamic||(n<=8&&*sp-5-n<=8))){
+       int ok=1;for(U i=5;i<5+n;i++)if(load_explicit(v[i])){ok=0;break;}
+       for(U i=5+n;ok&&i<*sp;i++)if(v[i][0]!='/'||ar_read(v[i],v[2],v[3],1,-1))ok=0;
+       if(ok)rc=ar_closure(v[2],v[3],defer_dynamic?-1:-2);
+    }
  }
  if(*sp==4&&ar_prefix(v[1],"--closure-auto")&&!v[1][14]&&ar_prefix(v[2],"ar-symbol:")&&v[3][0]=='/')
     rc=ar_select(v[2],v[3],-1);

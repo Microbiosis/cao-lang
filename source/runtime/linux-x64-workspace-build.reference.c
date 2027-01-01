@@ -131,7 +131,7 @@ static unsigned decimal(char *dst,unsigned long n){
     dst[i]=0;return i;
 }
 static unsigned managed_dso_count,managed_arc_count;
-static char managed_arc_paths[8][4096];
+static char (*managed_arc_paths)[4096];
 static char managed_dso_names[8][128],managed_dso_paths[8][4096],managed_dso_hashes[8][65];
 static int cohort_append(const char *p,int n) {
     if(n<0||(unsigned long)n>record_capacity-(unsigned long)cohort_len)return 0;
@@ -187,7 +187,7 @@ static int cohort_hash(const char *tool,char *file) {
 }
 static int cohort_prepare(long argc,char **a,int count) {
     unsigned long total=0;
-    if(count<2||(count>8&&(managed_arc_count||managed_dso_count)))return 0;
+    if(count<2||(managed_dso_count&&(count>8||managed_arc_count>8)))return 0;
     cohort_capacity=5+2*(unsigned long)count;
     if(cohort_capacity>~0UL/sizeof(*cohort_paths))return 0;
     // 65 bytes per input digest; exact upper bound on small headers/name rows.
@@ -248,8 +248,12 @@ static int cohort_prepare(long argc,char **a,int count) {
     if(managed_dso_count&&managed_arc_count){
         char shape[6]={'0'+count,'\t','0'+managed_arc_count,'\t','0'+managed_dso_count,'\n'};
         if(!cohort_append(shape,6))return 0;
-    }else if(managed_dso_count||managed_arc_count){
-        char shape[4]={'0'+count,'\t','0'+(managed_arc_count?managed_arc_count:managed_dso_count),'\n'};
+    }else if(managed_arc_count){
+        char shape[44];unsigned n=decimal(shape,(unsigned long)count);
+        shape[n++]='\t';n+=decimal(shape+n,managed_arc_count);shape[n++]='\n';
+        if(!cohort_append(shape,n))return 0;
+    }else if(managed_dso_count){
+        char shape[4]={'0'+count,'\t','0'+managed_dso_count,'\n'};
         if(!cohort_append(shape,4))return 0;
     }else if(!cohort_append(arity,arity_len))return 0;
     if(!cohort_append(entry,len)||!cohort_append("\n",1))return 0;

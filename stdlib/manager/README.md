@@ -378,7 +378,7 @@ ar-closure:/absolute/lib.a:cao_spark_provider ROOT_LOCK ar-next DEP1_LOCK ar-nex
 归档列表、候选、强未定义引用及显式递归选中对象按真实输入处理，不再受固定八归档、8 MiB、4096 记录、256 引用或八选中对象的额度限制；每个候选对象仍限 64 KiB，实际链接边界另计。
 重复文件身份、缺失、格式不符、资源或格式计数溢出均拒绝。依赖顺序由根符号及引用顺序决定，而非归档顺序。
 单个归档路径中的 `|` 仅在递归选择器保留为分隔符；明确成员选择器不变。
-此能力适用于原生显式静态入口及显式工作区组合锁，不是 caolib 的 Zig 归档模式，不自动发现归档路径。声明式自动归档/DSO 仍有独立八对象及八归档协议额度，也不是无限制链接。
+此能力适用于原生显式静态入口及显式工作区组合锁，不是 caolib 的 Zig 归档模式，不自动发现归档路径。声明式静态归档亦已扩容；含 DSO 的混合发现仍有独立八对象及八归档协议额度，也不是无限制链接。
 
 
 ### Linux x86-64：caolib 从静态库选取已锁定的对象
@@ -416,10 +416,10 @@ use    provider    fragment    emit
 这是声明式对象发现，不是自动扫描目录或任意 ABI 链接。
 
 Linux x86-64 原生 SDK 的 `--sdk-locked-bound-many`、`--sdk-cohort-author-many`、`--sdk-cohort-replay-many` 按实际数量处理两个或更多独立锁定静态对象和十进制 CAO-COHORT 1 组合锁；
-原生归档递归抽取仍限八个对象。详见 [原生驱动](../../native-toolchain/driver/README.md)。
+原生静态归档递归抽取按实际数量分配。详见 [原生驱动](../../native-toolchain/driver/README.md)。
 Zig caolib 的多对象参数同步扩容，明确归档成员按实际选中的归档路径缓存；原生入口无需调用 caolib。
 
-Linux x86-64 原生管理器还接受 [声明式对象工作区](../../native-toolchain/driver/README.md#linux-x86-64-声明式对象工作区)：一个应用源码，锁定依赖图内的 `obj-*` 发射器片段各自编译、自动加锁及链接（至少 2 个普通对象，按实际数量分配；混合归档/DSO 仍保留独立额度）。使用 `--sdk-managed-author` / `--sdk-managed-replay`，无需 Zig caolib 或手工传对象路径。
+Linux x86-64 原生管理器还接受 [声明式对象工作区](../../native-toolchain/driver/README.md#linux-x86-64-声明式对象工作区)：一个应用源码，锁定依赖图内的 `obj-*` 发射器片段各自编译、自动加锁及链接（至少 2 个普通对象，按实际数量分配；静态归档也动态扩展，含 DSO 的混合路径保留独立额度）。使用 `--sdk-managed-author` / `--sdk-managed-replay`，无需 Zig caolib 或手工传对象路径。
 
 原生显式锁定工作区的 `--sdk-locked-bound-many` 支持两个或更多独立对象，并可在 ENTRY 后追加 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...` 生成动态应用。新增 `--shared-pin LIB.so SHA256 ...` 允许此原生工作区固定每个构建期 DSO 的 SHA-256，通过私有快照完成核验和导出发现；运行时宿主加载器不受该摘要限制。显式 `--dynamic` 支持动态对象队列，但共享库自动发现仍限八个对象和八个导入；声明式自动对象包与组合锁支持锁定 DSO（仍限八个对象）。
 

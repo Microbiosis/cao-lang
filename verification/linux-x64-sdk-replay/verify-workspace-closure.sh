@@ -88,6 +88,7 @@ CAO_TEST_ABS_NARROW=1 python3 verification/workspace-replay/verify-x64-managed-o
 # Exercise the newly unbounded ordinary managed profile in every SDK gate.
 CAO_TEST_POSITIVE_ONLY=1 python3 verification/linux-x64-managed-object-capacity/verify.py "$a" "$a" "$b" "$b" 17
 CAO_ARCHIVE_GATE=1 python3 verification/linux-x64-static-archive-capacity/verify.py "$b" "$b" "$a" "$a" "$b"
+CAO_MANAGED_ARCHIVE_GATE=1 python3 verification/linux-x64-managed-archive-capacity/verify.py "$a" "$a" "$b" "$b" "$b"
 python3 verification/workspace-replay/verify-x64-managed-archive.py "$a" "$b" --receipt "$result/managed-archive.json"
 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
 CAO_TEST_INTERIOR_POINTERS=1 python3 verification/workspace-replay/verify-x64-managed-dso.py "$a" "$b" "$a" "$b"
