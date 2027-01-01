@@ -1,0 +1,30 @@
+verification/win64-section-capacity/objects/sections-1025.obj
+  Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)
+  SectionCount: 1025
+  SymbolCount: 2052
+verification/win64-section-capacity/objects/sections-15.obj
+  Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)
+  SectionCount: 15
+  SymbolCount: 32
+verification/win64-section-capacity/objects/sections-16.obj
+  Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)
+  SectionCount: 16
+  SymbolCount: 34
+verification/win64-section-capacity/objects/sections-17.obj
+  Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)
+  SectionCount: 17
+  SymbolCount: 36
+verification/win64-section-capacity/objects/sections-32767.obj
+  Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)
+  SectionCount: 32767
+  SymbolCount: 65536
+verification/win64-section-capacity/objects/sections-4097.obj
+  Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)
+  SectionCount: 4097
+  SymbolCount: 8196
+verification/win64-section-capacity/objects/sections-1025.obj: OK
+verification/win64-section-capacity/objects/sections-15.obj: OK
+verification/win64-section-capacity/objects/sections-16.obj: OK
+verification/win64-section-capacity/objects/sections-17.obj: OK
+verification/win64-section-capacity/objects/sections-32767.obj: OK
+verification/win64-section-capacity/objects/sections-4097.obj: OK

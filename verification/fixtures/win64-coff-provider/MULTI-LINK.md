@@ -133,7 +133,7 @@ CMX1 accepts IMAGE_SYM_CLASS_WEAK_EXTERNAL (105) with one canonical auxiliary ro
 
 ## Grouped COFF sections
 
-The bounded CMX1 profile accepts 1–16 section headers per object (nonempty contributions become image bytes), including the four base section names and a nonempty $ suffix composed of letters, digits, underscores and dots. Short names are inline, long section names (9–63 bytes) use canonical decimal /offset into the COFF string table; auxiliary symbol rows use ordinary 0/offset and must match the referenced section. Input section flags must match the base. Across objects, layout is stable by base kind and full section name, with equal names in input order. Section-local bounds remain independent. The fixture executes cross-section and cross-object calls/data, inspects RO/RW contribution order (including equal-name stability), accepts 16 and rejects 17 sections, and rebuilds source-only managed packages 40 to 41, old lock 40. Nine malformed inputs are rejected at all three public link entries. Full double-generation [Linux Win64 ABI receipt](../../windows-x64-coff-grouped-sections-abi-acceptance.json) is not Windows OS testing. General COMDAT selection and arbitrary custom section classes remain out of scope.
+The historical bounded CMX1 profile accepted 1–16 section headers per object (nonempty contributions become image bytes), including the four base section names and a nonempty $ suffix composed of letters, digits, underscores and dots. Short names are inline, long section names (9–63 bytes) use canonical decimal /offset into the COFF string table; auxiliary symbol rows use ordinary 0/offset and must match the referenced section. Input section flags must match the base. Across objects, layout is stable by base kind and full section name, with equal names in input order. Section-local bounds remain independent. The fixture executes cross-section and cross-object calls/data, inspects RO/RW contribution order (including equal-name stability), accepts 16 and rejects 17 sections, and rebuilds source-only managed packages 40 to 41, old lock 40. Nine malformed inputs are rejected at all three public link entries. Full double-generation [Linux Win64 ABI receipt](../../windows-x64-coff-grouped-sections-abi-acceptance.json) is not Windows OS testing. General COMDAT selection and arbitrary custom section classes were then out of scope. The fixed section-count quota has since been removed; see the current section capacity acceptance.
 
 ## Non-associative COMDAT selection
 
@@ -268,7 +268,7 @@ The Linux Win64 ABI harness is not an actual Windows OS test.
 At that historical release the packet entry cap and expanded link cohort cap were both sixteen,
 shared by the linker and native workspace resolver. At that point expanded ordinary
 COFF objects and selected short-import records count together; the
-separate six-import limit and 16 sections per object remain; the historical
+separate six-import limit and then-existing 16 sections per object were independent; the historical
 1 MiB aggregate input cap has since been removed. Archive selection still follows unresolved strong externals
 recursively and recomputes COMDAT winners after each extraction.
 
@@ -457,3 +457,7 @@ checking each private payload snapshot and appending to the exact CMX
 packet. Old packet and CWB3 formats, ordering and approval rules remain.
 The independent six-import directory, archive candidate, per-object
 section/symbol/relocation limits and fixed ABI remain; the ordinary 64 KiB linked image quota was subsequently removed. See [cohort acceptance](../../win64-object-cohort-capacity/README.md) and [ordinary image capacity](../../win64-cmx-image-capacity/README.md).
+
+### Dynamic ordinary COFF section capacity
+
+The CMX parser now allocates its section table and raw/relocation span scratch from actual ordinary COFF counts. The supported maximum is the signed positive section-symbol range 1–32,767, not a fixed 16-entry table. Auxiliary presence and association traversal are per-section; iterative memoized COMDAT roots avoid the old bit mask, and raw-span and stable selected-section ordering use heap sorting. Section ordering retains input order for equal names. BigObj and additional section classes are not introduced. The ABI and CWP/CWB envelopes are unchanged. [Focused tests](../../win64-section-capacity/README.md).

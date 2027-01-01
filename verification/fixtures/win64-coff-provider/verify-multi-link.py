@@ -508,11 +508,12 @@ with tempfile.TemporaryDirectory() as td:
         pp=run(peel,data=car.stdout);dr=run(dist/'cao-coff-build.exe',data=packet_group)
         assert pp.returncode==dr.returncode==0 and pp.stdout==dr.stdout
         ex=d/f'grouped-{n}.exe';ex.write_bytes(dr.stdout);assert run(ex).returncode==63
-    # 16 nonempty input sections per object accepted, 17 rejected.
+    # Both sides of the former 16-section limit must execute.
     def limit_group(count):
         return obj([(('.rdata$%02d'%i).encode(),bytes([i]),1,[]) for i in range(count)],
                    [(b'extra_value',0,1,0,2)])
     check((weak_call(),limit_group(16)),49,'16-sections')
+    check((weak_call(),limit_group(17)),49,'17-sections')
     # Source-backed grouped objects through the actual native workspace.
     group_entries=[package('app','1.0.0',deps=[('native-provider','^1.0.0')],source=stdlib,effect='pure'),
         package('native-provider','1.0.0',deps=[('group-data','1.0.0')],effect='pure',source_objects=[('start',emitter(groups()))]),
@@ -531,8 +532,7 @@ with tempfile.TemporaryDirectory() as td:
     def malformed_group(offset,field):
         b=bytearray(groups());b[offset:offset+len(field)]=field;return bytes(b)
     gs=struct.unpack_from('<I',groups(),8)[0]
-    badgroups=[frame(weak_call(),limit_group(17)),
-       frame(malformed_group(20,b'/9999999'),tail),
+    badgroups=[frame(malformed_group(20,b'/9999999'),tail),
        frame(malformed_group(20,b'/04\0\0\0\0\0'),tail),
        frame(malformed_group(20,b'/5\0\0\0\0\0\0'),tail),
        frame(malformed_group(20,b'.rdata$\0'),tail),
@@ -544,7 +544,7 @@ with tempfile.TemporaryDirectory() as td:
         for tool_group in (link,dist/'cao-coff-provider.exe',dist/'cao-coff-build.exe'):
             result=run(tool_group,data=packet_group)
             assert result.returncode==1 and not result.stdout,(j,tool_group,result.returncode)
-    print('COFF grouped sections: 16 per object, long names and aux, lexical layout, source packages 40->41 old40; 9 invalid packets in 3 entries',flush=True)
+    print('COFF grouped sections: 16 and 17 per object, long names and aux, lexical layout, source packages 40->41 old40; 8 invalid packets in 3 entries',flush=True)
     # Non-associative COMDAT selection, including a reference from a
     # retained section of the same object as a discarded definition.
     def comdat(name,raw,selection=2,kind=b'.text$C',wrap=False,relocs=(),keyoff=0,align=4,local=False):
@@ -1078,13 +1078,14 @@ with tempfile.TemporaryDirectory() as td:
     if not native:
         fault={'CAO_PE_ALLOC_FAIL_ABOVE':'1048576'}
         assert run(link,data=frame(app,*live),extra=fault).returncode==0
-        # Dynamic symbol storage shrinks each object descriptor. The
-        # previous 65-object cohort now fits the injected 1 MiB allocation
-        # ceiling; a 257-object cohort still exercises vector growth.
+        # Dynamic section and symbol storage shrink each object descriptor.
+        # Both cohorts now fit the injected 1 MiB allocation ceiling.
+        # Fail the actual geometric vector growth to 512 descriptors.
         assert run(link,data=frame(app,*wide),extra=fault).returncode==0
         fault_chain=make_chain(256,7)
         for pkt in (frame(app,*fault_chain),frame(app,ar(*reversed(fault_chain)))):
-            denied=run(link,data=pkt,extra=fault)
+            assert run(link,data=pkt,extra=fault).returncode==0
+            denied=run(link,data=pkt,extra={'CAO_PE_ALLOC_FAIL_EXACT':str(512*56)})
             assert denied.returncode==1 and not denied.stdout
     for packet in (frame(app,*wide[:-1]),frame(app,*wide[:-1],wide[-2]),
                    b'CMX1'+struct.pack('<I',0xffffffff)+frame(app,*extra)[8:]):
@@ -1165,9 +1166,9 @@ with tempfile.TemporaryDirectory() as td:
     assert not any(p.exists() for p in denied)
     late.write_bytes(saved)
     if not native:
-        fault={'CAO_PE_ALLOC_FAIL_ABOVE':'1048576'}
-        # The reduced 65-object descriptor vector also fits here; force
-        # failure on a genuinely larger managed cohort without publishing.
+        fault={'CAO_PE_ALLOC_FAIL_EXACT':str(512*56)}
+        # Force allocation failure on the actual 512-descriptor growth
+        # of a 257-object managed cohort, without publishing.
         large_all=package('wide-all','2.0.0',[(f'part-{i:03}',x) for i,x in enumerate(fault_chain)],effect='pure')
         large_entry=package('wide-entry','2.0.0',source_objects=[('entry',emitter(app))],deps=[('wide-all','2.0.0')],effect='pure')
         large_root=package('wide-root','2.0.0',source=stdlib,deps=[('wide-entry','2.0.0')],effect='pure')

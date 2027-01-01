@@ -1,0 +1,12 @@
+# Ordinary Win64 COFF section capacity
+The multi-object native CMX1/CMX2 path no longer imposes a 16-header table. Allocation follows the observed ordinary COFF section count, bounded by the positive signed 16-bit symbol section number (32,767). BigObj is not accepted. Raw byte and relocation spans are validated in heap-sorted order; an empty section's nonzero raw pointer must still lie on a valid boundary. Auxiliary presence and association traversal use per-section fields, not bit shifts. COMDAT association roots are memoized iteratively; the section-sort tie-breaker preserves exact input order for equal names. The ordinary ABI, CWP and CWB formats are unchanged.
+
+## Reproduction
+`generate-llvm.py /path/to/llvm-mc` regenerates the six genuine LLVM MC 19.1.7 objects. Each contains three default empty sections, many uniquely tagged text contributions in reverse order, then a live high-numbered code section and writable data section. The consumer independently checks actual sorted tags, code, data and real execution. `verify.py --receipt result.json` exercises direct/provider/staged entries, native workspace author/review/replay and caolib; the optional `--prior` points to previous executable directory. The G2 SDK runner executes this suite using rebuilt tools. The 4,097-section object is also modified in the test to exercise a 4,092-deep associative chain, raw-span permutation, duplicate auxiliary records, invalid high parent/section, corrupt bounds and allocation failures; archive extraction produces the exact direct bytes.
+
+- Old 15/16-section outputs match previous binaries; 17 now accepted.
+- Genuine 32,767-section COFF has 65,536 symbol records and 3,145,624 bytes. The 133,632-byte PE calls the high-numbered function and reads writable data at the last section, returning 49.
+- 4,097-section declared-object workspace produces the same 394,106-byte lock and 18,944-byte executable across fresh, reviewed, replay and caolib.
+- Twelve-run median CPU for the same 16-section workload: previous 1.944 ms, new 1.9665 ms (no material speedup claim). 32,767-section workload 67.58 ms CPU, median peak 19,456 KiB; includes process startup and harness. These are measurements, not an isolated sort benchmark.
+
+Linux harness executes Win64 ABI code; it is not a Windows OS acceptance. Ordinary COFF relocation count, current supported section classes, image/relocation representation, independent archive/import limits and unsupported BigObj remain separate constraints.

@@ -1,0 +1,34 @@
+{
+  "prior16": {
+    "sections": 16,
+    "packet_bytes": 1703,
+    "runs": 12,
+    "wall_ms_median": 2.2489390000259846,
+    "CPU_ms_median": 1.944,
+    "max_RSS_KiB_median": 9408.0
+  },
+  "new16": {
+    "sections": 16,
+    "packet_bytes": 1703,
+    "runs": 12,
+    "wall_ms_median": 2.3848374999886346,
+    "CPU_ms_median": 1.9665,
+    "max_RSS_KiB_median": 9408.0
+  },
+  "new4097": {
+    "sections": 4097,
+    "packet_bytes": 393479,
+    "runs": 12,
+    "wall_ms_median": 10.709187999992764,
+    "CPU_ms_median": 9.785999999999998,
+    "max_RSS_KiB_median": 9664.0
+  },
+  "new32767": {
+    "sections": 32767,
+    "packet_bytes": 3145799,
+    "runs": 12,
+    "wall_ms_median": 68.18100499998536,
+    "CPU_ms_median": 67.58149999999998,
+    "max_RSS_KiB_median": 19456.0
+  }
+}

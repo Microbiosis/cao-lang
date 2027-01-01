@@ -1,0 +1,21 @@
+Win64 G1/G2 source-built 11 tools and full SDK fixture tests pass in Linux Win64 ABI harness; not Windows OS.
+ARM64/RISC-V64 matching QEMU, not physical board.
+9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15  work/cross-arm64/g2
+8a658eaed6c22515e288df7afe9f78ddac5798f1f98f56124775cd0309dbb2f9  work/cross-arm64/sixteen-g2
+3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85  work/cross-riscv64/g2
+e36fda3f488749dc4f949175a621e7265d7b3390f9d976369658bb017a3d41ce  work/cross-riscv64/sixteen-g2
+arm64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused
+arm64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH
+riscv64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused
+riscv64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH
+Unchanged verified manager G2 artifacts (no manager source changes):
+PASS linux-arm64 5b915e97758c9d22f12a968701f615fbcc85c1cd7e827a9695b7ddc23244a559  work/managers/linux-arm64/g2
+PASS linux-riscv64 0e159b83c4247be14f8acc5bed4b5b80dfd6f3896014894f3287c42c6650b0ee  work/managers/linux-riscv64/g2
+PASS linux-x64 00eab806cc25bf2189563abb30ca999983490f5ca1b8f23cd319d1377b60ad64  work/managers/linux-x64/g2
+PASS win64 35ce7d529b90306106fa3de9dcba0cc03b94af71e6585bd1bda294f3427bb84e  work/managers/win64/g2
+Linux x64 complete link and workspace regression exit 0/0; previously source-rebuilt unchanged 86 linker and 23 workspace tools each G1/G2 checked before execution.
+8 imports: direct read/write exported data and functions, GNU version CAO_1.
+two DSOs: versioned function, direct GOTPCREL object and data thunk executed, wrong version rejected
+eight independent versioned DSOs and imports ran, ninth rejected with no output
+{"runtime": "linux-x86-64", "path_empty": true, "compiler_generations_identical": true, "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26", "workspace_tools_unchanged": true, "object_generations_identical": true, "object_sha256": "d7bf6647062ef7e193dbe073cf09b93ae7
+Both rebuilt static profiles combined: 86 linker SDK and 23 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.

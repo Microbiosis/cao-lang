@@ -7,7 +7,7 @@ typedef long long I;
 #define CAO_WIN_FRAME_NO_ENTRY
 #include "win64-coff-frame.reference.h"
 #include "win64-coff-limits.reference.h"
-#define MAXSEC 16
+#define COFF_SECTION_MAX 32767u /* ordinary signed section symbol index */
 #define ABSSEC 0xffffu
 #define MAXIMP 6
 #define MAXARCHMEM 4096
@@ -17,9 +17,10 @@ typedef long long I;
 #define ADDRSIG_SECTION 7u
 #define CWP6 0x36505743u
 #include "win64-unwind.reference.h"
-typedef struct {const B *raw,*rel; B*uw_idx; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root,unwind;B name[64];} Sec;
+typedef struct {const B *raw,*rel; B*uw_idx; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root,unwind,has_aux,visiting,ordinal;B name[64];} Sec;
 typedef struct {B name[64]; U section,value,cls,type,aux,alias,common_off,section_record;} Sym;
-typedef struct {Sec s[MAXSEC]; Sym *sym; U *index; U nsec,nsym,stamp,cap,nindex;} Obj;
+typedef struct {U start,end;} Span;
+typedef struct {Sec *s; Span *spans; Sym *sym; U *index; U nsec,nsym,stamp,cap,nindex,seccap;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
 typedef struct {const B *raw; U len,used;} ArchiveObj;
 typedef struct {Obj scratch,*objs; U capacity; B *image; U count,size,entry,nimp,narch,nstatic,arrecords; ArchiveObj statics[MAXARCHMEM]; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
@@ -70,9 +71,40 @@ static int reserve_symbols(Obj*o,U n){
   if(!next)return 0;
   o->sym=next;o->index=(U*)(next+cap);o->cap=cap;
  }else for(U i=0;i<n;i++)o->sym[i]=(Sym){0};
- for(U i=0;i<MAXSEC;i++)o->s[i]=(Sec){0};
  o->nindex=0;
  return 1;
+}
+/* Ordinary COFF uses signed 16-bit section numbers; 0 and negative
+ * special numbers are not positive section IDs. Allocate exactly according
+ * to observed counts, with reusable geometric scratch for archive probes. */
+static int reserve_sections(Obj*o,U n){
+ if(n>o->seccap){
+  U cap=o->seccap?o->seccap:1;
+  while(cap<n)cap*=2;
+  Q bytes=(Q)cap*(sizeof(Sec)+2*sizeof(Span));
+  Sec*next=API(0x401098,Sec*,void*,Q,U,U)(0,bytes,0x3000,4);
+  if(!next)return 0;
+  o->s=next;o->spans=(Span*)(next+cap);o->seccap=cap;
+ }else for(U i=0;i<n;i++)o->s[i]=(Sec){0};
+ return 1;
+}
+static void sift_spans(Span*p,U root,U n){
+ for(;;){
+  if(root>=n/2)return;
+  U c=root*2+1;
+  if(c+1<n&&p[c].start<p[c+1].start)c++;
+  if(p[root].start>=p[c].start)return;
+  Span t=p[root];p[root]=p[c];p[c]=t;root=c;
+ }
+}
+static void sort_spans(Span*p,U n){
+ for(U i=n/2;i;i--)sift_spans(p,i-1,n);
+ for(U i=n;i>1;){--i;Span t=p[0];p[0]=p[i];p[i]=t;sift_spans(p,0,i);}
+}
+static int span_interior(const Span*p,U n,U pos){
+ U lo=0,hi=n;
+ while(lo<hi){U mid=lo+(hi-lo)/2;if(p[mid].start<pos)lo=mid+1;else hi=mid;}
+ return lo&&pos<p[lo-1].end;
 }
 static int name_order(const Sym*a,const Sym*b){
  for(U i=0;i<64;i++){if(a->name[i]!=b->name[i])return a->name[i]<b->name[i]?-1:1;}
@@ -152,19 +184,32 @@ static int section_less(const Sec*a,const Sec*b){
  if(a->kind!=b->kind)return a->kind<b->kind;
  if(a->unwind!=b->unwind)return a->unwind<b->unwind;
  for(U i=0;i<64;i++)if(a->name[i]!=b->name[i])return a->name[i]<b->name[i];
- return 0;
+ return a->ordinal<b->ordinal;
+}
+static void sift_sections(Sec**p,U root,U n){
+ for(;;){
+  if(root>=n/2)return;
+  U c=root*2+1;
+  if(c+1<n&&section_less(p[c],p[c+1]))c++;
+  if(!section_less(p[root],p[c]))return;
+  Sec*t=p[root];p[root]=p[c];p[c]=t;root=c;
+ }
+}
+static void sort_sections(Sec**p,U n){
+ for(U i=n/2;i;i--)sift_sections(p,i-1,n);
+ for(U i=n;i>1;){--i;Sec*t=p[0];p[0]=p[i];p[i]=t;sift_sections(p,0,i);}
 }
 static int parse(Obj *o,const B*p,U n){
  if(n<64||u16(p)!=0x8664||u32(p+16))return 0;
  U count=u16(p+2),ns=u32(p+12),so=u32(p+8),at=20+40*count;
- if(!count||count>MAXSEC||!ns||so<at||!range(at,0,n)||!range(so,4,n)||ns>(n-so-4)/18)return 0;
+ if(!count||count>COFF_SECTION_MAX||!ns||so<at||!range(at,0,n)||!range(so,4,n)||ns>(n-so-4)/18)return 0;
  const B*str=p+so+ns*18;U stlen=u32(str);if(stlen<4||stlen!=n-(so+ns*18)||str[stlen-1])return 0;
- if(!reserve_symbols(o,ns))return 0;
+ if(!reserve_sections(o,count)||!reserve_symbols(o,ns))return 0;
  o->nsec=count;o->nsym=ns;o->stamp=u32(p+4);
  /* COFF permits data and relocation tables in either file order.
     Track every occupied span, then require disjoint, bounded ranges.
     Padding between occupied spans must be zero. */
- U starts[2*MAXSEC],ends[2*MAXSEC],nranges=0,addrsig=0;
+ Span*spans=o->spans;U nranges=0,addrsig=0;
  for(U i=0;i<count;i++){
   const B*h=p+20+40*i;Sec*s=&o->s[i];U flag=u32(h+36),a=(flag>>20)&15;
   if(a>7||u32(h+8)||u32(h+12)||u32(h+28)||u16(h+34))return 0;
@@ -187,34 +232,29 @@ static int parse(Obj *o,const B*p,U n){
   if(s->kind==4){if(raw||s->nrel||rel)return 0;}
   else if(s->len){
    if(raw<at||!range(raw,s->len,so))return 0;
-   s->raw=p+raw;starts[nranges]=raw;ends[nranges++]=raw+s->len;
+   s->raw=p+raw;spans[nranges++]=(Span){raw,raw+s->len};
    if(s->unwind==1&&!uw_xdata(s->raw,s->len))return 0;
   }else if(raw&&(raw<at||raw>so))return 0;
   /* The count is the ordinary COFF U16 field. Extended relocation
    * counts are rejected by the section flag rules, not a 256-row quota. */
   if(s->nrel){
    if(rel<at||!range(rel,s->nrel*10,so))return 0;
-   s->rel=p+rel;starts[nranges]=rel;ends[nranges++]=rel+s->nrel*10;
+   s->rel=p+rel;spans[nranges++]=(Span){rel,rel+s->nrel*10};
   }else if(rel)return 0;
  }
- for(U i=1;i<nranges;i++){
-  U a=starts[i],b=ends[i],j=i;
-  while(j&&starts[j-1]>a){starts[j]=starts[j-1];ends[j]=ends[j-1];j--;}
-  starts[j]=a;ends[j]=b;
- }
+ sort_spans(spans,nranges);
  for(U i=0;i<nranges;i++){
-  if(starts[i]<at)return 0;
-  while(at<starts[i])if(p[at++])return 0;
-  at=ends[i];
+  if(spans[i].start<at)return 0;
+  while(at<spans[i].start)if(p[at++])return 0;
+  at=spans[i].end;
  }
  while(at<so)if(p[at++])return 0;
  /* Empty contributions are metadata only. A nonzero raw pointer must
     refer to a boundary, not bytes in another contribution. */
  for(U i=0;i<count;i++)if(!o->s[i].len){
   U raw=u32(p+20+40*i+20);
-  for(U j=0;j<nranges;j++)if(raw>starts[j]&&raw<ends[j])return 0;
+  if(span_interior(spans,nranges,raw))return 0;
  }
- U secaux=0;
  for(U i=0;i<ns;i++){
   const B*r=p+so+i*18;Sym*s=&o->sym[i];s->value=u32(r+8);s->section=u16(r+12);s->type=u16(r+14);s->cls=r[16];
   /* IMAGE_SYM_CLASS_FILE, DEBUG section (-2): inert filename auxiliary
@@ -241,13 +281,18 @@ static int parse(Obj *o,const B*p,U n){
    if(r[17]!=1||i+1>=ns||s->cls!=3||!s->section||s->section==ABSSEC||s->value||s->type)return 0;
    Sec *q=&o->s[s->section-1];const B*aux=r+18;
    B sn[64]={0};
-   if(!section_name(sn,r,str,stlen,1)||!eq(sn,q->name,64)||(secaux&(1u<<s->section))||u32(aux)!=q->len||u16(aux+4)!=q->nrel||u16(aux+6)||aux[15]||u16(aux+16))return 0;
+   if(!section_name(sn,r,str,stlen,1)||!eq(sn,q->name,64)||q->has_aux||u32(aux)!=q->len||u16(aux+4)!=q->nrel||u16(aux+6)||aux[15]||u16(aux+16))return 0;
    q->selection=aux[14];
    if(q->comdat?(q->selection<1||q->selection>7):q->selection!=0)return 0;
    U num=u16(aux+12);
    if(q->selection==5){if(!num||num>count||num==s->section)return 0;q->parent=num;}
    else if(num&&num!=s->section)return 0;
-   secaux|=1u<<s->section;s->section_record=1;s->name[0]='.';s->name[1]=(B)('0'+s->section);
+   q->has_aux=1;s->section_record=1;s->name[0]='.';
+   if(s->section<=16)s->name[1]=(B)('0'+s->section);
+   else{ /* Internal only: outside the legal normal symbol alphabet. */
+    U id=s->section;s->name[1]='!';
+    for(U k=0;k<4;k++){s->name[2+k]=(B)('A'+(id&15));id>>=4;}
+   }
    if(q->kind==ADDRSIG_SECTION)s->aux=1;
    o->sym[++i].aux=1;continue;
   }
@@ -261,7 +306,7 @@ static int parse(Obj *o,const B*p,U n){
     symbol row indices. Reject overflow, redundant encodings, auxiliary
     rows, file records, metadata itself and out-of-range indices. */
  if(addrsig){
-  if(!(secaux&(1u<<addrsig)))return 0;
+  if(!o->s[addrsig-1].has_aux)return 0;
   const Sec*q=&o->s[addrsig-1];
   for(U i=0;i<q->len;){
    U v=0,k=0,b;
@@ -277,28 +322,32 @@ static int parse(Obj *o,const B*p,U n){
   /* A section record is not a relocation or weak fallback target. */
  }
  for(U i=0;i<count;i++)if(o->s[i].unwind&&
-    (!(secaux&(1u<<(i+1)))||(o->s[i].comdat&&o->s[i].selection!=5)))return 0;
- // Bounded non-associative COMDAT: one external key at offset zero.
- // Other symbols in the section may be local.
- for(U i=0;i<count;i++){Sec*q=&o->s[i];if(!q->comdat)continue;
-  if(!q->selection||!(secaux&(1u<<(i+1))))return 0;
-  if(q->selection==5){
-   // Follow the same-object association graph, independent of row
-   // order. A root must be a valid non-associative COMDAT.
-   U at=i,visited=0;
-   while(o->s[at].selection==5){
-    if(visited&(1u<<at))return 0;visited|=1u<<at;
-    U parent=o->s[at].parent;if(!parent||parent>count)return 0;
-    at=parent-1;
-   }
-   if(!o->s[at].comdat||!o->s[at].selection)return 0;
-   q->root=at+1;continue;
+    (!o->s[i].has_aux||(o->s[i].comdat&&o->s[i].selection!=5)))return 0;
+ // Assign non-associative keys in a single symbol pass. Use a
+ // one-based temporary key to distinguish an absent key from row zero.
+ for(U i=0;i<count;i++){Sec*q=&o->s[i];if(q->comdat&&(!q->selection||!q->has_aux))return 0;}
+ for(U j=0;j<ns;j++){
+  Sym*t=&o->sym[j];if(t->aux||t->cls!=2||!t->section||t->section==ABSSEC)continue;
+  Sec*q=&o->s[t->section-1];if(!q->comdat||q->selection==5)continue;
+  if(t->value||q->key)return 0;q->key=j+1;
+ }
+ for(U i=0;i<count;i++){
+  Sec*q=&o->s[i];if(!q->comdat)continue;
+  if(q->selection!=5){if(!q->key)return 0;q->key--;continue;}
+  if(q->root)continue;
+  // Iterative graph validation, memoized roots, no fixed mask or stack.
+  U at=i,root=0;
+  while(o->s[at].selection==5){
+   Sec*v=&o->s[at];
+   if(v->root){root=v->root;break;}
+   if(v->visiting)return 0;v->visiting=1;
+   if(!v->parent||v->parent>count)return 0;at=v->parent-1;
   }
-  U found=0;
-  for(U j=0;j<ns;j++){Sym*t=&o->sym[j];if(t->aux||t->cls!=2||t->section!=i+1)continue;
-   if(t->value||found++)return 0;q->key=j;
+  if(!root){if(!o->s[at].comdat||!o->s[at].selection)return 0;root=at+1;}
+  at=i;
+  while(o->s[at].visiting){
+   Sec*v=&o->s[at];v->root=root;v->visiting=0;at=v->parent-1;
   }
-  if(found!=1)return 0;
  }
  for(U i=0;i<ns;i++){Sym*s=&o->sym[i];if(s->cls!=105)continue;
   Sym*t=&o->sym[s->alias];
@@ -672,8 +721,9 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
  if(!ordered)return 0;
  for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsec;j++){
   Sec*q=&m->objs[i].s[j];if(q->drop)continue;if(q->kind>=3)writable=1;if(q->unwind)unwind=1;
-  U k=nsort++;while(k&&section_less(q,ordered[k-1])){ordered[k]=ordered[k-1];k--;}ordered[k]=q;
+  q->ordinal=nsort;ordered[nsort++]=q;
  }
+ sort_sections(ordered,nsort);
  for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsym;j++){
   Sym*s=&m->objs[i].sym[j];if(common(s)&&common_choice(m,s)==s)writable=1;
  }

@@ -1,0 +1,85 @@
+{
+  "runtime": "Linux Win64 ABI harness",
+  "native_windows_os_acceptance": false,
+  "compiler": "LLVM MC 19.1.7 x86_64-pc-windows-msvc",
+  "cases": [
+    {
+      "sections": 15,
+      "object_bytes": 1432,
+      "symbol_rows": 32,
+      "PE_bytes": 2560,
+      "exit": 49,
+      "sha256": "076f43329227439c5398eea89887377cc3bab9940c51fb7fea27e25af8922704"
+    },
+    {
+      "sections": 16,
+      "object_bytes": 1528,
+      "symbol_rows": 34,
+      "PE_bytes": 2560,
+      "exit": 49,
+      "sha256": "61d0ffc02ca8af32658f71c7e860868b0539e0d8d9bb574e3e9f6989a54e6529"
+    },
+    {
+      "sections": 17,
+      "object_bytes": 1624,
+      "symbol_rows": 36,
+      "PE_bytes": 2560,
+      "exit": 49,
+      "sha256": "c277be41074247f265cbbd9c8dde28fa3bc06008a49fbdce5cb9e3742619d851"
+    },
+    {
+      "sections": 1025,
+      "object_bytes": 98392,
+      "symbol_rows": 2052,
+      "PE_bytes": 6656,
+      "exit": 49,
+      "sha256": "06913f4dd3f4e7e34c15923d303a3709f5d421b2e7066a37e11f411d99e4a4d0"
+    },
+    {
+      "sections": 4097,
+      "object_bytes": 393304,
+      "symbol_rows": 8196,
+      "PE_bytes": 18944,
+      "exit": 49,
+      "sha256": "dfc0a3cd917e0ef5c798777780de33c3385a9800b7f44e68da4e079295aa36d9"
+    },
+    {
+      "sections": 32767,
+      "object_bytes": 3145624,
+      "symbol_rows": 65536,
+      "PE_bytes": 133632,
+      "exit": 49,
+      "sha256": "fa988d29e72d9aee8c45e0c8dd5a2cbeb7c77bcd545a84e92a371d6fa0f7a39c"
+    }
+  ],
+  "negative": [
+    "raw_overlap",
+    "bad_section_count",
+    "negative_section_index",
+    "truncated",
+    "appended",
+    "high_parent_cycle",
+    "high_parent_out_of_range",
+    "missing_high_root",
+    "duplicate_section_aux",
+    "empty_section_pointer_interior",
+    "bad_high_aux_length",
+    "section_span_allocation_failure",
+    "lock_tamper"
+  ],
+  "reversed_raw_spans_exact": true,
+  "association": {
+    "chain": 4092,
+    "root_section": 4096,
+    "archive_exact": true
+  },
+  "managed": {
+    "sections": 4097,
+    "objects": 2,
+    "lock_bytes": 394106,
+    "image_bytes": 18944,
+    "exact_author_review_replay_caolib": true,
+    "exit": 49
+  },
+  "prior_checked": true
+}

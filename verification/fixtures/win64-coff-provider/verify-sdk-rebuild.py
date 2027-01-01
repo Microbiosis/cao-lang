@@ -230,6 +230,12 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         check=True, timeout=900)
     unwind_capacity_result = json.loads(unwind_capacity_receipt.read_text())
     assert unwind_capacity_result["native_windows_os_acceptance"] == native
+    section_capacity_receipt = root / "win64-section-capacity.json"
+    subprocess.run([sys.executable, "-B", repo / "verification/win64-section-capacity/verify.py", "--receipt", section_capacity_receipt],
+        env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
+        check=True, timeout=900)
+    section_capacity_result = json.loads(section_capacity_receipt.read_text())
+    assert section_capacity_result["native_windows_os_acceptance"] == native
     addrsig_receipt = root / "win64-addrsig.json"
     subprocess.run([sys.executable, "-B", here / "verify-addrsig.py", "--receipt", addrsig_receipt],
         env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
@@ -356,6 +362,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_coff_multi_image_capacity": cmx_image_result,
             "native_coff_version1_unwind": unwind_result,
             "native_unwind_capacity": unwind_capacity_result,
+            "native_section_capacity": section_capacity_result,
             "native_coff_import_archives_verified": True,
             "native_coff_recursive_static_archives_verified": True,
             "native_coff_archive_comdat_verified": True,
