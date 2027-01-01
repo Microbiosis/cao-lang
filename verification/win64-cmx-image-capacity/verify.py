@@ -232,8 +232,9 @@ with tempfile.TemporaryDirectory() as td:
   assert sz==12 and pg+(entry&4095)==site and entry>>12==10 and pad==0
  execute(pe,11)
  result['worst_case_relocation_tail']={'sites':256,'page_blocks':256,'relocation_bytes':3072,'pe_bytes':len(pe),'exit':11}
- for exe in ('cao-coff-multi-link','cao-coff-provider','cao-coff-build'):tool(exe,site_packet(257),1)
- result['negative'].append('257_DIR64_sites')
+ b=site_packet(257);c=tool('cao-coff-multi-link',b);pe=tool('cao-coff-pe-link',c)
+ assert u32(c,20)==257 and u32(pe,0x134)==3084 and pe==tool('cao-coff-build',b);execute(pe,11)
+ result['beyond_old_site_limit']={'sites':257,'exit':11}
 
  tool('cao-coff-build-stdlib',mut(lock,len(lock)-9,lock[-9]^1,'B'),1)
  result['negative'].append('locked_tamper')

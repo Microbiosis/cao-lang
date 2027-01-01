@@ -1,0 +1,30 @@
+9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15  work/cross-arm64/g2
+8a658eaed6c22515e288df7afe9f78ddac5798f1f98f56124775cd0309dbb2f9  work/cross-arm64/sixteen-g2
+3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85  work/cross-riscv64/g2
+e36fda3f488749dc4f949175a621e7265d7b3390f9d976369658bb017a3d41ce  work/cross-riscv64/sixteen-g2
+arm64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused
+arm64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH
+riscv64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused
+riscv64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH
+
+Unchanged manager sources/artifacts: prior independent G2 hashes, not a new Zig build.
+PASS linux-arm64 5b915e97758c9d22f12a968701f615fbcc85c1cd7e827a9695b7ddc23244a559  work/managers/linux-arm64/g2
+PASS linux-riscv64 0e159b83c4247be14f8acc5bed4b5b80dfd6f3896014894f3287c42c6650b0ee  work/managers/linux-riscv64/g2
+PASS linux-x64 00eab806cc25bf2189563abb30ca999983490f5ca1b8f23cd319d1377b60ad64  work/managers/linux-x64/g2
+PASS win64 35ce7d529b90306106fa3de9dcba0cc03b94af71e6585bd1bda294f3427bb84e  work/managers/win64/g2
+Linux x64: unchanged previously source-built exact G1/G2 product pairs; fresh complete runtime regression this round.
+link=0 workspace=0 ARM64=0 RV64=0 Win64 Linux ABI SDK=0
+G1, G2 and release catalogue: 86 file hashes match
+cao-bound-two: locked multi-object build rejected
+cao-bound-two: locked multi-object build rejected
+three result 0c06ffff, native generations and caolib oracle identical; arity, wrong lock and duplicate refused.
+eight independent versioned DSOs and imports ran, ninth rejected with no output
+Both rebuilt static profiles combined: 86 linker SDK and 23 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.
+integer.json 191 22920 True
+linalg-legacy.json 172 688 True
+linalg-geometry.json 100 400 True
+linalg-composition.json 39 156 True
+linalg-wide-det.json 61 244 True
+G1: compiler and all 11 native tools match; large-source tools rebuilt by previous native rebuilder
+G2: compiler and all 11 native tools match; large-source tools rebuilt by previous native rebuilder
+PASS: Linux Win64 ABI fixture harness; not Windows OS

@@ -1,0 +1,200 @@
+{
+  "runtime": "Linux Win64 ABI harness",
+  "native_windows_os_acceptance": false,
+  "cases": [
+    {
+      "sites": 255,
+      "per_section": [
+        253,
+        2
+      ],
+      "stride": 8,
+      "combined": false,
+      "packet_bytes": 5075,
+      "carrier_bytes": 3124,
+      "pe_bytes": 6144,
+      "size_of_image": 20480,
+      "pages": 2,
+      "directory_bytes": 528,
+      "exit": 42,
+      "sha256": "ed022f8169c3fb1d95c160b07c7bdf58f83d6d5c0f85a4f549281afd26fbe6e3",
+      "writer_reallocated": false
+    },
+    {
+      "sites": 256,
+      "per_section": [
+        254,
+        2
+      ],
+      "stride": 8,
+      "combined": false,
+      "packet_bytes": 5093,
+      "carrier_bytes": 3136,
+      "pe_bytes": 6144,
+      "size_of_image": 20480,
+      "pages": 2,
+      "directory_bytes": 528,
+      "exit": 42,
+      "sha256": "04777559ba586affea5aa00b840f03141535ea52d592a10bffe137b8765db40e",
+      "writer_reallocated": false
+    },
+    {
+      "sites": 257,
+      "per_section": [
+        255,
+        2
+      ],
+      "stride": 8,
+      "combined": false,
+      "packet_bytes": 5111,
+      "carrier_bytes": 3148,
+      "pe_bytes": 6144,
+      "size_of_image": 20480,
+      "pages": 2,
+      "directory_bytes": 532,
+      "exit": 42,
+      "sha256": "39f5626604f8d05e35dbd153e9386c372d8d42720aa93d47f9ee969685803ad8",
+      "writer_reallocated": false
+    },
+    {
+      "sites": 1025,
+      "per_section": [
+        1023,
+        2
+      ],
+      "stride": 4096,
+      "combined": false,
+      "packet_bytes": 4200959,
+      "carrier_bytes": 4194388,
+      "pe_bytes": 4206080,
+      "size_of_image": 4222976,
+      "pages": 1025,
+      "directory_bytes": 12300,
+      "exit": 42,
+      "sha256": "ffd1deb29141ee64d6554b6a1dba687480007cc25c44df155922f5bc981e1b61",
+      "writer_reallocated": true
+    },
+    {
+      "sites": 65537,
+      "per_section": [
+        65535,
+        2
+      ],
+      "stride": 8,
+      "combined": false,
+      "packet_bytes": 1180151,
+      "carrier_bytes": 786508,
+      "pe_bytes": 659968,
+      "size_of_image": 675840,
+      "pages": 130,
+      "directory_bytes": 132116,
+      "exit": 42,
+      "sha256": "eadc413a5ac3cfd7cc91f7278c9e5181f6c51ed0d1dce88e85c43153076ac6d4",
+      "writer_reallocated": false
+    },
+    {
+      "sites": 4097,
+      "per_section": [
+        4095,
+        2
+      ],
+      "stride": 4096,
+      "combined": false,
+      "packet_bytes": 16814591,
+      "carrier_bytes": 16789588,
+      "pe_bytes": 16825856,
+      "size_of_image": 16842752,
+      "pages": 4097,
+      "directory_bytes": 49164,
+      "exit": 42,
+      "sha256": "29d9d2c490f889c5b82563f47bcffd745a345169737c79c6ee540a9a07f48c33",
+      "writer_reallocated": true
+    },
+    {
+      "sites": 1025,
+      "per_section": [
+        1023,
+        2
+      ],
+      "stride": 4096,
+      "combined": true,
+      "packet_bytes": 4201031,
+      "carrier_bytes": 4194482,
+      "pe_bytes": 4206080,
+      "size_of_image": 4222976,
+      "pages": 1025,
+      "directory_bytes": 12300,
+      "exit": 42,
+      "sha256": "808ccb4f443c79da46b93af9ee2866111564d750d414c04845526f19f5880f80",
+      "writer_reallocated": true
+    },
+    {
+      "sites": 65537,
+      "per_section": [
+        65535,
+        2
+      ],
+      "stride": 8,
+      "combined": true,
+      "packet_bytes": 1180223,
+      "carrier_bytes": 786602,
+      "pe_bytes": 659968,
+      "size_of_image": 675840,
+      "pages": 130,
+      "directory_bytes": 132116,
+      "exit": 42,
+      "sha256": "264a38dfe7171fc9187daab961ee075737f351c032187f7736f368eb794aad82",
+      "writer_reallocated": false
+    },
+    {
+      "sites": 131070,
+      "per_section": [
+        65535,
+        65535
+      ],
+      "stride": 8,
+      "combined": true,
+      "packet_bytes": 2359817,
+      "carrier_bytes": 1572998,
+      "pe_bytes": 1315840,
+      "size_of_image": 1327104,
+      "pages": 257,
+      "directory_bytes": 264200,
+      "exit": 42,
+      "sha256": "415e447905c331c804eb67396bde24bba15b708ea7a6db30c1473ef1fbc45aa1",
+      "writer_reallocated": false
+    }
+  ],
+  "negative": [
+    "duplicate",
+    "overlap",
+    "unsorted",
+    "outside",
+    "bad_target",
+    "truncated",
+    "appended",
+    "count_overflow",
+    "site_vector_allocation",
+    "expanded_output_allocation",
+    "combined_count_wrap",
+    "combined_import_count",
+    "combined_word_count",
+    "lock_tamper"
+  ],
+  "signed_boundary": {
+    "reloc_bytes": 12300,
+    "pages_reserved": 4,
+    "size_of_image": 2147479552,
+    "one_byte_over_refused": true,
+    "layout_only": true
+  },
+  "managed": {
+    "sites": 1025,
+    "objects": 5,
+    "lock_bytes": 4201658,
+    "image_bytes": 4206080,
+    "exact_author_review_replay_caolib": true,
+    "exit": 42
+  },
+  "prior_checked": true
+}

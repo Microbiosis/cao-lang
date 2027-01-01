@@ -9,16 +9,34 @@ enum { CAO_WIN64_PACKET_COUNT_MAX=(0xffffffffu-8u)/24u };
  * Account for the caller stub, rounded section size and header RVAs in
  * 64-bit arithmetic before any narrowing, allocation or publication. */
 static Q alignq(Q n,U a){return (n+a-1)&~((Q)a-1);}
-static int pe_feature_layout_valid(Q rx,Q dl,Q mem,int extra_page,int wide_header){
+static int pe_feature_layout_valid(Q rx,Q dl,Q mem,Q extra_bytes,int wide_header){
  if(!rx||rx>~0u||dl>~0u||mem>~0u||mem<dl)return 0;
  Q rw=0x2000ull+alignq(rx+128,4096);
- Q image=rw+alignq(mem,4096)+(extra_page?4096:0);
- Q file=(wide_header?0x800ull:0x600ull)+alignq(rx+128,512)+alignq(dl,512)+(extra_page?4096:0);
+ Q image=rw+alignq(mem,4096)+alignq(extra_bytes,4096);
+ Q file=(wide_header?0x800ull:0x600ull)+alignq(rx+128,512)+alignq(dl,512)+alignq(extra_bytes,512);
  return image<0x80000000ull&&file<=~0u;
 }
-/* ASLR has at most 256 DIR64 entries (12 bytes per page worst case);
- * unwind has at most 256 twelve-byte rows. Both occupy exactly one
- * additional virtual page when present. The fixed import directory
- * occupies the existing .idata page. */
+/* Exact DIR64 encoding length from sorted little-endian RVA claims.
+ * A page block contains an 8-byte header and two-byte entries, aligned
+ * to four bytes. Each slot must be disjoint. Return zero for invalid
+ * claims or a directory size outside PE's U32 representation. */
+static U pe_site(const B*p){return (U)p[0]|(U)p[1]<<8|(U)p[2]<<16|(U)p[3]<<24;}
+static U pe_dir64_size(const B*rows,U n){
+ Q bytes=0;U prev=0,entries=0,page=0;
+ if(!n)return 0;
+ for(U i=0;i<n;i++){
+  U v=pe_site(rows+4ull*i),pg=v&~4095u;
+  if(i&&(v<prev||v-prev<8))return 0;
+  if(!i||pg!=page){
+   if(entries)bytes+=8+alignq(2ull*entries,4);
+   page=pg;entries=0;
+  }
+  entries++;prev=v;
+ }
+ bytes+=8+alignq(2ull*entries,4);
+ return bytes<=~0u?(U)bytes:0;
+}
+/* Unwind independently remains limited to 256 twelve-byte rows.
+ * Fixed import directory continues to occupy the original .idata. */
 static int pe_layout_valid(Q rx,Q dl,Q mem){return pe_feature_layout_valid(rx,dl,mem,0,0);}
 #endif

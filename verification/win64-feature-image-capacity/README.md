@@ -5,8 +5,8 @@ use one checked 64-bit layout; CWP3 (ASLR), CWP4 (imports), CWP5 (combined)
 and CWP6 (unwind) no longer impose the old 64 KiB linked image,
 65,534-byte contribution, or +/-128 KiB relocation-addend quota.
 The same layout is independently checked by the CWP-to-PE writer.
-ASLR and unwind each reserve a single additional virtual page: the
-existing 256 DIR64 sites can require at most 256 separate twelve-byte
+At this milestone ASLR and unwind each reserved a single additional virtual page: the
+then-existing 256 DIR64 sites can require at most 256 separate twelve-byte
 page blocks, while the existing 256 unwind rows occupy at most 3,072
 bytes. The expanded header is included before any narrowing; the
 signed 2 GiB aligned image model and U32 frames remain enforced.
@@ -38,8 +38,10 @@ Acceptance:
   is refused. Near-boundary cases are layout-only, not executed.
 - The original small CWP3–6 outputs were compared to the parent release.
 
-Independent metadata limitations are unchanged: six short imports
-and name area, 256 DIR64 sites, 256 non-handler unwind rows, fixed-only
+The [subsequent DIR64 metadata upgrade](../win64-dir64-capacity/README.md)
+removed the 256-site cap and now reserves the exact encoded directory.
+Other independent metadata limits remain: six short imports
+and name area, 256 non-handler unwind rows, fixed-only
 unwind profile, 16 input sections per object, U16 COFF relocations
 (no extended overflow table), archive limitations and exact ABI.
 This is not unlimited memory or general Windows linkage. Tests use the

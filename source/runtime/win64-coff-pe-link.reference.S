@@ -152,10 +152,12 @@ make_pe:
     jz .ordinary_image
     mov rdi,r13
     mov rsi,r14
+    lea rcx,[rsp+48]  /* writable PE may allocate exact new payload */
     call win_writable_pe
     test eax,eax
     jz fail
     mov ebp,eax
+    mov r14,[rsp+48]
     mov dword ptr [r13+0x900],0
 .ordinary_image:
 #endif

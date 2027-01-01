@@ -266,6 +266,12 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         check=True, timeout=900)
     cmx_image_result = json.loads(cmx_image_receipt.read_text())
     assert cmx_image_result["native_windows_os_acceptance"] == native
+    dir64_receipt = root / "win64-dir64-capacity.json"
+    subprocess.run([sys.executable, "-B", repo / "verification/win64-dir64-capacity/verify.py", "--receipt", dir64_receipt],
+        env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
+        check=True, timeout=900)
+    dir64_result = json.loads(dir64_receipt.read_text())
+    assert dir64_result["native_windows_os_acceptance"] == native
     common_receipt = root / "win64-common.json"
     subprocess.run([sys.executable, "-B", here / "verify-common.py", "--receipt", common_receipt],
         env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
@@ -315,6 +321,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_coff_16_live_entries_verified": True,
             "native_unmodified_llvm_coff_verified": True,
             "native_coff_common_storage": common_result,
+            "native_dir64_capacity": dir64_result,
             "native_wide_cmx": cmx_result,
             "native_coff_16_managed_upgrade": [40, 41],
             "native_coff_16_old_locks_reproduced": True,

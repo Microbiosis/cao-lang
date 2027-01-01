@@ -1,0 +1,58 @@
+{
+  "runtime": "Linux ABI harness, includes process startup and output, not isolated sort",
+  "measurements": [
+    {
+      "sites": 256,
+      "stride": 4096,
+      "packet_bytes": 1043445,
+      "output_bytes": 1046528,
+      "runs": 12,
+      "measurements": [
+        {
+          "version": "previous",
+          "median_elapsed_ms": 4.6671295,
+          "median_cpu_ms": 4.3125,
+          "median_max_rss_kib": 14808.0
+        },
+        {
+          "version": "new",
+          "median_elapsed_ms": 4.635546,
+          "median_cpu_ms": 4.349499999999999,
+          "median_max_rss_kib": 14808.0
+        }
+      ]
+    },
+    {
+      "sites": 65537,
+      "stride": 8,
+      "packet_bytes": 1180151,
+      "output_bytes": 659968,
+      "runs": 12,
+      "measurements": [
+        {
+          "version": "new",
+          "median_elapsed_ms": 51.1227785,
+          "median_cpu_ms": 50.694,
+          "median_max_rss_kib": 22012.0
+        }
+      ]
+    },
+    {
+      "sites": 4097,
+      "stride": 4096,
+      "packet_bytes": 16814591,
+      "output_bytes": 16825856,
+      "runs": 12,
+      "measurements": [
+        {
+          "version": "new",
+          "median_elapsed_ms": 107.8093725,
+          "median_cpu_ms": 106.2785,
+          "median_max_rss_kib": 85988.0
+        }
+      ]
+    }
+  ],
+  "prior_rejects_sites_above_256": true,
+  "no_speedup_claim": true
+}

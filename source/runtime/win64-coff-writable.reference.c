@@ -65,15 +65,15 @@ static int unique_names(const Sym*s,U*idx,U n){
 }
 int win_cwp1_valid(U rx){return pe_layout_valid(rx,0,0);}
 /* Validate the shared frame shape before any 32-bit PE header arithmetic.
- * ASLR and unwind each append a single virtual page. Their bounded
- * site/row counts do not constrain the program sections. */
+ * ASLR has actual-sized page blocks; unwind still occupies one page.
+ * Exact counts and directory size are validated before output. */
 static int writable_shape(U magic,U entry,U rx,U dl,U mem,U count){
  if(entry>=rx||!pe_layout_valid(rx,dl,mem))return 0;
  if(magic==CWP2)return mem&&!count;
- if((magic==CWP3||magic==CWP5||magic==CWP6)&&!pe_feature_layout_valid(rx,dl,mem,1,1))return 0;
- if(magic==CWP3)return count&&count<=256;
+ if((magic==CWP3||magic==CWP5||magic==CWP6)&&!pe_feature_layout_valid(rx,dl,mem,magic==CWP6?3072:12,1))return 0;
+ if(magic==CWP3)return count&&count<=((Q)rx+dl)/8;
  if(magic==CWP4)return count&&count<=96&&count%16==0;
- if(magic==CWP5)return count>=19&&count<=354;
+ if(magic==CWP5)return count>=19&&count<=((Q)rx+dl)/8+98;
  if(magic==CWP6)return count==4&&rx>=12;
  return 0;
 }
@@ -265,11 +265,12 @@ static U unwind_pe(B*h,B*payload,U rx,U dl,U mem,U ps){
  put(h+0x120,pdata_rva);put(h+0x124,pn);
  return dest+dr+pr;
 }
-U win_writable_pe(B *h,B *payload,const B *frame){
+U win_writable_pe(B *h,B *payload,const B *frame,B**outpayload){
  U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20),magic=get(frame);
  int unwind=magic==CWP6,both=magic==CWP5,aslr=magic==CWP3||both, imports=magic==CWP4||both;
  if(!writable_shape(magic,get(frame+4),rx,dl,mem,count))return 0;
  const B*tail=payload+rx+dl;
+ U tail_count=count;*outpayload=payload;
  if(unwind){
   U code=get(tail),xs=get(tail+4),xn=get(tail+8),ps=get(tail+12);
   if(get(frame+4)>=code||!uw_table(payload,rx,code,xs,xn,ps)||get(h+0x120)||get(h+0x124))return 0;
@@ -277,17 +278,19 @@ U win_writable_pe(B *h,B *payload,const B *frame){
  }
  if(both){
   U nsite=get(tail),nimp=get(tail+4);
-  if(!nsite||nsite>256||!nimp||nimp>6||count!=2+nsite+16*nimp)return 0;
+  if(!nsite||nsite>((Q)rx+dl)/8||!nimp||nimp>6||(Q)count!=2ull+nsite+16ull*nimp)return 0;
   tail+=8;
   if(!import_table(h,tail+4*nsite,16*nimp))return 0;
   count=nsite;
  }else if(imports&&!import_table(h,tail,count))return 0;
  U code=128+rx,cr=up(code,512),pad=cr-code,rva=0x2000+up(code,4096),dr=up(dl,512),end=rva+up(mem,4096);
- U sites[256];
+ U relsize=0,relraw=0;B*relbuf=0,*original=payload;
  if(aslr){
+  relsize=pe_dir64_size(tail,count);
+  if(!relsize||!pe_feature_layout_valid(rx,dl,mem,relsize,1))return 0;
+  relraw=up(relsize,512);
   for(U i=0;i<count;i++){
    U at=get(tail+4*i),off;
-   if(i&&(at<sites[i-1]||at-sites[i-1]<8))return 0;
    if(at>=0x2080&&span(at-0x2080,8,rx))off=at-0x2080;
    else if(at>=rva&&span(at-rva,8,dl))off=rx+at-rva;
    else return 0;
@@ -295,8 +298,32 @@ U win_writable_pe(B *h,B *payload,const B *frame){
    if(target<0x400000||target-0x400000>=end)return 0;
    U addr=(U)(target-0x400000);
    if(!((addr>=0x2080&&addr-0x2080<rx)||(addr>=rva&&addr-rva<mem)))return 0;
-   sites[i]=at;
   }
+  /* Encode before moving payload: the sorted claims still live in
+   * the immutable input tail. If actual output exceeds the guaranteed
+   * frame tail room, allocate exactly the final payload, not a fixed
+   * relocation scratch window. Otherwise only allocate the directory. */
+  U bytes=rx+pad+dr;
+  Q output=(Q)bytes+relraw,available=(Q)rx+dl+4ull*tail_count+4096;
+  if(output>~0u)return 0;
+  if(output>available){
+   payload=API(0x401098,B*,void*,Q,U,U)(0,output,0x3000,4);
+   if(!payload)return 0;
+   relbuf=payload+bytes;
+  }else{
+   relbuf=API(0x401098,B*,void*,Q,U,U)(0,relraw,0x3000,4);
+   if(!relbuf)return 0;
+  }
+  U used=0;
+  for(U i=0;i<count;){
+   U page=get(tail+4ull*i)&~4095u,at=used;put(relbuf+used,page);used+=8;
+   do{U v=0xa000|(get(tail+4ull*i)&4095);relbuf[used++]=(B)v;relbuf[used++]=(B)(v>>8);i++;}
+   while(i<count&&(get(tail+4ull*i)&~4095u)==page);
+   if((used-at)&3){relbuf[used++]=0;relbuf[used++]=0;}
+   put(relbuf+at+4,used-at);
+  }
+  if(used!=relsize)return 0;
+  zero(relbuf+used,relraw-used);
   // Rewrite the known exit calls in the built-in stub, not user code.
   // Keep the original seven-byte extent (RIP-relative indirect call + NOP).
   B *stub=h+0x600;const B abs_exit[]={0xff,0x14,0x25,0xa8,0x10,0x40,0};
@@ -314,8 +341,9 @@ U win_writable_pe(B *h,B *payload,const B *frame){
   put(h+0x904,0x880);
  }
  /* Move initialized bytes past RX file alignment, and zero both pads. */
- for(U i=dl;i;i--)payload[rx+pad+i-1]=payload[rx+i-1];
- zero(payload+rx,pad);zero(payload+rx+pad+dl,dr-dl);
+ if(payload!=original){cp(payload,original,rx);cp(payload+rx+pad,original+rx,dl);}
+ else for(U i=dl;i;i--)payload[rx+pad+i-1]=payload[rx+i-1];
+ zero(payload+rx,pad);zero(payload+rx+pad+dl,dr-dl);*outpayload=payload;
  h[0x86]=mem?3:2;h[0x87]=0;
  put(h+0xa0,0x400+dr);put(h+0xa4,mem-dl);put(h+0xd0,end);
  B *s=h+0x1d8;
@@ -325,16 +353,9 @@ U win_writable_pe(B *h,B *payload,const B *frame){
  }
  U bytes=rx+pad+dr;
  if(!aslr)return bytes;
- // Emit sorted page blocks (IMAGE_REL_BASED_DIR64), padded with ABSOLUTE.
- // The exact site list was copied before shifting the payload.
- B *rel=payload+bytes;U used=0;
- for(U i=0;i<count;){
-  U page=sites[i]&~4095u,at=used;put(rel+used,page);used+=8;
-  do{U v=0xa000|(sites[i]&4095);rel[used++]=(B)v;rel[used++]=(B)(v>>8);i++;}while(i<count&&(sites[i]&~4095u)==page);
-  if((used-at)&3){rel[used++]=0;rel[used++]=0;}
-  put(rel+at+4,used-at);
- }
- U raw=up(used,512);zero(rel+used,raw-used);
+ /* Exact allocated or scratch directory, previously encoded. */
+ B*rel=payload+bytes;if(rel!=relbuf)cp(rel,relbuf,relraw);
+ U used=relsize,raw=relraw;
  zero(s,40);cp(s,(const B*)".reloc",6);
  put(s+8,used);put(s+12,end);put(s+16,raw);put(s+20,0x800+cr+dr);put(s+36,0x42000040);
  h[0x86]++;h[0x96]&=~1u;h[0xde]|=0x60; // clear RELOCS_STRIPPED, HIGH_ENTROPY_VA/DYNAMIC_BASE

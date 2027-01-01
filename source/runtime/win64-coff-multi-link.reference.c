@@ -615,8 +615,24 @@ static int unwind_rows(Obj*o,Sec*q,B*dest){
  }
  return 1;
 }
+/* Site collection follows object order, not final section order.
+ * Heap-sort the actual claims to guarantee O(n log n) independent of
+ * input order (no insertion shift over hundreds of thousands of sites). */
+static void sift_sites(U*s,U root,U n){
+ for(;;){
+  if(root>=n/2)return;
+  U c=root*2+1;
+  if(c+1<n&&s[c]<s[c+1])c++;
+  if(s[root]>=s[c])return;
+  U t=s[root];s[root]=s[c];s[c]=t;root=c;
+ }
+}
+static void sort_sites(U*s,U n){
+ for(U i=n/2;i;i--)sift_sites(s,i-1,n);
+ for(U i=n;i>1;){--i;U t=s[0];s[0]=s[i];s[i]=t;sift_sites(s,0,i);}
+}
 static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x32584d43))return 0;
- U aslr=u32(p)==0x32584d43,sites[256],nsite=0;
+ U aslr=u32(p)==0x32584d43,nsite=0;U*sites=0;Q sitecap=0;
  U total=u32(p+4);if(total<2||total>CAO_WIN64_PACKET_COUNT_MAX||total>(n-8)/24)return 0;
  U at=8;
  for(U i=0;i<total;i++){
@@ -646,8 +662,8 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
  if(unwind&&(aslr||m->nimp))return 0; /* fixed-address first profile */
  /* First plan the selected contributions, then allocate once. All
   * narrowing is preceded by a signed image bound; BSS and tentative
-  * storage contribute virtual extent only. ASLR / unwind reserve the
-  * actual extra virtual page before narrowing or allocation. */
+  * storage contribute virtual extent only. The exact ASLR directory
+  * extent is finalized after relocation; unwind needs at most a page. */
  U feature=aslr||m->nimp||unwind;
  U hdr=(writable||feature)?24:12,k=0;
  Q used=0;
@@ -685,8 +701,22 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   if((Q)rw+mem+s->value>=0x80000000ull)return 0;
   s->common_off=(U)(rw+mem);mem+=s->value;
  }
- if(!pe_feature_layout_valid(rx,dl,mem,aslr||unwind,aslr||unwind)||(writable&&!mem))return 0;
- Q tail=(aslr?4ull*256:0)+(aslr&&m->nimp?8:0)+64ull*m->nimp+(unwind?16:0);
+ if(!pe_feature_layout_valid(rx,dl,mem,aslr?12:unwind?3072:0,aslr||unwind)||(writable&&!mem))return 0;
+ /* Count potentially live ADDR64 records from the actual selected
+  * section tables. Scalar absolute rows do not consume claim slots;
+  * other resolved scalar references can further reduce the final count. */
+ if(aslr){
+  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsec;j++){
+   Sec*q=&o->s[j];if(q->drop||q->unwind)continue;
+   for(U k=0;k<q->nrel;k++){const B*r=q->rel+10*k;U si=u32(r+4);
+    if(u16(r+8)==1&&si<o->nsym&&o->sym[si].section!=ABSSEC)sitecap++;
+   }
+  }}
+  if(!sitecap||sitecap>(~0u-98u)/4u)return 0;
+  sites=API(0x401098,U*,void*,Q,U,U)(0,4*sitecap,0x3000,4);
+  if(!sites)return 0;
+ }
+ Q tail=(aslr?4ull*sitecap:0)+(aslr&&m->nimp?8:0)+64ull*m->nimp+(unwind?16:0);
  Q bytes=hdr+used+dl+tail;
  if(bytes>~0u)return 0;
  /* The direct PE writer moves payload in place; explicitly reserve
@@ -787,10 +817,8 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
    if(typ<4){
     if(aslr&&typ==2)return 0; /* no base-dependent 32-bit virtual addresses */
     if(aslr&&typ==1){
-     if(nsite==256)return 0;
-     U claim=q->off+pos+0x2080,at=nsite++;
-     while(at&&sites[at-1]>claim){sites[at]=sites[at-1];at--;}
-     sites[at]=claim;
+     if(nsite>=sitecap)return 0;
+     sites[nsite++]=q->off+pos+0x2080;
     }
     Q value=(Q)t+0x2080u+(typ==3?0:0x400000u);
     put(dst,(U)value);if(typ==1)put(dst+4,(U)(value>>32));
@@ -821,7 +849,11 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   }
   if(!uw_table(payload,rx,code_end,xs,xn,ps))return 0;
  }
- if(aslr&&!nsite)return 0;
+ if(aslr){
+  sort_sites(sites,nsite);
+  U relbytes=pe_dir64_size((const B*)sites,nsite);
+  if(!relbytes||!pe_feature_layout_valid(rx,dl,mem,relbytes,1))return 0;
+ }
  if(m->nimp){
   U size=0;
   for(U i=0;i<m->nimp;i++){
