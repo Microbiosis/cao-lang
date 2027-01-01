@@ -1,0 +1,291 @@
+{
+  "native_windows_os_acceptance": false,
+  "runtime": "Linux Win64 ABI harness",
+  "cases": [
+    {
+      "text": 128,
+      "rdata": 16,
+      "data": 0,
+      "bss": 0,
+      "packet_bytes": 466,
+      "objects": 3,
+      "carrier_bytes": 156,
+      "pe_bytes": 2048,
+      "far_jump_offset": 116,
+      "relocation_targets": [
+        140
+      ],
+      "size_of_image": 12288,
+      "exit": 8,
+      "sha256": "85b4fd279fb1e88867de90696631a2c9bab4e2effd5b07170472ff90ff097ad8"
+    },
+    {
+      "text": 65535,
+      "rdata": 0,
+      "data": 0,
+      "bss": 0,
+      "packet_bytes": 65743,
+      "objects": 2,
+      "carrier_bytes": 65547,
+      "pe_bytes": 67584,
+      "far_jump_offset": 65529,
+      "relocation_targets": [],
+      "size_of_image": 77824,
+      "exit": 3,
+      "sha256": "e38ea604205649f5ba54d90912777699efce8ad85e21210bba0ab0f7380a6d70"
+    },
+    {
+      "text": 65536,
+      "rdata": 0,
+      "data": 0,
+      "bss": 0,
+      "packet_bytes": 65744,
+      "objects": 2,
+      "carrier_bytes": 65548,
+      "pe_bytes": 67584,
+      "far_jump_offset": 65530,
+      "relocation_targets": [],
+      "size_of_image": 77824,
+      "exit": 3,
+      "sha256": "8f904fb341a4f630bcdbf4c3babf3b79e8b9a522ea9021b715b084dc4e4a2230"
+    },
+    {
+      "text": 65537,
+      "rdata": 0,
+      "data": 0,
+      "bss": 0,
+      "packet_bytes": 65745,
+      "objects": 2,
+      "carrier_bytes": 65549,
+      "pe_bytes": 67584,
+      "far_jump_offset": 65531,
+      "relocation_targets": [],
+      "size_of_image": 77824,
+      "exit": 3,
+      "sha256": "b61a070afb4c90301dcc6d759e9dd90348732af1f68c6a157c2fbe036be1e26b"
+    },
+    {
+      "text": 64,
+      "rdata": 65534,
+      "data": 0,
+      "bss": 0,
+      "packet_bytes": 65920,
+      "objects": 3,
+      "carrier_bytes": 65610,
+      "pe_bytes": 67584,
+      "far_jump_offset": 52,
+      "relocation_targets": [
+        65594
+      ],
+      "size_of_image": 77824,
+      "exit": 8,
+      "sha256": "b721f8c021a27474918c1c996094500bbfbe07e72cb34d59fed7b1592364a389"
+    },
+    {
+      "text": 64,
+      "rdata": 65535,
+      "data": 0,
+      "bss": 0,
+      "packet_bytes": 65921,
+      "objects": 3,
+      "carrier_bytes": 65611,
+      "pe_bytes": 67584,
+      "far_jump_offset": 52,
+      "relocation_targets": [
+        65595
+      ],
+      "size_of_image": 77824,
+      "exit": 8,
+      "sha256": "de4caab1d086506b91aa109d9baf43f70dd974d1fca8c3033d1fefe3c748b6b6"
+    },
+    {
+      "text": 64,
+      "rdata": 0,
+      "data": 65534,
+      "bss": 0,
+      "packet_bytes": 65930,
+      "objects": 3,
+      "carrier_bytes": 65622,
+      "pe_bytes": 67584,
+      "far_jump_offset": 45,
+      "relocation_targets": [
+        69498,
+        69498
+      ],
+      "size_of_image": 77824,
+      "exit": 11,
+      "sha256": "8a9d2b4f6020a821995d75cea97e1d5abdd2180a5e8c3a3afe2c2085b2afc688"
+    },
+    {
+      "text": 64,
+      "rdata": 0,
+      "data": 65535,
+      "bss": 0,
+      "packet_bytes": 65931,
+      "objects": 3,
+      "carrier_bytes": 65623,
+      "pe_bytes": 67584,
+      "far_jump_offset": 45,
+      "relocation_targets": [
+        69499,
+        69499
+      ],
+      "size_of_image": 77824,
+      "exit": 11,
+      "sha256": "1576433f6ffa7a915e3f48fcf995ba1ad45350ab9c4148581ff912b0b0fe1211"
+    },
+    {
+      "text": 64,
+      "rdata": 0,
+      "data": 0,
+      "bss": 65534,
+      "packet_bytes": 406,
+      "objects": 3,
+      "carrier_bytes": 88,
+      "pe_bytes": 2048,
+      "far_jump_offset": 27,
+      "relocation_targets": [
+        69498,
+        69498,
+        69498
+      ],
+      "size_of_image": 77824,
+      "exit": 14,
+      "sha256": "fc049bd07e393c58a159f636b74edc873c2d9163f37f39a861e5cd908ad7af5f"
+    },
+    {
+      "text": 64,
+      "rdata": 0,
+      "data": 0,
+      "bss": 65535,
+      "packet_bytes": 406,
+      "objects": 3,
+      "carrier_bytes": 88,
+      "pe_bytes": 2048,
+      "far_jump_offset": 27,
+      "relocation_targets": [
+        69499,
+        69499,
+        69499
+      ],
+      "size_of_image": 77824,
+      "exit": 14,
+      "sha256": "2058c8a39b1126cff1e569d0d08abe6f696a634b7c9847804c9389b878742fb4"
+    },
+    {
+      "text": 128,
+      "rdata": 0,
+      "data": 0,
+      "bss": 16777219,
+      "packet_bytes": 470,
+      "objects": 3,
+      "carrier_bytes": 152,
+      "pe_bytes": 2048,
+      "far_jump_offset": 91,
+      "relocation_targets": [
+        16781183,
+        16781183,
+        16781183
+      ],
+      "size_of_image": 16793600,
+      "exit": 14,
+      "sha256": "c0103ebf1ded2a639bac8be176f7c34e8a3993cbd9543119ffdbb7b7e0bb25d7"
+    },
+    {
+      "text": 2097153,
+      "rdata": 1048577,
+      "data": 0,
+      "bss": 0,
+      "packet_bytes": 3146052,
+      "objects": 3,
+      "carrier_bytes": 3145805,
+      "pe_bytes": 3147776,
+      "far_jump_offset": 2097141,
+      "relocation_targets": [
+        3145789
+      ],
+      "size_of_image": 3158016,
+      "exit": 8,
+      "sha256": "66422b307810a0bdd22b04c11e82c3d7a7b570003b8edb2daebd9e0ffb0116c5"
+    },
+    {
+      "text": 2097153,
+      "rdata": 1048577,
+      "data": 1048579,
+      "bss": 16777219,
+      "packet_bytes": 4194889,
+      "objects": 5,
+      "carrier_bytes": 4194396,
+      "pe_bytes": 4196864,
+      "far_jump_offset": 2097097,
+      "relocation_targets": [
+        3145789,
+        4198271,
+        4198271,
+        20975551,
+        20975551,
+        20975551
+      ],
+      "size_of_image": 20987904,
+      "exit": 27,
+      "sha256": "0374cd1e7b284bde6096f2f5904aea86e2fdd356f6452b344fa358bfd1fd4a61"
+    }
+  ],
+  "negative": [
+    "packet_truncated",
+    "packet_appended",
+    "packet_count_wrap",
+    "record_length_wrap",
+    "code_extent_wrap",
+    "ro_extent_wrap",
+    "rw_extent_wrap",
+    "bss_extent_wrap",
+    "signed_virtual_overflow",
+    "bad_relocation_end",
+    "bad_far_symbol",
+    "bad_ro_addend",
+    "ASLR_extra_page_signed_overflow",
+    "257_DIR64_sites",
+    "locked_tamper",
+    "allocation_failure",
+    "exact_image_allocation_failure"
+  ],
+  "signed_image_boundary": {
+    "bss_bytes": 2147467264,
+    "file_bytes": 2048,
+    "size_of_image": 2147479552,
+    "executed": false,
+    "one_byte_over_refused": true
+  },
+  "selected_archive": {
+    "packet_bytes": 4195127,
+    "selected_members": 4,
+    "pe_bytes": 4196864,
+    "exit": 27,
+    "exact_explicit_image": true
+  },
+  "locked": {
+    "lock_bytes": 4195516,
+    "object_bytes": 4194889,
+    "image_bytes": 4196864,
+    "sha256": "c87dcdbefb86a2289810e497d6a6e8d2cf073d004332c54d80032126b7856720",
+    "exit": 27,
+    "file_managed_author_locked_replay_exact": true,
+    "manifest_declared_objects": 5
+  },
+  "wide_aslr": {
+    "packet_bytes": 1049149,
+    "pe_bytes": 1051648,
+    "image_bytes": 1064960,
+    "exit": 8
+  },
+  "worst_case_relocation_tail": {
+    "sites": 256,
+    "page_blocks": 256,
+    "relocation_bytes": 3072,
+    "pe_bytes": 1051136,
+    "exit": 11
+  },
+  "previous_release_boundary_checked": false,
+  "previous_feature_release_checked": true
+}

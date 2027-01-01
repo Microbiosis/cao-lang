@@ -4,7 +4,8 @@
 
 ## 1. 架构与自举
 
-- [Win64 普通 CMX1 多对象动态映像](../verification/win64-cmx-image-capacity/README.md)：取消普通固定 CWP1/CWP2 的 64 KiB 链接映像／65,534 字节单节与 COMMON 额度；选定节经共享 64 位 PE 布局校验后一次按实际文件载荷分配，BSS 只占虚拟空间；大跨对象 REL32、超过旧 128 KiB 的节内加数、独立归档和声明式对象锁一致。五对象 4,196,864 字节 PE（20,987,904 字节加载映像）实跑，近 2 GiB 只验算术。CWP3–6 导入/ASLR/unwind 等独立特性容量未扩展。ABI/CWP/CWB 不变；Linux Win64 ABI harness，非真实 Windows OS。
+- [Win64 CWP3–6 特性映像动态容量](../verification/win64-feature-image-capacity/README.md)：ASLR、导入、组合及 unwind 共用动态布局，移除旧 64 KiB 映像、65,534 字节单节与 COMMON 和 ±128 KiB 加数额度，额外虚拟页与文件头宽度独立校验；明确保留直接 PE 写入尾部空间。CWP5 七记录 4,197,888 字节 PE（20,992,000 字节加载映像）在不同基址实跑 42，锁与声明式原生构建、caolib 复现一致；CWP6 3,149,312 字节 PE 实跑 53 并核对高 RVA 解栈数据；256 独立重定位页块实跑，257 拒绝。六短导入、256 DIR64/解栈记录等元数据限制不变。ABI/CWP/CWB 不变；Linux Win64 ABI harness，未在真实 Windows OS 验收。
+- [Win64 普通 CMX1 多对象动态映像](../verification/win64-cmx-image-capacity/README.md)：取消普通固定 CWP1/CWP2 的 64 KiB 链接映像／65,534 字节单节与 COMMON 额度；选定节经共享 64 位 PE 布局校验后一次按实际文件载荷分配，BSS 只占虚拟空间；大跨对象 REL32、超过旧 128 KiB 的节内加数、独立归档和声明式对象锁一致。五对象 4,196,864 字节 PE（20,987,904 字节加载映像）实跑，近 2 GiB 只验算术。CWP3–6 特性映像额度在后续阶段解除。ABI/CWP/CWB 不变；Linux Win64 ABI harness，非真实 Windows OS。
 
 - [Win64 原始可写 CWP2 动态映像](../verification/win64-writable-image-capacity/README.md)：普通原始 .text/.rdata/.data/.bss 取消各节 65,534 字节额度，独立 CWP2→PE 与直接路径共用 64 位全映像预布局与精确帧校验。实跑 4,196,864 字节 PE，2,097,153 字节代码、1,048,577 只读、1,048,579 初始化可写及 16,777,219 字节 BSS；远跳转、读写、BSS 零初始化通过。近 2 GiB BSS 只验格式算术（非实跑），再增一字节拒绝。ABI/CWP/CWB 不变；普通 CMX 映像在下一阶段解除，导入/ASLR/unwind 映像额度仍独立。Linux Win64 ABI harness，非真实 Windows OS。
 

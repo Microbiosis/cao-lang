@@ -1,0 +1,26 @@
+{
+  "runtime": "Linux Win64 ABI harness",
+  "native_windows_os_acceptance": false,
+  "toolchain_object_generator": "LLVM clang 19.1.7 x86_64-pc-windows-msvc -fcommon",
+  "empty_path": true,
+  "common_size_merge_largest": true,
+  "strong_writable_precedence": true,
+  "zero_fill": true,
+  "alignment": 16,
+  "bounded_common_addends": true,
+  "runtime_checks": 27,
+  "refusals": 34,
+  "genuine_objects": 9,
+  "recursive_archive": true,
+  "common_only_archive": true,
+  "explicit_common_does_not_extract": true,
+  "aslr": true,
+  "managed_upgrade": [
+    46,
+    54,
+    46
+  ],
+  "old_lock_exact": true,
+  "raw_and_managed_exact": true,
+  "first_sha256": "1385f89f3251b0d1ced5e02fa3b093de4d33326b9a3f2ff5a6ab97bb85db0c7d"
+}

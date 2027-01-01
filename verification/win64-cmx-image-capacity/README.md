@@ -4,8 +4,8 @@ Ordinary fixed-address CMX1 no longer reserves a fixed 64 KiB linked
 image or imposes a 65,534-byte section / COMMON contribution quota.
 After archive extraction and COMDAT selection, the selected sections are
 grouped and aligned, planned in 64-bit arithmetic, and checked with the
-same PE32+ layout validation as the raw COFF paths. Only the exact
-carrier header plus initialized RX/RW bytes are allocated; BSS and
+same PE32+ layout validation as the raw COFF paths. At this milestone only the exact
+carrier header plus initialized RX/RW bytes were allocated; BSS and
 tentative COMMON storage extend the virtual image without occupying the
 file or the linker's carrier allocation. The existing signed 2 GiB
 aligned RVA model, U32 frame representation, actual file spans,
@@ -16,8 +16,9 @@ target model before arithmetic, and must remain in the defining section.
 Standalone output uses validated 64 KiB write chunks. CWP1/CWP2 and CWB3
 are byte-compatible; there is no new language instruction or ABI.
 
-CWP3/4/5/6 ASLR, imports and unwind feature profiles still have their
-independent 64 KiB loaded-image limit and per-contribution restrictions.
+At this milestone CWP3/4/5/6 still had independent limits; the
+[subsequent feature layout upgrade](../win64-feature-image-capacity/README.md)
+removed them and explicitly allocates writer tail room.
 Other independent limits (16 input sections per object, ordinary U16
 relocation count with no overflow records, six short imports, bounded
 archive candidate counts, unwind rows and ASLR sites) remain. This is
@@ -38,7 +39,7 @@ and actual manifest-selected objects, direct and staged, CWB3
 author/locked, caolib, reviewed and replay. Exact previous release
 comparisons preserve small valid output bytes. The near-2-GiB BSS case
 is only a header/layout check (not executed); one additional byte is
-refused. Malformed spans, overflow, bad relocations, a still-bounded
+refused. Malformed spans, overflow, bad relocations, the then-bounded
 CMX2 feature case, tamper, snapshot and exact image allocation failures
 are clean refusals.
 

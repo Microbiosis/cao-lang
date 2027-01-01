@@ -8,7 +8,6 @@ typedef long long I;
 #include "win64-coff-frame.reference.h"
 #include "win64-coff-limits.reference.h"
 #define MAXSEC 16
-#define FEATURE_IMG_MAX 65536u
 #define ABSSEC 0xffffu
 #define MAXIMP 6
 #define MAXARCHMEM 4096
@@ -647,14 +646,14 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
  if(unwind&&(aslr||m->nimp))return 0; /* fixed-address first profile */
  /* First plan the selected contributions, then allocate once. All
   * narrowing is preceded by a signed image bound; BSS and tentative
-  * storage contribute virtual extent only. Feature profiles retain their
-  * existing independent CWP3/4/5/6 limits. */
+  * storage contribute virtual extent only. ASLR / unwind reserve the
+  * actual extra virtual page before narrowing or allocation. */
  U feature=aslr||m->nimp||unwind;
  U hdr=(writable||feature)?24:12,k=0;
  Q used=0;
  for(;k<nsort&&ordered[k]->kind<=2;k++){
   Sec*q=ordered[k];used=alignq(used,q->align);
-  if(used+q->len>=0x80000000ull||(feature&&(q->len>65534||used+q->len>FEATURE_IMG_MAX)))return 0;
+  if(used+q->len>=0x80000000ull)return 0;
   q->off=q->imageoff=(U)used;
   if(q->kind==1)code_end=(U)(used+q->len);
   if(q->unwind==1){if(!xn)xs=(U)used;else if(used!=xs+xn)return 0;xn+=q->len;}
@@ -665,7 +664,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   Sym*s=&m->objs[i].sym[j];int k=import_direct(m,s);
   if(k<0||s->aux||s->section||s->cls!=2||s->type!=0x20||m->imports[k].data||m->imports[k].thunk)continue;
   used=alignq(used,16);
-  if(used+6>FEATURE_IMG_MAX)return 0;
+  if(used+6>=0x80000000ull)return 0;
   m->imports[k].thunk=(U)used+1;used+=6;
  }
  if(!pe_layout_valid(used,0,0))return 0;
@@ -673,8 +672,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
  Q dl=0,mem=0;
  for(;k<nsort;k++){
   Sec*q=ordered[k];mem=alignq(mem,q->align);
-  if((Q)rw+mem+q->len>=0x80000000ull||
-     (feature&&(q->len>65534||used+mem+q->len>FEATURE_IMG_MAX)))return 0;
+  if((Q)rw+mem+q->len>=0x80000000ull)return 0;
   q->off=(U)(rw+mem);q->imageoff=(U)(used+mem);
   if(q->kind==3)dl=mem+q->len;
   mem+=q->len;
@@ -684,15 +682,16 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   Sym*s=&m->objs[i].sym[j];
   if(!common(s)||common_choice(m,s)!=s)continue;
   mem=alignq(mem,16);
-  if((Q)rw+mem+s->value>=0x80000000ull||
-     (feature&&(s->value>65534||used+mem+s->value>FEATURE_IMG_MAX)))return 0;
+  if((Q)rw+mem+s->value>=0x80000000ull)return 0;
   s->common_off=(U)(rw+mem);mem+=s->value;
  }
- if(!pe_layout_valid(rx,dl,mem)||(writable&&!mem)||(feature&&(used+mem>FEATURE_IMG_MAX||dl>65534)))return 0;
+ if(!pe_feature_layout_valid(rx,dl,mem,aslr||unwind,aslr||unwind)||(writable&&!mem))return 0;
  Q tail=(aslr?4ull*256:0)+(aslr&&m->nimp?8:0)+64ull*m->nimp+(unwind?16:0);
  Q bytes=hdr+used+dl+tail;
  if(bytes>~0u)return 0;
- m->image=API(0x401098,B*,void*,Q,U,U)(0,bytes,0x3000,4);
+ /* The direct PE writer moves payload in place; explicitly reserve
+  * alignment and metadata tail room, not allocator page rounding. */
+ m->image=frame_alloc((U)bytes);
  if(!m->image)return 0;
  for(U i=0;i<nsort;i++){
   Sec*q=ordered[i];if(q->kind!=4)frame_copy(m->image+hdr+q->imageoff,q->raw,q->len);
@@ -739,7 +738,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
    const B*raw=q->raw+pos;
    I add=typ==1?(I)u64(raw):typ==10?(I)u16(raw):(int)u32(raw);
    // Bound the addend before arithmetic, then require the target to remain in its section.
-   I cap=feature?2*FEATURE_IMG_MAX:0xffffffffLL;
+   I cap=0xffffffffLL;
    if(add< -cap||add>cap)return 0;
    if((typ==10||(typ<4&&s->type==0x20))&&add)return 0;
    // Even discarded contributions are structurally validated. They do

@@ -91,6 +91,8 @@ with tempfile.TemporaryDirectory(prefix='cao-unwind-') as td:
         return image
     orig=build(frame(app,helper,state))
     assert sorted(entries(orig))==expected,(entries(orig),expected)
+    if os.environ.get('CAO_WIN64_PRIOR'):
+        old=run(Path(os.environ['CAO_WIN64_PRIOR'])/'cao-coff-build.exe',data=frame(app,helper,state));assert old.returncode==0 and old.stdout==orig
     for objs in itertools.permutations((app,helper,state)):
         image=build(frame(*objs));execute(image,53);assert sorted(entries(image))==expected
     for objs in itertools.permutations(split):
@@ -117,9 +119,18 @@ with tempfile.TemporaryDirectory(prefix='cao-unwind-') as td:
     assert build(frame(app,bytes(reversed_obj),state))==orig
     # Cross the RX file/page boundary with ordinary rdata and preserve RW-address layout.
     from linalg_coff import obj as fixture_object
-    for sz in (223,4097):
+    for sz in (223,4097,1048577):
         pad=fixture_object(b'.rdata',bytes([0x5a])*sz,[(b'pad_data',0,1,0)])
         image=build(frame(app,helper,state,pad));execute(image,53);assert sorted(entries(image))==expected
+    # High procedure RVA: prefix an independently assembled executable
+    # contribution, then move .pdata beyond a large RW allocation.
+    from linalg_coff import obj as fixture_object
+    far_text=fixture_object(b'.text',b'\x90'*2097153,[(b'pad_code',0,1,0x20)])
+    wide_rw=mut(fixture_object(b'.data',b'W'*1048579,[(b'pad_rw',0,1,0)]),56,0xc0100040)
+    wpacket=frame(far_text,app,helper,state,wide_rw)
+    wide=build(wpacket);execute(wide,53);assert sorted(entries(wide))==expected
+    assert u32(wide,0x120)>0x300000
+    print(f'wide CWP6 packet={len(wpacket)} PE={len(wide)} loaded={u32(wide,0xd0)} pdata={u32(wide,0x120)} exit=53')
     xh=section(helper,b'.xdata');xp=u32(helper,xh+20);xa=aux(helper,xh);pa=aux(helper,ph)
     # Malformed unwind flags/version, prolog/slot structure, section alignment,
     # exact RVA relocation triples, exclusive function end and xdata start.
@@ -142,6 +153,10 @@ with tempfile.TemporaryDirectory(prefix='cao-unwind-') as td:
     assert carrier[:4]==b'CWP6'
     rx,dl=u32(carrier,8),u32(carrier,12);tail=24+rx+dl
     code,xs,xn,ps=struct.unpack_from('<IIII',carrier,tail)
+    # The exact last aligned image page belongs to the procedure table.
+    rw=0x2000+((128+rx+4095)&~4095);limit=0x7ffff000-rw-4096
+    edge=tool('cao-coff-pe-link',mut(carrier,16,limit));assert u32(edge,0xd0)==0x7ffff000
+    tool('cao-coff-pe-link',mut(carrier,16,limit+1),1);rejects+=1
     malformed=[mut(carrier,20,3),mut(carrier,tail,0),mut(carrier,tail+4,xs+1),
                mut(carrier,tail+8,xn-4),mut(carrier,tail+12,ps+4),
                mut(carrier,24+ps,0),mut(carrier,24+ps+4,0x2080+code+1),

@@ -65,12 +65,12 @@ static int unique_names(const Sym*s,U*idx,U n){
 }
 int win_cwp1_valid(U rx){return pe_layout_valid(rx,0,0);}
 /* Validate the shared frame shape before any 32-bit PE header arithmetic.
- * CWP2 is the ordinary fixed image profile. The additional feature
- * contracts remain bounded independently of raw section sizes. */
+ * ASLR and unwind each append a single virtual page. Their bounded
+ * site/row counts do not constrain the program sections. */
 static int writable_shape(U magic,U entry,U rx,U dl,U mem,U count){
  if(entry>=rx||!pe_layout_valid(rx,dl,mem))return 0;
  if(magic==CWP2)return mem&&!count;
- if((Q)rx+mem>65536)return 0;
+ if((magic==CWP3||magic==CWP5||magic==CWP6)&&!pe_feature_layout_valid(rx,dl,mem,1,1))return 0;
  if(magic==CWP3)return count&&count<=256;
  if(magic==CWP4)return count&&count<=96&&count%16==0;
  if(magic==CWP5)return count>=19&&count<=354;

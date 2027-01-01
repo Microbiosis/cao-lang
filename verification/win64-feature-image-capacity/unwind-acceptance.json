@@ -1,0 +1,29 @@
+{
+  "runtime": "Linux Win64 ABI harness",
+  "native_windows_os_acceptance": false,
+  "toolchain_object_generator": "LLVM clang 19.1.7 x86_64-pc-windows-msvc",
+  "empty_path": true,
+  "genuine_objects": 15,
+  "real_compiler_comdat": true,
+  "discarded_associative_unwind": true,
+  "version1_unwind": true,
+  "exception_directory": true,
+  "sorted_readonly_pdata": true,
+  "runtime_checks": 26,
+  "refusals": 79,
+  "zero_length_sections": true,
+  "interleaved_raw_and_relocation_tables": true,
+  "inert_file_aux": true,
+  "multirow_file_aux": true,
+  "recursive_archive": true,
+  "fixed_address_profile": true,
+  "handler_and_chain_flags_rejected": true,
+  "managed_upgrade": [
+    30,
+    31,
+    30
+  ],
+  "old_lock_exact": true,
+  "raw_and_managed_exact": true,
+  "first_sha256": "f263ed9b4bc1ac8d900988e3a05d578e41294646b982c52e4cc687f9e634938a"
+}

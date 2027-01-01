@@ -1,0 +1,15 @@
+{
+  "runtime": "Linux Win64 ABI harness",
+  "same_small_CWP5_packet_bytes": 891,
+  "runs_per_version": 30,
+  "exact_PE_bytes": 3584,
+  "median_elapsed_ms": {
+    "previous": 1.1937115,
+    "new": 1.1595675
+  },
+  "median_child_cpu_ms": {
+    "previous": 1.0365000000000235,
+    "new": 1.0124999999999718
+  },
+  "interpretation": "Includes new process and harness startup, not isolated linker. No speed improvement claimed."
+}

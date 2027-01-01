@@ -193,13 +193,48 @@ with tempfile.TemporaryDirectory() as td:
   for exe in ('cao-coff-multi-link','cao-coff-provider','cao-coff-build'):tool(exe,broken,1)
   result['negative'].append(name)
  # A real valid CMX2 with DIR64, and the same graph with a large unrelated
- # selected RO contribution: CWP3 profile is independently still bounded.
+ # selected RO contribution: CWP3 uses the same dynamic layout.
  ptr=obj([(b'.rdata',bytes(8),4,[(0,1,1)])],[(b'ptr',0,1,0,2),(b'far_func',0,0,0x20,2)])
  small,_,_,_,_,ss=raw(128,16,0,0);large,_,_,_,_,ls=raw(128,1048577,0,0)
  feature=lambda xs:b'CMX2'+frame(*xs,ptr)[4:]
- assert tool('cao-coff-multi-link',feature(ss))[:4]==b'CWP3'
- for exe in ('cao-coff-multi-link','cao-coff-provider','cao-coff-build'):tool(exe,feature(ls),1)
- result['negative'].append('CMX2_independent_feature_capacity')
+ sc=tool('cao-coff-multi-link',feature(ss));assert sc[:4]==b'CWP3'
+ feature_prior=Path(os.environ['CAO_WIN64_PRIOR']) if os.environ.get('CAO_WIN64_PRIOR') else a.prior
+ if feature_prior:
+  assert run(feature_prior/'cao-coff-multi-link.exe',data=feature(ss))==sc
+  assert run(feature_prior/'cao-coff-build.exe',data=feature(ss))==tool('cao-coff-build',feature(ss))
+  run(feature_prior/'cao-coff-multi-link.exe',data=feature(ls),want=1)
+ wide=feature(ls);c=tool('cao-coff-multi-link',wide);assert c[:4]==b'CWP3' and c==tool('cao-coff-provider',wide)
+ pe=tool('cao-coff-pe-link',c);assert pe==tool('cao-coff-build',wide);execute(pe,8)
+ result['wide_aslr']={'packet_bytes':len(wide),'pe_bytes':len(pe),'image_bytes':u32(pe,0xd0),'exit':8}
+ # Same BSS boundary as ordinary, minus the independently emitted relocation page.
+ for size in (0x7fffb000,0x7fffb001):
+  _,_,_,_,_,oset=raw(128,0,0,size);b=feature(oset)
+  if size==0x7fffb000:
+   c=tool('cao-coff-multi-link',b);pe=tool('cao-coff-pe-link',c);assert u32(pe,0xd0)==0x7ffff000 and pe==tool('cao-coff-build',b)
+   bad=mut(c,16,u32(c,16)+1);tool('cao-coff-pe-link',bad,1)
+  else:
+   for exe in ('cao-coff-multi-link','cao-coff-provider','cao-coff-build'):tool(exe,b,1)
+ result['negative'].append('ASLR_extra_page_signed_overflow')
+ # Worst-case relocation-page packing: 256 individual page blocks of
+ # twelve bytes each, plus RX and RW padding, must fit explicit tail room.
+ def site_packet(n):
+  p=obj([(b'.rdata',bytes(4096*(n-1)+8),4,[(4096*i,1,1) for i in range(n)])],
+       [(b'page_ptr',0,1,0,2),(b'far_func',0,0,0x20,2)])
+  _,_,_,_,_,oset=raw(129,0,513,0)
+  return b'CMX2'+frame(*oset,p)[4:]
+ b=site_packet(256);c=tool('cao-coff-multi-link',b);pe=tool('cao-coff-pe-link',c)
+ assert pe==tool('cao-coff-build',b) and c==tool('cao-coff-provider',b)
+ assert u32(c,20)==256 and u32(pe,0x134)==3072
+ relsec=0x188+40*3;assert pe[relsec:relsec+8]==b'.reloc\0\0'
+ rr=u32(pe,relsec+20);sites=struct.unpack_from('<256I',c,len(c)-1024)
+ for i,site in enumerate(sites):
+  pg,sz,entry,pad=struct.unpack_from('<IIHH',pe,rr+12*i)
+  assert sz==12 and pg+(entry&4095)==site and entry>>12==10 and pad==0
+ execute(pe,11)
+ result['worst_case_relocation_tail']={'sites':256,'page_blocks':256,'relocation_bytes':3072,'pe_bytes':len(pe),'exit':11}
+ for exe in ('cao-coff-multi-link','cao-coff-provider','cao-coff-build'):tool(exe,site_packet(257),1)
+ result['negative'].append('257_DIR64_sites')
+
  tool('cao-coff-build-stdlib',mut(lock,len(lock)-9,lock[-9]^1,'B'),1)
  result['negative'].append('locked_tamper')
  if not native:
@@ -207,7 +242,8 @@ with tempfile.TemporaryDirectory() as td:
    tool(exe,b,1,{'CAO_PE_ALLOC_FAIL_ABOVE':'2097152'})
   result['negative'].append('allocation_failure')
   for exe in ('cao-coff-multi-link','cao-coff-provider','cao-coff-build'):
-   tool(exe,packet,1,{'CAO_PE_ALLOC_FAIL_EXACT':str(len(carrier))})
+   tool(exe,packet,1,{'CAO_PE_ALLOC_FAIL_EXACT':str(len(carrier)+4096)})
   result['negative'].append('exact_image_allocation_failure')
 result['previous_release_boundary_checked']=a.prior is not None
+result['previous_feature_release_checked']=feature_prior is not None
 a.receipt.write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result,indent=2))

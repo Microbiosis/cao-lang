@@ -132,6 +132,50 @@ with tempfile.TemporaryDirectory() as td:
     execheck(pe,42,'combined')
     fixed=ok('cao-coff-build.exe',b'CMX1'+packet[4:])
     execheck(fixed,42,'fixed-direct',False)
+    if os.environ.get('CAO_WIN64_PRIOR'):
+        old=Path(os.environ['CAO_WIN64_PRIOR'])/'cao-coff-build.exe'
+        for b,w in ((packet,pe),(b'CMX1'+packet[4:],fixed)):
+            r=run(old,data=b);assert r.returncode==0 and r.stdout==w
+
+    # The selected sections precede both actual imported call sites and
+    # RO/RW address-relocation sites. Put a second text contribution
+    # between application and helper so the live CALL also crosses 1 MiB.
+    pad=obj([(b'.text',b'\x90'*1048577,5,[]),
+             (b'.rdata',b'Z'*1048577,7,[]),
+             (b'.data',b'Y'*1048579,7,[]),
+             (b'.bss',16777219,7,[])],
+             [(b'pad_text',0,1,0x20,2),(b'pad_ro',0,2,0,2),
+              (b'pad_rw',0,3,0,2),(b'pad_bss',0,4,0,2)])
+    gap=obj([(b'.text',b'\x90'*1048579,5,[])],[(b'pad_gap',0,1,0x20,2)])
+    wide=b'CMX2'+frame(pad,application(),gap,helper(),pid,strlen,ab)[4:]
+    wcarrier=ok('cao-coff-multi-link.exe',wide)
+    assert wcarrier[:4]==b'CWP5' and ok('cao-coff-provider.exe',wide)==wcarrier
+    wrx,wdl,wmem,wcount=struct.unpack_from('<4I',wcarrier,8);wo=24+wrx+wdl
+    wn,wi=struct.unpack_from('<II',wcarrier,wo);assert (wn,wi)==(2,3)
+    wsites=struct.unpack_from('<2I',wcarrier,wo+8)
+    assert min(wsites)>0x200000 and max(wsites)>0x400000
+    wrw=0x2000+((128+wrx+4095)&~4095)
+    wvals=[u64(wcarrier,24+v-0x2080 if v<wrw else 24+wrx+v-wrw) for v in wsites]
+    assert wvals[0]==wvals[1] and wvals[0]-0x400000>0x200000
+    wpe=ok('cao-coff-pe-link.exe',wcarrier);assert wpe==ok('cao-coff-build.exe',wide)
+    wsections=[struct.unpack_from('<8sIIIIIIHHI',wpe,0x188+40*i) for i in range(4)]
+    assert wsections[-1][0]==b'.reloc\0\0' and wsections[-1][2]==wrw+((wmem+4095)&~4095)
+    rr=wpe[wsections[-1][4]:wsections[-1][4]+wsections[-1][1]]
+    i=0;derived=[]
+    while i<len(rr):
+        pg,n=struct.unpack_from('<II',rr,i);assert pg%4096==0 and n>=12
+        for ent in struct.unpack_from('<'+'H'*((n-8)//2),rr,i+8):
+            if ent:assert ent>>12==10;derived.append(pg+(ent&4095))
+        i+=n
+    assert derived==list(wsites)
+    execheck(wpe,42,'wide-combined')
+    wfixed=ok('cao-coff-build.exe',b'CMX1'+wide[4:])
+    wc4=ok('cao-coff-multi-link.exe',b'CMX1'+wide[4:]);assert wc4[:4]==b'CWP4'
+    assert wfixed==ok('cao-coff-pe-link.exe',wc4);execheck(wfixed,42,'wide-fixed',False)
+    req=b'CWA1'+struct.pack('<II',len(stdlib),len(abi))+stdlib+abi+wide
+    wlock=ok('cao-coff-lock-author.exe',req)
+    execheck(ok('cao-coff-build-stdlib.exe',wlock),42,'wide-locked')
+    print(f'wide CWP4/5: packet={len(wide)} PE={len(wpe)} loaded={u32(wpe,0xd0)} sites={wsites} fixed+rebased exit=42')
     # A direct tail jump uses the same compiler-generated import thunk
     # as CALL; no extra stack frame or base-dependent immediate.
     small=obj([(b'.text',bytes.fromhex('4883ec28e8000000004883c428c3'),5,[(5,1,4)])],
@@ -198,4 +242,39 @@ with tempfile.TemporaryDirectory() as td:
     cmd('--fresh-managed',registry,ws,aa,dep2,lk2,out2);execheck(out2.read_bytes(),43,'managed-upgrade')
     old=d/'old.exe';cmd('--replay',lk,old);assert old.read_bytes()==out.read_bytes()
     stale=d/'stale.exe';cmd('--reviewed-managed',registry,ws,aa,dep,lk2,stale,want=1);assert not stale.exists();rejects+=1
+    # Use actual manifest-declared wide objects and short imports, not
+    # an already linked PE or a preassembled carrier. Replay the same lock.
+    rows=[pack('wide-app','1.0.0',[(k,o) for k,o in zip(
+          ('a-pad','b-app','c-gap','d-helper','e-pid','f-strlen','g-abs'),
+          (pad,application(),gap,helper(),pid,strlen,ab))],stdlib)]
+    reg(rows)
+    ws.write_text('CAO-WORKSPACE\t1\nimage\taslr\nrequire\twide-app\t1.0.0\nuse\twide-app\tfragment\tmain\n',newline='\n')
+    wd=d/'wide.dep';wl=d/'wide.lock';wo=d/'wide.exe'
+    cmd('--fresh-managed',registry,ws,aa,wd,wl,wo)
+    execheck(wo.read_bytes(),42,'wide-managed')
+    assert wl.read_bytes()==wlock
+    for mode in ('reviewed-managed','replay'):
+        out=d/f'wide-{mode}.exe'
+        cmd('--'+mode,*((registry,ws,aa,wd,wl,out) if mode=='reviewed-managed' else (wl,out)))
+        assert out.read_bytes()==wo.read_bytes()
+        execheck(out.read_bytes(),42,'wide-'+mode)
+    # Explicit Zig manager path consumes the actual CMX2 packet; the
+    # native manifest-only image directive is independent of that path.
+    caolib=repo/('win64/caolib.exe' if native else 'linux-x64/caolib')
+    cws=d/'caolib-workspace';cws.write_text(ws.read_text().replace('image\taslr\n',''),newline='\n')
+    # Zig's registry uses component-only paths (no version dots). Its
+    # explicit object path uses the source package and separately supplied CMX.
+    manager_reg=d/'manager-registry';mp=manager_reg/'wide-app';(mp/'fragments').mkdir(parents=True)
+    (mp/'LICENSE').write_bytes(lic);(mp/'fragments/main.cao').write_bytes(stdlib)
+    (mp/'cao.package').write_text(f'CAO-PACKAGE\t1\npackage\twide-app\t1.0.0\nlicense\t{sha(lic)}\nfile\tfragment\tmain\t{sha(stdlib)}\n',newline='\n')
+    (manager_reg/'cao.registry').write_text('CAO-REGISTRY\t1\npackage\twide-app\t1.0.0\twide-app\n',newline='\n')
+    cd=d/'caolib.dep'
+    rr=sp.run([caolib,'deps-lock',manager_reg,cws,cd],env=env,capture_output=True,timeout=180);assert rr.returncode==0,rr.stderr
+    for mode in ('author','locked'):
+        out=d/f'wide-caolib-{mode}.exe';ob=d/'wide.cmx';ob.write_bytes(wide)
+        args=(aa,ob) if mode=='author' else (wl,)
+        rr=sp.run([caolib,'deps-exe',manager_reg,cws,cd,sdk,out,'--win64-'+mode,*args,
+                   *([] if native else ['--runner',runner[0]])],env=env,capture_output=True,timeout=180)
+        assert rr.returncode==0,(mode,rr.stderr);assert out.read_bytes()==wo.read_bytes();execheck(out.read_bytes(),42,'wide-caolib-'+mode)
+    print(f'wide managed manifest objects=7 lock={len(wlock)} PE={len(wo.read_bytes())} exact fresh/reviewed/replay/caolib')
     print(f'CMX2/CWP5 named import thunks, direct/IAT calls and shared RO/RW relocated function pointers, managed 42->43 old42, {rejects} refusals. '+('Windows OS execution' if native else 'Linux Win64 ABI fixture imports and three load bases, not Windows OS'))

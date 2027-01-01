@@ -81,11 +81,12 @@ with tempfile.TemporaryDirectory(prefix='cao-llvm-coff-') as td:
     # Missing exports, incompatible/short/duplicate strong definitions,
     # malformed size/type, max image overflow and out-of-range addend.
     wrong_type=mut(large,common_at+14,0x20,'H')
-    # The ordinary large tentative allocation is now valid; the ASLR profile stays bounded.
+    # Large virtual COMMON must also work when an independent relocation page is required.
     for size in (65534,65535,16777219):
         wide=mut(large,common_at+8,size)
         execute(build(frame(app,small,wide)),69)
-        tool('cao-coff-multi-link',frame(app,small,wide,aslr=True),1);rejects+=1
+        rebased=build(frame(app,small,wide,aslr=True))
+        for base in (None,) if native else ('preferred','alternate'):execute(rebased,69,base)
     too_big=mut(large,common_at+8,0xffffffff)
     overflow=mut(large,common_at+8,0x7fffffff)
     too_short=mut(large,common_at+8,8)
