@@ -21,6 +21,8 @@ static MS int wr(intptr_t fd,void *p,uint32_t n,uint32_t *out,void *ov){(void)ov
 static MS void *alloc(void *p,size_t n,uint32_t type,uint32_t prot){
  (void)type;(void)prot;const char *limit=getenv("CAO_PE_ALLOC_FAIL_ABOVE");
  if(limit&&n>strtoull(limit,NULL,10))return NULL;
+ const char *exact=getenv("CAO_PE_ALLOC_FAIL_EXACT");
+ if(exact&&n==strtoull(exact,NULL,10))return NULL;
  p=mmap(p,n,3,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);return p==MAP_FAILED?NULL:p;
 }
 static MS void done(unsigned code){_exit(code);}

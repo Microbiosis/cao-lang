@@ -8,7 +8,7 @@ typedef long long I;
 #include "win64-coff-frame.reference.h"
 #include "win64-coff-limits.reference.h"
 #define MAXSEC 16
-#define MAXIMG 65536u
+#define FEATURE_IMG_MAX 65536u
 #define ABSSEC 0xffffu
 #define MAXIMP 6
 #define MAXARCHMEM 4096
@@ -23,7 +23,7 @@ typedef struct {B name[64]; U section,value,cls,type,aux,alias,common_off,sectio
 typedef struct {Sec s[MAXSEC]; Sym *sym; U *index; U nsec,nsym,stamp,cap,nindex;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
 typedef struct {const B *raw; U len,used;} ArchiveObj;
-typedef struct {Obj scratch,*objs; U capacity; B image[MAXIMG+24+4096]; U count,size,entry,nimp,narch,nstatic,arrecords; ArchiveObj statics[MAXARCHMEM]; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
+typedef struct {Obj scratch,*objs; U capacity; B *image; U count,size,entry,nimp,narch,nstatic,arrecords; ArchiveObj statics[MAXARCHMEM]; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
 /* Grow only as qualified object records are encountered, including
  * archive extraction. Old buffers live until process exit (geometric
  * total); no pointer into objs survives an insertion. */
@@ -183,7 +183,7 @@ static int parse(Obj *o,const B*p,U n){
   }else if((s->kind=section_kind(s->name,flag&~0x1000u))==0)return 0;
   s->align=a?1u<<(a-1):16;s->len=u32(h+16);s->nrel=u16(h+32);
   U raw=u32(h+20),rel=u32(h+24);
-  if(s->len>65534||(!s->len&&(s->nrel||s->comdat)))return 0;
+  if(s->len>0x7fffffffu||(!s->len&&(s->nrel||s->comdat)))return 0;
   if(s->unwind&&(!s->len||(s->unwind==1?s->nrel:(s->len%12||s->nrel!=s->len/4))))return 0;
   if(s->kind==4){if(raw||s->nrel||rel)return 0;}
   else if(s->len){
@@ -253,7 +253,7 @@ static int parse(Obj *o,const B*p,U n){
    o->sym[++i].aux=1;continue;
   }
   if(!name(s,r,str,stlen))return 0;
-  if(!s->section){if(s->cls!=2||(s->value&&(s->type||s->value>65534)))return 0;}
+  if(!s->section){if(s->cls!=2||(s->value&&(s->type||s->value>0x7fffffffu)))return 0;}
   else if(s->section==ABSSEC){if(s->type)return 0;}
   else if(o->s[s->section-1].unwind||o->s[s->section-1].kind==ADDRSIG_SECTION||s->value>=o->s[s->section-1].len||(s->type==0x20&&o->s[s->section-1].kind!=1))return 0;
  }
@@ -645,47 +645,62 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   Sym*s=&m->objs[i].sym[j];if(common(s)&&common_choice(m,s)==s)writable=1;
  }
  if(unwind&&(aslr||m->nimp))return 0; /* fixed-address first profile */
- U hdr=(writable||aslr||m->nimp||unwind)?24:12,used=0,k=0;
+ /* First plan the selected contributions, then allocate once. All
+  * narrowing is preceded by a signed image bound; BSS and tentative
+  * storage contribute virtual extent only. Feature profiles retain their
+  * existing independent CWP3/4/5/6 limits. */
+ U feature=aslr||m->nimp||unwind;
+ U hdr=(writable||feature)?24:12,k=0;
+ Q used=0;
  for(;k<nsort&&ordered[k]->kind<=2;k++){
-  Sec*q=ordered[k];used=(used+q->align-1)&~(q->align-1);
-  if(!range(used,q->len,MAXIMG))return 0;q->off=q->imageoff=used;
-  if(q->kind==1)code_end=used+q->len;
-  if(q->unwind==1){if(!xn)xs=used;else if(used!=xs+xn)return 0;xn+=q->len;}
-  if(q->unwind==2&&!ps)ps=used;
-  for(U j=0;j<q->len;j++)m->image[hdr+used+j]=q->raw[j];used+=q->len;
+  Sec*q=ordered[k];used=alignq(used,q->align);
+  if(used+q->len>=0x80000000ull||(feature&&(q->len>65534||used+q->len>FEATURE_IMG_MAX)))return 0;
+  q->off=q->imageoff=(U)used;
+  if(q->kind==1)code_end=(U)(used+q->len);
+  if(q->unwind==1){if(!xn)xs=(U)used;else if(used!=xs+xn)return 0;xn+=q->len;}
+  if(q->unwind==2&&!ps)ps=(U)used;
+  used+=q->len;
  }
  for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsym;j++){
   Sym*s=&m->objs[i].sym[j];int k=import_direct(m,s);
   if(k<0||s->aux||s->section||s->cls!=2||s->type!=0x20||m->imports[k].data||m->imports[k].thunk)continue;
-  used=(used+15)&~15u;
-  if(!range(used,6,MAXIMG))return 0;
-  m->imports[k].thunk=used+1;
-  B*d=m->image+hdr+used;d[0]=0xff;d[1]=0x25;
-  put(d+2,IAT_RVA+16*(U)k-(0x2080+used+6));
-  used+=6;
+  used=alignq(used,16);
+  if(used+6>FEATURE_IMG_MAX)return 0;
+  m->imports[k].thunk=(U)used+1;used+=6;
  }
- U rx=used,rw=((128+rx+4095)&~4095u)-128,dl=0,mem=0;
+ if(!pe_layout_valid(used,0,0))return 0;
+ U rx=(U)used,rw=(U)(alignq(128+used,4096)-128);
+ Q dl=0,mem=0;
  for(;k<nsort;k++){
-  Sec*q=ordered[k];mem=(mem+q->align-1)&~(q->align-1);
-  if(!range(rx+mem,q->len,MAXIMG))return 0;
-  q->off=rw+mem;q->imageoff=rx+mem;
-  if(q->kind==3){
-   for(U j=0;j<q->len;j++)m->image[hdr+rx+mem+j]=q->raw[j];
-   dl=mem+q->len;
-  }
+  Sec*q=ordered[k];mem=alignq(mem,q->align);
+  if((Q)rw+mem+q->len>=0x80000000ull||
+     (feature&&(q->len>65534||used+mem+q->len>FEATURE_IMG_MAX)))return 0;
+  q->off=(U)(rw+mem);q->imageoff=(U)(used+mem);
+  if(q->kind==3)dl=mem+q->len;
   mem+=q->len;
  }
- /* Tentative storage extends the zero-filled RW virtual extent only;
-    no file-backed bytes are emitted. Use a fixed 16-byte alignment for
-    every common allocation, with checked size and image limits. */
+ /* Tentative storage extends the zero-filled RW virtual extent only. */
  for(U i=0;i<m->count;i++)for(U j=0;j<m->objs[i].nsym;j++){
   Sym*s=&m->objs[i].sym[j];
   if(!common(s)||common_choice(m,s)!=s)continue;
-  mem=(mem+15)&~15u;
-  if(!range(rx+mem,s->value,MAXIMG))return 0;
-  s->common_off=rw+mem;mem+=s->value;
+  mem=alignq(mem,16);
+  if((Q)rw+mem+s->value>=0x80000000ull||
+     (feature&&(s->value>65534||used+mem+s->value>FEATURE_IMG_MAX)))return 0;
+  s->common_off=(U)(rw+mem);mem+=s->value;
  }
- if(!rx||(writable&&(!mem||dl>65534)))return 0;
+ if(!pe_layout_valid(rx,dl,mem)||(writable&&!mem)||(feature&&(used+mem>FEATURE_IMG_MAX||dl>65534)))return 0;
+ Q tail=(aslr?4ull*256:0)+(aslr&&m->nimp?8:0)+64ull*m->nimp+(unwind?16:0);
+ Q bytes=hdr+used+dl+tail;
+ if(bytes>~0u)return 0;
+ m->image=API(0x401098,B*,void*,Q,U,U)(0,bytes,0x3000,4);
+ if(!m->image)return 0;
+ for(U i=0;i<nsort;i++){
+  Sec*q=ordered[i];if(q->kind!=4)frame_copy(m->image+hdr+q->imageoff,q->raw,q->len);
+ }
+ for(U i=0;i<m->nimp;i++)if(m->imports[i].thunk){
+  U off=m->imports[i].thunk-1;B*d=m->image+hdr+off;d[0]=0xff;d[1]=0x25;
+  put(d+2,IAT_RVA+16*i-(0x2080+off+6));
+ }
  // Resolve every global row now (including unused ones), rejecting duplicates and missing names.
  U ent=0,kind=0,start=0,end=0;Sym entry={0};const B*en=(const B*)"cao_pfn";for(U i=0;i<7;i++)entry.name[i]=en[i];entry.type=0x20;
  if(!resolve(m,0,&entry,&ent,&kind,&start,&end)||kind!=1)return 0;
@@ -699,7 +714,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
  }}
  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsec;j++){
   Sec*q=&o->s[j];U last=0;
-  if(q->unwind){if(q->unwind==2&&!unwind_rows(o,q,m->image+hdr+q->imageoff))return 0;continue;}
+  if(q->unwind){if(q->unwind==2&&!unwind_rows(o,q,q->drop?0:m->image+hdr+q->imageoff))return 0;continue;}
   for(U k=0;k<q->nrel;k++){const B*r=q->rel+10*k;U pos=u32(r),si=u32(r+4),typ=u16(r+8);
    U width=typ==1?8:typ==10?2:4;
    int relative=typ>=4&&typ<=9;
@@ -724,7 +739,8 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
    const B*raw=q->raw+pos;
    I add=typ==1?(I)u64(raw):typ==10?(I)u16(raw):(int)u32(raw);
    // Bound the addend before arithmetic, then require the target to remain in its section.
-   if(add<-(I)(2*MAXIMG)||add>2*MAXIMG)return 0;
+   I cap=feature?2*FEATURE_IMG_MAX:0xffffffffLL;
+   if(add< -cap||add>cap)return 0;
    if((typ==10||(typ<4&&s->type==0x20))&&add)return 0;
    // Even discarded contributions are structurally validated. They do
    // not materialize relocation targets or bytes in the output image.
@@ -820,8 +836,8 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   if(size>(m->nimp>3?0x80:0xb0))return 0; /* wide names reuse original descriptor area */
  }
  put(m->image,unwind?CWP6:m->nimp?(aslr?0x35505743:0x34505743):aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
- if(writable||aslr||m->nimp||unwind){put(m->image+12,dl);put(m->image+16,mem);put(m->image+20,unwind?4:m->nimp?(aslr?2+nsite+16*m->nimp:16*m->nimp):nsite);}
- m->size=hdr+rx+dl;
+ if(writable||aslr||m->nimp||unwind){put(m->image+12,(U)dl);put(m->image+16,(U)mem);put(m->image+20,unwind?4:m->nimp?(aslr?2+nsite+16*m->nimp:16*m->nimp):nsite);}
+ m->size=hdr+rx+(U)dl;
  if(unwind){put(m->image+m->size,code_end);put(m->image+m->size+4,xs);put(m->image+m->size+8,xn);put(m->image+m->size+12,ps);m->size+=16;}
  if(aslr&&m->nimp){put(m->image+m->size,nsite);put(m->image+m->size+4,m->nimp);m->size+=8;}
  for(U i=0;i<nsite;i++)put(m->image+m->size+4*i,sites[i]);
@@ -847,7 +863,7 @@ __attribute__((used,noinline)) static int entry(void){
  State*m=API(0x401098,State*,void*,Q,U,U)(0,sizeof(State),0x3000,4);if(!m)return 1;
  U n=0;B *input=frame_read(in,FRAME_MAX,&n);
  if(!input||!link(m,input,n))return 1;
- U at=0;while(at<m->size){U got=0;if(!API(0x401090,int,Q,const void*,U,U*,void*)(out,m->image+at,m->size-at,&got,0)||!got||got>m->size-at)return 1;at+=got;}return 0;
+ U at=0;while(at<m->size){U got=0,want=m->size-at;if(want>65536)want=65536;if(!API(0x401090,int,Q,const void*,U,U*,void*)(out,m->image+at,want,&got,0)||!got||got>want)return 1;at+=got;}return 0;
 }
 __asm__(".section .text.entry,\"ax\"\n.globl _start\n_start:\nand $-16,%rsp\ncall entry\nsub $32,%rsp\nmov %eax,%ecx\ncall *0x4010a8\nud2\n");
 

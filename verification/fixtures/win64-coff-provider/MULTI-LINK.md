@@ -20,7 +20,7 @@ including every constituent byte and order. It supports up to 16 nonempty input 
 raw data followed by relocation tables, then symbol/string tables,
 symbol rows and their string table bounded by the actual COFF file,
 u32 frame and allocation resources (no fixed 256-row or 16 KiB quota);
-ordinary u16 relocation count per section, checked against its actual file table and nonoverlapping relocation spans; 65536 total linked bytes. Extended COFF relocation-count overflow records are not supported. The original COFF
+ordinary u16 relocation count per section, checked against its actual file table and nonoverlapping relocation spans. Ordinary fixed CMX1 images are dynamically allocated from the checked PE32+ layout, with no separate 64 KiB image quota. CWP3–6 feature profiles retain their independent 64 KiB total. Extended COFF relocation-count overflow records are not supported. The original COFF
 row indices remain stable and a separately sorted exact name index checks
 duplicates and resolves lookup in logarithmic time per object.
 Static and strong external symbols (short or canonical 9–63 character
@@ -320,7 +320,7 @@ includes the bounded address-significance and version-1 unwind metadata profiles
 ## Tentative COFF storage (COMMON)
 
 A section-zero external data symbol with nonzero Value represents a
-tentative definition of that size (1–65534 bytes). The native linker
+tentative definition of that size (ordinary fixed profile: length checked against the signed aligned image extent; CWP3–6 retain their 65,534-byte contribution cap). The native linker
 merges selected same-name definitions using the maximum size, reserves
 16-byte-aligned zero-filled RW virtual storage, and resolves ordinary
 REL32 and initialized address references to that shared allocation.
@@ -426,8 +426,8 @@ raw/locked/bundle paths all execute; corrupt lengths, malformed archive
 members, tampered snapshots, stale locks and allocation failure are refused.
 
 This is **input and archive capacity**, not a larger mapped image: the
-existing 16 live input/expanded cohort count, section/symbol/relocation and
-archive-record counts, bounded 64 KiB CMX image, fixed scalar-pair ABI,
+then-existing 16 live input/expanded cohort count, section/symbol/relocation and
+archive-record counts, then-bounded 64 KiB CMX image, fixed scalar-pair ABI,
 legacy single-COFF profiles and separate compiled source-bundle
 constraints remain. The native linker is still not a general-purpose
 Windows loader/linker. Windows test results are Linux Win64 ABI, not Windows OS.
@@ -456,5 +456,4 @@ selected manifest rows dynamically and sorts by object entry name before
 checking each private payload snapshot and appending to the exact CMX
 packet. Old packet and CWB3 formats, ordering and approval rules remain.
 The independent six-import directory, archive candidate, per-object
-section/symbol/relocation limits, 64 KiB linked image and fixed ABI
-remain. See [current capacity acceptance](../../win64-object-cohort-capacity/README.md).
+section/symbol/relocation limits and fixed ABI remain; the ordinary 64 KiB linked image quota was subsequently removed. See [cohort acceptance](../../win64-object-cohort-capacity/README.md) and [ordinary image capacity](../../win64-cmx-image-capacity/README.md).

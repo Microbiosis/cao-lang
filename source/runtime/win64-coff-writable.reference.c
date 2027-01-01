@@ -15,6 +15,7 @@ enum { CWP1=0x31505743, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=
 #include "win64-unwind.reference.h"
 #define CAO_WIN_FRAME_NO_ENTRY
 #include "win64-coff-frame.reference.h"
+#include "win64-coff-limits.reference.h"
 typedef struct {U size,raw,rel,nrel,align,off,kind;} Sec;
 typedef struct {const B *name;U n,val,sec,kind;} Sym;
 static U get(const B *p){return (U)p[0]|(U)p[1]<<8|(U)p[2]<<16|(U)p[3]<<24;}
@@ -61,17 +62,6 @@ static int unique_names(const Sym*s,U*idx,U n){
  for(U i=n;i>1;){--i;U x=idx[0];idx[0]=idx[i];idx[i]=x;sift_names(s,idx,0,i);}
  for(U i=1;i<n;i++)if(!name_order(s+idx[i-1],s+idx[i]))return 0;
  return 1;
-}
-/* PE32+ loaded image must fit the signed 2 GiB RVA/code model.
- * Account for the caller stub, rounded section size and header RVAs in
- * 64-bit arithmetic before any narrowing, allocation or publication. */
-static Q alignq(Q n,U a){return (n+a-1)&~((Q)a-1);}
-static int pe_layout_valid(Q rx,Q dl,Q mem){
- if(!rx||rx>~0u||dl>~0u||mem>~0u||mem<dl)return 0;
- Q rw=0x2000ull+alignq(rx+128,4096);
- Q image=rw+alignq(mem,4096);
- Q file=0x600ull+alignq(rx+128,512)+alignq(dl,512);
- return image<0x80000000ull&&file<=~0u;
 }
 int win_cwp1_valid(U rx){return pe_layout_valid(rx,0,0);}
 /* Validate the shared frame shape before any 32-bit PE header arithmetic.
