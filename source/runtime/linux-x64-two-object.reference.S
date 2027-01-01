@@ -8,8 +8,7 @@
 .equ COMMON_TABLE,0x11000
 .equ COMMON_COUNT,0x11800
 .equ ARENA_SIZE,0x12000
-.equ BINARY_LIMIT,0x4000
-.equ IMAGE_LIMIT,BINARY_LIMIT+8190
+.equ PROVIDER_FRAME_RAW_MAX,1048576 # existing provider transaction raw ELF profile
 // The metadata arena, loaded file bytes, patch claims and output have independent mappings.
 .equ DESCRIPTORS, 0xaf0
 .equ DESCRIPTOR_SIZE, 336
@@ -78,8 +77,6 @@ _start:
     inc ecx
     jmp .layout_import
 .imports_laid_out:
-    // Track the original packed layout for the payload cap.
-    mov r9,rax
     cmp byte ptr [r15+0xa68],2
     je .find_readonly_begin
     cmp byte ptr [r15+0xa68],3
@@ -114,22 +111,16 @@ _start:
 .layout_data:
     add rax,[r13+160]
     jc fail
-    add r9,[r13+160]
-    jc fail
     mov rdx,[r13+160]
     not rdx
     and rax,rdx
     mov [r13+144],rax
     add rax,[r13+136]
     jc fail
-    and r9,rdx
-    add r9,[r13+136]
-    jc fail
     add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .layout_data
     // Layout nonempty writable sections only in the freestanding image.
-    // Track packed bytes independently of segment-alignment gaps.
     cmp qword ptr [r15+COMMON_COUNT],0
     jne .align_rw
     mov r13,[r15+DESCRIPTORS]
@@ -151,16 +142,11 @@ _start:
 .layout_rw_file:
     add rax,[r13+224]
     jc fail
-    add r9,[r13+224]
-    jc fail
     mov rdx,[r13+224]
     not rdx
     and rax,rdx
-    and r9,rdx
     mov [r13+208],rax
     add rax,[r13+200]
-    jc fail
-    add r9,[r13+200]
     jc fail
     add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
@@ -170,16 +156,11 @@ _start:
 .layout_bss:
     add rax,[r13+256]
     jc fail
-    add r9,[r13+256]
-    jc fail
     mov rdx,[r13+256]
     not rdx
     and rax,rdx
-    and r9,rdx
     mov [r13+240],rax
     add rax,[r13+232]
-    jc fail
-    add r9,[r13+232]
     jc fail
     add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
@@ -195,15 +176,10 @@ _start:
     dec rdx
     add rax,rdx
     jc fail
-    add r9,rdx
-    jc fail
     not rdx
     and rax,rdx
-    and r9,rdx
     mov [rsi+24],rax
     add rax,[rsi+8]
-    jc fail
-    add r9,[rsi+8]
     jc fail
     inc ecx
     jmp .layout_common
@@ -213,18 +189,17 @@ _start:
     cmp rax,255
     ja fail
     jmp .bound_ok
-.large_bound:
-    cmp byte ptr [r15+0xa68],2
-    je .exec_bound
-    // ET_REL/BOUNDWR1 consumers still use the original bounded carrier.
-    cmp r9,BINARY_LIMIT
-    ja fail
-    cmp rax,IMAGE_LIMIT
+ .large_bound:
+    cmp byte ptr [r15+0xa68],3
+    jne .image_bound
+    // BOUNDWR1 feeds the existing provider transaction. Its merged
+    // ET_REL (including header) must fit that raw-object profile.
+    cmp rax,PROVIDER_FRAME_RAW_MAX-(rel_header_end-rel_header)
     ja fail
     jmp .bound_ok
-.exec_bound:
-    // Fixed low-half x86-64 canonical image, including the 0x401000 base.
-    // Relocations separately check each actual encoded width and addend.
+.image_bound:
+    // Keep standalone ET_REL and ET_EXEC layout within the low-half
+    // address/offset model; each relocation checks its actual width.
     movabs rdx,0x7fffffbff000
     cmp rax,rdx
     ja fail
@@ -571,11 +546,6 @@ load_obj:
 .rw:
     cmp byte ptr [r15+0xa68],2
     jb fail
-    cmp byte ptr [r15+0xa68],2
-    je .rw_size_ok
-    cmp qword ptr [r10+32],BINARY_LIMIT
-    ja fail
-.rw_size_ok:
     mov rax,[r10+48]
     dec rax
     cmp rax,15
@@ -791,11 +761,6 @@ collect_common:
     mov rdx,[rbp+16]
     test rdx,rdx
     jz fail
-    cmp byte ptr [r15+0xa68],2
-    je .cc_extent_ok
-    cmp rdx,BINARY_LIMIT
-    ja fail
-.cc_extent_ok:
     mov eax,[rbp]
     add rax,[r13+40]
     cmp rax,[r13+48]

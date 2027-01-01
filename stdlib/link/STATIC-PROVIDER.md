@@ -14,7 +14,7 @@ PATH=/nonexistent ./native-toolchain/experimental/linux-x64/cao-bound-schedule \
 
 此模式从两个独立对象及其锁直接生成可执行文件。原生调度器在私有目录固定应用、绑定与 ABI 快照，逐个验对象锁后预链接，自动封装和锁定合成对象，再使用 CBP8 构建并发布。原输入产物不会被修改；目标已存在会拒绝覆盖。应用不需要手动生成 `.caohex` 或合成对象锁。
 
-当前正式模式支持同一提供者 ABI 下 2–4 个独立锁定对象、受限 RX/RO/RW/BSS 布局及合计 16384 字节载荷。三、四对象入口、重定位及动态选项详见 [原生驱动](../../native-toolchain/driver/README.md)，不是任意 ELF 或多独立 ABI 提供者。
+当前正式模式支持同一提供者 ABI 下 至少 2 个独立锁定对象（支持 many）、受限 RX/RO/RW/BSS 布局及既有 1 MiB 原始合并 ELF 载体（含头部）。三、四对象入口、重定位及动态选项详见 [原生驱动](../../native-toolchain/driver/README.md)，不是任意 ELF 或多独立 ABI 提供者。
 
 ## 单独预链接（受限调试接点；非推荐的日常路径）
 

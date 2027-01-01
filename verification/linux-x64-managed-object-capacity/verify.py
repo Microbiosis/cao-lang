@@ -7,7 +7,9 @@ R=P(__file__).resolve().parents[2]
 OLD,G1,G2,L=map(lambda p:P(p).resolve(),sys.argv[1:5])
 counts=list(map(int,sys.argv[5:])) or [4,8,9,17,65,129,257]
 wide=os.getenv("CAO_TEST_OBJECT_BYTES")=="1"
-if wide:assert counts==[4]
+loaded=os.getenv("CAO_TEST_LOADED_PAYLOAD")=="1"
+if wide or loaded:assert counts==[4]
+assert not(wide and loaded)
 def h(b):return hashlib.sha256(b).hexdigest()
 def run(*args,ok=True,inp=None):
     r=subprocess.run(list(map(str,args)),input=inp,env={'PATH':'/nonexistent'},capture_output=True,timeout=3600)
@@ -35,6 +37,10 @@ with tempfile.TemporaryDirectory(prefix='cao-native-managed-many-') as td:
         fix=R/'verification/four-object'
         objs=[assemble(x,(fix/(x+'.S')).read_text()) for x in ['spark','helper','constants']]
         small=objs[1]
+        if loaded:
+            # Real loaded text and read-only data, rather than inert debug bytes.
+            objs[0]=assemble('spark-loaded',(fix/'spark.S').read_text().replace('cao_spark_provider:', '    .space 65536,0\ncao_spark_provider:'))
+            objs[2]=assemble('constants-loaded',(fix/'constants.S').read_text().replace('cao_ro_bias:', '    .zero 262144\ncao_ro_bias:'))
         if wide:
             # Ordinary nonallocated debug bytes are not the provider payload,
             # but the actual symtab/relocation table must still be read and pinned.
@@ -172,6 +178,39 @@ with tempfile.TemporaryDirectory(prefix='cao-native-managed-many-') as td:
             receipt['object_source_bytes']=(reg/(groups[0][0]+'-1.0.0')/'fragments/obj-00001.cao').stat().st_size
             receipt['refusals']+=['truncated_object','late_object_mutation','nonregular_object']
             receipt['old_boundary_checked']=bool(old_link)
+        elif loaded:
+            import struct
+            srcs=[reg/(groups[0][0]+'-1.0.0')/'fragments'/f'obj-{i:05d}.cao' for i in range(n)]
+            # Validate the loaded section in the locked raw prelink product.
+            pairs=[v for x in objs for v in (x,x.with_suffix('.lock'))]
+            merged=run(native/'cao-two-object','--locked-rel-many',L,app,bind,abi,al,*pairs,'cao_spark_provider')
+            size=struct.unpack_from('<Q',merged,64+64+32)[0]
+            assert size>327680 and len(merged)==544+size
+            old_link=os.getenv('CAO_TEST_OLD_LINK')
+            if old_link:direct(objs,base/'large-old',P(old_link).resolve(),False)
+            # One ordinary archive selector still resolves the exact wide live member.
+            arcpath=base/'live.a'
+            subprocess.run(['ar','rcs',arcpath,objs[2]],check=True)
+            pairs=[]
+            for i,x in enumerate(objs):pairs.extend((f'ar:{arcpath}:{x.name}' if i==2 else x,x.with_suffix('.lock')))
+            out=base/'archive-app'
+            run(native/'cao-bound-schedule','--native-bound-many',L,out,app,bind,abi,al,*pairs,'cao_spark_provider')
+            assert out.read_bytes()==raw.read_bytes() and run(out,inp=b'\x01')==expected
+            # Stale late byte of a loaded constant must refuse without output.
+            data=bytearray(objs[2].read_bytes())
+            hdr=struct.unpack_from('<Q',data,40)[0]
+            sections=[struct.unpack_from('<IIQQQQIIQQ',data,hdr+64*i) for i in range(struct.unpack_from('<H',data,60)[0])]
+            ro=[x for x in sections if x[1]==1 and x[2]==2 and x[5]>262144]
+            assert len(ro)==1
+            data[ro[0][4]+262144]^=1
+            original=objs[2].read_bytes();objs[2].write_bytes(data)
+            direct(objs,base/'late-loaded-mutation',ok=False)
+            objs[2].write_bytes(original)
+            receipt['loaded_payload_bytes']=size;receipt['merged_object_bytes']=len(merged)
+            receipt['loaded_fixture_source_bytes']=[x.stat().st_size for x in srcs]
+            receipt['archive_exact']=True;receipt['old_bound_refused']=bool(old_link)
+            receipt['refusals'].append('late-loaded-mutation')
+            print(f'Actual loaded payload {size}, merged ET_REL {len(merged)}; raw/managed/archive exact',flush=True)
         elif n<=8:
             author(OLD,legacy);assert tree(first)==tree(legacy)
         elif n==9:
@@ -191,7 +230,7 @@ with tempfile.TemporaryDirectory(prefix='cao-native-managed-many-') as td:
                     assert status==0 and tree(out)==tree(first)
                     timings[tag].append({'seconds':round(time.monotonic()-begin,3),'max_rss_kib':usage.ru_maxrss})
             receipt['same_eight_object_benchmark']={tag:{'samples':samples,'median_seconds':statistics.median([v['seconds'] for v in samples]),'max_rss_kib':max(v['max_rss_kib'] for v in samples)} for tag,samples in timings.items()}
-        record={'objects':n,'packages':len(groups)+1,'result_hex':expected.hex(),'app_sha256':h(raw.read_bytes()),'plan_bytes':plan.stat().st_size,'cohort_bytes':cohort.stat().st_size,'dependency_lock_bytes':lock.stat().st_size,'legacy_exact':n<=8 and not wide,'author_seconds':elapsed,'replay_exact':True}
+        record={'objects':n,'packages':len(groups)+1,'result_hex':expected.hex(),'app_sha256':h(raw.read_bytes()),'plan_bytes':plan.stat().st_size,'cohort_bytes':cohort.stat().st_size,'dependency_lock_bytes':lock.stat().st_size,'legacy_exact':n<=8 and not wide and not loaded,'author_seconds':elapsed,'replay_exact':True}
         receipt['counts'].append(record);print(json.dumps(record),flush=True)
         if n==max(counts) and os.getenv('CAO_TEST_POSITIVE_ONLY')!='1':
             def bad(tag,lockfile=lock,cohortfile=cohort):

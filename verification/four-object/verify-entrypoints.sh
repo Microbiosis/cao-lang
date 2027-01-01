@@ -133,8 +133,18 @@ if [[ $large != 0 ]]; then
   lock "$w/over.o"
   cp "$w/over.o" "$w/constants.o"
   cp "$w/over.o.lock" "$w/constants.o.lock"
-  reject formal "$w/over-limit"
-  reject manager "$w/over-limit-mgr"
+  formal "$w/over-limit"
+  manager "$w/over-limit-mgr"
+  cmp "$w/over-limit" "$w/over-limit-mgr"
+  printf '\001' | run "$w/over-limit" | cmp "$w/expected" -
+  # Old 16 KiB boundary no longer applies. The downstream provider frame
+  # still limits the raw merged object, including its 544-byte prefix.
+  large_constants "$((1048576-544-516+1))" verification/four-object/constants.S | as --64 -o "$w/over-frame.o"
+  lock "$w/over-frame.o"
+  cp "$w/over-frame.o" "$w/constants.o"
+  cp "$w/over-frame.o.lock" "$w/constants.o.lock"
+  reject formal "$w/over-frame"
+  reject manager "$w/over-frame-mgr"
   echo "Native app + standard library + four-object provider: $((516+large)) bytes; unchanged direct/managed output and no text tools."
 fi
 
@@ -482,9 +492,14 @@ ASM
   rebuild_common return "$cdir/weak.S"
   test_common over-weak
   rebuild_common return verification/four-object/return.S
+  # A real tentative allocation beyond the old per-symbol quota is legal.
+  sed -e 's/shared_counter,4,4/shared_counter,32768,4/' \
+      -e '/mov dword ptr \[r11+12\],9/a\    cmp dword ptr [r11+32764],0\n    jne bad_alignment\n    mov dword ptr [r11+32764],1\n    cmp dword ptr [r11+32764],1\n    jne bad_alignment\n    mov dword ptr [r11+32764],0' "$cdir/helper.S" >"$cdir/wide.S"
+  rebuild_common helper "$cdir/wide.S"
+  test_common wide
   for bad in huge hidden; do
     case "$bad" in
-      huge) sed 's/shared_counter,4,4/shared_counter,32768,4/' "$cdir/helper.S";;
+      huge) sed 's/shared_counter,4,4/shared_counter,1048576,4/' "$cdir/helper.S";;
       hidden) cat "$cdir/helper.S"; printf '\n.hidden shared_counter\n';;
     esac >"$cdir/$bad.S"
     rebuild_common helper "$cdir/$bad.S"

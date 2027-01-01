@@ -135,8 +135,12 @@ make_d 15996
 prelink --locked-rel-four cao_spark_provider "$w/merged.o"
 check 16384
 make_d 15997
-reject --locked-rel-four cao_spark_provider
-echo '4 objects: 2388, 4096 and 16384 byte products execute 43; 16385 bytes, stale lock and noncode/missing entry rejected'
+prelink --locked-rel-four cao_spark_provider "$w/merged.o"
+check 16385
+make_d 1048576
+prelink --locked-rel-four cao_spark_provider "$w/merged.o"
+check 1048964
+echo '4 objects: 2388, 4096, 16384, 16385 and 1048964 byte relocatable products execute 43; stale lock and noncode/missing entry rejected'
 
 # Switch A's export to a freestanding process entry. The other three objects
 # still contribute branches and the distant read-only constant. The fixture

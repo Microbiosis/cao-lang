@@ -4,7 +4,8 @@
 
 ## 1. 架构与自举
 
-- [Linux x64 独立 ET_EXEC 有效加载容量](../verification/linux-x64-writable/README.md)：固定 16 KiB 加载预算改为按实际文件布局分配字节、重定位占位图和输出，BSS/COMMON 不占文件内存；布局算术、固定低地址 canonical VA 和各重定位宽度继续检查。原始锁定四对象及多对象直接入口实跑超过 1 MiB 只读、代码和可写初始化数据、16 MiB BSS。普通/绑定 ET_REL 提供者载体仍受原 16 KiB 上限约束。
+- [Linux x64 普通绑定载荷容量](../verification/linux-x64-bound-payload-capacity/README.md)：移除预链接器 16 KiB 固定预算、逐节同额限制、旧分段预算及冗余计数；独立 ET_REL 按实际布局，正式绑定使用既有下游 1 MiB 原始合并 ELF 载体边界（含 544 字节头）。直接、caolib、声明式源包/归档及 DSO 实跑，以精确锁和实际重定位为准。
+- [Linux x64 独立 ET_EXEC 有效加载容量](../verification/linux-x64-writable/README.md)：固定 16 KiB 加载预算改为按实际文件布局分配字节、重定位占位图和输出，BSS/COMMON 不占文件内存；布局算术、固定低地址 canonical VA 和各重定位宽度继续检查。原始锁定四对象及多对象直接入口实跑超过 1 MiB 只读、代码和可写初始化数据、16 MiB BSS。当时普通/绑定 ET_REL 仍保留 16 KiB 额度（后续解除）。
 - [Linux x64 单个 ELF 目标文件快照容量](../verification/linux-x64-object-byte-capacity/README.md)：取消固定 32 KiB 目标文件快照和 64 KiB 归档成员额度，按实际文件大小分配独立快照，检查完整长度及 SHA-256，普通、归档、DSO 与声明式工作区共用同一实际资源边界。实测 1,049,568 和 16,778,208 字节真实 ET_REL 的符号表、重定位表与节表均超过旧额度；保留独立加载段、ELF 表结构及 ABI 限制。
 
 - [Linux x64 声明式 DSO 源码产物容量](../verification/linux-x64-declared-dso-byte-capacity/README.md)：解除声明式 DSO 源码发射后固定 0xffffff 字节检查，与显式 DSO 入口统一为真实文件尺寸、SHA-256 位长度、ELF 结构和系统资源约束；原组合锁格式不变。20,174 字节 Cao 源码实际发射 16,782,032 字节无节表 DSO，导入数据文件偏移 16,781,312，双代原生 author/replay、原始 pin 输出一致；超过旧限额的有效输入、旧边界与后部数据升级均通过。

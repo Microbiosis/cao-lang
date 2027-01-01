@@ -21,16 +21,11 @@ cao-two-object MODE ABSOLUTE_SDK SOURCE SOURCE_BIND ABI ABI_LOCK \
   Without read-only data, only the RX load segment is emitted.
 
 Both modes check the source binding, the ABI lock, each individual object
-lock, and symbol/relocation constraints before writing output. The ET_REL 16384-byte
-limit counts the code, read-only data, and section-alignment padding, not
-ELF overhead or the extra page padding for the freestanding R-- segment.
-The formal two-, three-, and four-object application driver and package manager
-consume binary ET_REL directly, with the same 16384-byte cap. The separate
+lock, and symbol/relocation constraints before writing output. Standalone ET_REL and ET_EXEC use the actual checked layout, not a fixed packed-byte counter. The formal two-, three-, four- and many-object application driver and package manager consume a synthetic binary ET_REL; the remaining provider transaction raw-object profile is 1 MiB inclusive of the 544-byte header. The separate
 multi-object-large suite verifies two and three objects through both public entries.
-The freestanding ET_EXEC path now allocates file-backed payload, relocation claims and output independently by actual size; checked layout and the fixed low-half canonical virtual address range govern the image rather than the old 16 KiB budget. BSS/COMMON consume no file bytes; each relocation must fit its actual encoded width. Neither mode supports arbitrary ELF or dynamic linking; ET_EXEC does support separate writable storage. The normal application build still
-uses merged RX provider storage; the split is only for freestanding ET_EXEC.
+The freestanding ET_EXEC path now allocates file-backed payload, relocation claims and output independently by actual size; checked layout and the fixed low-half canonical virtual address range govern the image rather than the old 16 KiB budget. BSS/COMMON consume no file bytes; each relocation must fit its actual encoded width. Neither mode supports arbitrary ELF or dynamic linking; ET_EXEC does support separate writable storage. The normal application build uses merged RX provider storage for ordinary code/RO; when writable storage is present the supervisor also constructs distinct R-- and RW- loads.
 
 The verification uses GNU as only to make independent test objects and GNU ld
 only as an oracle for ET_REL. The ET_EXEC path runs under an empty effective
 PATH from linking through execution. It exercises cross-object calls and a
-read-only constant beyond offset 255, a nonzero entry offset, the old ET_REL boundary and freestanding loaded bytes beyond 1 MiB, deterministic emission, stale-lock refusal, and unresolved symbols.
+read-only constant beyond offset 255, a nonzero entry offset, both old ET_REL and freestanding boundaries and loaded bytes beyond 1 MiB, deterministic emission, stale-lock refusal, and unresolved symbols.

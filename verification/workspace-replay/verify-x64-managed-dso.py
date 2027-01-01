@@ -21,6 +21,8 @@ with tempfile.TemporaryDirectory(prefix='cao-managed-dso-') as temp:
     mixed=archive_only or os.environ.get('CAO_TEST_MIXED_ARCHIVE')=='1'
     large_dso=os.environ.get('CAO_TEST_DSO_SOURCE_BYTES')=='1'
     wide_object=os.environ.get('CAO_TEST_OBJECT_BYTES')=='1'
+    wide_payload=os.environ.get('CAO_TEST_LOADED_PAYLOAD')=='1'
+    assert not(wide_object and wide_payload)
     old_workspace=os.environ.get('CAO_TEST_OLD_WORKSPACE')
     spark=assemble('spark',(R/'verification/two-object-ro/spark.S').read_bytes())
     bridge=assemble('bridge',(R/'verification/dynamic-auto/bridge.S').read_bytes())
@@ -68,6 +70,9 @@ cao_external_bias:
         helper_src+=b'9: mov $1000,%eax; pop %rbx; ret\n.type external_data,@object\n.type choice,@object\n.data\n.p2align 3\ndata_ptr: .quad external_data\nchoice_ptr: .quad choice\n'
     if narrow_copy:
         helper_src=helper_src.replace(b'mov external_data(%rip),%eax',b'movzbl external_data(%rip),%eax').replace(b'mov choice(%rip),%eax',b'movzwl choice(%rip),%eax')
+    if wide_payload:
+        # A high live code address and high GOT relocation, not a debug section.
+        helper_src=helper_src.replace(b'cao_external_bias:',b'.space 131072,0\ncao_external_bias:')
     if wide_object:helper_src+=b'\n.section .debug_cao,"" ,@progbits\n.zero 1048576\n.byte 0x5a\n'
     helper=assemble('helper',helper_src)
     if wide_object:
@@ -233,11 +238,11 @@ cao_external_bias:
     run(native/'cao-bound-schedule','--native-bound-many',L1,w/'oracle',R/'examples/native/static-provider.cao',bind,abi,al,*pair,'cao_spark_provider',
         '--shared-pin',w/'first/lib/libcao_managed_a.so',h(liba),'--shared-pin',w/'first/lib/libcao_managed_b.so',h(libb))
     assert (w/'oracle').read_bytes()==(w/'first/app').read_bytes()
-    if wide_object:
+    if wide_object or wide_payload:
         run(native/'cao-bound-schedule','--native-bound-many',L1,w/'unpin-oracle',R/'examples/native/static-provider.cao',bind,abi,al,*pair,'cao_spark_provider',
             '--shared',w/'first/lib/libcao_managed_a.so','--shared',w/'first/lib/libcao_managed_b.so')
         assert (w/'unpin-oracle').read_bytes()==(w/'first/app').read_bytes()
-        print('Large ET_REL with pinned and raw DSO imports: exact executable',flush=True)
+        print('Large ET_REL with pinned and raw DSO imports: exact executable'+(' (loaded code and high GOT fixups)' if wide_payload else ''),flush=True)
     if large_dso:
         # Compare the exact old header boundary with the first rejected byte,
         # using a valid sectionless small DSO plus trailing file padding.

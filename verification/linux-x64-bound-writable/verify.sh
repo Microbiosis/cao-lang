@@ -17,6 +17,7 @@ m=$r/linux-x64/caolib
 s=$r/examples/native/static-provider.cao
 run() { env -i PATH=/nonexistent "$@"; }
 data_reloc=${CAO_TEST_DATA_RELOC:-0}
+wide=${CAO_TEST_LOADED_PAYLOAD:-0}
 [[ $data_reloc == 0 || $data_reloc == 1 ]]
 check=verification/linux-x64-bound-writable/check.inc
 storage=verification/linux-x64-bound-writable/storage.inc
@@ -25,6 +26,10 @@ if [[ $data_reloc == 1 ]]; then
   cat "$storage" verification/linux-x64-bound-writable/data-pointers.inc > "$w/storage"
   check=$w/check
   storage=$w/storage
+fi
+if [[ $wide == 1 ]]; then
+  sed -e '/^mutable_initial:/i\    .zero 65536' -e 's/\.skip 4096/.skip 131072/' "$storage" >"$w/wide-storage"
+  storage=$w/wide-storage
 fi
 abi=$w/abi
 bind=$w/bind
@@ -78,7 +83,7 @@ for arity in two three four; do
   cmp "$w/$arity-direct" "$w/$arity-managed"
   printf '\001' | run "$w/$arity-direct" | cmp "$w/expected" -
   printf '\001' | run "$w/$arity-managed" | cmp "$w/expected" -
-  python3 - "$w/$arity-direct" "$data_reloc" <<'PYELF'
+  python3 - "$w/$arity-direct" "$data_reloc" "$wide" <<'PYELF'
 import struct,sys
 from pathlib import Path
 b=Path(sys.argv[1]).read_bytes()
@@ -88,8 +93,10 @@ assert [x[1] for x in loads]==[5,4,6,4]
 assert all(x[2]%4096==0 and x[3]%4096==0 and x[7]==4096 for x in loads)
 assert all(x[2]+x[5]<=y[2] and x[3]+x[6]<=y[3] for x,y in zip(loads,loads[1:]))
 rw=loads[2]
-assert rw[5] == (20 if sys.argv[2] == "1" else 4) and rw[6]>4096
-assert b[rw[2]:rw[2]+4]==b'\x07\0\0\0'
+pad=65536 if sys.argv[3]=="1" else 0
+assert rw[5] == pad+(20 if sys.argv[2] == "1" else 4) and rw[6]>(131072 if pad else 4096)
+assert b[rw[2]+pad:rw[2]+pad+4]==b'\x07\0\0\0'
+if pad: print('wide bound RW:',len(b),rw[5],rw[6])
 PYELF
   cp "$w/$arity-direct" "$w/$arity-existing"
   if formal "$w/$arity-existing"; then exit 1; fi

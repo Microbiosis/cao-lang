@@ -86,7 +86,7 @@ printf 'G1, G2 and distribution: both dynamic ELF writers match; using rebuilt G
 
 # Test fixtures are independently assembled by GNU as. Cao linking and the
 # resulting processes run in empty PATH. caolib itself is not rebuilt here.
-CAO_TEST_LARGE_PROVIDER=15868 bash "$sdk/verification/four-object/verify-entrypoints.sh" "$sdk"
+CAO_TEST_LARGE_PROVIDER=1047516 bash "$sdk/verification/four-object/verify-entrypoints.sh" "$sdk"
 bash "$sdk/verification/four-object-large/verify.sh"
 bash "$sdk/verification/four-object/verify-native-archive.sh" "$sdk"
 bash "$sdk/verification/four-object/verify-many-small.sh"
@@ -99,6 +99,7 @@ CAO_TEST_ABS_NARROW=1 CAO_TEST_WEAK_ZERO=1 CAO_TEST_COMMON=1 bash "$sdk/verifica
 bash "$sdk/verification/dynamic-elf/verify.sh" "$g2/cao"
 bash "$sdk/verification/linux-x64-bound-writable/verify.sh"
 CAO_TEST_DATA_RELOC=1 bash "$sdk/verification/linux-x64-bound-writable/verify.sh"
+CAO_TEST_LOADED_PAYLOAD=1 CAO_TEST_DATA_RELOC=1 bash "$sdk/verification/linux-x64-bound-writable/verify.sh"
 CAO_TEST_STATIC_PIC=1 CAO_TEST_WEAK_GOT_C=1 bash "$sdk/verification/four-object/verify-entrypoints.sh" "$sdk"
 CAO_TEST_CFI=1 bash "$sdk/verification/four-object/verify-entrypoints.sh" "$sdk"
 CAO_TEST_PCNARROW=1 CAO_TEST_ABS_NARROW=1 bash "$sdk/verification/four-object/verify-entrypoints.sh" "$sdk"

@@ -90,8 +90,17 @@ PY
   reject "$w/$arity-stale-manager" managed
   mv "$w/good.lock" "$w/helper.o.lock"
   build_members "$((pad+1))"
-  reject "$w/$arity-over-direct" formal
-  reject "$w/$arity-over-manager" managed
-  sha256sum "$w/$arity-direct"
-  echo "$arity: 16384 bytes ran via both paths with no text tools; mismatched lock and 16385 bytes rejected"
+  formal "$w/$arity-over-direct"
+  managed "$w/$arity-over-manager"
+  cmp "$w/$arity-over-direct" "$w/$arity-over-manager"
+  printf '\001' | run "$w/$arity-over-direct" | cmp "$w/expected" -
+  build_members "$((pad+262144-16384))"
+  raw >"$w/262144.o"
+  test "$(raw_size "$w/262144.o")" -eq 262144
+  formal "$w/$arity-wide-direct"
+  managed "$w/$arity-wide-manager"
+  cmp "$w/$arity-wide-direct" "$w/$arity-wide-manager"
+  printf '\001' | run "$w/$arity-wide-direct" | cmp "$w/expected" -
+  sha256sum "$w/$arity-direct" "$w/$arity-wide-direct"
+  echo "$arity: 16384, 16385 and 262144 bytes ran via both paths with no text tools; mismatched lock rejected"
 done

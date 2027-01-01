@@ -79,10 +79,18 @@ static U split[4];
 static int trim_trailer(void) {
  long f=sc(2,(long)t[5],0x80002,0);if(f<0)return 1;
  long n=sc(8,f,-40,2);int bad=1;unsigned char m[40];
- if(n>=544 && n<30000 && sc(0,f,(long)m,40)==40 && g(m,8)==0x315752444e554f42UL){
+ // Keep the same profile consumed by the native provider transaction:
+ // raw synthetic ELF (header plus payload) at most 1 MiB, not a second
+ // packed-payload quota. Read the complete private trailer.
+ U have=0;
+ if(n>=544 && n<=1048576)while(have<sizeof m){
+  long k=sc(0,f,(long)m+have,sizeof m-have);
+  if(k==-4)continue;if(k<=0)break;have+=(U)k;
+ }
+ if(have==sizeof m && g(m,8)==0x315752444e554f42UL){
   U ro=g(m+8,8),rw=g(m+16,8),file=g(m+24,8),mem=g(m+32,8);
   // 544 bytes is the fixed native merged ET_REL prefix.
-  if(mem==(U)n-544 && file<=mem && mem<=24574 &&
+  if(mem==(U)n-544 && file<=mem &&
      ((!rw&&!ro&&file==mem) || (rw&&!(rw&4095)&&rw<=file&&rw<mem&&
          (!ro||(!(ro&4095)&&ro<rw)))) && !sc(77,f,n,0)){
    split[0]=ro;split[1]=rw;split[2]=file;split[3]=mem;bad=0;
