@@ -49,8 +49,6 @@ _start:
     cmp eax,13
     jb fail
     mov ecx,[r15+RAW+12]
-    cmp ecx,SLOT
-    ja fail
     lea rax,[rax+rcx+24]
     cmp rax,r13
     jne fail

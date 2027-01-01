@@ -55,7 +55,7 @@ export PATH=/nonexistent
 
 `cao-bound-schedule --native-bound-two ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A A_LOCK B B_LOCK ENTRY`
 
-本候选版允许每个对象带至多一个只读数据节，代码和只读数据支持 1、2、4、8、16 字节对齐。代码节和只读数据节中的 PC32、PC64 均可跨对象引用代码或常量；PLT32 只可从代码指向代码。普通纯代码／只读数据的旧输出不变；使用可写数据时会单独映射 RW- 段，并把只读常量放在 R-- 段。两个对象仍须属于同一 ABI，实际布局受下游 1 MiB 合并 ELF 载体及重定位约束。
+本候选版允许每个对象带至多一个只读数据节，代码和只读数据支持 1、2、4、8、16 字节对齐。代码节和只读数据节中的 PC32、PC64 均可跨对象引用代码或常量；PLT32 只可从代码指向代码。普通纯代码／只读数据的旧输出不变；使用可写数据时会单独映射 RW- 段，并把只读常量放在 R-- 段。两个对象仍须属于同一 ABI，实际布局受 U32 帧及镜像可表示范围、重定位约束。
 新增 Linux x86-64 双对象构建。它在空 PATH 下包含原生验锁、跨对象链接、对象封装和最终 CBP8 构建。
 适用限制及例子见[第三方提供者](../../stdlib/link/STATIC-PROVIDER.md)；原 `--native-bound` 不变。
 
@@ -77,7 +77,7 @@ cao-bound-schedule --native-bound-four ABS_SDK OUTPUT SOURCE BIND ABI ABI_LOCK A
 原生预链接器统一布局及查找符号（不是逐对合并），支持跨对象 PC32/PC64 和只指向代码的 PLT32。
 每个对象仍受限于单代码节以及各一个 RO、初始化 RW 与 BSS 节，代码、数据与对齐填充按实际布局检查。二、三、四对象正式入口均先分别验锁并预链接，再把二进制 ELF 对象和新内部锁交给原生提供者加载流程，不需要 `provider-hex` 或 `elf-object-pack`。默认路径为静态链接，仍不包括多 ABI 或任意 ELF；显式动态导入见下文。
 
-端到端验收：`CAO_TEST_LARGE_PROVIDER=1047516 bash verification/four-object/verify-entrypoints.sh`。验收夹具采用实际 1,047,516 字节填充；在移除了两个文本转换工具的 SDK 中，从普通草语言源码同时调用标准库和四对象提供者，直接入口与 `caolib deps-exe` 输出相同。16385 字节现在也可构建；旧额度已取消。当前正式路径仍受 1 MiB 原始合并 ELF 载体（含 544 字节头部）约束，实测 1,048,032 字节载荷通过，下一字节拒绝发布。二、三对象等价覆盖见 `bash verification/multi-object-large/verify.sh`，同样在没有文本转换工具的 SDK 中运行。
+端到端验收：`CAO_TEST_LARGE_PROVIDER=2097152 bash verification/four-object/verify-entrypoints.sh`。验收夹具采用实际 2,097,152 字节填充；在移除了两个文本转换工具的 SDK 中，从普通草语言源码同时调用标准库和四对象提供者，直接入口与 `caolib deps-exe` 输出相同。16385 字节现在也可构建；旧额度已取消。下游 1 MiB 原始合并 ELF 与提供者镜像额度亦已取消，按实际帧和镜像长度动态分配；实测 2,097,668 及 16,777,732 字节实际合并载荷。直接单对象头/符号/重定位预解析的独立 u24 字段仍在。二、三对象等价覆盖见 `bash verification/multi-object-large/verify.sh`，同样在没有文本转换工具的 SDK 中运行。
 
 PC64 是 8 字节有符号相对重定位（S + A − P），源位置和目的地均可在代码或只读数据中。
 只读节的重定位表仅允许 PC32 和 PC64。各个表必须指向正确的节和符号表，拒绝重复表、
@@ -176,7 +176,7 @@ cao-two-object --locked-rel-many SDK SOURCE BIND ABI ABI_LOCK OBJECT OBJECT_LOCK
 
 前一个正式带库入口根据成对的对象路径与锁数量动态分配独立对象描述符与私有快照，
 取消固定八对象额度；最低两个对象，实际受进程参数、可用内存、目标文件实际长度及 SHA-256 位长度、
-1 MiB 原始合并 ELF 载体的既有下游协议约束（含 544 字节头）、受限重定位和固定提供者 ABI 约束。只读/可写布局及跨对象符号解析
+实际 U32 原始合并 ELF 与帧可表示范围（含 544 字节头）、受限重定位和固定提供者 ABI 约束。只读/可写布局及跨对象符号解析
 使用统一循环；不拼接输入对象、不跳过单对象锁。后两个为固定地址 ET_EXEC 和受限 ET_REL
 直接测试入口。原生归档选择器（含 `ar-closure:/absolute/archive.a:root` 和 `ar-next`）支持静态 many 对象，归档快照、候选、实际闭包及私有路径动态分配；显式原始/组合锁保持兼容。
 含 DSO 的声明式混合工作区也按实际对象和归档数量扩容。显式 DSO 自动发现按实际对象数量分配私有快照，并以哈希索引管理暂时未定义的符号。
@@ -202,7 +202,7 @@ require	app	^1.0.0
 use	app	fragment	app
 ```
 
-上面字段之间为实际制表符。必须显式选择一个普通应用源码片段。已解析的根和传递依赖包清单中所有 `file	fragment	obj-名称	SHA256` 行自动按包名、片段名排序并验证。每个 `obj-*` 是可由 Cao 编译成独立字节发射器的源码，发射结果须为 AMD64 ELF ET_REL；不是任意高层函数的目标文件编译。仅选取可达、已锁定的包版本，不扫描目录；无清单或不可达片段不会纳入。至少 2 个普通对象，按实际数量分配；每个对象按实际文件长度快照及验锁、既有 1 MiB 原始合并 ELF 载体、固定提供者 ABI（普通工作区格式 1/2 不进入此路径）。静态归档和含 DSO 的自动发现均可动态扩展；最终动态导入和 DSO 仍各限八个。
+上面字段之间为实际制表符。必须显式选择一个普通应用源码片段。已解析的根和传递依赖包清单中所有 `file	fragment	obj-名称	SHA256` 行自动按包名、片段名排序并验证。每个 `obj-*` 是可由 Cao 编译成独立字节发射器的源码，发射结果须为 AMD64 ELF ET_REL；不是任意高层函数的目标文件编译。仅选取可达、已锁定的包版本，不扫描目录；无清单或不可达片段不会纳入。至少 2 个普通对象，按实际数量分配；每个对象按实际文件长度快照及验锁、U32 原始合并 ELF 与帧可表示范围、固定提供者 ABI（普通工作区格式 1/2 不进入此路径）。静态归档和含 DSO 的自动发现均可动态扩展；最终动态导入和 DSO 仍各限八个。
 
 ```text
 cao-workspace-build --sdk-managed-author WORKSPACE_SDK LINK_SDK REGISTRY WORKSPACE NEW_DIR BIND ABI ABI_LOCK ENTRY

@@ -21,7 +21,7 @@ cao-two-object MODE ABSOLUTE_SDK SOURCE SOURCE_BIND ABI ABI_LOCK \
   Without read-only data, only the RX load segment is emitted.
 
 Both modes check the source binding, the ABI lock, each individual object
-lock, and symbol/relocation constraints before writing output. Standalone ET_REL and ET_EXEC use the actual checked layout, not a fixed packed-byte counter. The formal two-, three-, four- and many-object application driver and package manager consume a synthetic binary ET_REL; the remaining provider transaction raw-object profile is 1 MiB inclusive of the 544-byte header. The separate
+lock, and symbol/relocation constraints before writing output. Standalone ET_REL and ET_EXEC use the actual checked layout, not a fixed packed-byte counter. The formal two-, three-, four- and many-object application driver and package manager consume a synthetic binary ET_REL; the former provider transaction 1 MiB limit has also been removed; raw object and provider frame lengths use checked U32 representation. The separate
 multi-object-large suite verifies two and three objects through both public entries.
 The freestanding ET_EXEC path now allocates file-backed payload, relocation claims and output independently by actual size; checked layout and the fixed low-half canonical virtual address range govern the image rather than the old 16 KiB budget. BSS/COMMON consume no file bytes; each relocation must fit its actual encoded width. Neither mode supports arbitrary ELF or dynamic linking; ET_EXEC does support separate writable storage. The normal application build uses merged RX provider storage for ordinary code/RO; when writable storage is present the supervisor also constructs distinct R-- and RW- loads.
 

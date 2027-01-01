@@ -137,14 +137,15 @@ if [[ $large != 0 ]]; then
   manager "$w/over-limit-mgr"
   cmp "$w/over-limit" "$w/over-limit-mgr"
   printf '\001' | run "$w/over-limit" | cmp "$w/expected" -
-  # Old 16 KiB boundary no longer applies. The downstream provider frame
-  # still limits the raw merged object, including its 544-byte prefix.
+  # Both the former 16 KiB and 1 MiB carrier boundaries are now legal.
   large_constants "$((1048576-544-516+1))" verification/four-object/constants.S | as --64 -o "$w/over-frame.o"
   lock "$w/over-frame.o"
   cp "$w/over-frame.o" "$w/constants.o"
   cp "$w/over-frame.o.lock" "$w/constants.o.lock"
-  reject formal "$w/over-frame"
-  reject manager "$w/over-frame-mgr"
+  formal "$w/over-frame"
+  manager "$w/over-frame-mgr"
+  cmp "$w/over-frame" "$w/over-frame-mgr"
+  printf '\001' | run "$w/over-frame" | cmp "$w/expected" -
   echo "Native app + standard library + four-object provider: $((516+large)) bytes; unchanged direct/managed output and no text tools."
 fi
 
@@ -499,7 +500,7 @@ ASM
   test_common wide
   for bad in huge hidden; do
     case "$bad" in
-      huge) sed 's/shared_counter,4,4/shared_counter,1048576,4/' "$cdir/helper.S";;
+      huge) sed 's/shared_counter,4,4/shared_counter,4294967296,4/' "$cdir/helper.S";;
       hidden) cat "$cdir/helper.S"; printf '\n.hidden shared_counter\n';;
     esac >"$cdir/$bad.S"
     rebuild_common helper "$cdir/$bad.S"

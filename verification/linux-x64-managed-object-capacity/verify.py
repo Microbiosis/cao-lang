@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory(prefix='cao-native-managed-many-') as td:
         if loaded:
             # Real loaded text and read-only data, rather than inert debug bytes.
             objs[0]=assemble('spark-loaded',(fix/'spark.S').read_text().replace('cao_spark_provider:', '    .space 65536,0\ncao_spark_provider:'))
-            objs[2]=assemble('constants-loaded',(fix/'constants.S').read_text().replace('cao_ro_bias:', '    .zero 262144\ncao_ro_bias:'))
+            objs[2]=assemble('constants-loaded',(fix/'constants.S').read_text().replace('cao_ro_bias:', '    .zero 2097152\ncao_ro_bias:'))
         if wide:
             # Ordinary nonallocated debug bytes are not the provider payload,
             # but the actual symtab/relocation table must still be read and pinned.
@@ -185,7 +185,7 @@ with tempfile.TemporaryDirectory(prefix='cao-native-managed-many-') as td:
             pairs=[v for x in objs for v in (x,x.with_suffix('.lock'))]
             merged=run(native/'cao-two-object','--locked-rel-many',L,app,bind,abi,al,*pairs,'cao_spark_provider')
             size=struct.unpack_from('<Q',merged,64+64+32)[0]
-            assert size>327680 and len(merged)==544+size
+            assert size>2162688 and len(merged)==544+size
             old_link=os.getenv('CAO_TEST_OLD_LINK')
             if old_link:direct(objs,base/'large-old',P(old_link).resolve(),False)
             # One ordinary archive selector still resolves the exact wide live member.
@@ -200,9 +200,9 @@ with tempfile.TemporaryDirectory(prefix='cao-native-managed-many-') as td:
             data=bytearray(objs[2].read_bytes())
             hdr=struct.unpack_from('<Q',data,40)[0]
             sections=[struct.unpack_from('<IIQQQQIIQQ',data,hdr+64*i) for i in range(struct.unpack_from('<H',data,60)[0])]
-            ro=[x for x in sections if x[1]==1 and x[2]==2 and x[5]>262144]
+            ro=[x for x in sections if x[1]==1 and x[2]==2 and x[5]>2097152]
             assert len(ro)==1
-            data[ro[0][4]+262144]^=1
+            data[ro[0][4]+2097152]^=1
             original=objs[2].read_bytes();objs[2].write_bytes(data)
             direct(objs,base/'late-loaded-mutation',ok=False)
             objs[2].write_bytes(original)

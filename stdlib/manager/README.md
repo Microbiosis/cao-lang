@@ -72,7 +72,7 @@ caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-object AB
 caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [OBJECT OBJECT_LOCK ...] ENTRY [--shared LIB.so ... | --dynamic SONAME SYMBOL ...]
 ```
 
-依赖锁先由管理器校验，各份对象按数量交给 SDK 的 `--native-bound-two` 、`--native-bound-three` 或 `--native-bound-four` 入口分别验锁并链接。各份对象属于同一个提供者 ABI，不是多个独立包；该命令不会自动重写锁。链接仍受 SDK 当前支持范围限制：每个对象支持受限的代码、只读、可写和 BSS 节（对齐 1、2、4、8 或 16 字节），实际合并 ELF 载体含头部最多 1 MiB。新版普通带库入口直接处理二进制 ELF，并支持独立 R--/RW- 分段、多个相对重定位；具体限制见原生驱动。管理器由 Zig 构建，执行此流程不需要 Zig，也不代表管理器已经自举。
+依赖锁先由管理器校验，各份对象按数量交给 SDK 的 `--native-bound-two` 、`--native-bound-three` 或 `--native-bound-four` 入口分别验锁并链接。各份对象属于同一个提供者 ABI，不是多个独立包；该命令不会自动重写锁。链接仍受 SDK 当前支持范围限制：每个对象支持受限的代码、只读、可写和 BSS 节（对齐 1、2、4、8 或 16 字节），实际合并 ELF 与原生帧按 U32 表示边界检查。新版普通带库入口直接处理二进制 ELF，并支持独立 R--/RW- 分段、多个相对重定位；具体限制见原生驱动。管理器由 Zig 构建，执行此流程不需要 Zig，也不代表管理器已经自举。
 
 ## ARM64 / RISC-V64：锁定的三对象构建
 
@@ -350,7 +350,7 @@ Malformed version tags are rejected. Native Linux range resolution uses a dynami
 `ar-symbol:/absolute/lib.a:defined_symbol`。由草语言源码重建的独立 `cao-archive`
 读取完整 GNU/BSD ELF 归档，按真实 ELF 符号定义唯一选取对象，不把归档索引当作可信定义，
 在私有目录生成所选对象并使用原成员对象锁独立验证。整个路径无需 Zig、ar、nm 或系统链接器。
-归档快照及成员目录按实际大小分配，不再固定限制 8 MiB 或 4096 条记录；归档解析的单对象 64 KiB 和正式链接器的单对象 32 KiB 固定文件额度已取消，统一按实际文件尺寸、SHA-256 长度和 ELF 边界校验；16 KiB 总载荷限制亦已取消；正式构建仍受既有 1 MiB 原始合并 ELF 载体（含 544 字节头）限制。成员名称限普通 .o 文件名。
+归档快照及成员目录按实际大小分配，不再固定限制 8 MiB 或 4096 条记录；归档解析的单对象 64 KiB 和正式链接器的单对象 32 KiB 固定文件额度已取消，统一按实际文件尺寸、SHA-256 长度和 ELF 边界校验；16 KiB 总载荷限制亦已取消；1 MiB 合并 ELF 载体限制亦已取消，仍按 U32 帧、相对重定位和各 ELF/ABI 字段边界检查。成员名称限普通 .o 文件名。
 此显式静态入口支持普通 ELF 归档；混合 DSO 使用下文声明式工作区。
 这不是整个归档的锁。原生工作区 `cao-workspace-build --sdk-locked-bound-two/three/four`
 与 `--sdk-cohort-author-two/three/four`、`--sdk-cohort-replay-two/three/four`

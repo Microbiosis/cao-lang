@@ -3899,8 +3899,6 @@ build_bound_image:
 .has_provider:
     cmp r8d,esi
     jae fail
-    cmp edx,1048544
-    ja fail
     cmp ecx,edx
     jae fail
     add rax,15

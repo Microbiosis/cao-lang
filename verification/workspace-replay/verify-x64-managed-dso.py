@@ -72,7 +72,7 @@ cao_external_bias:
         helper_src=helper_src.replace(b'mov external_data(%rip),%eax',b'movzbl external_data(%rip),%eax').replace(b'mov choice(%rip),%eax',b'movzwl choice(%rip),%eax')
     if wide_payload:
         # A high live code address and high GOT relocation, not a debug section.
-        helper_src=helper_src.replace(b'cao_external_bias:',b'.space 131072,0\ncao_external_bias:')
+        helper_src=helper_src.replace(b'cao_external_bias:',b'.space 2097152,0\ncao_external_bias:')
     if wide_object:helper_src+=b'\n.section .debug_cao,"" ,@progbits\n.zero 1048576\n.byte 0x5a\n'
     helper=assemble('helper',helper_src)
     if wide_object:

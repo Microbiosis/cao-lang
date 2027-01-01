@@ -80,10 +80,10 @@ static int trim_trailer(void) {
  long f=sc(2,(long)t[5],0x80002,0);if(f<0)return 1;
  long n=sc(8,f,-40,2);int bad=1;unsigned char m[40];
  // Keep the same profile consumed by the native provider transaction:
- // raw synthetic ELF (header plus payload) at most 1 MiB, not a second
+ // raw synthetic ELF (header plus payload) representable with bounded U32 frame metadata, not a second
  // packed-payload quota. Read the complete private trailer.
  U have=0;
- if(n>=544 && n<=1048576)while(have<sizeof m){
+ if(n>=544 && (U)n<=0xffffffffUL-150)while(have<sizeof m){
   long k=sc(0,f,(long)m+have,sizeof m-have);
   if(k==-4)continue;if(k<=0)break;have+=(U)k;
  }

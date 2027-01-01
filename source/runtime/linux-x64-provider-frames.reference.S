@@ -5,10 +5,10 @@
 .global _start
 .equ STAT,256
 .equ MODE,512
-.equ OBJ,4096
-.equ META,0x104000
-.equ OUT,0x110000
-.equ SLOT,1048576
+.equ RAW_PTR,520
+.equ META,0x1000
+.equ OUT,0x5000
+.equ SLOT,0xffffffff
 .equ SECTION_LIMIT,256
 .equ SECTION_FACT,52
 .equ SYM_BYTES,24
@@ -43,7 +43,7 @@ _start:
     jne usage
 .allocate:
     xor edi,edi
-    mov esi,0x224000
+    mov esi,0x120000
     mov edx,3
     mov r10d,34
     mov r8,-1
@@ -56,18 +56,30 @@ _start:
     mov [r15+MODE],bl
     mov rdi,[r12+24]
     call open_regular
-    lea rsi,[r15+OBJ]
-    mov edx,SLOT+1
-    call read_bounded
-    mov r13,rax
-    cmp rax,64
+    mov r13,[r15+STAT+48]
+    cmp r13,64
     jb fail
-    cmp rax,SLOT
+    mov eax,-1
+    cmp r13,rax
     ja fail
+    push rdi
+    lea rdi,[r13+1]
+    call alloc_exact
+    mov [r15+RAW_PTR],rax
+    pop rdi
+    mov rsi,rax
+    lea rdx,[r13+1]
+    call read_bounded
+    cmp rax,r13
+    jne fail
+    mov eax,3
+    syscall
+    test eax,eax
+    jne fail
     cmp byte ptr [r15+MODE],'h'
     jne .meta
-    mov byte ptr [r15+OBJ+64],0xa5
-    lea rsi,[r15+OBJ]
+    mov rsi,[r15+RAW_PTR]
+    mov byte ptr [rsi+64],0xa5
     mov edx,65
     jmp .flush
 .meta:
@@ -103,7 +115,8 @@ _start:
     add rdx,rax
     cmp rdx,r13
     ja fail
-    lea rsi,[r15+OBJ+rax]
+    mov rsi,[r15+RAW_PTR]
+    add rsi,rax
     lea rdi,[r15+OUT]
     mov r9d,64
     call append_rows
@@ -163,7 +176,8 @@ _start:
     ja fail
     mov r8d,eax
     mov r9d,SYM_BYTES
-    lea rsi,[r15+OBJ+r10]
+    mov rsi,[r15+RAW_PTR]
+    add rsi,r10
     call append_rows
 .next_step:
     add rbx,SECTION_FACT
@@ -304,3 +318,34 @@ fail_msg: .ascii "cao-object-frames: invalid ELF fragment or metadata receipt\n"
 fail_end:
 usage_msg: .ascii "usage: cao-object-frames {h|s|y|r} OBJECT [DECODED_METADATA]\n"
 usage_end:
+
+alloc_exact:
+    test rdi,rdi
+    jz fail
+    push rdi
+    push rsi
+    push rdx
+    push rcx
+    push r8
+    push r9
+    push r10
+    push r11
+    mov rsi,rdi
+    xor edi,edi
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    mov eax,9
+    syscall
+    cmp rax,-4095
+    jae fail
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rcx
+    pop rdx
+    pop rsi
+    pop rdi
+    ret

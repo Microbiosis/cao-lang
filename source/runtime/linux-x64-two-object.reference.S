@@ -8,7 +8,7 @@
 .equ COMMON_TABLE,0x11000
 .equ COMMON_COUNT,0x11800
 .equ ARENA_SIZE,0x12000
-.equ PROVIDER_FRAME_RAW_MAX,1048576 # existing provider transaction raw ELF profile
+.equ PROVIDER_FRAME_RAW_MAX,0xffffffff-150 # U32 CSE4: 20 header + 63 name + 20 map + 46 symbols + seal
 // The metadata arena, loaded file bytes, patch claims and output have independent mappings.
 .equ DESCRIPTORS, 0xaf0
 .equ DESCRIPTOR_SIZE, 336
@@ -194,7 +194,8 @@ _start:
     jne .image_bound
     // BOUNDWR1 feeds the existing provider transaction. Its merged
     // ET_REL (including header) must fit that raw-object profile.
-    cmp rax,PROVIDER_FRAME_RAW_MAX-(rel_header_end-rel_header)
+    mov edx,PROVIDER_FRAME_RAW_MAX-(rel_header_end-rel_header)
+    cmp rax,rdx
     ja fail
     jmp .bound_ok
 .image_bound:

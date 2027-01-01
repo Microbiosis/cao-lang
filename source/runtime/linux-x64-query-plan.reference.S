@@ -16,7 +16,9 @@
 .equ MACHINE_PTR,0x102170
 .equ MACHINE_LEN,0x102178
 .equ SPOOL_BUF,0x240000
-.equ FRAME_MAX,0xffffffff+1048576+80001+32
+.equ FRAME_MAX,0xffffffff*2+80001+32
+.equ PROVIDER_PTR,0x102180
+.equ PROVIDER_LEN,0x102188
 .equ PACK_FLAGS,0x102120
 .equ EXTERNAL_PATH,0x102128
 .equ PACK_SLOT,0x102140
@@ -472,25 +474,24 @@ external_files:
     repe cmpsb
     jne fail
     mov rdi,[r12+16+8]   # CPR1
-    lea rsi,[r15+EXTERNAL_IN]
-    mov edx,1048558
-    call read_named
-    cmp eax,14
+    call read_named_alloc
+    cmp rax,14
     jb fail
-    cmp dword ptr [r15+EXTERNAL_IN],0x31525043
+    cmp dword ptr [rdx],0x31525043
     jne fail
-    mov edx,[r15+EXTERNAL_IN+4]
-    add rdx,13
-    cmp rax,rdx
+    mov ecx,[rdx+4]
+    lea rcx,[rcx+13]
+    cmp rax,rcx
     jne fail
-    mov r13,rax
+    mov [r15+PROVIDER_PTR],rdx
+    mov [r15+PROVIDER_LEN],rax
     mov rdi,[r12+32]     # CBR1
-    lea rsi,[r15+EXTERNAL_IN+r13]
+    lea rsi,[r15+EXTERNAL_IN]
     mov edx,80002
     call read_named
     cmp eax,10
     jb fail
-    lea rsi,[r15+EXTERNAL_IN+r13]
+    lea rsi,[r15+EXTERNAL_IN]
     movzx ecx,word ptr [rsi+4]
     imul ecx,102
     movzx edx,word ptr [rsi+6]
@@ -498,15 +499,19 @@ external_files:
     lea rdx,[rcx+rdx+10]
     cmp rax,rdx
     jne fail
-    add r13,rax
+    mov r13,rax
     mov rdi,[r12+40]
     call read_named_alloc
     mov [r15+MACHINE_PTR],rdx
     mov [r15+MACHINE_LEN],rax
     lea rdi,[rax+r13]
+    add rdi,[r15+PROVIDER_LEN]
     call alloc_exact
     mov [r15+EXT_PTR],rax
     mov rdi,rax
+    mov rsi,[r15+PROVIDER_PTR]
+    mov rcx,[r15+PROVIDER_LEN]
+    rep movsb
     lea rsi,[r15+EXTERNAL_IN]
     mov rcx,r13
     rep movsb
@@ -531,8 +536,6 @@ external_loaded:
     mov r9d,[rbx+4]
     test r9d,r9d
     jz fail
-    cmp r9d,1048544
-    ja fail
     mov r10d,[rbx+8]
     cmp r10d,r9d
     jae fail
@@ -618,8 +621,6 @@ pack_image:
     ja fail
     cmp r8d,13
     jb fail
-    cmp r9d,1048576
-    ja fail
     lea rcx,[rdx+r8+21]
     add rcx,r9
     cmp rax,rcx
@@ -746,8 +747,6 @@ image:
     movzx r14d,byte ptr [rbx+19]
     cmp r8d,13
     jb fail
-    cmp r9d,1048576
-    ja fail
     test r12d,r12d
     jz fail
     cmp r12d,512

@@ -3,7 +3,7 @@
 .intel_syntax noprefix
 .text
 .global _start
-.equ INPUT,4096
+.equ SPOOL_BUF,0x4000
 .equ CAP,0x210000
 .equ SECS,0
 .equ ENAME,8
@@ -21,7 +21,7 @@ _start:
     cmp qword ptr [rsp],1
     jne fail
     xor edi,edi
-    mov esi,0x220000
+    mov esi,0x14000
     mov edx,3
     mov r10d,34
     mov r8,-1
@@ -32,14 +32,10 @@ _start:
     jae fail
     mov r15,rax
     xor edi,edi
-    lea rsi,[r15+INPUT]
-    mov edx,CAP+1
-    call read_bounded
+    call read_alloc
     cmp rax,20
     jb fail
-    cmp rax,CAP
-    ja fail
-    lea rbx,[r15+INPUT]
+    mov rbx,rdx
     cmp dword ptr [rbx],0x314d5343 # CSM1
     je section_map
     cmp dword ptr [rbx],0x33455343 # CSE3
@@ -54,8 +50,6 @@ _start:
     mov r12d,[rbx+4]             # entire raw object length
     cmp r12d,64
     jb fail
-    cmp r12d,1048576
-    ja fail
     lea rdx,[r12+21]
     cmp rax,rdx
     jb fail
@@ -188,11 +182,11 @@ _start:
     je .direct_map
     mov rsi,r14
     mov rdi,[r15+80]
-    lea rdx,[r15+0x213000]
+    lea rdx,[r15+0x1000]
     mov ecx,[r15+NSECS]
-    mov r8d,1048544
+    mov r8d,0xffffffdf
     call materialize_map
-    lea rax,[r15+0x213000]
+    lea rax,[r15+0x1000]
     mov [r15+SECS],rax
     mov r14,rsi
     jmp .symbol_head
@@ -218,7 +212,8 @@ _start:
     test eax,eax
     jz fail
     add rax,rdx
-    cmp rax,1048544
+    mov edi,0xffffffdf
+    cmp rax,rdi
     ja fail
 .next_section:
     add r14,12
@@ -364,8 +359,6 @@ section_map:
     mov r12d,[rbx+4]
     cmp r12d,64
     jb fail
-    cmp r12d,1048576
-    ja fail
     lea rcx,[r12+21]
     cmp rax,rcx
     jne fail
@@ -506,7 +499,8 @@ section_map:
     and rcx,rdx
     mov [r15+r9*4+68],ecx
     lea r13,[rcx+rdi]
-    cmp r13,1048544
+    mov eax,0xffffffdf
+    cmp r13,rax
     ja fail
 .sm_advance:
     inc r9d
@@ -577,12 +571,14 @@ materialize_map:
     ret
 # File-facing immutable provider transaction. Only CPR1 is published, after
 # all four native stages have returned exact-size sealed receipts.
-.equ DCARRIER,0x630000
-.equ DFRAME,0x250000
-.equ DOUT,0x480000
+.equ DINPUT,0x3020
+.equ DFRAME_PTR,0x3008
+.equ DOUT_PTR,0x3010
+.equ DSYM_BUF,0x180000
+.equ DCARRIER,0x10000
 .equ DMAP,512
 .equ DENTRY,1600
-.equ DPATCH,0x590000
+.equ DPATCH,0x120000
 .equ DCAP,0x240000
 .equ DPATH,96
 .equ DRAW,128
@@ -619,7 +615,7 @@ dispatch:
     cmp byte ptr [rax],47
     jne fail
     xor edi,edi
-    mov esi,0x740000
+    mov esi,0x280000
     mov edx,3
     mov r10d,34
     mov r8d,-1
@@ -650,12 +646,28 @@ dispatch:
     # Read the staged CAB4 carrier independently. The bridge supplies
     # only the selected file path and its previously locked digest.
     mov rdi,[r12+56]
-    lea rsi,[r15+INPUT+16]
-    mov edx,1048577
-    call snapshot_read
-    cmp eax,64
+    call snapshot_open
+    push rdi
+    mov rax,[r15+DSTAT+48]
+    cmp rax,64
     jb fail
-    mov [r15+INPUT+4],eax
+    mov edx,-1
+    cmp rax,rdx
+    ja fail
+    push rax
+    lea rdi,[rax+1]
+    call alloc_exact
+    mov [r15+DRAW],rax
+    pop rdx
+    pop rdi
+    mov [r15+DINPUT+4],edx
+    mov rsi,rax
+    inc rdx
+    call read_bounded
+    lea rbx,[r15+DINPUT]
+    cmp eax,[rbx+4]
+    jne fail
+    call dispatch_close
     mov rdi,[r12+88]
     lea rsi,[r15+DCARRIER]
     mov edx,1068053
@@ -687,47 +699,37 @@ dispatch:
     jne fail
     cmp byte ptr [rsi+rax-1],0xa8
     jne fail
-    mov [r15+INPUT+8],ecx
-    mov eax,[r15+INPUT+4]
-    lea rdi,[r15+INPUT+16+rax]
-    add rsi,16
-    rep movsb
-    mov eax,[r15+INPUT+4]
-    add eax,[r15+INPUT+8]
-    lea rsi,[r15+INPUT+16+rax]
+    lea rbx,[r15+DINPUT]
+    mov [rbx+8],ecx
+    lea rsi,[r15+DSYM_BUF]
     mov rdi,[r12+64]
     mov edx,1004872
     call snapshot_read
     cmp eax,47
     jb fail
     dec eax
-    lea rbx,[r15+INPUT]
-    mov ecx,[rbx+4]
-    add ecx,[rbx+8]
-    add ecx,16
-    add rcx,rax
-    cmp byte ptr [rbx+rcx],0xa8
+    cmp byte ptr [r15+DSYM_BUF+rax],0xa8
     jne fail
     mov [rbx+12],eax
+    lea rax,[r15+DSYM_BUF]
+    mov [r15+DSYM],rax
 
-    # The exact buffer authenticated here is used for all downstream work.
-    lea rsi,[rbx+16]
+    # Hash the exact separate snapshots without constructing duplicate buffers.
+    mov rsi,[r15+DRAW]
     mov ecx,[rbx+4]
     mov rdx,[r12+72]
     call snapshot_digest
-    lea rbx,[r15+INPUT]
-    mov eax,[rbx+4]
-    lea rsi,[rbx+16+rax]
+    lea rbx,[r15+DINPUT]
+    lea rsi,[r15+DCARRIER+16]
     mov ecx,[rbx+8]
     mov rdx,[r12+80]
     call snapshot_digest
-    lea rbx,[r15+INPUT]
+    lea rbx,[r15+DINPUT]
     mov byte ptr [r15+DSEAL],0xa8
     mov r12d,[rbx+4]
     mov r13d,[rbx+8]
     mov ebp,[rbx+12]
-    lea rax,[rbx+16]
-    mov [r15+DRAW],rax
+    mov rax,[r15+DRAW]
     cmp dword ptr [rax],0x464c457f
     jne fail
     cmp word ptr [rax+4],0x0102
@@ -753,9 +755,8 @@ dispatch:
     cmp rdx,r12
     ja fail
     lea r8,[rax+rsi+64]
-    add rax,r12
+    lea rax,[r15+DCARRIER+16]
     lea rdx,[rax+r13]
-    mov [r15+DSYM],rdx
     push rcx
     push r8
     call abi_provider_entry
@@ -799,9 +800,28 @@ dispatch:
     test edx,edx
     jne fail
     mov [r15+REST],eax
+    # Maximum actual child frame, including the per-frame headers/seal.
+    mov edi,r12d
+    mov eax,[r15+NSECS]
+    lea rdi,[rdi+rax*4]
+    mov eax,ebp
+    lea rax,[rax+r13+21] # symbol rows and name
+    mov ecx,ebp
+    add rcx,29           # symbol rows and relocation header
+    cmp rax,rcx
+    cmovb rax,rcx
+    lea rcx,[r14*8+21]   # patch rows and compose header
+    cmp rax,rcx
+    cmovb rax,rcx
+    add rdi,rax
+    mov eax,-1
+    cmp rdi,rax
+    ja fail
+    call alloc_exact
+    mov [r15+DFRAME_PTR],rax
 
     # Stage 1: derive and seal the single layout from the raw ELF.
-    lea rdi,[r15+DFRAME]
+    mov rdi,[r15+DFRAME_PTR]
     mov dword ptr [rdi],0x314d5343
     mov [rdi+4],r12d
     mov eax,[r15+NSECS]
@@ -819,12 +839,12 @@ dispatch:
     mov eax,[r15+DMAP]
     test eax,eax
     jz fail
-    cmp eax,1048544
+    cmp eax,0xffffffdf
     ja fail
     mov [r15+DUSED],eax
 
     # Stage 2: resolve the requested entry using the same layout.
-    lea rdi,[r15+DFRAME]
+    mov rdi,[r15+DFRAME_PTR]
     mov dword ptr [rdi],0x34455343
     mov [rdi+4],r12d
     mov dword ptr [rdi+8],0
@@ -852,7 +872,7 @@ dispatch:
     jae fail
 
     # Stage 3: relocation uses the checked ordinal and offsets.
-    lea rdi,[r15+DFRAME]
+    mov rdi,[r15+DFRAME_PTR]
     mov dword ptr [rdi],0x33505243
     mov eax,[r15+NSECS]
     mov [rdi+4],eax
@@ -874,7 +894,7 @@ dispatch:
     call native_run
 
     # Stage 4: produce the provider payload only after all prior seals.
-    lea rdi,[r15+DFRAME]
+    mov rdi,[r15+DFRAME_PTR]
     mov dword ptr [rdi],0x334f5043
     mov [rdi+4],r12d
     mov eax,[r15+DUSED]
@@ -892,17 +912,23 @@ dispatch:
     mov rdi,[r15+DPATH+16]
     mov ecx,[r15+DUSED]
     inc ecx
-    lea r8,[r15+DOUT+12]
+    mov edi,ecx
+    add rdi,13
+    call alloc_exact
+    mov [r15+DOUT_PTR],rax
+    mov rdi,[r15+DPATH+16]
+    lea r8,[rax+12]
     call native_run
-    mov dword ptr [r15+DOUT],0x31525043
+    mov rbx,[r15+DOUT_PTR]
+    mov dword ptr [rbx],0x31525043
     mov eax,[r15+DUSED]
-    mov [r15+DOUT+4],eax
+    mov [rbx+4],eax
     mov eax,[r15+DENTRY]
-    mov [r15+DOUT+8],eax
+    mov [rbx+8],eax
     mov edx,[r15+DUSED]
     add edx,13
     mov edi,1
-    lea rsi,[r15+DOUT]
+    mov rsi,rbx
     call write_all
     xor edi,edi
     jmp exit_now
@@ -1049,7 +1075,7 @@ copy_symbols:
 end_packet:
     mov al,0xa7
     stosb
-    lea rdx,[r15+DFRAME]
+    mov rdx,[r15+DFRAME_PTR]
     sub rdi,rdx
     mov rdx,rdi
     ret
@@ -1058,9 +1084,18 @@ end_packet:
 snapshot_read:
     push rsi
     push rdx
+    call snapshot_open
+    pop rdx
+    pop rsi
+    call read_bounded
+    push rax
+    call dispatch_close
+    pop rax
+    ret
+snapshot_open:
     mov rsi,rdi
     mov edi,-100
-    mov edx,0xa0800 # no final symlink, close on exec, non-blocking
+    mov edx,0xa0800
     xor r10d,r10d
     mov eax,257
     syscall
@@ -1076,12 +1111,6 @@ snapshot_read:
     and eax,0xf000
     cmp eax,0x8000
     jne fail
-    pop rdx
-    pop rsi
-    call read_bounded
-    push rax
-    call dispatch_close
-    pop rax
     ret
 
 # g mode consumes the exact digests previously issued after CBO3
@@ -1121,8 +1150,7 @@ digest_file:
 snapshot_digest:
     push rdx
     mov edx,ecx
-    lea rdi,[r15+DFRAME]
-    rep movsb
+    mov [r15+DFRAME_PTR],rsi
     mov rdi,[r12+40]
     mov rax,[r12+48]
     mov [r15+DARG+8],rax
@@ -1169,7 +1197,7 @@ native_run:
     call dispatch_fd
     mov [r15+DPAIR+4],eax
     mov edi,[r15+DPAIR]
-    lea rsi,[r15+DFRAME]
+    mov rsi,[r15+DFRAME_PTR]
     mov edx,[r15+DLEN]
     call write_all
     mov edi,[r15+DPAIR]
@@ -1258,3 +1286,96 @@ dispatch_close:
 dispatch_word: .asciz "f"
 dispatch_mem: .asciz "cao-provider-dispatch"
 dispatch_path: .asciz "PATH=/nonexistent"
+
+alloc_exact:
+    test rdi,rdi
+    jz fail
+    push rdi
+    push rsi
+    push rdx
+    push rcx
+    push r8
+    push r9
+    push r10
+    push r11
+    mov rsi,rdi
+    xor edi,edi
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    mov eax,9
+    syscall
+    cmp rax,-4095
+    jae fail
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rcx
+    pop rdx
+    pop rsi
+    pop rdi
+    ret
+
+read_alloc:
+    push rbx
+    push r12
+    push r13
+    push r14
+    mov r12d,edi
+    lea rdi,[rip+spool_name]
+    mov esi,1
+    mov eax,319
+    syscall
+    test rax,rax
+    js fail
+    mov r13d,eax
+    xor ebx,ebx
+.spool_read:
+    mov edi,r12d
+    lea rsi,[r15+SPOOL_BUF]
+    mov edx,65536
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .spool_read
+    test rax,rax
+    js fail
+    jz .spool_done
+    add rbx,rax
+    movabs rdx,0xffffffff
+    cmp rbx,rdx
+    ja fail
+    mov rdx,rax
+    mov edi,r13d
+    lea rsi,[r15+SPOOL_BUF]
+    call write_all
+    jmp .spool_read
+.spool_done:
+    test rbx,rbx
+    jz fail
+    xor edi,edi
+    mov rsi,rbx
+    mov edx,1
+    mov r10d,2
+    mov r8d,r13d
+    xor r9d,r9d
+    mov eax,9
+    syscall
+    cmp rax,-4095
+    jae fail
+    mov r14,rax
+    mov edi,r13d
+    mov eax,3
+    syscall
+    test rax,rax
+    jne fail
+    mov rax,rbx
+    mov rdx,r14
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+spool_name: .asciz "cao-provider-frame"

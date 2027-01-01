@@ -3,7 +3,10 @@
 .intel_syntax noprefix
 .text
 .global _start
-.equ INPUT,4096
+.equ SPOOL_BUF,0x1000
+.equ RAW_PTR,16
+.equ OUT_PTR,24
+.equ MARK_PTR,32
 .equ OUT,0x170000
 .equ MARK,0x280000
 .equ CAP,0x160000
@@ -14,7 +17,7 @@ _start:
     cmp qword ptr [rsp],1
     jne usage
     xor edi,edi
-    mov esi,0x390000
+    mov esi,0x11000
     mov edx,3
     mov r10d,34
     mov r8,-1
@@ -25,45 +28,41 @@ _start:
     jae fail
     mov r15,rax
     xor edi,edi
-    lea rsi,[r15+INPUT]
-    mov edx,CAP+1
-    call read_bounded
+    call read_alloc
+    mov [r15+RAW_PTR],rdx
+    mov r11,rdx
     cmp rax,85
     jb fail
-    cmp rax,CAP
-    ja fail
-    cmp dword ptr [r15+INPUT],0x324f5043 # CPO2: explicit direct format
+    cmp dword ptr [r11],0x324f5043 # CPO2: explicit direct format
     je .version
-    cmp dword ptr [r15+INPUT],0x334f5043 # CPO3: raw ELF + CSM1 offsets
+    cmp dword ptr [r11],0x334f5043 # CPO3: raw ELF + CSM1 offsets
     jne fail
     mov byte ptr [r15+1],1
 .version:
-    cmp byte ptr [r15+INPUT+rax-1],0xa7
+    cmp byte ptr [r11+rax-1],0xa7
     jne fail
-    mov r12d,[r15+INPUT+4]
-    mov r13d,[r15+INPUT+8]
+    mov r12d,[r11+4]
+    mov r13d,[r11+8]
     cmp r12d,64
     jb fail
-    cmp r12d,SLOT
-    ja fail
     test r13d,r13d
     jz fail
-    cmp r13d,SLOT-32
+    cmp r13d,0xffffffdf
     ja fail
-    movzx r14d,word ptr [r15+INPUT+12]
+    movzx r14d,word ptr [r11+12]
     test r14d,r14d
     jz fail
     cmp r14d,256
     ja fail
-    cmp word ptr [r15+INPUT+14],0
+    cmp word ptr [r11+14],0
     jne fail
-    mov ebp,[r15+INPUT+16]
+    mov ebp,[r11+16]
     cmp ebp,MAX_PATCHES
     ja fail
     imul ecx,r14d,16
     cmp byte ptr [r15+1],0
     je .frame_length
-    lea rbx,[r15+INPUT+20]
+    lea rbx,[r11+20]
     cmp dword ptr [rbx],0x464c457f
     jne fail
     cmp word ptr [rbx+4],0x0102
@@ -92,7 +91,13 @@ _start:
     lea rdx,[rdx+rbp*8]
     cmp rax,rdx
     jne fail
-    lea rbx,[r15+INPUT+r12+20]
+    lea rbx,[r11+r12+20]
+    lea rdi,[r13+1]
+    call alloc_exact
+    mov [r15+OUT_PTR],rax
+    mov rdi,r13
+    call alloc_exact
+    mov [r15+MARK_PTR],rax
 .map:
     test r14d,r14d
     jz .patch
@@ -154,7 +159,8 @@ _start:
     lea rax,[r9+r10]
     cmp rax,r13
     ja fail
-    lea rdi,[r15+MARK+r9]
+    mov rdi,[r15+MARK_PTR]
+    add rdi,r9
     mov ecx,r10d
 .mark:
     cmp byte ptr [rdi],0
@@ -162,8 +168,10 @@ _start:
     mov byte ptr [rdi],1
     inc rdi
     loop .mark
-    lea rsi,[r15+INPUT+r8+20]
-    lea rdi,[r15+OUT+r9]
+    mov rsi,[r15+RAW_PTR]
+    lea rsi,[rsi+r8+20]
+    mov rdi,[r15+OUT_PTR]
+    add rdi,r9
     mov ecx,r10d
     rep movsb
  .next_map:
@@ -183,18 +191,21 @@ _start:
     lea rdx,[rax+4]
     cmp rdx,r13
     ja fail
-    cmp dword ptr [r15+MARK+rax],0x01010101
+    mov rdx,[r15+MARK_PTR]
+    cmp dword ptr [rdx+rax],0x01010101
     jne fail
-    mov dword ptr [r15+MARK+rax],0x02020202
+    mov dword ptr [rdx+rax],0x02020202
     mov edx,[rbx+4]
-    mov [r15+OUT+rax],edx
+    mov rsi,[r15+OUT_PTR]
+    mov [rsi+rax],edx
     add rbx,8
     dec ebp
     jmp .patch
 .finish:
-    mov byte ptr [r15+OUT+r13],0xa8
+    mov rsi,[r15+OUT_PTR]
+    mov byte ptr [rsi+r13],0xa8
     mov edi,1
-    lea rsi,[r15+OUT]
+    mov rsi,[r15+OUT_PTR]
     lea rdx,[r13+1]
     call write_all
     xor edi,edi
@@ -256,3 +267,96 @@ write_all:
     jmp write_all
 .wdone:
     ret
+
+alloc_exact:
+    test rdi,rdi
+    jz fail
+    push rdi
+    push rsi
+    push rdx
+    push rcx
+    push r8
+    push r9
+    push r10
+    push r11
+    mov rsi,rdi
+    xor edi,edi
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    mov eax,9
+    syscall
+    cmp rax,-4095
+    jae fail
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rcx
+    pop rdx
+    pop rsi
+    pop rdi
+    ret
+
+read_alloc:
+    push rbx
+    push r12
+    push r13
+    push r14
+    mov r12d,edi
+    lea rdi,[rip+spool_name]
+    mov esi,1
+    mov eax,319
+    syscall
+    test rax,rax
+    js fail
+    mov r13d,eax
+    xor ebx,ebx
+.spool_read:
+    mov edi,r12d
+    lea rsi,[r15+SPOOL_BUF]
+    mov edx,65536
+    xor eax,eax
+    syscall
+    cmp rax,-4
+    je .spool_read
+    test rax,rax
+    js fail
+    jz .spool_done
+    add rbx,rax
+    movabs rdx,0xffffffff
+    cmp rbx,rdx
+    ja fail
+    mov rdx,rax
+    mov edi,r13d
+    lea rsi,[r15+SPOOL_BUF]
+    call write_all
+    jmp .spool_read
+.spool_done:
+    test rbx,rbx
+    jz fail
+    xor edi,edi
+    mov rsi,rbx
+    mov edx,1
+    mov r10d,2
+    mov r8d,r13d
+    xor r9d,r9d
+    mov eax,9
+    syscall
+    cmp rax,-4095
+    jae fail
+    mov r14,rax
+    mov edi,r13d
+    mov eax,3
+    syscall
+    test rax,rax
+    jne fail
+    mov rax,rbx
+    mov rdx,r14
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+spool_name: .asciz "cao-provider-frame"

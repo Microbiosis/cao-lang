@@ -4,7 +4,8 @@
 
 ## 1. 架构与自举
 
-- [Linux x64 普通绑定载荷容量](../verification/linux-x64-bound-payload-capacity/README.md)：移除预链接器 16 KiB 固定预算、逐节同额限制、旧分段预算及冗余计数；独立 ET_REL 按实际布局，正式绑定使用既有下游 1 MiB 原始合并 ELF 载体边界（含 544 字节头）。直接、caolib、声明式源包/归档及 DSO 实跑，以精确锁和实际重定位为准。
+- [Linux x64 原生提供者事务动态容量](../verification/linux-x64-provider-transaction-capacity/README.md)：取消原始对象、CSM/CSE/CRP/CPO 处理、CPR1/查询计划及镜像终结的固定 1 MiB 额度，按实际快照和帧布局分配。普通直接单对象 2 MiB 高位重定位，四对象 16 MiB 实际合并载荷，声明式源包与 DSO 实跑。U32 帧、镜像/相对重定位及独立原始 ELF u24 预解析字段仍受检查。
+- [Linux x64 普通绑定载荷容量](../verification/linux-x64-bound-payload-capacity/README.md)：移除预链接器 16 KiB 固定预算、逐节同额限制、旧分段预算及冗余计数；独立 ET_REL 按实际布局，当时正式绑定使用下游 1 MiB 原始合并 ELF 载体边界（后续解除）。直接、caolib、声明式源包/归档及 DSO 实跑，以精确锁和实际重定位为准。
 - [Linux x64 独立 ET_EXEC 有效加载容量](../verification/linux-x64-writable/README.md)：固定 16 KiB 加载预算改为按实际文件布局分配字节、重定位占位图和输出，BSS/COMMON 不占文件内存；布局算术、固定低地址 canonical VA 和各重定位宽度继续检查。原始锁定四对象及多对象直接入口实跑超过 1 MiB 只读、代码和可写初始化数据、16 MiB BSS。当时普通/绑定 ET_REL 仍保留 16 KiB 额度（后续解除）。
 - [Linux x64 单个 ELF 目标文件快照容量](../verification/linux-x64-object-byte-capacity/README.md)：取消固定 32 KiB 目标文件快照和 64 KiB 归档成员额度，按实际文件大小分配独立快照，检查完整长度及 SHA-256，普通、归档、DSO 与声明式工作区共用同一实际资源边界。实测 1,049,568 和 16,778,208 字节真实 ET_REL 的符号表、重定位表与节表均超过旧额度；保留独立加载段、ELF 表结构及 ABI 限制。
 

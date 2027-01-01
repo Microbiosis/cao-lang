@@ -28,7 +28,7 @@ if [[ $data_reloc == 1 ]]; then
   storage=$w/storage
 fi
 if [[ $wide == 1 ]]; then
-  sed -e '/^mutable_initial:/i\    .zero 65536' -e 's/\.skip 4096/.skip 131072/' "$storage" >"$w/wide-storage"
+  sed -e '/^mutable_initial:/i\    .zero 1048576' -e 's/\.skip 4096/.skip 1048576/' "$storage" >"$w/wide-storage"
   storage=$w/wide-storage
 fi
 abi=$w/abi
@@ -93,8 +93,8 @@ assert [x[1] for x in loads]==[5,4,6,4]
 assert all(x[2]%4096==0 and x[3]%4096==0 and x[7]==4096 for x in loads)
 assert all(x[2]+x[5]<=y[2] and x[3]+x[6]<=y[3] for x,y in zip(loads,loads[1:]))
 rw=loads[2]
-pad=65536 if sys.argv[3]=="1" else 0
-assert rw[5] == pad+(20 if sys.argv[2] == "1" else 4) and rw[6]>(131072 if pad else 4096)
+pad=1048576 if sys.argv[3]=="1" else 0
+assert rw[5] == pad+(20 if sys.argv[2] == "1" else 4) and rw[6]>(1048576 if pad else 4096)
 assert b[rw[2]+pad:rw[2]+pad+4]==b'\x07\0\0\0'
 if pad: print('wide bound RW:',len(b),rw[5],rw[6])
 PYELF

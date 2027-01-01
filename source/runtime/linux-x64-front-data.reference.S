@@ -41,9 +41,8 @@ _start:
     je .snapshot
     cmp ebp,'f'
     je .snapshot
-    mov r13d,1048576
     cmp ebp,'o'
-    je .snapshot
+    je source_snapshot
     cmp ebp,'s'
     jne fail
     // Stream the source snapshot subject only to the downstream
@@ -89,6 +88,12 @@ source_snapshot:
     call open_regular
     mov r14d,edi
     mov rbx,[r15+48]
+    cmp ebp,'o'
+    jne .source_sha_bound
+    mov eax,-1
+    cmp rbx,rax
+    ja fail
+.source_sha_bound:
     mov rax,rbx
     shr rax,61
     jnz sha_length_fail
