@@ -10,7 +10,7 @@
 _start:
 #ifdef WIN64
     and rsp,-16
-    sub rsp,80
+    sub rsp,176
     mov ecx,-10
     call qword ptr [0x401080]
     mov r14,rax
@@ -18,12 +18,21 @@ _start:
     call qword ptr [0x401080]
     mov r15,rax
     xor ecx,ecx
-    mov edx,LIMIT+8192
+    mov edx,16384
     mov r8d,0x3000
     mov r9d,4
     call qword ptr [0x401098]
     test rax,rax
     jz fail
+    mov [rsp+160],rax
+    mov rdi,r14
+    lea rsi,[rsp+168]
+    call win_pe_read_stdin
+    test rax,rax
+    jz fail
+    mov r12,rax
+    mov ebx,[rsp+168]
+    jmp parse
 #else
     xor edi,edi
     mov esi,LIMIT+8192
@@ -37,21 +46,10 @@ _start:
     jae fail
     sub rsp,16
 #endif
+#ifndef WIN64
     mov r12,rax
     xor ebx,ebx
 .read:
-#ifdef WIN64
-    mov rcx,r14
-    lea rdx,[r12+rbx]
-    mov r8d,LIMIT+1
-    sub r8d,ebx
-    lea r9,[rsp+48]
-    mov qword ptr [rsp+32],0
-    call qword ptr [0x401088]
-    test eax,eax
-    jz fail
-    mov eax,[rsp+48]
-#else
     xor edi,edi
     lea rsi,[r12+rbx]
     mov edx,LIMIT+1
@@ -62,13 +60,13 @@ _start:
     je .read
     test rax,rax
     js fail
-#endif
     test eax,eax
     jz parse
     add ebx,eax
     cmp ebx,LIMIT
     jbe .read
     jmp fail
+#endif
 parse:
     /* Reject all malformed frames before publishing any bytes. */
     cmp ebx,13
@@ -113,6 +111,13 @@ parse:
     lea eax,[rbx-12]
     cmp eax,ebp
     jne fail
+#ifdef WIN64
+    mov edi,ebp
+    call win_cwp1_valid
+    test eax,eax
+    jz fail
+    lea r14,[r12+12]
+#endif
     mov r11d,[r12+4]
     cmp r11d,ebp
     jae fail
@@ -121,7 +126,7 @@ make_pe:
     /* Writable output metadata and caller prefix. The incoming file and
      * copied executable template never overlap, including maximum input.
      */
-#if defined(CWB3_REQUIRED) || (defined(WIN64) && defined(DIRECT_COFF_PE))
+#ifdef WIN64
     mov rdi,[rsp+160]
 #else
     lea rdi,[r12+LIMIT+4096]
@@ -133,7 +138,7 @@ make_pe:
     lea rsi,[rip+app_stub]
     mov ecx,app_provider-app_stub
     rep movsb
-#if defined(CWB3_REQUIRED) || (defined(WIN64) && defined(DIRECT_COFF_PE))
+#ifdef WIN64
     mov r13,[rsp+160]
 #else
     lea r13,[r12+LIMIT+4096]
@@ -207,7 +212,7 @@ make_pe:
 #endif
     mov edx,ebp
     call write_all
-#if defined(CWB3_REQUIRED) || (defined(WIN64) && defined(DIRECT_COFF_PE))
+#ifdef WIN64
     mov r13,[rsp+160]
     mov edx,[r13+0x900]
     test edx,edx
@@ -233,12 +238,19 @@ write_all:
     mov rcx,r15
     mov rdx,r13
     mov r8d,ebx
+    cmp r8d,65536
+    jbe .write_size
+    mov r8d,65536
+.write_size:
+    mov [rsp+44],r8d
     lea r9,[rsp+40]
     mov qword ptr [rsp+32],0
     call qword ptr [0x401090]
     test eax,eax
     jz fail
     mov eax,[rsp+40]
+    cmp eax,[rsp+44]
+    ja fail
     add rsp,56
 #else
     mov edi,1

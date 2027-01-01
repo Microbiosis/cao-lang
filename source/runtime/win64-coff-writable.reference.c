@@ -10,9 +10,11 @@ typedef unsigned long long Q;
 typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { SEC_CAP=65534, RAW_TEXT_CAP=1048576-60, CWP1=0x31505743, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743 };
+enum { SEC_CAP=65534, CWP1=0x31505743, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743 };
 
 #include "win64-unwind.reference.h"
+#define CAO_WIN_FRAME_NO_ENTRY
+#include "win64-coff-frame.reference.h"
 typedef struct {U size,raw,rel,nrel,align,off,kind;} Sec;
 typedef struct {const B *name;U n,val,sec,kind;} Sym;
 static U get(const B *p){return (U)p[0]|(U)p[1]<<8|(U)p[2]<<16|(U)p[3]<<24;}
@@ -60,6 +62,16 @@ static int unique_names(const Sym*s,U*idx,U n){
  for(U i=1;i<n;i++)if(!name_order(s+idx[i-1],s+idx[i]))return 0;
  return 1;
 }
+/* PE32+ loaded image must fit the signed 2 GiB RVA/code model.
+ * Account for the caller stub, rounded section size and header RVAs in
+ * 64-bit arithmetic before any narrowing, allocation or publication. */
+int win_cwp1_valid(U rx){
+ Q end=0x2000ull+(((Q)rx+128+4095)&~4095ull);
+ return rx&&end<0x80000000ull;
+}
+/* Independent PE-link stdin uses the same exact dynamic snapshot reader
+ * as the COFF and lock paths; frame_alloc includes writable tail room. */
+B *win_pe_read_stdin(Q fd,U*n){return frame_read(fd,FRAME_MAX,n);}
 /* Return a fully validated CWP1 or CWP2 allocation; never modify locked input. */
 B *win_coff_parse(const B *b,U n){
  if(n<83||get16(b)!=0x8664||get(b+16))return 0;
@@ -73,13 +85,14 @@ B *win_coff_parse(const B *b,U n){
   U bits=ch&0xff0fffff;U want=k==1?0x60000020:k==2?0x40000040:k==3?0xc0000040:0xc0000080;
   if(bits!=want)return 0;prev=k;
   Sec *a=s+i;a->kind=k;a->size=get(h+16);a->raw=get(h+20);a->rel=get(h+24);a->nrel=get16(h+32);a->align=flag?1u<<(flag-1):16;
-  if(!a->size||a->size>(ns==1?RAW_TEXT_CAP:SEC_CAP))return 0;
+  if(!a->size)return 0;
   if(k==4){if(a->raw||a->rel||a->nrel)return 0;bs=i+1;}
   else {if(a->raw!=raw||!span(raw,a->size,n))return 0;raw+=a->size;}
   if(k==1)tx=i+1;else if(k==2)ro=i+1;else if(k==3)da=i+1;
  }
  if(!tx)return 0;
  int writable=da||bs;
+ if(writable)for(U i=0;i<ns;i++)if(s[i].size>SEC_CAP)return 0;
  /* Preserve the established read-only relocation profile. The single
   * .text image and two-section image extents are separate PE limits,
   * not limits on the bytes occupied by COFF symbols or relocations. */
@@ -92,7 +105,11 @@ B *win_coff_parse(const B *b,U n){
   * row state. Q arithmetic prevents a host-size multiplication wrap. */
  Sym *sy=API(0x401098,Sym*,void*,Q,U,U)(0,(Q)nr*(sizeof(Sym)+sizeof(U)),0x3000,4);
  if(!sy)return 0;U *idx=(U*)(sy+nr),ni=0;
- U rx=s[0].size;if(ro){Sec *a=s+ro-1;a->off=up(rx,a->align);rx=a->off+a->size;}
+ Q wide_rx=s[0].size;
+ if(ro){Sec *a=s+ro-1;Q off=(wide_rx+a->align-1)&~((Q)a->align-1);wide_rx=off+a->size;
+  if(off>~0u)return 0;a->off=(U)off;}
+ if(wide_rx>~0u||!win_cwp1_valid((U)wide_rx))return 0;
+ U rx=(U)wide_rx;
  U rw=up(128+rx,4096)-128,dl=da?s[da-1].size:0,mem=dl;
  if(da)s[da-1].off=rw;
  if(bs){Sec *a=s+bs-1;U at=up(dl,a->align);a->off=rw+at;mem=at+a->size;}
@@ -122,11 +139,13 @@ B *win_coff_parse(const B *b,U n){
    const B *r=b+a->rel+10*j;U at=get(r),idx=get(r+4),typ=get16(r+8);
    if(idx>=nr||sy[idx].kind!=1||typ<4||typ>9||at<end||!span(at,typ,a->size))return 0;
    Sym *y=sy+idx;Sec *t=s+y->sec-1;I target=(I)y->val+(int)get(b+a->raw+at);
-   if(target<0||target>=t->size)return 0;end=at+4;
+   if(target<0||target>=t->size)return 0;
+   I delta=(I)t->off+target-((I)a->off+at+typ);
+   if(delta<(-2147483647ll-1)||delta>2147483647ll)return 0;end=at+4;
   }
  }
  U hdr=writable?24:12;
- B *out=API(0x401098,B*,void*,U,U,U)(0,hdr+rx+dl+1024,0x3000,4);if(!out)return 0;
+ B *out=API(0x401098,B*,void*,Q,U,U)(0,(Q)hdr+rx+dl+1024,0x3000,4);if(!out)return 0;
  put(out,writable?CWP2:CWP1);put(out+4,entry);put(out+8,rx);
  if(writable){put(out+12,dl);put(out+16,mem);put(out+20,0);}
  B *payload=out+hdr;

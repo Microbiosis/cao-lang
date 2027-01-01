@@ -4,7 +4,9 @@
 
 ## 1. 架构与自举
 
-- [Win64 原始只读 COFF 统一解析内核](../verification/win64-raw-readonly-capacity/README.md)：正式原始只读和可写入口共用动态 U32 符号/字符串表、独立排序索引和普通 U16 重定位校验；CWP1/CWP2 与 CWB3 不变。纯 .text 及 .text/.rdata 均实跑 16,388 符号、4,096 高位引用和 10,000 真实 REL32；原始只读对象可超过 1 MiB。旧只读加载映像和独立 PE carrier 读取额度、CMX 节/映像/导入限制仍独立。Linux Win64 ABI harness，非真实 Windows OS。
+- [Win64 只读 PE 加载映像动态容量](../verification/win64-readonly-image-capacity/README.md)：原始只读 .text/.rdata 解除 1 MiB/64 KiB 固定节额度，独立 CWP1→PE 读入使用实际快照，64 位预布局校验 PE32+ 对齐与 signed REL32。2,097,153 字节 .text 与 1,048,577 字节 .rdata 在同一实际映像执行远端跳转/读数据；直接、分阶段、锁、原生工作区与 caolib 结果一致。ABI/CWP/CWB 不变；CWP2 可写节、CMX 映像及其导入/ASLR 限制仍独立。Linux Win64 ABI harness，非真实 Windows OS。
+
+- [Win64 原始只读 COFF 统一解析内核](../verification/win64-raw-readonly-capacity/README.md)：正式原始只读和可写入口共用动态 U32 符号/字符串表、独立排序索引和普通 U16 重定位校验；CWP1/CWP2 与 CWB3 不变。纯 .text 及 .text/.rdata 均实跑 16,388 符号、4,096 高位引用和 10,000 真实 REL32；原始只读对象可超过 1 MiB。旧只读加载映像和独立 PE carrier 读取额度后续解除；CMX 节/映像/导入限制仍独立。Linux Win64 ABI harness，非真实 Windows OS。
 
 - [Win64 原始可写 COFF 与 CMX 重定位容量](../verification/win64-raw-writable-capacity/README.md)：可写单对象解除固定 1 MiB 快照、64 符号、4 KiB 字符串表，按真实 U32 文件和 18 字节行分配，以独立堆排序索引核查重复；原始可写及 CMX 每节重定位按普通 COFF U16 计数、真实节范围与非重叠位置处理。实测 1,343,674 字节单对象、16,388 符号、4,096 实际重定位；另实跑单节 10,000 处实际 REL32 和独立超过 1 MiB 字符串表。CWP/CWB 与 ABI 不变，旧纯只读单对象解析在后续升级统一；节/映像、ASLR 站点/导入限制仍独立。Linux Win64 ABI harness，非真实 Windows OS。
 

@@ -879,23 +879,19 @@ write_all:
     mov rcx,r15
     mov rdx,r13
     mov r8d,ebx
-#ifdef CWB3_REQUIRED
     cmp r8d,65536
     jbe .chunk_ready
     mov r8d,65536
 .chunk_ready:
     mov [rsp+44],r8d
-#endif
     lea r9,[rsp+40]
     mov qword ptr [rsp+32],0
     call qword ptr [0x401090]
     test eax,eax
     jz fail
     mov eax,[rsp+40]
-#ifdef CWB3_REQUIRED
     cmp eax,[rsp+44]
     ja fail
-#endif
     add rsp,56
 #else
     mov edi,1

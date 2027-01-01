@@ -1,0 +1,153 @@
+{
+  "native_windows_os_acceptance": false,
+  "runtime": "Linux Win64 ABI harness",
+  "cases": [
+    {
+      "text": 65534,
+      "rdata": 4,
+      "object_bytes": 65716,
+      "carrier_bytes": 65552,
+      "pe_bytes": 67584,
+      "far_jump_offset": 65522,
+      "far_data_offset": 65536,
+      "size_of_image": 77824,
+      "exit": 42,
+      "sha256": "0b6006ce469b4b7d2396d4419b6a2b6c447cc368a0e0a9d54131bddafe827403"
+    },
+    {
+      "text": 65535,
+      "rdata": 4,
+      "object_bytes": 65717,
+      "carrier_bytes": 65552,
+      "pe_bytes": 67584,
+      "far_jump_offset": 65523,
+      "far_data_offset": 65536,
+      "size_of_image": 77824,
+      "exit": 42,
+      "sha256": "0061bac26658d4ed79ac1ff0931e60c5a593e5bf688df4dee48e6cfae3d70df9"
+    },
+    {
+      "text": 32,
+      "rdata": 65534,
+      "object_bytes": 65744,
+      "carrier_bytes": 65610,
+      "pe_bytes": 67584,
+      "far_jump_offset": 20,
+      "far_data_offset": 65594,
+      "size_of_image": 77824,
+      "exit": 42,
+      "sha256": "763a3930ea1edd6394db87c550eb8b1221f1dc599871ec49fbd04e961528b5a1"
+    },
+    {
+      "text": 32,
+      "rdata": 65535,
+      "object_bytes": 65745,
+      "carrier_bytes": 65611,
+      "pe_bytes": 67584,
+      "far_jump_offset": 20,
+      "far_data_offset": 65595,
+      "size_of_image": 77824,
+      "exit": 42,
+      "sha256": "be28ac520f448e524884fb83739580d49b451bebc77464be31da8d6f96b7094e"
+    },
+    {
+      "text": 1048516,
+      "rdata": 0,
+      "object_bytes": 1048654,
+      "carrier_bytes": 1048528,
+      "pe_bytes": 1050624,
+      "far_jump_offset": 1048500,
+      "far_data_offset": 1048512,
+      "size_of_image": 1060864,
+      "exit": 42,
+      "sha256": "c18ed58aac9ba94db1814abd6d1ea0b4bff27c9953724642b27e0ec57cf27b25"
+    },
+    {
+      "text": 1048517,
+      "rdata": 0,
+      "object_bytes": 1048655,
+      "carrier_bytes": 1048529,
+      "pe_bytes": 1050624,
+      "far_jump_offset": 1048501,
+      "far_data_offset": 1048513,
+      "size_of_image": 1060864,
+      "exit": 42,
+      "sha256": "b4b718ce70d4d87ecc147cead4a1541da671b6e38076a560362c25f86bfc0e02"
+    },
+    {
+      "text": 1048564,
+      "rdata": 0,
+      "object_bytes": 1048702,
+      "carrier_bytes": 1048576,
+      "pe_bytes": 1050624,
+      "far_jump_offset": 1048548,
+      "far_data_offset": 1048560,
+      "size_of_image": 1060864,
+      "exit": 42,
+      "sha256": "847c8f8a104d21dd19d9976330740cd5678068702b68ade3c83a88262e7ea71f"
+    },
+    {
+      "text": 1048565,
+      "rdata": 0,
+      "object_bytes": 1048703,
+      "carrier_bytes": 1048577,
+      "pe_bytes": 1050624,
+      "far_jump_offset": 1048549,
+      "far_data_offset": 1048561,
+      "size_of_image": 1060864,
+      "exit": 42,
+      "sha256": "e93d60cf7a2db2413f63b874c2096c0439df10f78c8b5ad9269c1b28138d8f99"
+    },
+    {
+      "text": 2097153,
+      "rdata": 0,
+      "object_bytes": 2097291,
+      "carrier_bytes": 2097165,
+      "pe_bytes": 2099200,
+      "far_jump_offset": 2097137,
+      "far_data_offset": 2097149,
+      "size_of_image": 2109440,
+      "exit": 42,
+      "sha256": "8f3c019891a32b341f43ab19b723b299037575cb29b61d1ab80e83c30167b4e8"
+    },
+    {
+      "text": 2097153,
+      "rdata": 1048577,
+      "object_bytes": 3145908,
+      "carrier_bytes": 3145805,
+      "pe_bytes": 3147776,
+      "far_jump_offset": 2097141,
+      "far_data_offset": 3145789,
+      "size_of_image": 3158016,
+      "exit": 42,
+      "sha256": "8cc0b0fc3007ca175cc5c210154c6824c077a7036e343ab21b929315154d7316"
+    }
+  ],
+  "negative": [
+    "object_truncated",
+    "object_appended",
+    "section_size_wrap",
+    "ro_size_wrap",
+    "bad_signed_addend",
+    "bad_far_symbol",
+    "bad_relocation_end",
+    "bad_ro_offset",
+    "carrier_truncated",
+    "carrier_appended",
+    "carrier_size_wrap",
+    "carrier_size_zero",
+    "carrier_entry_end",
+    "carrier_bad_magic",
+    "locked_tamper",
+    "allocation_failure"
+  ],
+  "locked": {
+    "lock_bytes": 3146535,
+    "object_bytes": 3145908,
+    "image_bytes": 3147776,
+    "sha256": "840cec76a358f36627ee3b8eb0f229622aa94ba0ba77dbaa3174398d0c98fd7d",
+    "exit": 42,
+    "file_managed_author_locked_replay_exact": true
+  },
+  "previous_release_boundary_checked": true
+}

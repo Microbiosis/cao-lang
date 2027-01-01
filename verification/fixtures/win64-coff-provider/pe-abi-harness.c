@@ -162,7 +162,11 @@ int main(int argc,char **argv){
    }
  }
  FILE*f=fopen(argv[1],"rb"); if(!f)return 111;
- unsigned char*b=malloc(2097152);size_t n=fread(b,1,2097152,f);fclose(f);
+ struct stat st;
+ if(fstat(fileno(f),&st)||st.st_size<0x600||st.st_size>=0x80000000LL){fclose(f);return 112;}
+ size_t n=(size_t)st.st_size;
+ unsigned char*b=malloc(n);
+ if(!b||fread(b,1,n,f)!=n||fgetc(f)!=EOF){fclose(f);return 112;}fclose(f);
  if(n<0x600||u32(b+0x3c)!=0x80||u32(b+0x80)!=0x4550)return 112;
  if(argc!=2&&(u32(b+0xa8)!=0x2000||u32(b+0x84)!=0x00028664||u32(b+0x1c4)!=0x600))return 112;
  int aslr=(b[0xde]&0x40)!=0;
@@ -173,7 +177,9 @@ int main(int argc,char **argv){
    const char *where=getenv("CAO_PE_TEST_BASE");
    if(where){if(!strcmp(where,"preferred"))base=0x400000;else if(!strcmp(where,"alternate"))base=0x240000000ULL;else return 112;}
  }
- unsigned char*m=mmap((void*)base,0x200000,7,MAP_FIXED_NOREPLACE|MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+ uint32_t mapped=u32(b+0xd0);
+ if(mapped<0x3000||mapped>=0x80000000u||mapped%4096)return 112;
+ unsigned char*m=mmap((void*)base,mapped,7,MAP_FIXED_NOREPLACE|MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
  if(m==MAP_FAILED)return 113;
  unsigned sections=b[0x86]|(unsigned)b[0x87]<<8;
  unsigned unwind=u32(b+0x120),unwind_len=u32(b+0x124);
@@ -186,13 +192,13 @@ int main(int argc,char **argv){
  for(unsigned i=0;i<sections;i++){
    unsigned off=0x188+40*i;
    uint32_t vs=u32(b+off+8),va=u32(b+off+12),size=u32(b+off+16),src=u32(b+off+20);
-   if(src>n||size>n-src||va>0x200000||size>0x200000-va||vs>0x200000-va)return 114;
+   if(src>n||size>n-src||va>mapped||size>mapped-va||vs>mapped-va)return 114;
    memcpy(m+va,b+src,size);
  }
  if(aslr){
    uint32_t rva=u32(b+0x130),size=u32(b+0x134),last=0,claims=0,off=0;
    unsigned char *relsec=b+0x188+40*(sections-1);
-   if(memcmp(relsec,".reloc",6)||rva!=u32(relsec+12)||size!=u32(relsec+8)||!size||rva>=0x200000||size>0x200000-rva)return 114;
+   if(memcmp(relsec,".reloc",6)||rva!=u32(relsec+12)||size!=u32(relsec+8)||!size||rva>=mapped||size>mapped-rva)return 114;
    while(off<size){
      if(size-off<8)return 114;
      uint32_t page=u32(m+rva+off),block=u32(m+rva+off+4);
@@ -201,7 +207,7 @@ int main(int argc,char **argv){
        unsigned v=m[rva+off+i]|((unsigned)m[rva+off+i+1]<<8);
        if(!v)continue;
        uint32_t site=page+(v&4095);
-       if((v>>12)!=10||site>=0x200000-7||site<page||(claims&&site<last+8))return 114;
+       if((v>>12)!=10||site>=mapped-7||site<page||(claims&&site<last+8))return 114;
        unsigned valid=0;
        for(unsigned j=1;j+1<sections;j++){
          unsigned char *sec=b+0x188+40*j;
@@ -228,7 +234,8 @@ int main(int argc,char **argv){
    if(resolve_mode){void *extra[]={get_last_error,get_attributes};memcpy(m+0x10d0,extra,sizeof extra);}
  }
  if(u32(b+0x114)>60&&!fixture_imports(m,b))return 114;
- if(sections>=3||u32(b+0x114)>60){
+ if(u32(b+0xa8)>=mapped)return 114;
+ if(sections>=3||u32(b+0x114)>60||getenv("CAO_PE_ENFORCE_SECTIONS")){
    /* The new application must actually run with RX code, RW/NX data and
       zero-filled BSS, not merely in a permissive RWX fixture mapping. */
    for(unsigned i=0;i<sections;i++){
