@@ -43,7 +43,7 @@
 
 ## 向量与矩阵
 
-[linux-arm64-linalg](linux-arm64-linalg/) 和 [linux-riscv64-linalg](linux-riscv64-linalg/) 提供 `cao-linalg 1.12.0`（[Linux x86-64 同版本](../linux-x64/linalg/)），与 `cao-number` 及第三方对象组合链接。使用 [既有数值标签和方法号](../SPEC.md)，通过单个原生符号 `cao_number_linalg` 执行：
+[linux-arm64-linalg](linux-arm64-linalg/) 和 [linux-riscv64-linalg](linux-riscv64-linalg/) 提供 `cao-linalg 1.13.0`（[Linux x86-64 同版本](../linux-x64/linalg/)），与 `cao-number` 及第三方对象组合链接。使用 [既有数值标签和方法号](../SPEC.md)，通过单个原生符号 `cao_number_linalg` 执行：
 
 | 方法号 | 运算 | 结果 |
 |---|---|---|
@@ -53,7 +53,7 @@
 | 35 | u8/u16/i16 向量点积 | u16/u16/i16 |
 | 36 | u8/u16/i16 向量减法 | i16/i32/i32 向量 |
 | 37 | u8/u16/i16 矩阵转置 | 同标签矩阵 |
-| 38 | u8/u16/i16 1–3 阶方阵行列式 | i64 标量（0A） |
+| 38 | u8/u16/i16 1–8 阶方阵行列式 | i64 标量（0A） |
 | 42 | u8/u16/i16 矩阵加法 | u16/u16/i16 矩阵 |
 | 43 | u8/u16/i16 矩阵减法 | i16/u16/i16 矩阵 |
 | 44 | u8/u16/i16 矩阵逐元素乘法 | u16/u16/i16 矩阵 |
@@ -83,3 +83,5 @@ python3 verification/armrv-trio/verify-linalg-library.py QEMU_BIN_DIR \
 1.11.0 优化矩阵乘法和矩阵乘向量的内部归约：较大形状共享解码后的右矩阵列与左矩阵行，小形状不预解码。保持原有带类型记录、精确 i64 累加、溢出检查和原子输出。见[独立形状检验与性能对照](../../../verification/linalg-row-staging/README.md)。
 
 1.12.0 将方法 46（Frobenius 矩阵内积）改为连续、按输入类型一次分派的精确 i64 归约，去除逐元素重复解码判断和无效矩阵结果准备；ABI、状态优先级、输出原子性及其余方法不变。见[独立测试与性能对照](../../../verification/linalg-flat-inner/README.md)。
+
+1.13.0 将方法 38 扩展到 1–8 阶，4–8 阶通过按子集基数滚动的 160 位精确运算避免中间溢出，最终 i64 超界返回 6；既有 1–3 阶路径及 ABI 保持不变。

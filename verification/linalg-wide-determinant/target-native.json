@@ -1,0 +1,41 @@
+{
+  "targets": {
+    "x64": {
+      "source_sha256": "306be807cfa8544db61337617a03e27ca8e82625108610c0fd9bf5ba1a842ea7",
+      "source_bytes": 81163,
+      "object_sha256": "d7bf6647062ef7e193dbe073cf09b93ae7fd3cf84a0d7e42d67e1c8fe6b934df",
+      "object_bytes": 3968,
+      "g1_g2_emitter_sha256": "4ce70d34b986908ae0bf9c21beb49f153ac28b673436c641f91e5b4276a89028",
+      "matching_target_native_generations": true,
+      "reference_exact": true
+    },
+    "arm64": {
+      "source_sha256": "7a3b068e4e9cbc291900399ef11edc7d199113c50f73f51893bb71b3d1d09b21",
+      "source_bytes": 87142,
+      "object_sha256": "ba1cae4b6d18d8f2c69c92a679ec7bdd1b09a38370f50498c00bc4d0be560681",
+      "object_bytes": 3984,
+      "g1_g2_emitter_sha256": "fb627c2b19a009382622fb11d24cee075f1b8dad7fd418e0b06c6b723cf5592d",
+      "matching_target_native_generations": true,
+      "reference_exact": true
+    },
+    "riscv64": {
+      "source_sha256": "abaacdd31746b43eeab98146bd78a2ed8673d367c83373addc0453fe6900bdd1",
+      "source_bytes": 95808,
+      "object_sha256": "c69627f44af5ad09edf550336b20b01e71ddcfc7daf38f73c6b57039e6f3ae4d",
+      "object_bytes": 4392,
+      "g1_g2_emitter_sha256": "eae85ee1660b6da4aabcd76aa75bd392c4b883a9064294d4606408503a8ba64c",
+      "matching_target_native_generations": true,
+      "reference_exact": true
+    },
+    "win64": {
+      "source_sha256": "da1570f0336e26c887b26e2453452abf149bb171a2d6da0ff06e9671cad7f6aa",
+      "source_bytes": 204149,
+      "object_sha256": "c8e63192cd8caa8535f52d36a46cd7c76cd9c8cdb1f6e2e8e6b37ede218f76d0",
+      "object_bytes": 4329,
+      "g1_g2_emitter_sha256": "4a8976df00e526ae8a1b15d77b865ffda6b8a2c4467431eeed9f092026b224ba",
+      "matching_target_native_generations": true,
+      "reference_exact": true
+    }
+  },
+  "runtime": "x64 native, ARM/RV QEMU-user, Win64 Linux ABI harness"
+}

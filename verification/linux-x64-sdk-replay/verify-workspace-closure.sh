@@ -116,4 +116,5 @@ python3 -B verification/linux-x64-integer/verify.py "$a" "$b" --receipt "$result
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite legacy --receipt "$result/linalg-legacy.json"
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite geometry --receipt "$result/linalg-geometry.json"
 python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite composition --receipt "$result/linalg-composition.json"
+python3 -B verification/linux-x64-linalg/verify.py "$a" "$b" --suite wide-det --receipt "$result/linalg-wide-det.json"
 echo 'Both rebuilt static profiles combined: 86 linker SDK and 23 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.'

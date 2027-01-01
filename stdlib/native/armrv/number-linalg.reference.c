@@ -16,6 +16,7 @@ static inline I64 matrix_element(const B *p,U tag,U i){
     U v=get16(p+2*i);
     return tag==0x18?signed16(v):(int)v;
 }
+static __attribute__((noinline)) U wide_det(const B *in,U tag,U m,B *result);
 Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
     B result[131];
     U size=0;
@@ -25,7 +26,7 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
         if(len<3)return 2;
         U tag=in[0],m=in[1],k=in[2];
         if(tag!=0x15&&tag!=0x16&&tag!=0x18)return 5;
-        if(!m||!k||m>8||k>8||((method==38||method==45)&&m!=k)||(method==38&&m>3))return 3;
+        if(!m||!k||m>8||k>8||((method==38||method==45)&&m!=k))return 3;
         U w=tag==0x15?1:2,off=3+w*m*k;
         if(method==37||method==38||method==45){
             if(len!=off)return 2;
@@ -38,13 +39,18 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
                 for(U i=0;i<m;i++)v+=matrix_element(in+3,tag,i*(m+1));
                 result[0]=0x0a;put32(result+1,(U)(Q)v);put32(result+5,(U)((Q)v>>32));size=9;
             }else{
-                /* Exact for <=3x3 matrices. */
+                /* The existing <=3 cofactor path needs no scratch table. */
                 I64 a[9],v=0;
-                for(U i=0;i<m*k;i++)a[i]=matrix_element(in+3,tag,i);
-                if(m==1)v=a[0];
-                else if(m==2)v=a[0]*a[3]-a[1]*a[2];
-                else v=a[0]*(a[4]*a[8]-a[5]*a[7])-a[1]*(a[3]*a[8]-a[5]*a[6])+a[2]*(a[3]*a[7]-a[4]*a[6]);
-                result[0]=0x0a;put32(result+1,(U)(Q)v);put32(result+5,(U)((Q)v>>32));size=9;
+                if(m<=3){
+                    for(U i=0;i<m*k;i++)a[i]=matrix_element(in+3,tag,i);
+                    if(m==1)v=a[0];
+                    else if(m==2)v=a[0]*a[3]-a[1]*a[2];
+                    else v=a[0]*(a[4]*a[8]-a[5]*a[7])-a[1]*(a[3]*a[8]-a[5]*a[6])+a[2]*(a[3]*a[7]-a[4]*a[6]);
+                }else{
+                    if(wide_det(in+3,tag,m,result))return 6;
+                    size=9;
+                }
+                if(m<=3){result[0]=0x0a;put32(result+1,(U)(Q)v);put32(result+5,(U)((Q)v>>32));size=9;}
             }
         }else{
             /* Matrix-vector product shares the exact matrix row reduction:
@@ -141,4 +147,60 @@ Q cao_number_linalg(U method,const B *in,U len,B *out,U cap){
     if(!out)return 2;
     for(U i=0;i<size;i++)out[i]=result[i];
     return (Q)size<<32;
+}
+
+static __attribute__((noinline)) U wide_det(const B *in,U tag,U m,B *result){
+    /* Subset Laplace expansion: dp[mask] is the determinant of
+       the first popcount(mask) rows restricted to the ordered
+       columns in mask.  Every intermediate is bounded by
+       8! * 65535^8 < 2^144. Five u32 limbs represent each
+       signed value modulo 2^160, with exact sign extension.
+       No division, floating point, helper ABI or heap needed. */
+    /* C(8,4)=70: only two adjacent subset cardinalities
+       are live, keeping scratch below a Win64 stack page. */
+    U dp[2][70][5], limit=1u<<m;
+    B slots[256];
+    slots[0]=0;dp[0][0][0]=1;
+    for(U l=1;l<5;l++)dp[0][0][l]=0;
+    for(U row=1;row<=m;row++){
+      U next=0;
+      for(U mask=1;mask<limit;mask++){
+        U count=0;
+        for(U bits=mask;bits;bits&=bits-1)count++;
+        if(count!=row)continue;
+        slots[mask]=(B)next++;
+        U *cur=dp[row&1][slots[mask]];
+        for(U l=0;l<5;l++)cur[l]=0;
+        U negative=0;
+        for(U j=m;j;){
+            --j;
+            U bit=1u<<j;
+            if(!(mask&bit))continue;
+            int elem=(int)matrix_element(in,tag,(row-1)*m+j);
+            U mag=(U)(elem<0?-elem:elem);
+            U sub=negative^(elem<0);
+            Q carry=0,acc=0;
+            const U *prev=dp[(row-1)&1][slots[mask^bit]];
+            for(U l=0;l<5;l++){
+                Q product=(Q)prev[l]*mag+carry;
+                carry=product>>32;
+                U low=(U)product,old=cur[l];
+                if(sub){
+                    Q delta=(Q)low+acc;
+                    cur[l]=old-(U)delta;
+                    acc=(Q)old<delta;
+                }else{
+                    Q sum=(Q)old+low+acc;
+                    cur[l]=(U)sum;
+                    acc=sum>>32;
+                }
+            }
+            negative^=1;
+        }
+    }
+    }
+    U *d=dp[m&1][slots[limit-1]];
+    U sign=(d[1]&0x80000000u)?0xffffffffu:0;
+    if(d[2]!=sign||d[3]!=sign||d[4]!=sign)return 6;
+    result[0]=0x0a;put32(result+1,d[0]);put32(result+5,d[1]);return 0;
 }

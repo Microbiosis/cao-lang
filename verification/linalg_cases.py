@@ -5,7 +5,7 @@ def vec(x):return bytes([0x11,len(x),*x])
 def mat(m,n,x):return bytes([0x15,m,n,*x])
 def body(x,y):return vec(x)+vec(y)
 def words(x):return struct.pack('<'+'H'*len(x),*(v&65535 for v in x))
-def cases(include_signed=True,include_matrix=True,include_geometry=True,include_composition=True):
+def cases(include_signed=True,include_matrix=True,include_geometry=True,include_composition=True,wide_det=True):
     rng=random.Random(626)
     for n in range(1,9):
         for x,y in [([0]*n,[255]*n),([255]*n,[255]*n),
@@ -149,7 +149,7 @@ def cases(include_signed=True,include_matrix=True,include_geometry=True,include_
     yield 37,130,sm(8,8,[-32768]*64),8,b''
     yield 38,8,sm(3,3,[1,0,0,0,1,0,0,0,1]),8,b''
     yield 38,131,sm(2,3,[0]*6),3,b''
-    yield 38,131,sm(4,4,[0]*16),3,b''
+    yield 38,131,sm(4,4,[0]*16),0 if wide_det else 3,b'\x0a'+bytes(8) if wide_det else b''
 
     if not include_composition:return
     yield from composition_cases()
@@ -388,3 +388,11 @@ def matrix_vector_cases():
     yield case(0x18,2,8,[-32768]*8+[1]*8,[32767]*4+[-32767]*4)
     yield case(0x18,1,1,[-32768],[-1])
     yield 47,131,b'\x14\x01\x01',5,b''
+
+def wide_determinant_cases():
+    """Independent compact determinant cases for managed SDKs."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parent/'linalg-wide-determinant'))
+    from oracle import managed_rows
+    yield from managed_rows()

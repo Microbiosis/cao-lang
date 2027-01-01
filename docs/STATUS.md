@@ -4,6 +4,8 @@
 
 ## 1. 架构与自举
 
+- [线性代数精确行列式](../verification/linalg-wide-determinant/README.md)：cao-linalg 1.13.0 将方法 38 扩展至 1–8 阶同类方阵，采用分层子集递推、160 位精确整数中间量以及 i64 最终溢出检测；不改变公开 ABI、结果标签或方法号。
+
 - [Linux x64 原始 ELF 预解析宽字段](../verification/linux-x64-provider-wide-fields/README.md)：三份纯草语言回执的节表偏移、符号名偏移和 RELA 位置由 u24 升至 u32；同步驱动及 CSE5/CRP4 消费者，RELA 预检回执按真实行数核验。实测 33,555,852 字节原始 ELF 三种偏移均超过 16,777,215，正式锁定带库构建执行。
 - [Linux x64 原生提供者事务动态容量](../verification/linux-x64-provider-transaction-capacity/README.md)：取消原始对象、CSM/CSE/CRP/CPO 处理、CPR1/查询计划及镜像终结的固定 1 MiB 额度，按实际快照和帧布局分配。普通直接单对象 2 MiB 高位重定位，四对象 16 MiB 实际合并载荷，声明式源包与 DSO 实跑。U32 帧、镜像/相对重定位及当时独立原始 ELF u24 预解析字段仍受检查（后续解除）。
 - [Linux x64 普通绑定载荷容量](../verification/linux-x64-bound-payload-capacity/README.md)：移除预链接器 16 KiB 固定预算、逐节同额限制、旧分段预算及冗余计数；独立 ET_REL 按实际布局，当时正式绑定使用下游 1 MiB 原始合并 ELF 载体边界（后续解除）。直接、caolib、声明式源包/归档及 DSO 实跑，以精确锁和实际重定位为准。

@@ -1,6 +1,6 @@
 # Windows x64 原生线性代数标准库
 
-`cao-linalg 1.12.0` 与 [Linux x86-64](../../linux-x64/linalg/) 和 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同十三项数值方法（叉积、矩阵乘法、向量加减、点积、矩阵转置、行列式、矩阵逐元素加减乘、矩阵迹、矩阵内积及矩阵乘向量）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
+`cao-linalg 1.13.0` 与 [Linux x86-64](../../linux-x64/linalg/) 和 [ARM64/RISC-V64 版本](../../armrv/README.md) 使用相同十三项数值方法（叉积、矩阵乘法、向量加减、点积、矩阵转置、行列式、矩阵逐元素加减乘、矩阵迹、矩阵内积及矩阵乘向量）、带类型数据格式、状态码和边界，均由 `cao_number_linalg` 符号调用。
 
 Win64 ABI 参数依次为方法号、输入地址、输入长度、输出地址、输出容量。前四项通过 ECX、RDX、R8D、R9 传递，第五项为栈参数；RAX 低 32 位为状态，高 32 位为输出长度。输入/输出的标签见 [标准契约](../../SPEC.md)。出错保留输出缓冲区，返回长度 0。
 
@@ -22,7 +22,7 @@ python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite ma
 
 验收回执：[Win64 ABI](../../../../verification/matrix-vector-exhaustive/managed-regression.json)。Linux x86-64 Win64 ABI 历史版本 1.10.0 的直接及管理构建、第三方更新和原锁复建；[既有完整 SDK 双代回执](../../../../verification/windows-x64-linalg-signed-sdk-acceptance.json) 记录上一版本的工具链验收；实际 Windows OS 仍需实机验收。
 
-方法 37 接受 u8/u16/i16 矩阵并返回同类型转置；方法 38 接受 1–3 阶同类方阵并返回精确 i64 行列式（标签 0A）。
+方法 37 接受 u8/u16/i16 矩阵并返回同类型转置；方法 38 接受 1–8 阶同类方阵并返回精确 i64 行列式（标签 0A），最终值超出 i64 返回 6。
 
 方法 42/43 为矩阵逐元素加减，输入同标签同形状。u8 加法结果为 u16，减法结果为 i16；u16/i16 输入保持原类型，所有溢出或下溢均返回 6 且保留输出。
 
@@ -39,3 +39,5 @@ python3 -B verification/fixtures/win64-coff-provider/verify-linalg.py --suite ma
 1.11.0 优化矩阵乘法和矩阵乘向量的内部归约：较大形状共享解码后的右矩阵列与左矩阵行，小形状不预解码。保持原有带类型记录、精确 i64 累加、溢出检查和原子输出。见[独立形状检验与性能对照](../../../../verification/linalg-row-staging/README.md)。
 
 1.12.0 将方法 46（Frobenius 矩阵内积）改为连续、按输入类型一次分派的精确 i64 归约，去除逐元素重复解码判断和无效矩阵结果准备；ABI、状态优先级、输出原子性及其余方法不变。见[独立测试与性能对照](../../../../verification/linalg-flat-inner/README.md)。
+
+1.13.0 将方法 38 扩展到 1–8 阶，4–8 阶通过按子集基数滚动的 160 位精确运算避免中间溢出，最终 i64 超界返回 6；既有 1–3 阶路径及 ABI 保持不变。

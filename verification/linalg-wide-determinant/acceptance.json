@@ -1,0 +1,41 @@
+{
+  "method": 38,
+  "algorithm": "independent pivoted Bareiss",
+  "positive_records": 2634,
+  "overflow_records": 252,
+  "targets": {
+    "x64": {
+      "object_sha256": "d7bf6647062ef7e193dbe073cf09b93ae7fd3cf84a0d7e42d67e1c8fe6b934df",
+      "input_records": 2886,
+      "comparison_count": 25974,
+      "chunks": 23,
+      "atomic_and_alias": true,
+      "i64_boundary": true
+    },
+    "arm64": {
+      "object_sha256": "ba1cae4b6d18d8f2c69c92a679ec7bdd1b09a38370f50498c00bc4d0be560681",
+      "input_records": 2886,
+      "comparison_count": 25974,
+      "chunks": 23,
+      "atomic_and_alias": true,
+      "i64_boundary": true
+    },
+    "riscv64": {
+      "object_sha256": "c69627f44af5ad09edf550336b20b01e71ddcfc7daf38f73c6b57039e6f3ae4d",
+      "input_records": 2886,
+      "comparison_count": 25974,
+      "chunks": 23,
+      "atomic_and_alias": true,
+      "i64_boundary": true
+    },
+    "win64": {
+      "object_sha256": "c8e63192cd8caa8535f52d36a46cd7c76cd9c8cdb1f6e2e8e6b37ede218f76d0",
+      "input_records": 2886,
+      "comparison_count": 25974,
+      "chunks": 23,
+      "atomic_and_alias": true,
+      "i64_boundary": true
+    }
+  },
+  "comparisons": 103896
+}

@@ -29,7 +29,7 @@ def normalize(raw,entry,imports=()):
         if name==b'.text':assert text is None;text=(i+1,raw[offset:offset+size],rel,nrel)
         else:assert size==0 and nrel==0,(name,size,nrel)
     assert text
-    sect,code,off,cnt=text;indices={};i=0
+    sect,code,off,cnt=text;code=bytearray(code);indices={};locals_={};i=0
     while i<nrows:
         field,val,sec,typ,cls,aux=struct.unpack_from('<8sIhHBB',raw,symoff+18*i)
         name=st[struct.unpack_from('<I',field,4)[0]:].split(b'\0',1)[0] if field[:4]==b'\0'*4 else field.rstrip(b'\0')
@@ -38,16 +38,24 @@ def normalize(raw,entry,imports=()):
             if name==entry:assert sec==sect and typ==0x20
             else:assert name in imports and sec==0
             indices[i]=(name,val,1 if sec else 0,typ)
+        elif cls==3 and sec==sect and typ==0x20 and aux==0:
+            assert val<len(code);locals_[i]=val
         i+=1+aux
     syms=[(entry,0,1,0x20)]+[(name,0,0,0 if name==b'test_vectors' else 0x20) for name in imports]
     assert set(x[0] for x in indices.values())==set(x[0] for x in syms)
     rels=[]
     for i in range(cnt):
         site,row,typ=struct.unpack_from('<IIH',raw,off+i*10)
-        assert row in indices and typ==4 and code[site:site+4]==b'\0'*4
-        rels.append((site,next(j for j,s in enumerate(syms) if s[0]==indices[row][0]),typ))
-    assert cnt==len(imports)
-    return obj(b'.text',code,syms,rels)
+        assert typ==4 and site+4<=len(code) and code[site:site+4]==b'\0'*4
+        if row in locals_:
+            # Same-section static function: its displacement is invariant
+            # under final section placement; resolve only this exact REL32.
+            struct.pack_into('<i',code,site,locals_[row]-site-4)
+        else:
+            assert row in indices
+            rels.append((site,next(j for j,s in enumerate(syms) if s[0]==indices[row][0]),typ))
+    assert len(rels)==len(imports)
+    return obj(b'.text',bytes(code),syms,rels)
 def frame(*objs):return b'CMX1'+struct.pack('<I',len(objs))+b''.join(struct.pack('<I',len(x))+x for x in objs)
 
 def emitter(raw):

@@ -1,6 +1,6 @@
 # Linux x86-64 原生线性代数标准库
 
-`cao-linalg 1.12.0` 与 [ARM64/RISC-V64](../../armrv/README.md#向量与矩阵)、[Windows x64](../../win64/linalg/) 共用十三项方法：叉积、矩阵乘法、向量加法、点积、减法、矩阵转置、行列式、矩阵逐元素加减乘、矩阵迹、矩阵内积及矩阵乘向量。沿用 [数值标签与状态码](../../SPEC.md)。
+`cao-linalg 1.13.0` 与 [ARM64/RISC-V64](../../armrv/README.md#向量与矩阵)、[Windows x64](../../win64/linalg/) 共用十三项方法：叉积、矩阵乘法、向量加法、点积、减法、矩阵转置、行列式、矩阵逐元素加减乘、矩阵迹、矩阵内积及矩阵乘向量。沿用 [数值标签与状态码](../../SPEC.md)。
 
 System V AMD64 ABI：`cao_number_linalg(method, input, length, output, capacity)` 参数依次使用 EDI、RSI、EDX、RCX、R8D；RAX 低 32 位为状态，高 32 位为结果长度。失败时长度为零且输出缓冲区不变。输入输出采用小端带标签记录；向量和矩阵各维度为 1–8。
 
@@ -27,9 +27,9 @@ python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite matvec 
 
 [1.10.0 历史验收回执](../../../../verification/matrix-vector-exhaustive/managed-regression.json) 记录旧版实跑。
 
-如需复验从已发布 1.0.0、1.1.0、1.2.0、1.3.0、1.4.0、1.5.0、1.6.0、1.7.0 、1.8.0、1.9.0、1.10.0 或 1.11.0 到 1.12.0 的升级与旧锁重放，将原版包目录一并传给验收脚本：`--suite legacy --previous-package PATH_TO_PREVIOUS_PACKAGE`。1.10.0 用 `--suite matvec`，1.11.0 用 `--suite matinner`。旧版保留其原始内容和版本，不用新源码覆盖旧锁。
+如需复验从已发布 1.0.0、1.1.0、1.2.0、1.3.0、1.4.0、1.5.0、1.6.0、1.7.0 、1.8.0、1.9.0、1.10.0 、1.11.0 或 1.12.0 到 1.13.0 的升级与旧锁重放，将原版包目录一并传给验收脚本：`--suite legacy --previous-package PATH_TO_PREVIOUS_PACKAGE`。1.10.0 用 `--suite matvec`，1.11.0、1.12.0 用 `--suite matinner`。旧版保留其原始内容和版本，不用新源码覆盖旧锁。
 
-方法 37 接受 u8/u16/i16 矩阵并返回同类型转置；方法 38 接受 1–3 阶同类方阵并返回精确 i64 行列式（标签 0A）。
+方法 37 接受 u8/u16/i16 矩阵并返回同类型转置；方法 38 接受 1–8 阶同类方阵并返回精确 i64 行列式（标签 0A），最终值超出 i64 返回 6。
 
 方法 42/43 为矩阵逐元素加减，输入同标签同形状。u8 加法结果为 u16，减法结果为 i16；u16/i16 输入保持原类型，所有溢出或下溢均返回 6 且保留输出。
 
@@ -46,3 +46,5 @@ python3 -B verification/linux-x64-linalg/verify.py SDK_G1 SDK_G2 --suite matvec 
 1.11.0 优化矩阵乘法和矩阵乘向量的内部归约：较大形状共享解码后的右矩阵列与左矩阵行，小形状不预解码。保持原有带类型记录、精确 i64 累加、溢出检查和原子输出。见[独立形状检验与性能对照](../../../../verification/linalg-row-staging/README.md)。
 
 1.12.0 将方法 46（Frobenius 矩阵内积）改为连续、按输入类型一次分派的精确 i64 归约，去除逐元素重复解码判断和无效矩阵结果准备；ABI、状态优先级、输出原子性及其余方法不变。见[独立测试与性能对照](../../../../verification/linalg-flat-inner/README.md)。
+
+1.13.0 将方法 38 扩展到 1–8 阶，4–8 阶通过按子集基数滚动的 160 位精确运算避免中间溢出，最终 i64 超界返回 6；既有 1–3 阶路径及 ABI 保持不变。
