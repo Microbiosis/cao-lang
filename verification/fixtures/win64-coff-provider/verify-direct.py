@@ -9,8 +9,8 @@ env={'PATH':'/nonexistent'}
 with tempfile.TemporaryDirectory() as tmp:
     p=P.Path(tmp); h=p/'harness'; e=p/'emit'
     S.run(['cc','-O2','-fPIE','-pie',str(f/'pe-abi-harness.c'),'-o',str(h)],check=True)
-    S.run([str(root/'bootstrap/linux-x64/cao'),str(root/'source/runtime/win64-coff-build.cao'),str(e)],check=True,env=env)
-    assert S.check_output([e],env=env)==(n/'cao-coff-build.exe').read_bytes()
+    S.run([h,n/'cao-sdk-rebuild.exe','--emit-native',root/'source/runtime/win64-coff-build.cao',e],check=True,env=env)
+    assert e.read_bytes()==(n/'cao-coff-build.exe').read_bytes()
     def work(exe,b=b''):
         return S.run([h,exe],input=b,stdout=S.PIPE,env=env,check=False)
     for stem,want in stems.items():

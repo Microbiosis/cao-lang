@@ -242,6 +242,12 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         check=True, timeout=900)
     raw_writable_result = json.loads(raw_writable_receipt.read_text())
     assert raw_writable_result["native_windows_os_acceptance"] == native
+    raw_readonly_receipt = root / "win64-raw-readonly-capacity.json"
+    subprocess.run([sys.executable, "-B", repo / "verification/win64-raw-readonly-capacity/verify.py", "--receipt", raw_readonly_receipt],
+        env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
+        check=True, timeout=900)
+    raw_readonly_result = json.loads(raw_readonly_receipt.read_text())
+    assert raw_readonly_result["native_windows_os_acceptance"] == native
     common_receipt = root / "win64-common.json"
     subprocess.run([sys.executable, "-B", here / "verify-common.py", "--receipt", common_receipt],
         env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
@@ -313,6 +319,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_coff_addrsig": addrsig_result,
             "native_coff_symbol_capacity": symbols_result,
             "native_coff_raw_writable_capacity": raw_writable_result,
+            "native_coff_raw_readonly_capacity": raw_readonly_result,
             "native_coff_version1_unwind": unwind_result,
             "native_coff_import_archives_verified": True,
             "native_coff_recursive_static_archives_verified": True,

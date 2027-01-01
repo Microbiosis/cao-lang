@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* Development reference for the native Cao byte-emitter implementation.
  * Canonical AMD64 COFF with .text, optional .rdata, .data and/or .bss.
+ * One parser handles both CWP1 read-only and CWP2 writable carriers.
  * Layout is independent of the caller: provider begins 128 bytes into RX. */
 typedef unsigned char B;
 typedef unsigned short H;
@@ -9,7 +10,7 @@ typedef unsigned long long Q;
 typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { SEC_CAP=65534, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743 };
+enum { SEC_CAP=65534, RAW_TEXT_CAP=1048576-60, CWP1=0x31505743, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743 };
 
 #include "win64-unwind.reference.h"
 typedef struct {U size,raw,rel,nrel,align,off,kind;} Sec;
@@ -59,11 +60,11 @@ static int unique_names(const Sym*s,U*idx,U n){
  for(U i=1;i<n;i++)if(!name_order(s+idx[i-1],s+idx[i]))return 0;
  return 1;
 }
-/* Return a fully validated CWP2 allocation, never modify locked input. */
-B *win_writable_parse(const B *b,U n){
- if(n<100||get16(b)!=0x8664||get(b+16))return 0;
+/* Return a fully validated CWP1 or CWP2 allocation; never modify locked input. */
+B *win_coff_parse(const B *b,U n){
+ if(n<83||get16(b)!=0x8664||get(b+16))return 0;
  U ns=get16(b+2),nr=get(b+12),sym=get(b+8);
- if(ns<2||ns>4||!nr||!span(20,40*ns,n))return 0;
+ if(!ns||ns>4||!nr||!span(20,40*ns,n))return 0;
  Sec s[4];zero((B*)s,sizeof s);
  U raw=20+40*ns,prev=0,tx=0,ro=0,da=0,bs=0;
  for(U i=0;i<ns;i++){
@@ -72,12 +73,17 @@ B *win_writable_parse(const B *b,U n){
   U bits=ch&0xff0fffff;U want=k==1?0x60000020:k==2?0x40000040:k==3?0xc0000040:0xc0000080;
   if(bits!=want)return 0;prev=k;
   Sec *a=s+i;a->kind=k;a->size=get(h+16);a->raw=get(h+20);a->rel=get(h+24);a->nrel=get16(h+32);a->align=flag?1u<<(flag-1):16;
-  if(!a->size||a->size>SEC_CAP)return 0;
+  if(!a->size||a->size>(ns==1?RAW_TEXT_CAP:SEC_CAP))return 0;
   if(k==4){if(a->raw||a->rel||a->nrel)return 0;bs=i+1;}
   else {if(a->raw!=raw||!span(raw,a->size,n))return 0;raw+=a->size;}
   if(k==1)tx=i+1;else if(k==2)ro=i+1;else if(k==3)da=i+1;
  }
- if(!tx||(!da&&!bs))return 0;
+ if(!tx)return 0;
+ int writable=da||bs;
+ /* Preserve the established read-only relocation profile. The single
+  * .text image and two-section image extents are separate PE limits,
+  * not limits on the bytes occupied by COFF symbols or relocations. */
+ if(!writable&&ro&&(!s[0].nrel||s[ro-1].nrel))return 0;
  for(U i=0;i<ns;i++){Sec *a=s+i;if(a->nrel){if(a->rel!=raw||!span(raw,10*a->nrel,n))return 0;raw+=10*a->nrel;}else if(a->rel)return 0;}
  if(raw!=sym||!span(sym,4,n)||nr>(n-sym-4)/18)return 0;
  const B *st=b+sym+18*nr;U sl=get(st);if(sl<4||sl!=n-(sym+18*nr)||st[sl-1])return 0;
@@ -119,9 +125,11 @@ B *win_writable_parse(const B *b,U n){
    if(target<0||target>=t->size)return 0;end=at+4;
   }
  }
- B *out=API(0x401098,B*,void*,U,U,U)(0,24+rx+dl+1024,0x3000,4);if(!out)return 0;
- put(out,CWP2);put(out+4,entry);put(out+8,rx);put(out+12,dl);put(out+16,mem);put(out+20,0);
- B *payload=out+24;
+ U hdr=writable?24:12;
+ B *out=API(0x401098,B*,void*,U,U,U)(0,hdr+rx+dl+1024,0x3000,4);if(!out)return 0;
+ put(out,writable?CWP2:CWP1);put(out+4,entry);put(out+8,rx);
+ if(writable){put(out+12,dl);put(out+16,mem);put(out+20,0);}
+ B *payload=out+hdr;
  for(U i=0;i<ns;i++){
   Sec *a=s+i;if(a->kind==4)continue;
   B *dest=payload+(a->kind==3?rx:a->off);cp(dest,b+a->raw,a->size);

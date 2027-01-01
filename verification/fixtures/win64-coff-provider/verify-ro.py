@@ -12,8 +12,8 @@ with tempfile.TemporaryDirectory() as work:
  def run(p,data=b''): return s.run([str(h),str(p)],input=data,stdout=s.PIPE,env=env)
  parser=n/'cao-coff-provider.exe'
  emitter=w/'emitter'
- s.run([str(Path('bootstrap/linux-x64/cao').resolve()),str(Path('source/runtime/win64-coff-provider.cao').resolve()),str(emitter)],env=env,check=True)
- assert s.check_output([str(emitter)],env=env)==parser.read_bytes()
+ s.run([str(h),str(n/'cao-sdk-rebuild.exe'),'--emit-native',str(Path('source/runtime/win64-coff-provider.cao').resolve()),str(emitter)],env=env,check=True)
+ assert emitter.read_bytes()==parser.read_bytes()
  for stem, status in [('provider',42),('provider-rel32',42),('provider-ro',49),('provider-multi-ro',55)]:
   receipt=run(parser,(f/(stem+'.obj')).read_bytes())
   assert receipt.returncode==0 and receipt.stdout==(f/(stem+'.cwp')).read_bytes()

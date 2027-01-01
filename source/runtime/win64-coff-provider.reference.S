@@ -157,7 +157,7 @@ parse_coff:
 #ifdef WIN64
     mov qword ptr [rsp+56],0
     cmp ebx,12
-    jb .ordinary_coff
+    jb fail
     cmp dword ptr [r12],0x31584d43 /* CMX1 */
     je .multi_frame
     cmp dword ptr [r12],0x32584d43 /* CMX2 */
@@ -187,32 +187,21 @@ parse_coff:
     lea r14,[rax+24]
     jmp .parsed
 .not_multi:
-    /* The writable C reader validates the actual U32 snapshot. Only the
-     * independent legacy read-only assembly profile still has LIMIT. */
-    cmp ebx,100
-    jb .ordinary_coff
-    movzx eax,word ptr [r12+2]
-    cmp eax,2
-    jb .ordinary_coff
-    ja .writable_coff
-    movabs rax,0x000061746164722e
-    cmp [r12+60],rax
-    je .ordinary_coff
-.writable_coff:
+    /* One canonical reader for raw read-only and writable objects.
+     * The output carrier's own magic determines its header size. */
     mov rdi,r12
     mov esi,ebx
-    call win_writable_parse
+    call win_coff_parse
     test rax,rax
     jz fail
-    mov [rsp+56],rax
     mov edi,[rax+4]
     mov ebp,[rax+8]
-    lea r14,[rax+24]
+    cmp dword ptr [rax],0x32505743
+    je .writable_frame
+    lea r14,[rax+12]
     jmp .parsed
-.ordinary_coff:
-    cmp ebx,LIMIT
-    ja fail
-#endif
+#else
+    /* Independent Linux development reference, not the SDK parser. */
     cmp ebx,100
     jb .legacy
     cmp dword ptr [r12],0x00028664
@@ -708,6 +697,7 @@ parse_coff:
     add ebp,esi
 .packed:
     add rsp,56
+#endif /* reference-only legacy parser */
 .parsed:
 #ifdef CAO_WIN_AUTHOR
     mov r13,[rsp+80]

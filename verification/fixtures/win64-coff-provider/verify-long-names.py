@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Bounded long COFF symbol names and exact string table on native PE tools.
+"""Canonical long COFF symbol names and exact string table on native PE tools.
 Linux mode tests Win64 ABI using the fixture harness, not Windows OS."""
 import hashlib, os, struct, subprocess as sp, tempfile
 from pathlib import Path
@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory(prefix='Cao AMD64 long symbols ') as td:
     def reject(name,data):
         r=run(dist/name,data=data);assert r.returncode==1 and not r.stdout,(name,r.returncode)
     for cross in (False,True):
-        for count in ((4,64) if cross else (3,64)):
+        for count in ((4,64,65,128) if cross else (3,64,65,128)):
             obj,expected=make(cross,count)
             receipt=ok('cao-coff-provider.exe',obj)
             assert receipt==b'CWP1'+struct.pack('<II',0,len(expected))+expected
@@ -97,7 +97,7 @@ with tempfile.TemporaryDirectory(prefix='Cao AMD64 long symbols ') as td:
         second=struct.unpack_from('<I',obj,sym+40)[0]
         size=struct.unpack_from('<I',obj,table)[0]
         assert size==4036 and first==4 and second==68
-        defects=[make(cross,65)[0],make(cross,64,True)[0],make(cross,4 if cross else 3,True)[0],obj[:-1],obj+b'X']
+        defects=[make(cross,64,True)[0],make(cross,4 if cross else 3,True)[0],obj[:-1],obj+b'X']
         # Boundary, interior pointers, duplicate offsets/content, table size,
         # noncanonical lengths and invalid identifiers.
         for offset,fmt,val in [
@@ -111,14 +111,15 @@ with tempfile.TemporaryDirectory(prefix='Cao AMD64 long symbols ') as td:
         ]:
             b=bytearray(obj);struct.pack_into('<'+fmt,b,offset,val);defects.append(b)
         b=bytearray(obj);b[table+second:table+second+63]=b[table+first:table+first+63];defects.append(b)
-        # An otherwise well-formed table larger than the explicit bound.
-        b=bytearray(obj)+bytes(4097-size);struct.pack_into('<I',b,table,4097);defects.append(b)
+        # A legal table above the historical 4096-byte quota.
+        b=bytearray(obj)+bytes(4097-size);struct.pack_into('<I',b,table,4097)
+        assert ok('cao-coff-provider.exe',b)==ok('cao-coff-provider.exe',obj)
         for bad in defects:
             reject('cao-coff-provider.exe',bad)
             reject('cao-coff-build.exe',bad)
             reject('cao-coff-build-locked.exe',locked(small,bad))
             reject('cao-coff-lock-author.exe',b'CWA1'+struct.pack('<II',len(stdlib),len(abi))+stdlib+abi+bad)
-        print('mixed' if cross else 'text only',f'9..63-byte names and 64 rows executed, {4*len(defects)} invalid attempts refused',flush=True)
+        print('mixed' if cross else 'text only',f'9..63-byte names through 128 rows executed, {4*len(defects)} invalid attempts refused',flush=True)
     # Real native file driver and unified package-to-build workstream on mixed code/data long-name references.
     obj=make(True,64)[0];o=d/'provider.obj';o.write_bytes(obj)
     a=d/'abi';a.write_bytes(abi);src=d/'source.cao';src.write_bytes(stdlib)

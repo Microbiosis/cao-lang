@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix='Cao AMD64 named symbols ') as td:
     def reject(name,data):
         r=run(dist/name,data=data);assert r.returncode==1 and not r.stdout,(name,r.returncode)
     for cross in (False,True):
-        for count in ((4,64) if cross else (3,64)):
+        for count in ((4,64,65) if cross else (3,64,65)):
             obj,expected=make(cross,count)
             receipt=ok('cao-coff-provider.exe',obj)
             assert receipt==b'CWP1'+struct.pack('<II',0,len(expected))+expected
@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory(prefix='Cao AMD64 named symbols ') as td:
             execute(ok('cao-coff-build-stdlib.exe',ok('cao-coff-lock-author.exe',frame)),32,f'stdlib-{cross}-{count}')
         obj,_=make(cross,64)
         rel=struct.unpack_from('<I',obj,44)[0];sym=struct.unpack_from('<I',obj,8)[0]
-        defects=[make(cross,65)[0]]
+        defects=[]
         for offset,fmt,val in [(sym+18,'8s',b'cao_pfn'),(sym+18,'8s',b'1bad'),(sym+18,'8s',b'a\0bad'),(sym+18,'8s',b'bad-name'),(sym+30,'H',3),(sym+32,'H',0x10),(sym+34,'B',2),(sym+35,'B',1),(sym+26,'I',0xffffffff),(rel+4,'I',64),(rel+4,'I',0),(rel+8,'H',10)]:
             b=bytearray(obj);struct.pack_into('<'+fmt,b,offset,val);defects.append(b)
         for bad in defects:
@@ -86,7 +86,7 @@ with tempfile.TemporaryDirectory(prefix='Cao AMD64 named symbols ') as td:
             reject('cao-coff-build.exe',bad)
             reject('cao-coff-build-locked.exe',locked(small,bad))
             reject('cao-coff-lock-author.exe',b'CWA1'+struct.pack('<II',len(stdlib),len(abi))+stdlib+abi+bad)
-        print('mixed' if cross else 'text only','minimum and 64 symbols executed, 52 invalid attempts refused',flush=True)
+        print('mixed' if cross else 'text only','minimum, 64 and 65 symbols executed, 48 invalid attempts refused',flush=True)
     # Real native file driver and unified package-to-build workstream on mixed code/data references.
     obj=make(True,64)[0];o=d/'provider.obj';o.write_bytes(obj)
     a=d/'abi';a.write_bytes(abi);src=d/'source.cao';src.write_bytes(stdlib)

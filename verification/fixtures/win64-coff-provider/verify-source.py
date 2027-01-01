@@ -9,8 +9,8 @@ def frame(code,profile=1,obj=obj): return struct.pack('<4sII',b'CWB2',len(code),
 with tempfile.TemporaryDirectory() as tmp:
     p=P.Path(tmp); h=p/'h'; emitter=p/'emit'
     S.run(['cc','-O2','-fPIE','-pie',str(f/'pe-abi-harness.c'),'-o',str(h)],check=True)
-    S.run([r/'bootstrap/linux-x64/cao',r/'source/runtime/win64-coff-build.cao',emitter],check=True,env=env)
-    assert S.check_output([emitter],env=env)==tool.read_bytes()
+    S.run([h,tool.parent/'cao-sdk-rebuild.exe','--emit-native',r/'source/runtime/win64-coff-build.cao',emitter],check=True,env=env)
+    assert emitter.read_bytes()==tool.read_bytes()
     def run(exe,b=b''):
         return S.run([h,exe],input=b,stdout=S.PIPE,env=env,check=False)
     built=[]
