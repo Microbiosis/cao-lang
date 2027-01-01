@@ -54,6 +54,12 @@ done
 for dir in "$sdk/native-toolchain/linux-x64" "$sdk/native-toolchain/experimental/linux-x64"; do
   for target in "$dir"/*; do
     [[ -f $target && -x $target ]] || continue
+    # The standalone registry writer belongs to the separate workspace
+    # profile, not this 85-product linker catalogue.
+    if [[ ${target##*/} == cao-workspace-registry ]]; then
+      rm -- "$target"
+      continue
+    fi
     rebuilt=$g2/${target##*/}
     cmp -- "$target" "$rebuilt"
     install -m755 -- "$rebuilt" "$target"

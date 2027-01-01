@@ -98,5 +98,5 @@ printf '\001' | run "$w/updated/app" >"$w/new-output"
 printf '\001' | run "$w/first/app" | cmp "$w/expected" -
 if cmd "$G2" --sdk-locked-bound-many "$w/nine" "${args[@]}" "${args[0]}" "${args[1]}" cao_spark_provider;then exit 1;fi
 test ! -e "$w/nine"
-echo '8-object locked workspace: RW/BSS across objects, identical raw/archive/approved replay, upgrade and old lock refusal, ninth refused'
+echo '8-object locked workspace: RW/BSS across objects, identical raw/archive/approved replay, upgrade and old lock refusal, duplicate strong object refused'
 od -An -tx1 "$w/expected" "$w/new-output"

@@ -72,8 +72,6 @@ _start:
     mov rax,[r12]
     cmp rax,13
     jb fail
-    cmp rax,49
-    ja fail
 .bound_root:
     mov rsi,[r12+24]
     cmp byte ptr [rsi],'/'

@@ -27,7 +27,7 @@ const usage =
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE.exe (Windows x64)
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE.exe --target win64 (cross-build from Linux x64)
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE [--runner ABSOLUTE_PATH] (Linux, matching architecture)
-    \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [C C_LOCK [D D_LOCK]] ENTRY [--shared LIB.so ... | --dynamic SONAME SYMBOL ...]
+    \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [OBJECT OBJECT_LOCK ...] ENTRY [--shared LIB.so ... | --dynamic SONAME SYMBOL ...]
     \\    Linux x64 object slots A/B/C/D also accept ar:ARCHIVE.a:MEMBER.o
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --armrv-objects TARGET APP_LOCK STDLIB_LOCK PROVIDER_LOCK [--runner ABSOLUTE_PATH]
     \\  caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE --armrv-author TARGET ABI [--runner ABSOLUTE_PATH]

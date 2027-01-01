@@ -187,8 +187,11 @@ static int publish_rw(const char*dest){
 static int equal(const char*a,const char*b);
 static int build(const char* const*v,int count,int dynamic,const char **pnames,const char **imports,int shared){
  U last=9+2*(U)count;
- const char *pr[34]={exe[0],count>4?"--locked-bound-many":count==4?"--locked-bound-four":count==3?"--locked-bound-three":"--locked-bound-two",
+ const char **pr=(const char**)map_image((last+(U)dynamic+2)*sizeof(*pr));
+ if((long)pr<0)return 1;
+ const char *const head[]={exe[0],count>4?"--locked-bound-many":count==4?"--locked-bound-four":count==3?"--locked-bound-three":"--locked-bound-two",
                      v[2],t[0],t[1],t[2],t[3]};
+ for(U x=0;x<7;x++)pr[x]=head[x];
  for(U x=8;x<last;x++)pr[x-1]=v[x];
  U next=last-1;
  if(dynamic&&count>4)pr[next++]="--imports";
@@ -243,13 +246,13 @@ __attribute__((used)) void start(U* sp) {
   sc(60,0,0,0);__builtin_unreachable();
  }
  int many=0;
- if(argc>=13&&argc<=49&&equal(v[1],"--native-bound-many")){
+ if(argc>=13&&argc<=0x7fffffffUL&&equal(v[1],"--native-bound-many")){
   // An explicit suffix begins only at an arity boundary. All earlier
   // object/lock slots are still independently parsed and locked.
-  for(U j=13;j<=25&&j<argc;j+=2){
+  for(U j=13;j<argc;j+=2){
    if(equal(v[j],"--dynamic")||equal(v[j],"--shared")||equal(v[j],"--shared-pin")){many=(int)((j-9)/2);break;}
   }
-  if(!many&&argc<=25&&(argc&1))many=(int)((argc-9)/2);
+  if(!many&&(argc&1))many=(int)((argc-9)/2);
  }
  int count=argc>=13&&equal(v[1],"--native-bound-two")?2:
            argc>=15&&equal(v[1],"--native-bound-three")?3:
@@ -280,21 +283,28 @@ __attribute__((used)) void start(U* sp) {
    for(int i=0;i<libs;i++)if(!equal(v[base+stride*i],shared==2?"--shared-pin":"--shared"))dynamic=-1;
   }
  }
- if(count&&dynamic>=0&&v[2][0]=='/'){
+ // DSO discovery and archive closure have independent bounded formats.
+ if(count>8&&shared)dynamic=-1;
+ if(count>=2&&dynamic>=0&&v[2][0]=='/'){
   U need=dynamic?6:5;U i=0;for(;i<need;i++)if(join(exe[i],sizeof exe[i],v[2],tools[i]))break;
   if(i==need&&!temp()){made=1;fail=0;for(i=0;i<4;i++)if(i?copy(v[i+4],t[i]):snapshot(v[i+4],t[i],(1UL<<61)-1)){fail=1;break;}if(!fail){
-      const char *inputs[34];
-      for(U j=0;j<base;j++)inputs[j]=v[j];
+      const char **inputs=(const char**)map_image(base*sizeof(*inputs));
+      if((long)inputs<0)fail=1;
+      if(!fail)for(U j=0;j<base;j++)inputs[j]=v[j];
       // Scope: ordinary static locked build. Archive selectors are rejected
       // for dynamic/shared discovery until that path has its own snapshot.
-      if(ar_prefix(v[8],"ar-closure:")){
+      if(!fail&&count>8){
+       for(int j=0;j<count;j++)if(ar_prefix(v[8+2*j],"ar:")||ar_prefix(v[8+2*j],"ar-symbol:")||
+             ar_prefix(v[8+2*j],"ar-closure:")||equal(v[8+2*j],"ar-next")){fail=1;break;}
+      }
+      if(!fail&&ar_prefix(v[8],"ar-closure:")){
         char archiver[4096],selector[4352],arity[2]={(char)('0'+count),0};
         for(int j=1;j<count;j++)if(!equal(v[8+2*j],"ar-next"))fail=1;
         const char *const args[]={archiver,"--closure",selector,arity,dir,0};
         if(dynamic||fail||join(archiver,sizeof archiver,v[2],"/native-toolchain/experimental/linux-x64/cao-archive")||
            join(selector,sizeof selector,"ar-symbol:",v[8]+11)||run(archiver,args,0,0))fail=1;
         if(!fail)for(int j=0;j<count;j++)inputs[8+2*j]=t[11+j];
-      }else for(int j=0;j<count;j++){
+      }else for(int j=0;j<count&&!fail;j++){
        U arg=8+2*j;
        if(ar_prefix(v[arg],"ar-closure:")||equal(v[arg],"ar-next")){fail=1;break;}
        if(ar_prefix(v[arg],"ar:")||ar_prefix(v[arg],"ar-symbol:")){

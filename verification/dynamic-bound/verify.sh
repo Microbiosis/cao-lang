@@ -81,10 +81,34 @@ done
 bound_args=("$s" "$w/bind" "$w/abi" "$w/abi.lock" "$w/spark.o" "$w/spark.lock" "$w/helper.o" "$w/helper.lock" cao_spark_provider)
 combined(){ run "$n/cao-bound-schedule" --native-bound-two "$root" "$1" "${bound_args[@]}" --dynamic "$2" candidate_bias; }
 combined "$w/combined" libcao_bound_demo.so
-cmp "$w/app" "$w/combined"
+combined "$w/combined-replay" libcao_bound_demo.so
+cmp "$w/combined" "$w/combined-replay"
+# The integrated prelink reserves import slots before provider layout; the
+# explicit static postlink has an already laid-out image. They can differ
+# in ELF bytes even for the old eight-object release. Test both semantics
+# and each route's byte-identical repeat, not identity of different layouts.
+readelf -lW "$w/combined" >"$w/combined-ph"
+readelf -dW "$w/combined" >"$w/combined-dyn"
+grep -q INTERP "$w/combined-ph"; grep -q DYNAMIC "$w/combined-ph"
+grep -Fq libcao_bound_demo.so "$w/combined-dyn"
+if grep -Eq 'RWE|RPATH|RUNPATH' "$w/combined-ph" "$w/combined-dyn"; then exit 1; fi
+if [[ ${CAO_TEST_DYNAMIC_WRITABLE:-0} == 1 ]]; then
+  test "$(grep -Ec '^  LOAD .* RW ' "$w/combined-ph")" = 2
+fi
+for bias in 11 12; do
+  build "$bias" candidate_bias
+  invoke >"$w/post-output"
+  printf '\001' | env -i PATH=/nonexistent LD_LIBRARY_PATH="$w" "$w/combined" | cmp "$w/post-output" -
+done
+build 12 wrong_name
+if printf '\001' | env -i PATH=/nonexistent LD_LIBRARY_PATH="$w" "$w/combined" >"$w/failed" 2>"$w/error"; then exit 1; fi
+test ! -s "$w/failed"; grep -q 'undefined symbol: candidate_bias' "$w/error"
+rm "$w/libcao_bound_demo.so"
+if printf '\001' | env -i PATH=/nonexistent LD_LIBRARY_PATH="$w" "$w/combined" >"$w/failed" 2>"$w/error"; then exit 1; fi
+test ! -s "$w/failed"; grep -q 'libcao_bound_demo.so.*cannot open shared object file' "$w/error"
 if combined "$w/combined" libcao_bound_demo.so; then exit 1; fi
 if combined "$w/not-created" ../invalid.so; then exit 1; fi
-test ! -e "$w/not-created"; cmp "$w/app" "$w/combined"
+test ! -e "$w/not-created"; cmp "$w/combined-replay" "$w/combined"
 if [[ ${CAO_TEST_WIDE_APP:-0} == 1 ]]; then
   threshold=$((25 * ${CAO_TEST_WIDE_COUNT:-215000}))
   test "$(stat -c %s "$w/static")" -gt "$threshold"

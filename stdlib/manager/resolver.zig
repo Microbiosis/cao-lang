@@ -1630,8 +1630,8 @@ fn buildWin(s: *Solver, ws: Workspace, args: []const [:0]const u8, bundle_lock: 
 // root supplies fixed executable paths, not a shell command or PATH lookup.
 fn dynamicBoundSuffix(args: []const [:0]const u8) usize {
     if (args.len < 18 or !eq(args[8], "--provider-objects")) return 0;
-    for ([_]usize{ 16, 18, 20 }) |n| {
-        if (args.len <= n) continue;
+    var n: usize = 16;
+    while (n < args.len) : (n += 2) {
         const tail = args[n..];
         const shared = eq(tail[0], "--shared");
         const step: usize = if (shared) 2 else if (eq(tail[0], "--dynamic")) 3 else continue;
@@ -1641,6 +1641,11 @@ fn dynamicBoundSuffix(args: []const [:0]const u8) usize {
         if (i == tail.len) return tail.len;
     }
     return 0;
+}
+fn providerObjects(args: []const [:0]const u8) bool {
+    if (args.len < 16 or !eq(args[8], "--provider-objects")) return false;
+    const n = args.len - dynamicBoundSuffix(args);
+    return n >= 16 and n % 2 == 0;
 }
 fn ordinaryExe(args: []const [:0]const u8) bool {
     return args.len == 7 or (args.len == 9 and (eq(args[7], "--runner") or eq(args[7], "--target")));
@@ -1677,22 +1682,15 @@ fn checkWinExecutable(c: *Ctx, path: B) !void {
 }
 const StaticArchive = @import("archive.zig");
 const ArchiveInputs = struct {
-    paths: [4]B = undefined,
-    snapshots: [4]B = undefined,
-    len: usize = 0,
+    snapshots: std.StringHashMapUnmanaged(B) = .empty,
 
     fn resolve(self: *ArchiveInputs, c: *Ctx, temp: B, index: usize, spec: B) !B {
         const indexed = try StaticArchive.symbolSelector(spec);
         const which = indexed orelse (try StaticArchive.selector(spec)) orelse return spec;
         const path = which.path;
-        const bytes = for (self.paths[0..self.len], 0..) |seen, j| {
-            if (eq(seen, path)) break self.snapshots[j];
-        } else blk: {
-            if (self.len == self.paths.len) return error.TooManyArchives;
+        const bytes = if (self.snapshots.get(path)) |input| input else blk: {
             const input = try c.read(path, StaticArchive.limit);
-            self.paths[self.len] = path;
-            self.snapshots[self.len] = input;
-            self.len += 1;
+            try self.snapshots.put(c.a, path, input);
             break :blk input;
         };
         c.where = spec;
@@ -1761,11 +1759,12 @@ fn buildExecutable(s: *Solver, ws: Workspace, args: []const [:0]const u8) !void 
         var argv: std.ArrayList(B) = .empty;
         const exe = try std.fs.path.join(c.a, &.{ sdk, "native-toolchain/experimental/linux-x64/cao-bound-schedule" });
         const n = args.len - dynamicBoundSuffix(args);
-        if (n == 16 or n == 18 or n == 20) {
+        if (providerObjects(args)) {
             // The native SDK verifies each standalone object or verbatim
             // archive member against its existing object lock.
-            try argv.appendSlice(c.a, &.{ exe, if (n == 16) "--native-bound-two" else if (n == 18) "--native-bound-three" else "--native-bound-four", sdk, output, source, args[7] });
+            try argv.appendSlice(c.a, &.{ exe, if (n == 16) "--native-bound-two" else if (n == 18) "--native-bound-three" else if (n == 20) "--native-bound-four" else "--native-bound-many", sdk, output, source, args[7] });
             var archives: ArchiveInputs = .{};
+            defer archives.snapshots.deinit(c.a);
             for (args[9..], 9..) |arg, i| {
                 const object_arg = i >= 11 and i < n - 1 and i % 2 == 1;
                 try argv.append(c.a, if (object_arg) try archives.resolve(c, temp, i, arg) else arg);
@@ -2048,11 +2047,8 @@ pub fn run(c: *Ctx, original: []const [:0]const u8) !void {
         if (!trio and !fresh and args.len >= 8 and
             (eq(args[7], "--armrv-author") or eq(args[7], "--armrv-objects"))) return error.Usage;
         if (trio and args.len == 14 and !eq(args[12], "--runner")) return error.Usage;
-        if (!trio and !fresh and !win and !win_locked and !win_bundle and dynamicBoundSuffix(args) == 0 and !ordinaryExe(args) and args.len != 8 and args.len != 12 and
-            (args.len != 13 or !eq(args[8], "--provider-object")) and
-            (args.len != 16 or !eq(args[8], "--provider-objects")) and
-            (args.len != 18 or !eq(args[8], "--provider-objects")) and
-            (args.len != 20 or !eq(args[8], "--provider-objects"))) return error.Usage;
+        if (!trio and !fresh and !win and !win_locked and !win_bundle and !providerObjects(args) and !ordinaryExe(args) and args.len != 8 and args.len != 12 and
+            (args.len != 13 or !eq(args[8], "--provider-object"))) return error.Usage;
     } else if ((!tree and !create and !check and !compile and !copy and !replay) or args.len != @as(usize, if (tree) 4 else if (compile or copy or replay) 6 else 5)) return error.Usage;
     if (profile) |root| {
         if (native_writer != null or tree) return error.Usage;

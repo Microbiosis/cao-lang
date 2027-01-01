@@ -34,3 +34,5 @@ done
 for tool in stream rebuild; do
   python3 verification/armrv-pair/emit.py "$out/cao-workspace-$tool" "$out/linux-x64-workspace-$tool.cao"
 done
+"${CC:-cc}" -Oz -fipa-pta "${flags[@]}" -Wl,--gc-sections,--build-id=none,-s,-z,noseparate-code,-z,norelro,-z,noexecstack source/runtime/linux-x64-workspace-build.reference.c -o "$out/cao-workspace-build"
+python3 verification/armrv-pair/emit.py "$out/cao-workspace-build" "$out/linux-x64-workspace-build.cao"

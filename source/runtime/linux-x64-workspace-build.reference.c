@@ -109,13 +109,31 @@ static int eq(const char *a,const char *b) {
 // the workspace lock. Hash exactly the private snapshots used by the build.
 static int cohort_mode,cohort_n,cohort_len,dynamic_work;
 static const char *approved_cohort;
-static char cohort_paths[21][4096],cohort_digest[4096],cohort_published[4096],closure_paths[8][4096];
-static char cohort_record[4096],cohort_check[4097];
+static char (*cohort_paths)[4096],cohort_digest[4096],cohort_published[4096],closure_paths[8][4096];
+static char *cohort_record;
+static unsigned long cohort_capacity,record_capacity;
+static void *memory(unsigned long size){
+    if(!size)return 0;
+    register long r10 __asm__("r10")=0x22,r8 __asm__("r8")=-1,r9 __asm__("r9")=0;
+    long mapped;
+    __asm__ volatile("syscall":"=a"(mapped):"a"((long)__NR_mmap),"D"(0L),"S"(size),"d"(3L),"r"(r10),"r"(r8),"r"(r9):"rcx","r11","memory");
+    return mapped<0?0:(void*)mapped;
+}
+static char **arguments(unsigned long n){
+    if(n>~0UL/sizeof(char*))return 0;
+    return memory(n*sizeof(char*));
+}
+static unsigned decimal(char *dst,unsigned long n){
+    char rev[20];unsigned i=0;
+    do{rev[i++]=(char)('0'+n%10);n/=10;}while(n);
+    for(unsigned j=0;j<i;j++)dst[j]=rev[i-1-j];
+    dst[i]=0;return i;
+}
 static unsigned managed_dso_count,managed_arc_count;
 static char managed_arc_paths[8][4096];
 static char managed_dso_names[8][128],managed_dso_paths[8][4096],managed_dso_hashes[8][65];
 static int cohort_append(const char *p,int n) {
-    if(n<0||n>(int)sizeof cohort_record-cohort_len)return 0;
+    if(n<0||(unsigned long)n>record_capacity-(unsigned long)cohort_len)return 0;
     for(int i=0;i<n;i++)cohort_record[cohort_len++]=p[i];
     return 1;
 }
@@ -128,8 +146,8 @@ static int archive_selector(const char *s){
     return selector_prefix(s,"ar:")||selector_prefix(s,"ar-symbol:");
 }
 static int cohort_snapshot(char **path,unsigned long *total,const char *link_root) {
-    if(cohort_n==21)return 0;
-    char name[]="/input-000";number_name(name+7,cohort_n);
+    if((unsigned long)cohort_n>=cohort_capacity)return 0;
+    char name[28]="/input-";decimal(name+7,(unsigned long)cohort_n);
     char *dst=cohort_paths[cohort_n++];
     if(!join(dst,stage,name))return 0;
     if(link_root&&archive_selector(*path)){
@@ -168,11 +186,21 @@ static int cohort_hash(const char *tool,char *file) {
 }
 static int cohort_prepare(long argc,char **a,int count) {
     unsigned long total=0;
+    if(count<2||(count>8&&(managed_arc_count||managed_dso_count)))return 0;
+    cohort_capacity=5+2*(unsigned long)count;
+    if(cohort_capacity>~0UL/sizeof(*cohort_paths))return 0;
+    // 65 bytes per input digest; exact upper bound on small headers/name rows.
+    record_capacity=cohort_capacity*65+256+193*(unsigned long)managed_dso_count+65*(unsigned long)managed_arc_count;
+    if(record_capacity>0x7fffffffUL||cohort_capacity>0x7fffffffUL)return 0;
+    cohort_paths=memory(cohort_capacity*sizeof(*cohort_paths));
+    cohort_record=memory(record_capacity);
+    if(!cohort_paths||!cohort_record)return 0;
     // Order: workspace, resolved lock, binding, ABI, ABI lock,
     // then object/lock pairs. Registry contents remain bound by the resolved lock.
     if(!join(cohort_digest,stage,"/digest")||
        !cohort_snapshot(&a[6],&total,0)||!cohort_snapshot(&a[7],&total,0))return 0;
     if(selector_prefix(a[14],"ar-closure:")){
+        if(count>8)return 0;
         char helper[4096],selector[4352],arity[2]={(char)('0'+count),0};
         for(int j=1;j<count;j++)if(!eq(a[14+2*j],"ar-next"))return 0;
         for(int j=0;j<count;j++){
@@ -194,7 +222,7 @@ static int cohort_prepare(long argc,char **a,int count) {
         if(!cohort_snapshot(&a[i],&total,object?a[9]:0))return 0;
     }
     const char *head=managed_arc_count&&managed_dso_count?"CAO-COHORT\t4\tx86-64\t":managed_arc_count?"CAO-COHORT\t3\tx86-64\t":managed_dso_count?"CAO-COHORT\t2\tx86-64\t":"CAO-COHORT\t1\tx86-64\t";
-    char arity[2]={'0'+count,'\n'};
+    char arity[21];unsigned arity_len=decimal(arity,(unsigned long)count);arity[arity_len++]='\n';
     const char *entry=a[argc-1];
     int len=0;
     while(entry[len]){
@@ -210,7 +238,7 @@ static int cohort_prepare(long argc,char **a,int count) {
     }else if(managed_dso_count||managed_arc_count){
         char shape[4]={'0'+count,'\t','0'+(managed_arc_count?managed_arc_count:managed_dso_count),'\n'};
         if(!cohort_append(shape,4))return 0;
-    }else if(!cohort_append(arity,2))return 0;
+    }else if(!cohort_append(arity,arity_len))return 0;
     if(!cohort_append(entry,len)||!cohort_append("\n",1))return 0;
     for(int i=0;i<cohort_n;i++)if(!cohort_hash(a[4],cohort_paths[i]))return 0;
     for(unsigned i=0;i<managed_dso_count;i++){
@@ -223,10 +251,17 @@ static int cohort_prepare(long argc,char **a,int count) {
     if(cohort_mode==2) {
         int fd=regular(AT_FDCWD,approved_cohort);
         if(fd<0)return 0;
-        int n=f_read(fd,cohort_check,sizeof cohort_check);
-        S(close,fd,0,0);
-        if(n!=cohort_len)return 0;
-        for(int i=0;i<n;i++)if(cohort_check[i]!=cohort_record[i])return 0;
+        int ok=1;
+        for(int off=0;off<cohort_len&&ok;){
+            unsigned long want=(unsigned long)(cohort_len-off);
+            if(want>sizeof bytes)want=sizeof bytes;
+            int n=f_read(fd,bytes,want);
+            if(n!=(int)want){ok=0;break;}
+            for(int j=0;j<n;j++)if(bytes[j]!=cohort_record[off+j]){ok=0;break;}
+            off+=n;
+        }
+        if(ok&&f_read(fd,bytes,1)!=0)ok=0;
+        if(S(close,fd,0,0)||!ok)return 0;
     }
     return 1;
 }
@@ -241,6 +276,8 @@ static void cohort_cleanup(void) {
     if(*cohort_digest)S(unlink,cohort_digest,0,0);
     for(int i=0;i<8;i++)if(*closure_paths[i])S(unlink,closure_paths[i],0,0);
     for(int i=0;i<cohort_n;i++)if(*cohort_paths[i])S(unlink,cohort_paths[i],0,0);
+    if(cohort_paths)S(munmap,cohort_paths,cohort_capacity*sizeof(*cohort_paths),0);
+    if(cohort_record)S(munmap,cohort_record,record_capacity,0);
 }
 static char fresh_lock[4096],fresh_plan[4096],bundle[4096],bundle_csp[4096],bundle_app[4096],bundle_src[4096];
 static long build_bundle(long argc,char **a,int mode) {
@@ -283,9 +320,15 @@ static long build_bundle(long argc,char **a,int mode) {
         char *compose[]={a[2],"--compose-source",a[4],bundle_csp,fresh_plan,bundle_src,0};
         if(!child(compose,-1))goto out;
         const char *const verbs[]={"--native-bound-two","--native-bound-three","--native-bound-four"};
-        char *link[50]={a[10],(char*)(mode>5?"--native-bound-many":verbs[mode-3]),a[9],bundle_app,bundle_src};
+        unsigned long slots=(unsigned long)argc-5;
+        char **link=arguments(slots);
+        if(!link)goto out;
+        link[0]=a[10];link[1]=(char*)(mode>5?"--native-bound-many":verbs[mode-3]);
+        link[2]=a[9];link[3]=bundle_app;link[4]=bundle_src;
         for(int i=11;i<argc;i++)link[i-6]=a[i];
-        if(!child(link,-1) || S(unlink,bundle_src,0,0)!=0)goto out;
+        int linked=child(link,-1);
+        S(munmap,link,slots*sizeof(char*),0);
+        if(!linked || S(unlink,bundle_src,0,0)!=0)goto out;
     } else if(!child(compile,-1))goto out;
     int app=regular(AT_FDCWD,bundle_app);
     struct stat st;
@@ -344,7 +387,7 @@ static long sdk_bound(long argc,char **a,int count) {
     if(argc!=base+dynamic_work || !*a[base-1])return 1;
     for(int i=2;i<base-1;i++){
         int object=i>=11&&!((i-11)&1);
-        if(dynamic_work&&object&&a[i][0]!='/')return 1;
+        if((dynamic_work||count>8)&&object&&a[i][0]!='/')return 1;
         if(object&&selector_prefix(a[11],"ar-closure:")){
             if(i!=11&&!eq(a[i],"ar-next"))return 1;
         }else if(a[i][0]!='/'&&!(object&&archive_selector(a[i])))return 1;
@@ -353,10 +396,15 @@ static long sdk_bound(long argc,char **a,int count) {
     for(int i=0;i<2;i++)if(!join(sdk_paths[i],a[2],names[i])||!sdk_executable(sdk_paths[i]))return 1;
     if(!join(sdk_paths[2],a[3],"/native-toolchain/experimental/linux-x64/cao-bound-schedule")||
        !sdk_executable(sdk_paths[2]))return 1;
-    char *args[56]={a[0],a[1],sdk_paths[0],sdk_paths[0],sdk_paths[1],a[4],a[5],a[6],a[7],
-        a[3],sdk_paths[2]};
+    unsigned long slots=(unsigned long)argc+4;
+    char **args=arguments(slots);
+    if(!args)return 1;
+    char *head[]={a[0],a[1],sdk_paths[0],sdk_paths[0],sdk_paths[1],a[4],a[5],a[6],a[7],a[3],sdk_paths[2]};
+    for(int i=0;i<11;i++)args[i]=head[i];
     for(int i=8;i<argc;i++)args[i+3]=a[i];
-    return build_bundle(argc+3,args,count+1);
+    long result=build_bundle(argc+3,args,count+1);
+    S(munmap,args,slots*sizeof(char*),0);
+    return result;
 }
 static long sdk_bundle(long argc,char **a,int mode) {
     if(argc!=(mode==1?7:6))return 1;
@@ -408,8 +456,9 @@ __attribute__((used,noinline)) static long main_entry(long argc,char **a){
     if(argc>1&&(eq(a[1],"--sdk-locked-bound-many")||eq(a[1],"--sdk-cohort-author-many")||eq(a[1],"--sdk-cohort-replay-many"))){
         if(eq(a[1],"--sdk-cohort-author-many"))cohort_mode=1;
         if(eq(a[1],"--sdk-cohort-replay-many"))cohort_mode=2;
-        if(!cohort_mode&&argc<=52){
-            for(int base=16;base<=28&&base<argc;base+=2){
+        if(argc>0x7fffffffL-32)return 1;
+        if(!cohort_mode){
+            for(int base=16;base<argc;base+=2){
                 if(eq(a[base],"--shared")||eq(a[base],"--shared-pin")||eq(a[base],"--dynamic")){
                     dynamic_work=(int)(argc-base);
                     if(dynamic_work>24)return 1;
@@ -418,7 +467,7 @@ __attribute__((used,noinline)) static long main_entry(long argc,char **a){
             }
         }
         long rest=argc-12-(cohort_mode==2);
-        if(rest<4||rest>16||(rest&1))return 1;
+        if(rest<4||(rest&1))return 1;
         return sdk_bound(argc,a,(int)(rest/2));
     }
     const char *const author[]={"--sdk-cohort-author-two","--sdk-cohort-author-three","--sdk-cohort-author-four"};

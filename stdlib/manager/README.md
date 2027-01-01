@@ -69,7 +69,7 @@ caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-object AB
 使用新版 Linux x86-64 SDK 时，也可让同一工作区一次构建带两个、三个或四个第三方 ELF 对象的应用：
 
 ```text
-caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [C C_LOCK [D D_LOCK]] ENTRY [--shared LIB.so ... | --dynamic SONAME SYMBOL ...]
+caolib deps-exe REGISTRY WORKSPACE LOCK SDK NEW_EXE BINDING --provider-objects ABI ABI_LOCK A A_LOCK B B_LOCK [OBJECT OBJECT_LOCK ...] ENTRY [--shared LIB.so ... | --dynamic SONAME SYMBOL ...]
 ```
 
 依赖锁先由管理器校验，各份对象按数量交给 SDK 的 `--native-bound-two` 、`--native-bound-three` 或 `--native-bound-four` 入口分别验锁并链接。各份对象属于同一个提供者 ABI，不是多个独立包；该命令不会自动重写锁。链接仍受 SDK 当前支持范围限制：每个对象支持受限的代码、只读、可写和 BSS 节（对齐 1、2、4、8 或 16 字节），总载荷上限 16384 字节。新版普通带库入口直接处理二进制 ELF，并支持独立 R--/RW- 分段、多个相对重定位；具体限制见原生驱动。管理器由 Zig 构建，执行此流程不需要 Zig，也不代表管理器已经自举。
@@ -383,7 +383,7 @@ ar-closure:/absolute/lib.a:cao_spark_provider ROOT_LOCK ar-next DEP1_LOCK ar-nex
 
 ### Linux x86-64：caolib 从静态库选取已锁定的对象
 
-`deps-exe ... --provider-objects` 的 A/B/C/D 对象参数可写为
+`deps-exe ... --provider-objects` 的每个对象参数可写为
 `'ar:/path/libexample.a:member.o'`。对应的 `*_LOCK` 仍是成员对象本身的锁，
 不是整个 .a 的锁；未选取的成员不会进入程序。构建时直接读取常规 GNU 或 BSD .a，
 无需运行 ar 或系统链接器。支持短名称、GNU 名称表和 LLVM BSD 内联名称；同名目标、缺失对象、过期锁、
@@ -415,11 +415,13 @@ use    provider    fragment    emit
 不重新选择依赖版本。并在重放时从已经验过哈希的依赖清单检查锁定图：精确版本（含标签）、^/~ 范围、全部根及其传递依赖、所有锁定包可达、无循环。即使提供一个合法但非依赖图成员的包或错误版本及其真实清单哈希，也拒绝。普通源码构建入口不接受对象工作区。
 这是声明式对象发现，不是自动扫描目录或任意 ABI 链接。
 
-Linux x86-64 原生 SDK 的 `--sdk-locked-bound-many`、`--sdk-cohort-author-many`、`--sdk-cohort-replay-many` 支持 2–8 个独立锁定静态对象（可从明确归档根递归抽取），详见 [原生驱动](../../native-toolchain/driver/README.md)。Zig caolib 原有多对象参数范围不变，原生入口无需调用 caolib。
+Linux x86-64 原生 SDK 的 `--sdk-locked-bound-many`、`--sdk-cohort-author-many`、`--sdk-cohort-replay-many` 按实际数量处理两个或更多独立锁定静态对象和十进制 CAO-COHORT 1 组合锁；
+原生归档递归抽取仍限八个对象。详见 [原生驱动](../../native-toolchain/driver/README.md)。
+Zig caolib 的多对象参数同步扩容，明确归档成员按实际选中的归档路径缓存；原生入口无需调用 caolib。
 
 Linux x86-64 原生管理器还接受 [声明式对象工作区](../../native-toolchain/driver/README.md#linux-x86-64-声明式对象工作区)：一个应用源码，锁定依赖图内的 `obj-*` 发射器片段各自编译、自动加锁及链接（2–8 对象）。使用 `--sdk-managed-author` / `--sdk-managed-replay`，无需 Zig caolib 或手工传对象路径。
 
-原生显式锁定工作区的 `--sdk-locked-bound-many` 支持 2–8 对象，并可在 ENTRY 后追加 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...` 生成动态应用。新增 `--shared-pin LIB.so SHA256 ...` 允许此原生工作区固定每个构建期 DSO 的 SHA-256，通过私有快照完成核验和导出发现；运行时宿主加载器不受该摘要限制。旧 Zig caolib 的直传参数仍为 2–4，声明式自动对象包与组合锁支持锁定 DSO。
+原生显式锁定工作区的 `--sdk-locked-bound-many` 支持两个或更多独立对象，并可在 ENTRY 后追加 `--shared LIB.so ...` 或 `--dynamic SONAME SYMBOL ...` 生成动态应用。新增 `--shared-pin LIB.so SHA256 ...` 允许此原生工作区固定每个构建期 DSO 的 SHA-256，通过私有快照完成核验和导出发现；运行时宿主加载器不受该摘要限制。显式 `--dynamic` 支持动态对象队列，但共享库自动发现仍限八个对象和八个导入；声明式自动对象包与组合锁支持锁定 DSO（仍限八个对象）。
 
 原生显式锁定动态工作区也支持未版本化可选弱 GOT 数据/函数指针；`--shared-pin` 构建期校验后保留弱运行期查找，未找到时指针为零。版本化及直接弱调用不支持。另支持强动态初始化 RW 地址槽 R_X86_64_64（对齐、含版本化函数或数据；函数零加数，数据支持锁定 DSO 符号内非负偏移），自动发现及构建期 DSO pin 路径均可与 GOT 引用共用导入。[验收](../../verification/linux-x64-sdk-replay/dynamic-interior-pointer-acceptance.json)。
 

@@ -129,7 +129,9 @@ input packages as test setup, not as part of the managed build.
 
 The explicit native workspace and bound scheduler many-object routes now
 also accept the existing dynamic suffix (`--shared` / `--dynamic`) after
-the entry symbol. Arity remains 2–8; the private import list is delimited
+the entry symbol. Explicit independently locked objects and explicit imports no longer
+have a fixed eight-object quota; automatic DSO discovery and archive closure
+remain limited to eight objects. The private import list is delimited
 and object/lock pairs can never be consumed as imports. The existing
 dynamic writer still supports eight imported symbols and eight DSOs;
 the OS loader resolves the shared libraries at runtime. `verification/dynamic-versioned/verify-many.sh G1 G2 LINK_G1 LINK_G2`
@@ -137,6 +139,9 @@ covers independent object counts, versioned and unversioned imports,
 RW/BSS and replacement DSOs, with explicit locked workspace parity.
 The dynamic suffix remains unsupported on the static approval cohort and
 declared-source managed profile; it does not pin runtime DSO content.
+The explicit static cohort uses decimal arity, actual-sized snapshot and
+lock buffers, and exact chunked replay. See the direct-object-capacity
+acceptance for the newer incremental tests.
 
 The many-object suffix also accepts repeated `--shared-pin PATH SHA256`.
 Pinned libraries are read once into private snapshots and hashed using the

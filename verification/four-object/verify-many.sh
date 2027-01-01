@@ -51,4 +51,4 @@ if run "$n/cao-bound-schedule" --native-bound-many "$r" "$w/bad" "$s" "$w/bind" 
 test ! -e "$w/bad"
 if run "$n/cao-bound-schedule" --native-bound-many "$r" "$w/nine" "$s" "$w/bind" "$w/abi" "$w/abi.lock" "${args[@]}" "${args[0]}" "${args[1]}" cao_spark_provider;then exit 1;fi
 test ! -e "$w/nine"
-echo 'wrong late object lock and ninth object refused'
+echo 'wrong late object lock and duplicate strong definition refused'

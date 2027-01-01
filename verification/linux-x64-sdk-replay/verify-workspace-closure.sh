@@ -39,8 +39,13 @@ for g in 0 1; do
       if [[ -x $p ]]; then
         case ${p##*/} in provider-hex|elf-object-pack) continue;; esac
         # Never populate an executable from the release tree.
-        cmp "$p" "${link[g]}/${p##*/}"
-        install -m755 "${link[g]}/${p##*/}" "$out/$p"
+        rebuilt="${link[g]}/${p##*/}"
+        # Registry writer is sourced by the independent workspace profile.
+        if [[ ${p##*/} == cao-workspace-registry ]]; then
+          rebuilt="${workspace[g]}/cao-workspace-registry"
+        fi
+        cmp "$p" "$rebuilt"
+        install -m755 "$rebuilt" "$out/$p"
       else
         [[ $p == *.lock && -f $p && ! -L $p ]]
         install -m644 "$p" "$out/$p"

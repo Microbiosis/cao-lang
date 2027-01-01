@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT
-// Bounded two- through eight-object ELF64 static prelinker, no libc.
+// ELF64 static prelinker; descriptors and snapshots sized by actual arity, no libc.
 .intel_syntax noprefix
 .text
 .global _start
-.equ OBJ, 0x10000
-.equ CODE, 0x50000
-.equ CLAIMS, 0x57000
-.equ OUTPUT, 0x58000
+.equ CODE, 0x10000
+.equ CLAIMS, 0x17000
+.equ OUTPUT, 0x18000
 .equ CAP, 0x8000
-.equ COMMON_TABLE,0x62000
-.equ COMMON_COUNT,0x62800
-.equ ARENA_SIZE,0x63000
+.equ COMMON_TABLE,0x22000
+.equ COMMON_COUNT,0x22800
+.equ ARENA_SIZE,0x23000
 .equ BINARY_LIMIT,0x4000
 .equ IMAGE_LIMIT,BINARY_LIMIT+8190
+// The variable object arena is separate from fixed payload/metadata scratch.
+.equ DESCRIPTORS, 0xaf0
+.equ SNAPSHOTS, 0xaf8
+.equ DESCRIPTOR_SIZE, 336
 // Keep the code, one-bit-per-byte relocation map, and ELF output disjoint.
-.if OBJ+8*CAP > CODE || 8*128 > 0xa60 || 0x1800+8*128 > 0x2000
-    .error "overlapping native object descriptors"
-.endif
 .if CODE+IMAGE_LIMIT > CLAIMS || CLAIMS+(IMAGE_LIMIT+7)/8 > OUTPUT || OUTPUT+4096+IMAGE_LIMIT+40 > ARENA_SIZE
     .error "insufficient native prelink arena"
 .endif
@@ -37,7 +37,7 @@ _start:
     call locked_init
     call collect_common
     xor eax,eax
-    mov r13,r15
+    mov r13,[r15+DESCRIPTORS]
 .layout_code:
     add rax,[r13+120]
     mov rdx,[r13+120]
@@ -45,7 +45,7 @@ _start:
     and rax,rdx
     mov [r13+80],rax
     add rax,[r13+16]
-    add r13,128
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .layout_code
     // Reserve link-generated import stubs with the code. Legacy explicit
@@ -89,21 +89,21 @@ _start:
     jne .data_ready
     cmp qword ptr [r15+COMMON_COUNT],0
     jne .find_readonly_begin
-    mov r13,r15
+    mov r13,[r15+DESCRIPTORS]
 .find_writable_before_ro:
-    mov rdx,[r13+0x1848]
-    or rdx,[r13+0x1868]
+    mov rdx,[r13+200]
+    or rdx,[r13+232]
     jnz .find_readonly_begin
-    add r13,128
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .find_writable_before_ro
     jmp .data_ready
 .find_readonly_begin:
-    mov r13,r15
+    mov r13,[r15+DESCRIPTORS]
 .find_ro:
-    cmp qword ptr [r13+0x1808],0
+    cmp qword ptr [r13+136],0
     jne .align_ro
-    add r13,128
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .find_ro
     jmp .data_ready
@@ -112,30 +112,30 @@ _start:
     and rax,-4096
     mov [r15+0xa90],rax
 .data_ready:
-    mov r13,r15
+    mov r13,[r15+DESCRIPTORS]
 .layout_data:
-    add rax,[r13+0x1820]
-    add r9,[r13+0x1820]
-    mov rdx,[r13+0x1820]
+    add rax,[r13+160]
+    add r9,[r13+160]
+    mov rdx,[r13+160]
     not rdx
     and rax,rdx
-    mov [r13+0x1810],rax
-    add rax,[r13+0x1808]
+    mov [r13+144],rax
+    add rax,[r13+136]
     and r9,rdx
-    add r9,[r13+0x1808]
-    add r13,128
+    add r9,[r13+136]
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .layout_data
     // Layout nonempty writable sections only in the freestanding image.
     // Track packed bytes independently of segment-alignment gaps.
     cmp qword ptr [r15+COMMON_COUNT],0
     jne .align_rw
-    mov r13,r15
+    mov r13,[r15+DESCRIPTORS]
 .find_rw:
-    mov rdx,[r13+0x1848]
-    or rdx,[r13+0x1868]
+    mov rdx,[r13+200]
+    or rdx,[r13+232]
     jnz .align_rw
-    add r13,128
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .find_rw
     mov [r15+0xaa8],rax
@@ -144,33 +144,33 @@ _start:
     add rax,4095
     and rax,-4096
     mov [r15+0xaa0],rax
-    mov r13,r15
+    mov r13,[r15+DESCRIPTORS]
 .layout_rw_file:
-    add rax,[r13+0x1860]
-    add r9,[r13+0x1860]
-    mov rdx,[r13+0x1860]
+    add rax,[r13+224]
+    add r9,[r13+224]
+    mov rdx,[r13+224]
     not rdx
     and rax,rdx
     and r9,rdx
-    mov [r13+0x1850],rax
-    add rax,[r13+0x1848]
-    add r9,[r13+0x1848]
-    add r13,128
+    mov [r13+208],rax
+    add rax,[r13+200]
+    add r9,[r13+200]
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .layout_rw_file
     mov [r15+0xaa8],rax
-    mov r13,r15
+    mov r13,[r15+DESCRIPTORS]
 .layout_bss:
-    add rax,[r13+0x2000]
-    add r9,[r13+0x2000]
-    mov rdx,[r13+0x2000]
+    add rax,[r13+256]
+    add r9,[r13+256]
+    mov rdx,[r13+256]
     not rdx
     and rax,rdx
     and r9,rdx
-    mov [r13+0x1870],rax
-    add rax,[r13+0x1868]
-    add r9,[r13+0x1868]
-    add r13,128
+    mov [r13+240],rax
+    add rax,[r13+232]
+    add r9,[r13+232]
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .layout_bss
     xor ecx,ecx
@@ -205,7 +205,7 @@ _start:
     ja fail
 .bound_ok:
     mov [r15+0xa60],rax
-    mov r13,r15
+    mov r13,[r15+DESCRIPTORS]
 .copy_all:
     lea rdi,[r15+CODE]
     add rdi,[r13+80]
@@ -213,16 +213,16 @@ _start:
     mov rcx,[r13+16]
     rep movsb
     lea rdi,[r15+CODE]
-    add rdi,[r13+0x1810]
-    mov rsi,[r13+0x1800]
-    mov rcx,[r13+0x1808]
+    add rdi,[r13+144]
+    mov rsi,[r13+128]
+    mov rcx,[r13+136]
     rep movsb
     lea rdi,[r15+CODE]
-    add rdi,[r13+0x1850]
-    mov rsi,[r13+0x1840]
-    mov rcx,[r13+0x1848]
+    add rdi,[r13+208]
+    mov rsi,[r13+192]
+    mov rcx,[r13+200]
     rep movsb
-    add r13,128
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .copy_all
     mov rdi,[r15+0xd70]
@@ -244,7 +244,10 @@ _start:
     call resolve
     cmp byte ptr [r15+0xa68],0
     je .legacy_entry
-    cmp rax,[r15+0x1810]
+    push rcx
+    mov rcx,[r15+DESCRIPTORS]
+    cmp rax,[rcx+144]
+    pop rcx
     jae fail
     mov [r15+0xa78],rax
     mov rdx,[r15+0xa88]
@@ -254,10 +257,10 @@ _start:
     test eax,eax
     jne fail
 .entry_ok:
-    mov r13,r15
+    mov r13,[r15+DESCRIPTORS]
 .patch_all:
     call patch
-    add r13,128
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .patch_all
     cmp byte ptr [r15+0xa68],3
@@ -390,8 +393,8 @@ load_obj:
     mov rax,[r10+24]
     mov rdx,[r10+32]
     call extent
-    mov [r13+0x2020],rax
-    mov [r13+0x2028],rdx
+    mov [r13+288],rax
+    mov [r13+296],rdx
 .init_sections:
     mov ebp,1
 .sect:
@@ -406,20 +409,20 @@ load_obj:
     jne .classify_section
     mov eax,[r10]
     lea rcx,[rax+10]
-    cmp rcx,[r13+0x2028]
+    cmp rcx,[r13+296]
     ja .classify_section
-    add rax,[r13+0x2020]
+    add rax,[r13+288]
     movabs rcx,0x6d6172665f68652e
     cmp qword ptr [rax],rcx
     jne .classify_section
     cmp word ptr [rax+8],0x0065
     jne .classify_section
-    cmp qword ptr [r13+0x2038],0
+    cmp qword ptr [r13+312],0
     jne fail
     mov rax,[r10+24]
     mov rdx,[r10+32]
     call extent
-    mov [r13+0x2038],rbp
+    mov [r13+312],rbp
     jmp .next
 .classify_section:
     mov eax,[r10+4]
@@ -460,15 +463,15 @@ load_obj:
     ja fail
     test rax,[r10+48]
     jnz fail
-    mov [r13+0x1820],rax
-    cmp qword ptr [r13+0x1800],0
+    mov [r13+160],rax
+    cmp qword ptr [r13+128],0
     jne fail
-    mov [r13+0x1818],rbp
+    mov [r13+152],rbp
     mov rax,[r10+24]
     mov rdx,[r10+32]
     call extent
-    mov [r13+0x1800],rax
-    mov [r13+0x1808],rdx
+    mov [r13+128],rax
+    mov [r13+136],rdx
     jmp .next
 .rw:
     cmp byte ptr [r15+0xa68],2
@@ -485,23 +488,23 @@ load_obj:
     je .rw_bss
     cmp dword ptr [r10+4],1
     jne fail
-    cmp qword ptr [r13+0x1858],0
+    cmp qword ptr [r13+216],0
     jne fail
-    mov [r13+0x1860],rax
-    mov [r13+0x1858],rbp
+    mov [r13+224],rax
+    mov [r13+216],rbp
     mov rax,[r10+24]
     mov rdx,[r10+32]
     call extent
-    mov [r13+0x1840],rax
-    mov [r13+0x1848],rdx
+    mov [r13+192],rax
+    mov [r13+200],rdx
     jmp .next
 .rw_bss:
-    cmp qword ptr [r13+0x1878],0
+    cmp qword ptr [r13+248],0
     jne fail
-    mov [r13+0x2000],rax
-    mov [r13+0x1878],rbp
+    mov [r13+256],rax
+    mov [r13+248],rbp
     mov rax,[r10+32]
-    mov [r13+0x1868],rax
+    mov [r13+232],rax
     jmp .next
 .nonalloc:
     cmp eax,2
@@ -519,19 +522,19 @@ load_obj:
     // allocatable sections and the symbol table have been validated.
     cmp qword ptr [r13+112],0
     je .save_first_rela
-    cmp qword ptr [r13+0x1828],0
+    cmp qword ptr [r13+168],0
     je .save_second_rela
-    cmp qword ptr [r13+0x2008],0
+    cmp qword ptr [r13+264],0
     je .save_third_rela
-    cmp qword ptr [r13+0x2030],0
+    cmp qword ptr [r13+304],0
     jne fail
-    mov [r13+0x2030],r10
+    mov [r13+304],r10
     jmp .next
 .save_third_rela:
-    mov [r13+0x2008],r10
+    mov [r13+264],r10
     jmp .next
 .save_second_rela:
-    mov [r13+0x1828],r10
+    mov [r13+168],r10
     jmp .next
 .save_first_rela:
     mov [r13+112],r10
@@ -583,11 +586,11 @@ load_obj:
     jb fail
     mov r10,[r13+112]
     call load_rela
-    mov r10,[r13+0x1828]
+    mov r10,[r13+168]
     call load_rela
-    mov r10,[r13+0x2008]
+    mov r10,[r13+264]
     call load_rela
-    mov r10,[r13+0x2030]
+    mov r10,[r13+304]
     jmp load_rela
 load_rela:
     test r10,r10
@@ -600,23 +603,23 @@ load_rela:
     mov ecx,[r10+44]
     test ecx,ecx
     jz fail
-    cmp rcx,[r13+0x2038]
+    cmp rcx,[r13+312]
     je .check_discard_rows
     lea r8,[r13+56]
     cmp rcx,[r13+72]
     je .load_rela_rows
-    cmp rcx,[r13+0x1818]
+    cmp rcx,[r13+152]
     jne .load_rela_data
-    cmp qword ptr [r13+0x1808],0
+    cmp qword ptr [r13+136],0
     je fail
-    lea r8,[r13+0x1830]
+    lea r8,[r13+176]
     jmp .load_rela_rows
 .load_rela_data:
-    cmp rcx,[r13+0x1858]
+    cmp rcx,[r13+216]
     jne fail
-    cmp qword ptr [r13+0x1848],0
+    cmp qword ptr [r13+200],0
     je fail
-    lea r8,[r13+0x2010]
+    lea r8,[r13+272]
 .load_rela_rows:
     cmp qword ptr [r8],0
     jne fail
@@ -636,9 +639,9 @@ load_rela:
 .loaded:
     ret
 .check_discard_rows:
-    cmp qword ptr [r13+0x2040],0
+    cmp qword ptr [r13+320],0
     jne fail
-    mov [r13+0x2040],r10
+    mov [r13+320],r10
     mov rax,[r10+24]
     mov rdx,[r10+32]
     call extent
@@ -664,7 +667,7 @@ extent:
 // names, each with the greatest declared size and alignment. All input
 // strings remain live in the read-only snapshots for the entire link.
 collect_common:
-    mov r13,r15
+    mov r13,[r15+DESCRIPTORS]
 .cc_object:
     mov rbp,[r13+24]
     mov r14,[r13+32]
@@ -732,7 +735,7 @@ collect_common:
     dec r14
     jmp .cc_symbol
 .cc_next_object:
-    add r13,128
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .cc_object
     ret
@@ -800,7 +803,7 @@ resolve:
     mov r10,-1
     xor r8d,r8d
     mov byte ptr [r15+0xad2],0
-    mov r13,r15
+    mov r13,[r15+DESCRIPTORS]
 .ob:
     mov rbp,[r13+24]
     mov r14,[r13+32]
@@ -847,11 +850,11 @@ resolve:
     je .abs_definition
     cmp rax,[r13+72]
     je .supported_definition
-    cmp rax,[r13+0x1818]
+    cmp rax,[r13+152]
     je .supported_definition
-    cmp rax,[r13+0x1858]
+    cmp rax,[r13+216]
     je .supported_definition
-    cmp rax,[r13+0x1878]
+    cmp rax,[r13+248]
     jne fail
     jmp .supported_definition
 .abs_definition:
@@ -949,38 +952,38 @@ resolve:
     mov [r15+0xad8],rdx
     jmp .nextsi
 .found_ro:
-    cmp rax,[r13+0x1818]
+    cmp rax,[r13+152]
     jne .found_rw
-    cmp r10,[r13+0x1808]
+    cmp r10,[r13+136]
     jae fail
     mov rsi,rbp
-    mov rdx,[r13+0x1808]
+    mov rdx,[r13+136]
     call record_size
-    add r10,[r13+0x1810]
+    add r10,[r13+144]
     jmp .nextsi
 .found_rw:
-    cmp rax,[r13+0x1858]
+    cmp rax,[r13+216]
     jne .found_bss
-    cmp r10,[r13+0x1848]
+    cmp r10,[r13+200]
     jae fail
     mov rsi,rbp
-    mov rdx,[r13+0x1848]
+    mov rdx,[r13+200]
     call record_size
-    add r10,[r13+0x1850]
+    add r10,[r13+208]
     jmp .nextsi
 .found_bss:
-    cmp r10,[r13+0x1868]
+    cmp r10,[r13+232]
     jae fail
     mov rsi,rbp
-    mov rdx,[r13+0x1868]
+    mov rdx,[r13+232]
     call record_size
-    add r10,[r13+0x1870]
+    add r10,[r13+240]
 .nextsi:
     add rbp,24
     dec r14
     jmp .si
 .nextob:
-    add r13,128
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .ob
     test r8d,r8d
@@ -1007,12 +1010,12 @@ patch:
     mov rbp,[r13+64]
     call .rec
     mov byte ptr [r15+0xa98],1
-    mov r14,[r13+0x1830]
-    mov rbp,[r13+0x1838]
+    mov r14,[r13+176]
+    mov rbp,[r13+184]
     call .rec
     mov byte ptr [r15+0xa98],2
-    mov r14,[r13+0x2010]
-    mov rbp,[r13+0x2018]
+    mov r14,[r13+272]
+    mov rbp,[r13+280]
 .rec:
     test rbp,rbp
     jz .patched
@@ -1060,10 +1063,10 @@ patch:
     mov rax,[r13+16]
     cmp byte ptr [r15+0xa98],0
     je .place_size
-    mov rax,[r13+0x1808]
+    mov rax,[r13+136]
     cmp byte ptr [r15+0xa98],1
     je .place_size
-    mov rax,[r13+0x1848]
+    mov rax,[r13+200]
 .place_size:
     cmp rbx,rax
     ja fail
@@ -1153,10 +1156,10 @@ patch:
 .ro_place:
     cmp byte ptr [r15+0xa98],1
     jne .rw_place
-    add rbx,[r13+0x1810]
+    add rbx,[r13+144]
     jmp .patch_symbol
 .rw_place:
-    add rbx,[r13+0x1850]
+    add rbx,[r13+208]
 .patch_symbol:
     mov eax,[r14+12]
     test eax,eax
@@ -1190,11 +1193,11 @@ patch:
     je .abs_reference
     cmp rcx,[r13+72]
     je .local_check
-    cmp rcx,[r13+0x1818]
+    cmp rcx,[r13+152]
     je .local_check
-    cmp rcx,[r13+0x1858]
+    cmp rcx,[r13+216]
     je .local_check
-    cmp rcx,[r13+0x1878]
+    cmp rcx,[r13+248]
     jne fail
 .local_check:
     movzx ecx,byte ptr [rax+4]
@@ -1212,29 +1215,29 @@ patch:
     add rax,[r13+80]
     jmp .target
 .local_ro:
-    cmp rcx,[r13+0x1818]
+    cmp rcx,[r13+152]
     jne .local_rw
-    cmp rax,[r13+0x1808]
+    cmp rax,[r13+136]
     jae fail
-    mov rdx,[r13+0x1808]
+    mov rdx,[r13+136]
     call record_size
-    add rax,[r13+0x1810]
+    add rax,[r13+144]
     jmp .target
 .local_rw:
-    cmp rcx,[r13+0x1858]
+    cmp rcx,[r13+216]
     jne .local_bss
-    cmp rax,[r13+0x1848]
+    cmp rax,[r13+200]
     jae fail
-    mov rdx,[r13+0x1848]
+    mov rdx,[r13+200]
     call record_size
-    add rax,[r13+0x1850]
+    add rax,[r13+208]
     jmp .target
 .local_bss:
-    cmp rax,[r13+0x1868]
+    cmp rax,[r13+232]
     jae fail
-    mov rdx,[r13+0x1868]
+    mov rdx,[r13+232]
     call record_size
-    add rax,[r13+0x1870]
+    add rax,[r13+240]
     jmp .target
 .abs_reference:
     cmp qword ptr [r15+0xac8],0
@@ -1778,7 +1781,10 @@ patch:
     jne .addend
 .branch_target:
     // PLT32 and GOTPCRELX control transfers must target code.
-    cmp rax,[r15+0x1810]
+    push rcx
+    mov rcx,[r15+DESCRIPTORS]
+    cmp rax,[rcx+144]
+    pop rcx
     jae fail
 .addend:
     cmp byte ptr [r15+0xad1],1
@@ -2062,13 +2068,11 @@ locked_init:
 .many_bound:
     mov byte ptr [r15+0xa68],3
     // Native many private imports are delimited, never inferred from argc.
-    // Search only boundaries after 2..8 complete object/lock pairs and entry.
+    // Search only boundaries after complete object/lock pairs and entry.
     mov r8d,12
 .many_import_scan:
     cmp r8,rax
     jae .many_count
-    cmp r8,24
-    ja .many_count
     mov rdi,[r12+8*r8+8]
     lea rsi,[rip+many_import_arg]
     mov ecx,10
@@ -2103,14 +2107,13 @@ locked_init:
 .many_rel:
     mov byte ptr [r15+0xa68],1
 .many_count:
-    cmp rax,24
-    ja fail
+    cmp rax,12
+    jb fail
     test al,1
     jnz fail
     mov rdx,[r12+rax*8]
     sub rax,8
-    shl rax,6
-    add rax,r15
+    shr rax,1
     jmp .arg_verified
 .old_args:
     lea rsi,[rip+lock_bound_two_arg]
@@ -2151,13 +2154,13 @@ locked_init:
     inc ecx
     jmp .copy_import
 .static_count:
-    lea rax,[r15+256]
+    mov eax,2
     mov rdx,[r12+96]
     lea rdi,[rip+lock_arg]
     mov ecx,9
     cmp qword ptr [r15+0xac0],12
     je .rel_two
-    add rax,128
+    inc rax
     mov rdx,[r12+112]
     lea rdi,[rip+lock_three_arg]
     mov ecx,15
@@ -2165,7 +2168,7 @@ locked_init:
     je .rel_three
     cmp qword ptr [r15+0xac0],16
     jne fail
-    add rax,128
+    inc rax
     mov rdx,[r12+128]
     lea rdi,[rip+lock_four_arg]
     mov ecx,14
@@ -2231,8 +2234,29 @@ locked_init:
     repe cmpsb
     jne fail
 .arg_verified:
-    mov [r15+0xa70],rax
     mov [r15+0xd70],rdx
+    // mmap exactly the count of descriptors and independently locked
+    // 32-KiB snapshot slots. Checked arithmetic; kernel allocation failure
+    // rejects before reading or publishing any object.
+    mov rbx,rax
+    imul rsi,rax,DESCRIPTOR_SIZE+CAP
+    jo fail
+    test rsi,rsi
+    jle fail
+    mov eax,9
+    xor edi,edi
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    syscall
+    cmp rax,-4095
+    jae fail
+    mov [r15+DESCRIPTORS],rax
+    imul rbx,DESCRIPTOR_SIZE
+    add rax,rbx
+    mov [r15+0xa70],rax
+    mov [r15+SNAPSHOTS],rax
     mov rsi,[r12+24]
     cmp byte ptr [rsi],47
     jne fail
@@ -2332,8 +2356,8 @@ locked_init:
     jne fail
     // All object paths and locks use the same bounded descriptor loop.
     lea rbx,[r12+64]
-    lea r14,[r15+OBJ]
-    mov r13,r15
+    mov r14,[r15+SNAPSHOTS]
+    mov r13,[r15+DESCRIPTORS]
 .load_locked_object:
     push rbx
     mov rdi,[rbx]
@@ -2345,7 +2369,7 @@ locked_init:
     pop rbx
     add rbx,16
     add r14,CAP
-    add r13,128
+    add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .load_locked_object
     ret
