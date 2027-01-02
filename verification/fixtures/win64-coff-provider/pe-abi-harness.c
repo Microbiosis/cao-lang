@@ -34,6 +34,8 @@ static MS intptr_t fixture_process(void){return -1;}
 static MS intptr_t fixture_thread(void){return -2;}
 static MS unsigned fixture_thread_id(void){return (unsigned)getpid();}
 static MS unsigned fixture_synthetic(void){return 42;}
+static uint32_t fixture_long_data=0;
+static MS int32_t fixture_user_model(uint32_t*n,void*p){(void)n;(void)p;return 15703;}
 /* Interpret the newly emitted named import directory and lookup/IAT
  * tables. Only these known test exports get Linux ABI stubs. */
 static int fixture_imports(unsigned char*m,const unsigned char*b){
@@ -80,7 +82,7 @@ static int fixture_imports(unsigned char*m,const unsigned char*b){
    if(!strcmp(lib,"kernel32.dll")&&id==102)sym="lstrlenA";
    if(!strcmp(lib,"msvcrt.dll")&&id==101)sym="abs";
    if(!strcmp(lib,"msvcrt.dll")&&id==102)sym="_fmode";
-   if(!sym&&!(expanded&&getenv("CAO_PE_TEST_SYNTHETIC_IMPORTS")&&(!strcmp(lib,"cao-test.dll")||!strcmp(lib,"cao-test2.dll"))))return 0;
+   if(!sym&&!(expanded&&getenv("CAO_PE_TEST_SYNTHETIC_IMPORTS")&&(!strcmp(lib,"cao-test.dll")||!strcmp(lib,"cao-test2.dll")||!strncmp(lib,"cao-test-",9))))return 0;
   }
   if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcessId")){fn=fixture_pid;bit=1;}
   if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"lstrlenA")){fn=fixture_strlen;bit=2;}
@@ -89,8 +91,10 @@ static int fixture_imports(unsigned char*m,const unsigned char*b){
   if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcess")){fn=fixture_process;bit=16;}
   if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentThread")){fn=fixture_thread;bit=32;}
   if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentThreadId")){fn=fixture_thread_id;bit=64;}
-  if(expanded&&getenv("CAO_PE_TEST_SYNTHETIC_IMPORTS")&&(!strcmp(lib,"cao-test.dll")||!strcmp(lib,"cao-test2.dll"))){
+  if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentApplicationUserModelId")){fn=fixture_user_model;bit=128;}
+  if(expanded&&getenv("CAO_PE_TEST_SYNTHETIC_IMPORTS")&&(!strcmp(lib,"cao-test.dll")||!strcmp(lib,"cao-test2.dll")||!strncmp(lib,"cao-test-",9))){
    if(ordinal||!strncmp(sym,"probe_",6))fn=fixture_synthetic;
+   if((sym&&!strncmp(sym,"probe_data_",11))||(ordinal&&(name&0xffff)==60000&&!strncmp(lib,"cao-test-data",13)))fn=&fixture_long_data;
   }
   if(!fn||(seen&bit))return 0;seen|=bit;memcpy(m+slot,&fn,8);
  }

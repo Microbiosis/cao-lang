@@ -1,0 +1,16 @@
+OVERVIEW: llvm-dlltool
+Regenerate from objects/kernel32-long.def with llvm-dlltool -m i386:x86-64 -d <def> -l <lib>
+kernel32.dll
+kernel32.dll
+kernel32.dll
+kernel32.dll
+kernel32.dll
+19fc4a3043b8db636f6d0cf34a9f6440f7ff95929b88542fe932bf692f8856cd  verification/win64-variable-import-names/objects/kernel32-long.lib
+GNU objdump on linked PE:
+	DLL Name: KERNEL32.dll
+	DLL Name: SHELL32.dll
+	DLL Name: kernel32.dll
+	00001120  <none>  0000  GetCurrentApplicationUserModelId
+	DLL Name: kernel32.dll
+	00001130  <none>  0000  GetCurrentThreadId
+840969ce360eea78b6cae2dc48f4f982f0c70dc6988d0a68a2f0edeba52fa55e  work/llvm-variable-v2.exe

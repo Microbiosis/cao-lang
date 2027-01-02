@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory() as td:
   # selected objects remain within independent allocation limits.
   for exe in ('cao-coff-multi-link','cao-coff-provider','cao-coff-build'):
    tool(exe,frame(app,ar(ordinary(4097))),1,{'CAO_PE_ALLOC_FAIL_EXACT':str(8192*16)})
-   tool(exe,frame(app,head,import_tail,ar(imports(4097))),1,{'CAO_PE_ALLOC_FAIL_EXACT':str(8192*80)})
+   tool(exe,frame(app,head,import_tail,ar(imports(4097))),1,{'CAO_PE_ALLOC_FAIL_EXACT':str(8192*48)})
   result['negative']+=['static_vector_allocation','import_vector_allocation']
  # Native declared-object workspace and caolib explicit fixed CMX1.
  xs=[app,mixed];packet=frame(*xs);c,pe=build(packet)

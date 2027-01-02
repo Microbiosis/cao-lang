@@ -1,0 +1,62 @@
+{
+  "small-6-previous": {
+    "packet_bytes": 875,
+    "runs": 12,
+    "wall_ms_median": 2.6558829999885347,
+    "cpu_ms_median": 1.9759999999999998,
+    "rss_KiB_median": 14796.0
+  },
+  "small-6-current": {
+    "packet_bytes": 875,
+    "runs": 12,
+    "wall_ms_median": 3.0664490000162914,
+    "cpu_ms_median": 2.521,
+    "rss_KiB_median": 14796.0
+  },
+  "explicit-4097-previous": {
+    "packet_bytes": 450998,
+    "runs": 12,
+    "wall_ms_median": 16.06559100002869,
+    "cpu_ms_median": 15.729,
+    "rss_KiB_median": 14800.0
+  },
+  "explicit-4097-current": {
+    "packet_bytes": 450998,
+    "runs": 12,
+    "wall_ms_median": 11.765178500013462,
+    "cpu_ms_median": 11.4375,
+    "rss_KiB_median": 14800.0
+  },
+  "archive-4097-previous": {
+    "packet_bytes": 684539,
+    "runs": 12,
+    "wall_ms_median": 16.380382000022564,
+    "cpu_ms_median": 15.873000000000001,
+    "rss_KiB_median": 14800.0
+  },
+  "archive-4097-current": {
+    "packet_bytes": 684539,
+    "runs": 12,
+    "wall_ms_median": 16.776509499948133,
+    "cpu_ms_median": 15.8205,
+    "rss_KiB_median": 14800.0
+  },
+  "writer-4097-previous": {
+    "packet_bytes": 323762,
+    "runs": 12,
+    "wall_ms_median": 4.796911499965972,
+    "cpu_ms_median": 3.9885,
+    "rss_KiB_median": 14800.0
+  },
+  "writer-4097-current": {
+    "packet_bytes": 323762,
+    "runs": 12,
+    "wall_ms_median": 4.788620499994067,
+    "cpu_ms_median": 3.9619999999999997,
+    "rss_KiB_median": 14800.0
+  },
+  "small-6-CPU-ratio": 0.7838159460531534,
+  "explicit-4097-CPU-ratio": 1.3752131147540982,
+  "archive-4097-CPU-ratio": 1.003318479188395,
+  "writer-4097-CPU-ratio": 1.0066885411408382
+}

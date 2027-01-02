@@ -121,7 +121,7 @@ with tempfile.TemporaryDirectory() as td:
     # Check failure at actual geometric selected vector allocation and
     # at exact newly sized PE payload allocation.
     for name in ('cao-coff-multi-link.exe','cao-coff-provider.exe','cao-coff-build.exe'):
-        q=run(dist/name,real_packet(),{**env,'CAO_PE_ALLOC_FAIL_EXACT':str(8*80)})
+        q=run(dist/name,real_packet(),{**env,'CAO_PE_ALLOC_FAIL_EXACT':str(8*48)})
         assert q.returncode==1 and not q.stdout,(name,q.returncode)
     q=run(dist/'cao-coff-pe-link.exe',bytes(c),{**env,'CAO_PE_ALLOC_FAIL_EXACT':str(len(pe)-1024)})
     assert q.returncode==1 and not q.stdout

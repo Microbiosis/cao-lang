@@ -477,3 +477,7 @@ Selected import order and all CWP4/5/7/8 formats remain unchanged. Explicit and 
 ## Actual-length COFF symbol and grouped section names
 
 Raw symbol names and CMX symbol/grouped contribution names no longer impose a 63-byte limit. The CMX parser references exact immutable input slices; sorting and comparisons include all bytes and length, including COMDAT/auxiliary and recursive archives. The short-import fixed record names remain a separate format limit. See [dynamic COFF names](../../win64-coff-name-capacity/README.md).
+
+## Variable short-import records (CWP9/CWPA)
+
+The 31-byte symbol/DLL fields of the previous compact profiles are no longer a linker name quota. New variable records use actual lengths, ordinal and zero-padded bytes; CWP9 fixed and CWPA ASLR share the previously scalable PE import layout. Existing valid CWP4/5/7/8 bytes are preserved. See [variable short-import names](../../win64-variable-import-names/README.md) for the wire format, real DLL reference, test-only huge identifiers and locked build verification.

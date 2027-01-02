@@ -10,7 +10,7 @@ typedef unsigned long long Q;
 typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { CWP1=0x31505743, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743, CWP7=0x37505743, CWP8=0x38505743 };
+enum { CWP1=0x31505743, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743, CWP7=0x37505743, CWP8=0x38505743, CWP9=0x39505743, CWPA=0x41505743 };
 
 #include "win64-unwind.reference.h"
 #define CAO_WIN_FRAME_NO_ENTRY
@@ -79,6 +79,8 @@ static int writable_shape(U magic,U entry,U rx,U dl,U mem,U count){
  if(magic==CWP6)return count==4&&rx>=12;
  if(magic==CWP7)return count&&count%16==0;
  if(magic==CWP8)return count>=19;
+ if(magic==CWP9)return count>=6;
+ if(magic==CWPA)return count>=8;
  return 0;
 }
 int win_pe_frame_valid(const B *p,U n){
@@ -239,40 +241,76 @@ static int import_table(B*h,const B*records,U count){
  put(h+0x114,20*(3+n));put(h+0x16c,160+16*n);
  return 1;
 }
-/* CWP7/8 independently derive the actual table layout from every
- * validated record. Keep the original six-or-fewer byte profile only
- * when its old name pool fits. The original SDK IAT RVA never changes. */
-static int expanded_import_plan(const B*r,U n,ImportLayout*p){
- Q strings=0,legacy=0;
- if(!n)return 0;
- ImportKey*k=API(0x401098,ImportKey*,void*,Q,U,U)(0,(Q)n*sizeof(*k),0x3000,4);
- if(!k)return 0;
- for(U i=0;i<n;i++){
-  const B*q=r+64ull*i;U a=0,b=import_len(q+32,1),ordinal=0;
+/* CWP9/CWPA carry precisely sized records: symbol length, DLL length,
+ * ordinal (zero for named), raw non-NUL strings and canonical DWORD
+ * padding. CWP7/8 retain their original compact fixed records.
+ * The independent writer proves exact bounds, names and uniqueness. */
+typedef struct {const B*symbol,*dll;U a,b,ordinal,bytes;} ImportRecord;
+static int read_import_record(const B*q,U remaining,int variable,ImportRecord*r){
+ if(!variable){
+  if(remaining<64)return 0;
+  U a=0,b=import_len(q+32,1),ordinal=0;
   if(q[0]==0xff){ordinal=get16(q+1);if(!ordinal)return 0;for(U j=3;j<32;j++)if(q[j])return 0;}
   else a=import_len(q,0);
   if((!a&&!ordinal)||!b)return 0;
-  k[i]=(ImportKey){ordinal?q+32:q,ordinal,i};
-  U hn=ordinal?0:up(a+3,2),dn=up(b+1,2);
+  *r=(ImportRecord){q,q+32,a,b,ordinal,64};return 1;
+ }
+ if(remaining<12)return 0;
+ U a=get(q),b=get(q+4),o=get(q+8);
+ Q raw=12ull+a+b,bytes=alignq(raw,4);
+ if(bytes>remaining||o>65535||(o?a!=0:a==0)||b<5)return 0;
+ const B*sym=q+12,*dll=sym+a;
+ for(U i=0;i<a;i++)if(!namechar(sym[i],i))return 0;
+ if(a>=6&&identical(sym,(const B*)"__imp_",6))return 0;
+ for(U i=0;i<b;i++){B c=dll[i];if(!(c>='a'&&c<='z')&&!(i&&c>='0'&&c<='9')&&c!='_'&&c!='-'&&c!='.')return 0;}
+ if(!identical(dll+b-4,(const B*)".dll",4))return 0;
+ for(U i=0;i<b-4;i++)if(dll[i]=='.')return 0;
+ for(U i=(U)raw;i<(U)bytes;i++)if(q[i])return 0;
+ *r=(ImportRecord){sym,dll,a,b,o,(U)bytes};return 1;
+}
+static int expanded_import_plan(const B*r,U n,U bytes,int variable,ImportLayout*p,ImportRecord**out){
+ Q strings=0,legacy=0;U at=0,wide=0;
+ if(!n||n>bytes/(variable?20:64))return 0;
+ ImportKey*k=API(0x401098,ImportKey*,void*,Q,U,U)(0,(Q)n*sizeof(*k),0x3000,4);
+ if(!k)return 0;
+ ImportRecord*records=API(0x401098,ImportRecord*,void*,Q,U,U)(0,(Q)n*sizeof(*records),0x3000,4);
+ if(!records)return 0;
+ const B*dlls[6]={0};
+ for(U i=0;i<n;i++){
+  ImportRecord q;if(!read_import_record(r+at,bytes-at,variable,&q))return 0;
+  at+=q.bytes;records[i]=q;
+  k[i]=(ImportKey){q.ordinal?q.dll:q.symbol,q.ordinal?q.b:q.a,q.ordinal,i};
+  Q hn=q.ordinal?0:alignq((Q)q.a+3,2),dn=alignq((Q)q.b+1,2);
   strings+=hn+dn;legacy+=hn;
+  if(q.a>31||q.b>31)wide=1;
   U duplicate=0;
-  if(n>3&&n<=6)for(U j=0;j<i;j++)if(identical(r+64ull*j+32,q+32,32))duplicate=1;
+  if(!variable&&n>3&&n<=6){
+   for(U j=0;j<i;j++)if(identical(dlls[j],q.dll,32))duplicate=1;
+   dlls[i]=q.dll;
+  }
   if(!duplicate)legacy+=dn;
  }
- if(n<=6&&legacy<=(n>3?0x80:0xb0))return 0;
- return import_keys_unique(k,n)&&import_layout(n,strings,p);
+ if(at!=bytes)return 0;
+ if(variable?!wide:n<=6&&legacy<=(n>3?0x80:0xb0))return 0;
+ if(!import_keys_unique(k,n)||!import_layout(n,strings,p))return 0;
+ *out=records;return 1;
 }
 static U expanded_import_pe(B*h,B*payload,const B*frame,B**outpayload){
- U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20);
- U both=get(frame)==CWP8,nsite=0,nimp=0;
+ U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20),magic=get(frame);
+ U both=magic==CWP8||magic==CWPA,variable=magic==CWP9||magic==CWPA,nsite=0,nimp=0,words=0;
  const B*sites=payload+rx+dl,*records;
  if(both){
   nsite=get(sites);nimp=get(sites+4);
-  if(!nsite||nsite>((Q)rx+dl)/8||!nimp||(Q)count!=2ull+nsite+16ull*nimp)return 0;
+  if(!nsite||nsite>((Q)rx+dl)/8||!nimp||count<2ull+nsite)return 0;
+  words=count-2-nsite;
   sites+=8;records=sites+4ull*nsite;
- }else{nimp=count/16;records=sites;}
- ImportLayout p;
- if(!expanded_import_plan(records,nimp,&p))return 0;
+ }else if(variable){
+  nimp=get(sites);words=count-1;records=sites+4;
+ }else{nimp=count/16;words=count;records=sites;}
+ if(words>~0u/4||(!variable&&(Q)words!=16ull*nimp))return 0;
+ U metadata=4*words;
+ ImportLayout p;ImportRecord*views;
+ if(!expanded_import_plan(records,nimp,metadata,variable,&p,&views))return 0;
  U relsize=both?pe_dir64_size(sites,nsite):0;
  if((both&&!relsize)||!import_image_valid(&p,rx,dl,mem,relsize))return 0;
  U code=128+rx,cr=up(code,512),dr=up(dl,512),relraw=up(relsize,512);
@@ -311,15 +349,16 @@ static U expanded_import_pe(B*h,B*payload,const B*frame,B**outpayload){
  }
  U at=p.names+200;
  for(U i=0;i<nimp;i++){
-  const B*q=records+64ull*i;U a=0,b=import_len(q+32,1),ordinal=0;
-  if(q[0]==0xff)ordinal=get16(q+1);else a=import_len(q,0);
+  /* The independently validated immutable view preserves row order;
+   * never scan the same (possibly huge) strings a second time. */
+  ImportRecord q=views[i];
   U hint=at;
-  if(!ordinal){cp(d+at+2,q,a);at+=up(a+3,2);}
-  U dll=at;cp(d+at,q+32,b);at+=up(b+1,2);
+  if(!q.ordinal){cp(d+at+2,q.symbol,q.a);at+=(U)alignq((Q)q.a+3,2);}
+  U dll=at;cp(d+at,q.dll,q.b);at+=(U)alignq((Q)q.b+1,2);
   U slot=0x120+16*i,ilt=p.ilt+160+16*i;
-  U value=ordinal?ordinal:0x1000+hint;
+  U value=q.ordinal?q.ordinal:0x1000+hint;
   put(d+slot,value);put(d+ilt,value);
-  if(ordinal){put(d+slot+4,0x80000000);put(d+ilt+4,0x80000000);}
+  if(q.ordinal){put(d+slot+4,0x80000000);put(d+ilt+4,0x80000000);}
   B*desc=d+p.desc+40+20*i;
   put(desc,0x1000+ilt);put(desc+12,0x1000+dll);put(desc+16,0x1000+slot);
  }
@@ -411,7 +450,7 @@ U win_writable_pe(B *h,B *payload,const B *frame,B**outpayload){
  U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20),magic=get(frame);
  int unwind=magic==CWP6,both=magic==CWP5,aslr=magic==CWP3||both, imports=magic==CWP4||both;
  if(!writable_shape(magic,get(frame+4),rx,dl,mem,count))return 0;
- if(magic==CWP7||magic==CWP8)return expanded_import_pe(h,payload,frame,outpayload);
+ if(magic==CWP7||magic==CWP8||magic==CWP9||magic==CWPA)return expanded_import_pe(h,payload,frame,outpayload);
  const B*tail=payload+rx+dl;
  U tail_count=count;*outpayload=payload;
  if(unwind){

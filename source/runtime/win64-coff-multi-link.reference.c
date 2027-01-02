@@ -24,7 +24,7 @@ typedef struct {const B *raw,*rel; B*uw_idx; U len,nrel,align,off,kind,imageoff,
 typedef struct {Name name; U section,value,cls,type,aux,alias,common_off,section_record; B synthetic[6];} Sym;
 typedef struct {U start,end;} Span;
 typedef struct {Sec *s; Span *spans; Sym *sym; U *index; U nsec,nsym,stamp,cap,nindex,seccap;} Obj;
-typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
+typedef struct {Name symbol,dll; U used,thunk,data,ordinal;} Import;
 typedef struct {const B *raw; U len,used;} ArchiveObj;
 typedef struct {Obj scratch,*objs; U capacity; B *image; U count,size,entry,nimp,narch,nstatic,archcap,staticcap,impcap,nkeynames; ArchiveObj *statics; Import *archive,*imports; ImportKey*impkeys;} State;
 /* Grow only as qualified object records are encountered, including
@@ -460,16 +460,26 @@ static int import_read(Import*q,const B*p,U n){
  if(flags!=4&&flags!=5&&flags!=0&&flags!=1)return 0;
  q->data=flags&1;
  if(flags<2){q->ordinal=u16(p+16);if(!q->ordinal)return 0;}
- U a=0,b=0;
- for(;20+a<n&&p[20+a];a++){if(a>=31||!ident(p[20+a],a))return 0;q->symbol[a]=p[20+a];}
- if(!a||20+a>=n||(a>=6&&eq(q->symbol,(const B*)"__imp_",6)))return 0;
- const B*d=p+21+a;
- for(;21+a+b<n&&d[b];b++){
-  B c=d[b];if(b>=31||(!ident(c,b)&&c!='.'&&c!='-'))return 0;
-  q->dll[b]=(c>='A'&&c<='Z')?c+32:c;
+ /* Exact symbol bytes are retained in the immutable packet. Normalize
+  * a DLL only if it contains uppercase bytes, with an actual-length copy. */
+ U total=n-20,a=0;const B*sym=p+20;
+ for(;a<total&&sym[a];a++)if(!ident(sym[a],a))return 0;
+ if(!a||a>=total-1||(a>=6&&eq(sym,(const B*)"__imp_",6)))return 0;
+ const B*d=sym+a+1;U b=total-a-2,upper=0;
+ if(b<5||d[b])return 0;
+ for(U i=0;i<b;i++){
+  B c=d[i];if(!ident(c,i)&&c!='.'&&c!='-')return 0;
+  if(c>='A'&&c<='Z')upper=1;
  }
- if(b<5||21+a+b+1!=n||!eq(q->dll+b-4,(const B*)".dll",4))return 0;
- for(U j=0;j<b-4;j++)if(q->dll[j]=='.')return 0;
+ if(upper){
+  B*lower=API(0x401098,B*,void*,Q,U,U)(0,b,0x3000,4);
+  if(!lower)return 0;
+  for(U i=0;i<b;i++){B c=d[i];lower[i]=(c>='A'&&c<='Z')?c+32:c;}
+  d=lower;
+ }
+ if(!eq(d+b-4,(const B*)".dll",4))return 0;
+ for(U j=0;j<b-4;j++)if(d[j]=='.')return 0;
+ q->symbol=(Name){sym,a};q->dll=(Name){d,b};
  return 1;
 }
 static int import_add(State*m,const Import*q){
@@ -499,8 +509,8 @@ static int import_reindex(State*m){
  if(!k)return 0;
  U at=0;
  for(U i=0;i<m->nimp;i++){
-  Import*q=m->imports+i;k[at++]=(ImportKey){q->symbol,0,i};
-  if(q->ordinal)k[at++]=(ImportKey){q->dll,q->ordinal,i};
+  Import*q=m->imports+i;k[at++]=(ImportKey){q->symbol.p,q->symbol.n,0,i};
+  if(q->ordinal)k[at++]=(ImportKey){q->dll.p,q->dll.n,q->ordinal,i};
  }
  if(at!=n||!import_keys_unique(k,at))return 0;
  m->impkeys=k;m->nkeynames=m->nimp;return 1;
@@ -699,12 +709,12 @@ static int archive_select(State*m){
   * appended archive candidates must not mask duplicate demanded members. */
  for(U i=0;i<m->narch;i++){
   Import*q=&m->archive[i];int demand=0;
-  Sym indirect={0},direct={0};const B*prefix=(const B*)"__imp_";B prefixed[38];U len=0;
-  while(q->symbol[len])len++;
+  Sym indirect={0},direct={0};const B*prefix=(const B*)"__imp_";B small[38],*prefixed=small;U len=q->symbol.n;
+  if(len>31){prefixed=API(0x401098,B*,void*,Q,U,U)(0,6ull+len,0x3000,4);if(!prefixed)return 0;}
   for(U k=0;k<6;k++)prefixed[k]=prefix[k];
-  for(U k=0;k<len;k++)prefixed[6+k]=q->symbol[k];
-  direct.name=(Name){q->symbol,len};indirect.name=(Name){prefixed,6+len};
-  int pinned=import_key_find(m->impkeys,m->nkeynames,q->symbol)>=0;
+  frame_copy(prefixed+6,q->symbol.p,len);
+  direct.name=q->symbol;indirect.name=(Name){prefixed,6+len};
+  int pinned=import_key_find_slice(m->impkeys,m->nkeynames,q->symbol.p,len)>=0;
   for(U j=0;j<m->count;j++){
    Obj*o=m->objs+j;
    for(U form=0;form<2;form++){
@@ -811,19 +821,21 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   * narrowing is preceded by a signed image bound; BSS and tentative
   * storage contribute virtual extent only. The exact ASLR directory
   * extent is finalized after relocation; unwind uses the actual rows. */
- U dynamic=0,text=0x2000;ImportLayout il={0};
+ U dynamic=0,variable=0,text=0x2000;ImportLayout il={0};Q records_bytes=0;
  if(m->nimp){
   Q strings=0,legacy=0;
   for(U i=0;i<m->nimp;i++){
-   Import*q=&m->imports[i];U a=0,b=0;
-   while(q->symbol[a])a++;while(q->dll[b])b++;
-   U hn=q->ordinal?0:(a+4)&~1u,dn=(b+2)&~1u;
+   Import*q=&m->imports[i];U a=q->ordinal?0:q->symbol.n,b=q->dll.n;
+   Q hn=q->ordinal?0:alignq((Q)a+3,2),dn=alignq((Q)b+1,2);
    strings+=hn+dn;legacy+=hn;
+   if(a>31||b>31)variable=1;
+   records_bytes+=alignq(12ull+a+b,4);
    U duplicate=0;
-   if(m->nimp>3&&m->nimp<=6)for(U j=0;j<i;j++)if(eq(q->dll,m->imports[j].dll,32))duplicate=1;
+   if(m->nimp>3&&m->nimp<=6)for(U j=0;j<i;j++)if(!name_order_slice(q->dll,m->imports[j].dll))duplicate=1;
    if(!duplicate)legacy+=dn;
   }
-  dynamic=m->nimp>6||legacy>(m->nimp>3?0x80:0xb0);
+  if(!variable)records_bytes=64ull*m->nimp;
+  dynamic=variable||m->nimp>6||legacy>(m->nimp>3?0x80:0xb0);
   if(dynamic){if(!import_layout(m->nimp,strings,&il))return 0;text=il.text;}
  }
  U code_rva=text+128;
@@ -880,7 +892,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   sites=API(0x401098,U*,void*,Q,U,U)(0,4*sitecap,0x3000,4);
   if(!sites)return 0;
  }
- Q tail=(aslr?4ull*sitecap:0)+(aslr&&m->nimp?8:0)+64ull*m->nimp+(unwind?16:0);
+ Q tail=(aslr?4ull*sitecap:0)+(aslr&&m->nimp?8:variable?4:0)+records_bytes+(unwind?16:0);
  Q bytes=hdr+used+dl+tail;
  if(bytes>~0u)return 0;
  /* The direct PE writer moves payload in place; explicitly reserve
@@ -1012,18 +1024,28 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   if(!relbytes||(dynamic?!import_image_valid(&il,rx,dl,mem,relbytes):!pe_feature_layout_valid(rx,dl,mem,relbytes,1)))return 0;
  }
  for(U i=0;i<m->nimp;i++)if(!m->imports[i].used)return 0;
- put(m->image,unwind?CWP6:m->nimp?(dynamic?(aslr?0x38505743:0x37505743):(aslr?0x35505743:0x34505743)):aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
- if(writable||aslr||m->nimp||unwind){put(m->image+12,(U)dl);put(m->image+16,(U)mem);put(m->image+20,unwind?4:m->nimp?(aslr?2+nsite+16*m->nimp:16*m->nimp):nsite);}
+ put(m->image,unwind?CWP6:m->nimp?(variable?(aslr?0x41505743:0x39505743):dynamic?(aslr?0x38505743:0x37505743):(aslr?0x35505743:0x34505743)):aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
+ if(writable||aslr||m->nimp||unwind){put(m->image+12,(U)dl);put(m->image+16,(U)mem);put(m->image+20,unwind?4:m->nimp?(U)(records_bytes/4+(aslr?2ull+nsite:variable?1:0)):nsite);}
  m->size=hdr+rx+(U)dl;
  if(unwind){put(m->image+m->size,code_end);put(m->image+m->size+4,xs);put(m->image+m->size+8,xn);put(m->image+m->size+12,ps);m->size+=16;}
  if(aslr&&m->nimp){put(m->image+m->size,nsite);put(m->image+m->size+4,m->nimp);m->size+=8;}
+ else if(variable){put(m->image+m->size,m->nimp);m->size+=4;}
  for(U i=0;i<nsite;i++)put(m->image+m->size+4*i,sites[i]);
  m->size+=4*nsite;
  for(U i=0;i<m->nimp;i++){
   Import*q=&m->imports[i];
-  for(U j=0;j<32;j++){m->image[m->size+j]=q->ordinal?0:q->symbol[j];m->image[m->size+32+j]=q->dll[j];}
-  if(q->ordinal){m->image[m->size]=0xff;m->image[m->size+1]=q->ordinal;m->image[m->size+2]=q->ordinal>>8;}
-  m->size+=64;
+  B*d=m->image+m->size;U a=q->ordinal?0:q->symbol.n,b=q->dll.n;
+  if(variable){
+   put(d,a);put(d+4,b);put(d+8,q->ordinal);
+   if(a)frame_copy(d+12,q->symbol.p,a);
+   frame_copy(d+12+a,q->dll.p,b);
+   m->size+=(U)alignq(12ull+a+b,4);
+  }else{
+   if(a)frame_copy(d,q->symbol.p,a);
+   frame_copy(d+32,q->dll.p,b);
+   if(q->ordinal){d[0]=0xff;d[1]=q->ordinal;d[2]=q->ordinal>>8;}
+   m->size+=64;
+  }
  }
  return 1;
 }

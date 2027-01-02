@@ -116,11 +116,11 @@ with tempfile.TemporaryDirectory() as td:
     a=bytearray(c);a[off+255*64:off+256*64]=a[off+64:off+128]
     tool('cao-coff-pe-link',a,1);result['negative'].append('writer-ordinal-DLL-key')
     # Probe genuinely new allocations, not an unrelated existing quota.
-    key_bytes=(257+128)*16
+    key_bytes=(257+128)*24
     for name in ('cao-coff-multi-link','cao-coff-provider','cao-coff-build'):
         tool(name,cmx(m,h,*i),1,{'CAO_PE_ALLOC_FAIL_EXACT':str(key_bytes)})
         tool(name,cmx(m,h,archive(i)),1,{'CAO_PE_ALLOC_FAIL_EXACT':str(key_bytes)})
-    tool('cao-coff-pe-link',direct[0],1,{'CAO_PE_ALLOC_FAIL_EXACT':str(257*16)})
+    tool('cao-coff-pe-link',direct[0],1,{'CAO_PE_ALLOC_FAIL_EXACT':str(257*24)})
     result['negative']+=['explicit-index-allocation','post-archive-index-allocation','writer-index-allocation']
     # Locked and native managed declared-archive path; compare actual
     # prior lock and PE, not just a symbol-index microbenchmark.
