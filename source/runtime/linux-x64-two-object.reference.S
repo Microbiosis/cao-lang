@@ -6,7 +6,9 @@
 .equ CLAIM_MAP, 0x10000
 .equ OUTPUT_MAP, 0x10008
 .equ COMMON_TABLE,0x11000
-.equ COMMON_COUNT,0x11800
+.equ COMMON_COUNT,0x11008
+.equ COMMON_INDEX,0x11010
+.equ COMMON_MASK,0x11018
 .equ ARENA_SIZE,0x12000
 .equ PROVIDER_FRAME_RAW_MAX,0xffffffff-152 # U32 CSE5: 20 header + 63 name + 20 map + 48 symbols + seal
 // The metadata arena, loaded file bytes, patch claims and output have independent mappings.
@@ -175,7 +177,7 @@ _start:
     jae .bounds
     mov rsi,rcx
     shl rsi,5
-    lea rsi,[r15+rsi+COMMON_TABLE]
+    add rsi,[r15+COMMON_TABLE]
     mov rdx,[rsi+16]
     dec rdx
     add rax,rdx
@@ -185,7 +187,7 @@ _start:
     mov [rsi+24],rax
     add rax,[rsi+8]
     jc fail
-    inc ecx
+    inc rcx
     jmp .layout_common
 .bounds:
     cmp byte ptr [r15+0xa68],0
@@ -735,10 +737,56 @@ extent:
     ja fail
     add rax,r14
     ret
-// Collect tentative definitions into zero-filled storage. 64 distinct
-// names, each with the greatest declared size and alignment. All input
-// strings remain live in the read-only snapshots for the entire link.
+// Count actual tentative rows before allocation. Dense slots preserve
+// first-seen order; an independent load <= 1/2 exact-name index avoids a
+// quadratic collector. Snapshots keep every validated name live.
 collect_common:
+    xor edx,edx
+    mov r13,[r15+DESCRIPTORS]
+.cc_count_object:
+    mov rbp,[r13+24]
+    mov r14,[r13+32]
+    add rbp,24
+    dec r14
+.cc_count_symbol:
+    test r14,r14
+    jz .cc_count_next
+    cmp word ptr [rbp+6],0xfff2
+    jne .cc_count_skip
+    add rdx,1
+    jc fail
+.cc_count_skip:
+    add rbp,24
+    dec r14
+    jmp .cc_count_symbol
+.cc_count_next:
+    add r13,DESCRIPTOR_SIZE
+    cmp r13,[r15+0xa70]
+    jb .cc_count_object
+    test rdx,rdx
+    jz .cc_return
+    push rdx
+    imul rsi,rdx,32
+    jo fail
+    call .allocate
+    mov [r15+COMMON_TABLE],rax
+    pop rdx
+    add rdx,rdx
+    jc fail
+    mov esi,2
+.cc_index_size:
+    cmp rsi,rdx
+    jae .cc_index_ready
+    add rsi,rsi
+    jc fail
+    jmp .cc_index_size
+.cc_index_ready:
+    lea rax,[rsi-1]
+    mov [r15+COMMON_MASK],rax
+    imul rsi,rsi,8
+    jo fail
+    call .allocate
+    mov [r15+COMMON_INDEX],rax
     mov r13,[r15+DESCRIPTORS]
 .cc_object:
     mov rbp,[r13+24]
@@ -785,9 +833,9 @@ collect_common:
 .cc_find:
     call common_find
     jnc .cc_merge
-    cmp r10,64
-    jae fail
     inc qword ptr [r15+COMMON_COUNT]
+    inc r10
+    mov [rdx],r10 # 1-based dense index; zero marks empty
     mov [r9],r11
 .cc_merge:
     mov rax,[rbp+16]
@@ -809,34 +857,56 @@ collect_common:
     add r13,DESCRIPTOR_SIZE
     cmp r13,[r15+0xa70]
     jb .cc_object
+ .cc_return:
     ret
-// r11 validated name; return r9 slot and r10 index; CF=1 if not found.
+// r11 validated name; return dense r9 slot and r10 index;
+// CF=1 if not found, rdx then points to the empty index bucket.
+// Keep r8 (resolution priority) and caller's callee-saved registers.
 common_find:
-    xor r10d,r10d
+    movabs r10,0xcbf29ce484222325
+    movabs rdx,0x100000001b3
+    mov rsi,r11
+.cf_hash:
+    movzx eax,byte ptr [rsi]
+    inc rsi
+    test eax,eax
+    jz .cf_hash_done
+    xor r10,rax
+    imul r10,rdx
+    jmp .cf_hash
+.cf_hash_done:
+    and r10,[r15+COMMON_MASK]
 .cf_slot:
-    mov r9,r10
+    mov rdx,[r15+COMMON_INDEX]
+    lea rdx,[rdx+r10*8]
+    mov rax,[rdx]
+    test rax,rax
+    jz .cf_missing
+    dec rax
+    mov r9,rax
     shl r9,5
-    lea r9,[r15+r9+COMMON_TABLE]
-    cmp r10,[r15+COMMON_COUNT]
-    jae .cf_missing
+    add r9,[r15+COMMON_TABLE]
     mov rsi,r11
     mov rdi,[r9]
-    mov ecx,64
 .cf_compare:
     lodsb
     scasb
     jne .cf_next
     test al,al
-    jz .cf_found
-    loop .cf_compare
-    jmp fail
-.cf_next:
-    inc r10
-    jmp .cf_slot
-.cf_found:
+    jnz .cf_compare
+    mov r10,[rdx]
+    dec r10
     clc
     ret
+.cf_next:
+    inc r10
+    and r10,[r15+COMMON_MASK]
+    jmp .cf_slot
 .cf_missing:
+    mov r10,[r15+COMMON_COUNT]
+    mov r9,r10
+    shl r9,5
+    add r9,[r15+COMMON_TABLE]
     stc
     ret
 

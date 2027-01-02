@@ -1,0 +1,84 @@
+{
+  "cases": [
+    {
+      "distinct_common": 64,
+      "merged_rows": 65,
+      "high_slot": 63,
+      "mode": "merged",
+      "file_bytes": 3512,
+      "result": "0c06ffff",
+      "sha256": "b89cfafddb94529e7222b1b82fc8d485985b642aa0384aac60f77b777b6a43d5",
+      "managed_identical": true
+    },
+    {
+      "distinct_common": 65,
+      "merged_rows": 66,
+      "high_slot": 64,
+      "mode": "merged",
+      "file_bytes": 3552,
+      "result": "0c06ffff",
+      "sha256": "b89cfafddb94529e7222b1b82fc8d485985b642aa0384aac60f77b777b6a43d5",
+      "managed_identical": true
+    },
+    {
+      "distinct_common": 1024,
+      "merged_rows": 1025,
+      "high_slot": 1023,
+      "mode": "merged",
+      "file_bytes": 39992,
+      "result": "0c06ffff",
+      "sha256": "5ddb75531d57159180c0ddee2d81a2a047f5ee3eed6dc698f97d4f334b854c9d",
+      "managed_identical": true
+    },
+    {
+      "distinct_common": 4097,
+      "merged_rows": 4098,
+      "high_slot": 4096,
+      "mode": "merged",
+      "file_bytes": 156768,
+      "result": "0c06ffff",
+      "sha256": "5c134ae1dbd30e280f559a52f8bef1c49bec3b7d91d04cb2f0c646951b0763b9",
+      "managed_identical": true
+    },
+    {
+      "distinct_common": 4097,
+      "merged_rows": 4098,
+      "high_slot": 4096,
+      "mode": "strong",
+      "file_bytes": 156768,
+      "result": "0c06ffff",
+      "sha256": "a64ccefa2ddd1e397880b09acd75b5e73d15a5298be1a1f17eab1fc25a053b1c",
+      "managed_identical": true
+    },
+    {
+      "distinct_common": 4097,
+      "merged_rows": 4098,
+      "high_slot": 4096,
+      "mode": "weak",
+      "file_bytes": 156768,
+      "result": "0c06ffff",
+      "sha256": "05c589f1269e4f1a74a2a1d888c6679026379d1eab00f46799f34ac3b57937cd",
+      "managed_identical": true
+    },
+    {
+      "distinct_common": 16385,
+      "merged_rows": 16386,
+      "high_slot": 16384,
+      "mode": "merged",
+      "file_bytes": 623712,
+      "result": "0c06ffff",
+      "sha256": "d11395d98b27db04c76482e72d5e53461f8829bb242064f4ee7b30aeece02b13",
+      "managed_identical": true
+    }
+  ],
+  "negative": [
+    "bad-alignment",
+    "zero-size",
+    "bad-name-offset",
+    "hidden"
+  ],
+  "prior_checked": true,
+  "hash_collision_test": true,
+  "empty_path": true,
+  "native_linux_x64": true
+}
