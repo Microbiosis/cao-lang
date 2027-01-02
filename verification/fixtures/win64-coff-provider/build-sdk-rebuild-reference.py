@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as temp:
     for offset,value in [(0x9c,raw),(0xd0,(0x2000+len(code)+4095)&~4095),(0x1b8,len(code)),(0x1c0,raw)]:
         struct.pack_into('<I',image,offset,value)
     image+=code+bytes(raw-len(code))
-    assert len(image)<=65535
+    assert 0x800<=len(image)<0x80000000
     # Output canonical delta-byte Cao emitter from the new PE.
     current=0;lines=[]
     for byte in image:
@@ -61,11 +61,11 @@ with tempfile.TemporaryDirectory() as temp:
         lines.append(ops[0]*q+ops[1]*t+ops[2]*u+'·艹');current=byte
     if a.build:
         # The unified workspace source shares the linker and writer and
-        # can approach the existing native rebuilder's 2 MiB source cap.
+        # benefits from shorter byte-emitter source.
         # Use shortest *UTF-8 byte* paths over the same six scalar delta
         # instructions it already interprets, and group output bytes.
         # Translation invariance permits one 256-node search; no new op
-        # or larger input bound is needed by the preceding generation.
+        # is needed.
         ops=(('草·',1),('草艹',-1),('曹·',10),('操·',-10),('曹草',16),('操草',-16))
         best={0:(0,'')};queue=[(0,'',0)]
         while queue:
@@ -80,6 +80,5 @@ with tempfile.TemporaryDirectory() as temp:
         for byte in image:
             lines.append(best[(byte-current)&255][1]+'·艹');current=byte
         lines=[''.join(lines[i:i+128]) for i in range(0,len(lines),128)]
-        assert len(('\n'.join(lines)+'\n').encode())<=2*1024*1024
     (runtime/f'win64-{stem}.cao').write_text('\n'.join(lines)+'\n',encoding='utf-8')
     (template.parent/f'cao-{stem}.exe').write_bytes(image)

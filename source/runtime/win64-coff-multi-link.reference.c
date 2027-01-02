@@ -262,11 +262,12 @@ static int parse(Obj *o,const B*p,U n){
    if(addrsig||flag!=0x00100800u||u16(h+32)||u32(h+24))return 0;
    addrsig=i+1;s->kind=ADDRSIG_SECTION;
   }else if(name_exact(s->name,(const B*)".xdata",6)||name_exact(s->name,(const B*)".pdata",6)){
-   if((flag&~0x1000u)!=0x40300040u)return 0;
+   if((flag&~(0x1000u|COFF_RELOC_OVERFLOW))!=0x40300040u)return 0;
    s->kind=2;s->unwind=s->name.p[1]=='x'?1:2;
-  }else if((s->kind=section_kind(s->name,flag&~0x1000u))==0)return 0;
+  }else if((s->kind=section_kind(s->name,flag&~(0x1000u|COFF_RELOC_OVERFLOW)))==0)return 0;
   s->align=a?1u<<(a-1):16;s->len=u32(h+16);s->nrel=u16(h+32);
-  U raw=u32(h+20),rel=u32(h+24);
+  U raw=u32(h+20),rel=u32(h+24),skip,bytes;
+  if(!coff_reloc_table(p,at,so,rel,s->nrel,flag,&s->nrel,&skip,&bytes))return 0;
   if(s->len>0x7fffffffu||(!s->len&&(s->nrel||s->comdat)))return 0;
   if(s->unwind&&(!s->len||(s->unwind==1?s->nrel:(s->len%12||s->nrel!=s->len/4))))return 0;
   if(s->kind==4){if(raw||s->nrel||rel)return 0;}
@@ -275,12 +276,9 @@ static int parse(Obj *o,const B*p,U n){
    s->raw=p+raw;spans[nranges++]=(Span){raw,raw+s->len};
    if(s->unwind==1&&!uw_xdata(s->raw,s->len))return 0;
   }else if(raw&&(raw<at||raw>so))return 0;
-  /* The count is the ordinary COFF U16 field. Extended relocation
-   * counts are rejected by the section flag rules, not a 256-row quota. */
-  if(s->nrel){
-   if(rel<at||!range(rel,s->nrel*10,so))return 0;
-   s->rel=p+rel;spans[nranges++]=(Span){rel,rel+s->nrel*10};
-  }else if(rel)return 0;
+  /* Include the sentinel in overlap/padding validation, but never
+   * expose it to symbol resolution or relocation application. */
+  if(bytes){s->rel=p+rel+skip;spans[nranges++]=(Span){rel,rel+bytes};}
  }
  sort_spans(spans,nranges);
  for(U i=0;i<nranges;i++){
@@ -321,7 +319,7 @@ static int parse(Obj *o,const B*p,U n){
    if(r[17]!=1||i+1>=ns||s->cls!=3||!s->section||s->section==ABSSEC||s->value||s->type)return 0;
    Sec *q=&o->s[s->section-1];const B*aux=r+18;
    Name sn={0};
-   if(!section_name(&sn,r,str,stlen,1)||name_order_slice(sn,q->name)||q->has_aux||u32(aux)!=q->len||u16(aux+4)!=q->nrel||u16(aux+6)||aux[15]||u16(aux+16))return 0;
+   if(!section_name(&sn,r,str,stlen,1)||name_order_slice(sn,q->name)||q->has_aux||u32(aux)!=q->len||u16(aux+4)!=coff_aux_count(q->nrel)||u16(aux+6)||aux[15]||u16(aux+16))return 0;
    q->selection=aux[14];
    if(q->comdat?(q->selection<1||q->selection>7):q->selection!=0)return 0;
    U num=u16(aux+12);

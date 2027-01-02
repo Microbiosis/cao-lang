@@ -5,6 +5,25 @@
  * 20 payload bytes per top-level record. This arithmetic is a wire
  * representation bound, not an independent object quota. */
 enum { CAO_WIN64_PACKET_COUNT_MAX=(0xffffffffu-8u)/24u };
+/* Ordinary COFF may extend its 16-bit relocation count using a
+ * leading ten-byte non-relocation record. Its count includes itself.
+ * Validate the entire occupied span before reading the sentinel or
+ * allowing arithmetic on individual real records. */
+enum { COFF_RELOC_OVERFLOW=0x01000000u };
+static U coff_reloc_u32(const B*p){return (U)p[0]|(U)p[1]<<8|(U)p[2]<<16|(U)p[3]<<24;}
+static U coff_aux_count(U count){return count>65535u?65535u:count;}
+static int coff_reloc_table(const B*p,U low,U high,U rel,U field,U flags,U*count,U*skip,U*bytes){
+ *count=field;*skip=0;*bytes=0;
+ if(flags&COFF_RELOC_OVERFLOW){
+  if(field!=65535u||rel<low||rel>high||high-rel<10)return 0;
+  const B*r=p+rel;U records=coff_reloc_u32(r);
+  if(records<65536u||coff_reloc_u32(r+4)||r[8]||r[9]||(Q)records*10>high-rel)return 0;
+  *count=records-1;*skip=10;*bytes=records*10;return 1;
+ }
+ if(!field)return !rel;
+ if(rel<low||rel>high||(Q)field*10>high-rel)return 0;
+ *bytes=field*10;return 1;
+}
 /* PE32+ loaded image must fit the signed 2 GiB RVA/code model.
  * Account for the caller stub, rounded section size and header RVAs in
  * 64-bit arithmetic before any narrowing, allocation or publication. */

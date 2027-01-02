@@ -1,0 +1,26 @@
+Final cross-target acceptance; 2027-01-02 UTC.
+Linux x64 complete link and workspace replay exit 0/0; source-rebuilt G1/G2 (86 linker tools and 23 workspace tools) identical, official SHA pairs match.
+Linux link tail:
+/tmp/tmp.cYHD0craoV/direct: /tmp/tmp.cYHD0craoV/libcao_b.so: version `CAO_1' not found (required by /tmp/tmp.cYHD0craoV/direct)
+8 imports: direct read/write exported data and functions, GNU version CAO_1.
+two DSOs: versioned function, direct GOTPCREL object and data thunk executed, wrong version rejected
+eight independent versioned DSOs and imports ran, ninth rejected with no output
+Linux workspace tail:
+new 1a06ffff
+{"runtime": "linux-x86-64", "path_empty": true, "compiler_generations_identical": true, "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26", "workspace_tools_unchanged": true, "object_generations_identical": true, "object_sha256": "d7bf6647062ef7e193dbe073cf09b93ae7fd3cf84a0d7e42d67e1c8fe6b934df", "methods": ["det 1\u20138"], "suite": "wide-det", "case_count": 61, "application_runs": 4, "method_comparisons_lower_bound": 244, "error_output_unchanged": true, "managed_workspace_verified": true, "wrong_oracle_rejected": true, "negative_build_cases": 2, "provider_upgrade_and_old_lock": true, "linalg_version_upgrade_and_old_lock": false, "old_stdout_hex": "1d06ffff", "new_stdout_hex": "1a06ffff"}
+Both rebuilt static profiles combined: 86 linker SDK and 23 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.
+Matching ARM64 and RISC-V64 QEMU native compiler G1/G2, package author/lock/replay actual bound applications; package exits 0/0. Not physical boards.
+9d7a878bd8adca0f4da588829ffb6450c221f988ee1f86c42fe5273464027e15  work/cross-arm64/g2
+8a658eaed6c22515e288df7afe9f78ddac5798f1f98f56124775cd0309dbb2f9  work/cross-arm64/sixteen-g2
+3bc1aea475852591152e416000d911b0e996bdd36b7dfde0b975dddfc38bfd85  work/cross-riscv64/g2
+e36fda3f488749dc4f949175a621e7265d7b3390f9d976369658bb017a3d41ce  work/cross-riscv64/sixteen-g2
+arm64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused
+arm64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH
+riscv64 native registry packages → independently locked app + stdlib + provider → 65; locked replay identical; bad ABI refused
+riscv64 native pack/install/registry-build 2→3; byte-identical lock replay; 7 refusals; matching QEMU empty PATH
+Win64 compiler plus 11 native tools dual source rebuild exact, complete SDK and focused new suite exit 0; independent real LLVM fixtures and previous seed transition; Linux ABI harness, not Windows OS.
+Four existing manager binaries unchanged from previous exact tree (not a fresh Zig rebuild):
+00eab806cc25bf2189563abb30ca999983490f5ca1b8f23cd319d1377b60ad64  linux-x64/caolib
+5b915e97758c9d22f12a968701f615fbcc85c1cd7e827a9695b7ddc23244a559  linux-arm64/caolib
+0e159b83c4247be14f8acc5bed4b5b80dfd6f3896014894f3287c42c6650b0ee  linux-riscv64/caolib
+35ce7d529b90306106fa3de9dcba0cc03b94af71e6585bd1bda294f3427bb84e  win64/caolib.exe

@@ -104,11 +104,11 @@ B *win_coff_parse(const B *b,U n){
  for(U i=0;i<ns;i++){
   const B *h=b+20+40*i;U k=section_kind(h),ch=get(h+36),flag=(ch>>20)&15;
   if(!k||k<=prev||(!i&&k!=1)||flag>7||get(h+8)||get(h+12)||get(h+28)||get16(h+34))return 0;
-  U bits=ch&0xff0fffff;U want=k==1?0x60000020:k==2?0x40000040:k==3?0xc0000040:0xc0000080;
+  U bits=ch&0xfe0fffff;U want=k==1?0x60000020:k==2?0x40000040:k==3?0xc0000040:0xc0000080;
   if(bits!=want)return 0;prev=k;
   Sec *a=s+i;a->kind=k;a->size=get(h+16);a->raw=get(h+20);a->rel=get(h+24);a->nrel=get16(h+32);a->align=flag?1u<<(flag-1):16;
   if(!a->size)return 0;
-  if(k==4){if(a->raw||a->rel||a->nrel)return 0;bs=i+1;}
+  if(k==4){if(a->raw||a->rel||a->nrel||(ch&COFF_RELOC_OVERFLOW))return 0;bs=i+1;}
   else {if(a->raw!=raw||!span(raw,a->size,n))return 0;raw+=a->size;}
   if(k==1)tx=i+1;else if(k==2)ro=i+1;else if(k==3)da=i+1;
  }
@@ -118,7 +118,11 @@ B *win_coff_parse(const B *b,U n){
   * .text image and two-section image extents are separate PE limits,
   * not limits on the bytes occupied by COFF symbols or relocations. */
  if(!writable&&ro&&(!s[0].nrel||s[ro-1].nrel))return 0;
- for(U i=0;i<ns;i++){Sec *a=s+i;if(a->nrel){if(a->rel!=raw||!span(raw,10*a->nrel,n))return 0;raw+=10*a->nrel;}else if(a->rel)return 0;}
+ for(U i=0;i<ns;i++){
+  Sec*a=s+i;U skip,bytes;
+  if(!coff_reloc_table(b,raw,n,a->rel,a->nrel,get(b+20+40*i+36),&a->nrel,&skip,&bytes))return 0;
+  if(bytes){if(a->rel!=raw)return 0;a->rel+=skip;raw+=bytes;}
+ }
  if(raw!=sym||!span(sym,4,n)||nr>(n-sym-4)/18)return 0;
  const B *st=b+sym+18*nr;U sl=get(st);if(sl<4||sl!=n-(sym+18*nr)||st[sl-1])return 0;
  /* All offsets and the full table have now been validated. Allocate
@@ -146,7 +150,7 @@ B *win_coff_parse(const B *b,U n){
   U k=section_kind(row);
   if(k){
    if(k!=a->kind||v||typ||cls!=3||aux!=1||i+1>=nr||(meta&(1u<<sec)))return 0;
-   const B *ar=row+18;if(get(ar)!=a->size||get(ar+4)!=a->nrel||(get16(ar+12)&&get16(ar+12)!=sec)||get(ar+14))return 0;
+   const B *ar=row+18;if(get(ar)!=a->size||get(ar+4)!=coff_aux_count(a->nrel)||(get16(ar+12)&&get16(ar+12)!=sec)||get(ar+14))return 0;
    meta|=1u<<sec;y->kind=1;i++;continue;
   }
   if(cls!=3||aux||(a->kind==1?(typ!=0&&typ!=0x20):typ!=0))return 0;

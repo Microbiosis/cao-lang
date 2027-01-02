@@ -20,7 +20,7 @@ including every constituent byte and order. It supports up to 16 nonempty input 
 raw data followed by relocation tables, then symbol/string tables,
 symbol rows and their string table bounded by the actual COFF file,
 u32 frame and allocation resources (no fixed 256-row or 16 KiB quota);
-ordinary u16 relocation count per section, checked against its actual file table and nonoverlapping relocation spans. CMX1/2 images are dynamically allocated from the checked PE32+ layout, with no separate 64 KiB image quota, including CWP3–6 feature profiles. ASLR and unwind account for the additional virtual page; independent import, relocation-site and unwind-row metadata limits remain. Extended COFF relocation-count overflow records are not supported. The original COFF
+ordinary U16 or extended COFF relocation count per section, checked against its actual file table and nonoverlapping relocation spans. CMX1/2 images are dynamically allocated from the checked PE32+ layout, with no separate 64 KiB image quota, including CWP3–6 feature profiles. ASLR and unwind account for the additional virtual page; independent import, relocation-site and unwind-row metadata limits remain. Ordinary COFF overflow flag and the leading count record are validated as described in [extended relocation acceptance](../../win64-extended-relocations/README.md). The sentinel is included in the occupied file span and excluded from actual relocation application. The original COFF
 row indices remain stable and a separately sorted exact name index checks
 duplicates and resolves lookup in logarithmic time per object.
 Static and strong external symbols (short or canonical 9–63 character
@@ -391,7 +391,7 @@ The original Clang 19 fixtures in `unwind-objects` use
 `-funwind-tables -faddrsig -ffreestanding -O2 -fno-stack-protector`;
 the framed examples add `-fno-omit-frame-pointer`, split examples add
 `-ffunction-sections -fdata-sections`, and C++ inline examples add
-`-fno-exceptions -fno-rtti`. The assembly fixture also executes register and XMM saves. The unified workspace emitter is compacted using its existing scalar delta instructions, keeping source size below the unchanged 2 MiB native rebuilder bound. The output is independently readable by
+`-fno-exceptions -fno-rtti`. The assembly fixture also executes register and XMM saves. The unified workspace emitter is compacted using its existing scalar delta instructions, originally keeping source size below the former 2 MiB native rebuilder bound. The native rebuilder now streams these opcodes with a checked, dynamically grown PE output. The output is independently readable by
 `llvm-readobj --unwind`. Run `python3 verify-unwind.py` for exact record
 checks, sorted table, discarded COMDAT, private RW data, raw/managed
 builds, malformed data/carriers and old lock replay.

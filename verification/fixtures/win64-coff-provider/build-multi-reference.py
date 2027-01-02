@@ -19,7 +19,7 @@ def regen(stem,code):
     for offset,value in [(0x9c,raw),(0xd0,(0x2000+len(code)+4095)&~4095),(0x1b8,len(code)),(0x1c0,raw)]:
         struct.pack_into('<I',image,offset,value)
     image+=code+bytes(raw-len(code))
-    assert len(image)<=65535
+    assert 0x800<=len(image)<0x80000000
     lines=[];current=0
     for byte in image:
         delta=(byte-current+128)%256-128

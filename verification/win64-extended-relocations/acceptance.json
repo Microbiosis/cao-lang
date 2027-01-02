@@ -1,0 +1,138 @@
+{
+  "schema": "cao-win64-extended-relocations-v1",
+  "native_windows_os_acceptance": false,
+  "empty_path": true,
+  "raw_rel32_boundaries": [
+    {
+      "rel32_count": 65534,
+      "raw_bytes": 1114266,
+      "raw_sha256": "8207ac9ce3461ad513a5a41fc07d4efd1dbc280a6b8cf28662b9320f2dbb2a46",
+      "carrier_sha256": "be7d9e7ffaa6cdd3fdc58643f235aa51259b983129d5959a2f7e05f06497dcb6",
+      "direct_sha256": "59f8e69b4eedc22f096709756489b35fe2fda92ac1d32866b17e9466e1b9c7ed",
+      "cmx_sha256": "cadc2763475e369069a98f132877505ab723dc1a2281f57171d12bdea669b471",
+      "exit": 55,
+      "overflow_flag": false
+    },
+    {
+      "rel32_count": 65535,
+      "raw_bytes": 1114293,
+      "raw_sha256": "67f56e8ce1c9ac0e51aae928eca24cff4e818f753a2fe1532ffb407e0375e6ce",
+      "carrier_sha256": "137140e825fdde6ba7f449a152a9142fee00b86abdcd44bbaab33cee3b968f02",
+      "direct_sha256": "00e6e39ff41d6357f3ba03c39aab85e0d1d740d0cb65703ff1c626f56ebc17ab",
+      "cmx_sha256": "14a14f6aec53f89c45078ef8bd61bb8adf80b95882b4ff856d1efc7441cdf46b",
+      "exit": 55,
+      "overflow_flag": true
+    },
+    {
+      "rel32_count": 65536,
+      "raw_bytes": 1114310,
+      "raw_sha256": "bf6b04905f2767fd78f82401688fe0e6ff63ea40bc40211941d81d379c48748b",
+      "carrier_sha256": "08484eeeedb3a56a024d30cbed81a1a3956eb538f4407de720a9f61ce7d5cc9a",
+      "direct_sha256": "178257774e84b675712793b896c69ea2eddaf814c32d52171e888699cbdacdc8",
+      "cmx_sha256": "43ee04805e9a136ba77afbb74545b8944b89a14956e3a68eda9f81dfbe605cfc",
+      "exit": 55,
+      "overflow_flag": true
+    },
+    {
+      "rel32_count": 65537,
+      "raw_bytes": 1114327,
+      "raw_sha256": "1883c7a715268568eb290c432f3b91c7a5f466ffa745c52fdbd70cc91f659ef8",
+      "carrier_sha256": "c7b507b7632d88999352b09b598c49b656ecbf3c8079309c157b6f1dab5fad3f",
+      "direct_sha256": "63db3eb87239e1451fd0ac611115500cfdc7188bf50a86939376652430f5af91",
+      "cmx_sha256": "8bb0a8338de8bc22f3e2ded04a7f384a6f27f59f325f70564dba8a8cb66dc2da",
+      "exit": 55,
+      "overflow_flag": true
+    }
+  ],
+  "ordinary_max_valid": true,
+  "raw_writable_extended_count": 65537,
+  "raw_writable_object_bytes": 917757,
+  "raw_writable_exit": 55,
+  "exact_dir64_directory_bytes": 132108,
+  "single_section_dir64_count": 65537,
+  "dir64_object_bytes": 1179813,
+  "dir64_image_bytes": 659968,
+  "dir64_image_sha256": "1a3da564357c7acbaea6a99fa9b4bb3cd8a28cfbcae1871815bb1134769b01bb",
+  "aslr_alternate_base": true,
+  "native_locked_managed_caolib": true,
+  "locked_bytes": 1114954,
+  "locked_app_sha256": "60968f7c15011256384b6b128fd6c2705e7410dd85c592b89498177ca063c264",
+  "rebuilder_image_bytes": 65536,
+  "rebuilder_source_bytes": 4120854,
+  "large_executed_PE_bytes": 1050624,
+  "large_nonpadding_source_bytes": 6315727,
+  "token_splits": 5,
+  "previous_seed_transition": true,
+  "refusals": 53,
+  "genuine_llvm": [
+    {
+      "actual_llvm_rel32": 65534,
+      "bytes": 1114453,
+      "sha256": "4bafc7b7dd4d163026fae1d1d04ada610a4483cabb811ac2300236331e5d1f68",
+      "flag": "0x60300020",
+      "header_count": 65534,
+      "first_record": [
+        6,
+        9,
+        4
+      ],
+      "exit": 55
+    },
+    {
+      "actual_llvm_rel32": 65535,
+      "bytes": 1114480,
+      "sha256": "840907a5eca35b3cde62c784ba643ac44bf8c0dcec60f4eb0d9573ffd8394d25",
+      "flag": "0x61300020",
+      "header_count": 65535,
+      "first_record": [
+        65536,
+        0,
+        0
+      ],
+      "exit": 55
+    },
+    {
+      "actual_llvm_rel32": 65536,
+      "bytes": 1114497,
+      "sha256": "9a8a3ef102082f00d49e0f05a0836c69df66f2e9aff3cebe498b1ce51afa9300",
+      "flag": "0x61300020",
+      "header_count": 65535,
+      "first_record": [
+        65537,
+        0,
+        0
+      ],
+      "exit": 55
+    },
+    {
+      "actual_llvm_rel32": 65537,
+      "bytes": 1114514,
+      "sha256": "14cb7646f7af63b0fa8aae2d97318bc2e4bf08706c3efee158fdba12af2aa1d4",
+      "flag": "0x61300020",
+      "header_count": 65535,
+      "first_record": [
+        65538,
+        0,
+        0
+      ],
+      "exit": 55
+    }
+  ],
+  "genuine_dir64": {
+    "actual_llvm_addr64": 65537,
+    "bytes": 1179964,
+    "sha256": "fe8785320e97c17a697e330c93b64965db784373fe27675428025db024e61809",
+    "PE_bytes": 659968,
+    "exit": 55,
+    "alternate": true
+  },
+  "genuine_unwind": {
+    "procedure_rows": 21846,
+    "actual_pdata_relocations": 65538,
+    "object_bytes": 1398576,
+    "object_sha256": "4f5086e0388572a4cc492eb6ce27a6065877676b0e1fee582f5dbe2861e7a5e4",
+    "PE_bytes": 745472,
+    "pdata_bytes": 262152,
+    "exit": 42
+  }
+}
