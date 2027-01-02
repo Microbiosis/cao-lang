@@ -38,7 +38,7 @@ static int namechar(B b,U i){return b=='_'||(b>='A'&&b<='Z')||(b>='a'&&b<='z')||
 static int symbol_name(const B *row,const B *st,U sl,const B **name,U *len){
  const B *p=row;U max=8,n=0;
  if(!get(row)){U off=get(row+4);if(off<4||off>=sl||(off>4&&st[off-1]))return 0;p=st+off;max=sl-off;}
- for(;n<max&&p[n];n++){if(n>=63||!namechar(p[n],n))return 0;}
+ for(;n<max&&p[n];n++){if(!namechar(p[n],n))return 0;}
  if(p==row){if(!n)return 0;for(U j=n;j<8;j++)if(p[j])return 0;}
  else if(n<9||n==max)return 0;
  *name=p;*len=n;return 1;

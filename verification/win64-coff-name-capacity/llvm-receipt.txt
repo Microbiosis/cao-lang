@@ -1,0 +1,4 @@
+LLVM MC / llvm-readobj Debian LLVM 19.1.7; actual object name fields decoded:
+long-name occurrences 6; max bytes 4097; suffixes ['B', 'A', 'B', 'A', 'B', 'A']
+app.obj 8549 bytes sha256 db762bb532826a1add217fe3313629ffdd19a6270b871e2dba969ef72b89a040
+provider.obj 16844 bytes sha256 4b4cc2e08fe37c3d5ddbdc4d391f1c5d08028593e7988234ccca9384eb7e92bf

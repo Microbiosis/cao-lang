@@ -97,7 +97,17 @@ with tempfile.TemporaryDirectory(prefix='Cao AMD64 long symbols ') as td:
         second=struct.unpack_from('<I',obj,sym+40)[0]
         size=struct.unpack_from('<I',obj,table)[0]
         assert size==4036 and first==4 and second==68
-        defects=[make(cross,64,True)[0],make(cross,4 if cross else 3,True)[0],obj[:-1],obj+b'X']
+        # Former 64-byte rejections are now valid exact-name fixtures.
+        for count in (64,4 if cross else 3):
+            wide,expected=make(cross,count,True)
+            receipt=ok('cao-coff-provider.exe',wide)
+            assert receipt==b'CWP1'+struct.pack('<II',0,len(expected))+expected
+            assert ok('cao-coff-pe-link.exe',receipt)==ok('cao-coff-build.exe',wide)
+            execute(ok('cao-coff-build.exe',wide),55,f'wide-{cross}-{count}')
+            execute(ok('cao-coff-build-locked.exe',locked(small,wide)),32,f'wide-locked-{cross}-{count}')
+            req=b'CWA1'+struct.pack('<II',len(stdlib),len(abi))+stdlib+abi+wide
+            execute(ok('cao-coff-build-stdlib.exe',ok('cao-coff-lock-author.exe',req)),32,f'wide-stdlib-{cross}-{count}')
+        defects=[obj[:-1],obj+b'X']
         # Boundary, interior pointers, duplicate offsets/content, table size,
         # noncanonical lengths and invalid identifiers.
         for offset,fmt,val in [
@@ -119,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix='Cao AMD64 long symbols ') as td:
             reject('cao-coff-build.exe',bad)
             reject('cao-coff-build-locked.exe',locked(small,bad))
             reject('cao-coff-lock-author.exe',b'CWA1'+struct.pack('<II',len(stdlib),len(abi))+stdlib+abi+bad)
-        print('mixed' if cross else 'text only',f'9..63-byte names through 128 rows executed, {4*len(defects)} invalid attempts refused',flush=True)
+        print('mixed' if cross else 'text only',f'9..64-byte names through 128 rows executed, {4*len(defects)} invalid attempts refused',flush=True)
     # Real native file driver and unified package-to-build workstream on mixed code/data long-name references.
     obj=make(True,64)[0];o=d/'provider.obj';o.write_bytes(obj)
     a=d/'abi';a.write_bytes(abi);src=d/'source.cao';src.write_bytes(stdlib)

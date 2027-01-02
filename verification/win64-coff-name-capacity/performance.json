@@ -1,0 +1,44 @@
+{
+  "small-63-previous": {
+    "packet_bytes": 917,
+    "runs": 12,
+    "wall_ms_median": 1.7124389999594314,
+    "cpu_ms_median": 1.5270000000000001,
+    "rss_KiB_median": 16388.0
+  },
+  "small-63-current": {
+    "packet_bytes": 917,
+    "runs": 12,
+    "wall_ms_median": 1.748446000021886,
+    "cpu_ms_median": 1.412,
+    "rss_KiB_median": 16388.0
+  },
+  "16385-local-symbols-63-byte-previous": {
+    "packet_bytes": 1343762,
+    "runs": 12,
+    "wall_ms_median": 33.1386885000029,
+    "cpu_ms_median": 32.673500000000004,
+    "rss_KiB_median": 16388.0
+  },
+  "16385-local-symbols-63-byte-current": {
+    "packet_bytes": 1343762,
+    "runs": 12,
+    "wall_ms_median": 29.373440999989953,
+    "cpu_ms_median": 28.7115,
+    "rss_KiB_median": 16388.0
+  },
+  "32767-sections-previous": {
+    "packet_bytes": 3145764,
+    "runs": 12,
+    "wall_ms_median": 55.99530700001765,
+    "cpu_ms_median": 54.9385,
+    "rss_KiB_median": 19456.0
+  },
+  "32767-sections-current": {
+    "packet_bytes": 3145764,
+    "runs": 12,
+    "wall_ms_median": 44.29182549998245,
+    "cpu_ms_median": 43.8095,
+    "rss_KiB_median": 16648.0
+  }
+}

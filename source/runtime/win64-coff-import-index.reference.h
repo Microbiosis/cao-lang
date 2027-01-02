@@ -35,4 +35,20 @@ static int import_key_find(const ImportKey*k,U n,const B*name){
  }
  return lo<n&&!import_key_order(k+lo,&q)?(int)k[lo].row:-1;
 }
+/* COFF name slices may be longer than the fixed short-import record
+ * or exactly eight bytes without a trailing NUL. Compare only within
+ * the validated slice and reject longer names instead of truncating. */
+static int import_key_find_slice(const ImportKey*k,U n,const B*name,U len){
+ if(!len||len>31)return -1;
+ U lo=0,hi=n;
+ while(lo<hi){
+  U m=lo+(hi-lo)/2,j=0;
+  const B*p=k[m].key;
+  while(j<len&&p[j]==name[j])j++;
+  if(j==len){if(!p[j])return (int)k[m].row;hi=m;}
+  else if(p[j]<name[j])lo=m+1;
+  else hi=m;
+ }
+ return -1;
+}
 #endif

@@ -17,8 +17,11 @@ typedef long long I;
 #define ADDRSIG_SECTION 7u
 #define CWP6 0x36505743u
 #include "win64-unwind.reference.h"
-typedef struct {const B *raw,*rel; B*uw_idx; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root,unwind,has_aux,visiting,ordinal;B name[64];} Sec;
-typedef struct {B name[64]; U section,value,cls,type,aux,alias,common_off,section_record;} Sym;
+/* Exact immutable name slices: input snapshots live through linking;
+ * section-record synthetic names occupy private stable row storage. */
+typedef struct {const B*p;U n;} Name;
+typedef struct {const B *raw,*rel; B*uw_idx; U len,nrel,align,off,kind,imageoff,comdat,selection,key,drop,parent,root,unwind,has_aux,visiting,ordinal;Name name;} Sec;
+typedef struct {Name name; U section,value,cls,type,aux,alias,common_off,section_record; B synthetic[6];} Sym;
 typedef struct {U start,end;} Span;
 typedef struct {Sec *s; Span *spans; Sym *sym; U *index; U nsec,nsym,stamp,cap,nindex,seccap;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
@@ -73,16 +76,24 @@ static int ident(B c,U j){return c=='_'||(c>=65&&c<=90)||(c>=97&&c<=122)||(j&&c>
 /* COFF names remain opaque, case-sensitive byte identifiers. The additional
  * punctuation permits decorated compiler names, not DLL import semantics. */
 static int symchar(B c,U j){return ident(c,j)||c=='?'||c=='@'||c=='$'||c=='.';}
-static int name(Sym *s,const B*p,const B*str,U stlen){
- if(!u32(p)){U off=u32(p+4);if(off<4||off>=stlen||(off>4&&str[off-1]))return 0;
-  U j=0;for(;j<63&&j<stlen-off&&str[off+j];j++){if(!symchar(str[off+j],j))return 0;s->name[j]=str[off+j];}
-  return j>=9&&j<stlen-off&&!str[off+j];
- }
- U j=0;for(;j<8&&p[j];j++){if(!symchar(p[j],j))return 0;s->name[j]=p[j];}
- for(U k=j;k<8;k++)if(p[k])return 0;
- return j>0;
+static int name_order_slice(Name a,Name b){
+ U n=a.n<b.n?a.n:b.n;
+ for(U i=0;i<n;i++)if(a.p[i]!=b.p[i])return a.p[i]<b.p[i]?-1:1;
+ return a.n<b.n?-1:a.n>b.n;
 }
-static int same(const Sym*s,const Sym*t){return eq(s->name,t->name,64);}
+static int name_exact(Name a,const B*p,U n){return a.n==n&&eq(a.p,p,n);}
+static int name(Sym *s,const B*p,const B*str,U stlen){
+ U max=8,j=0;int long_name=!u32(p);
+ if(long_name){
+  U off=u32(p+4);if(off<4||off>=stlen||(off>4&&str[off-1]))return 0;
+  p=str+off;max=stlen-off;
+ }
+ for(;j<max&&p[j];j++)if(!symchar(p[j],j))return 0;
+ if(long_name){if(j<9||j==max)return 0;}
+ else{if(!j)return 0;for(U k=j;k<8;k++)if(p[k])return 0;}
+ s->name=(Name){p,j};return 1;
+}
+static int same(const Sym*s,const Sym*t){return !name_order_slice(s->name,t->name);}
 /* Object-local row IDs remain stable for relocations and auxiliary
  * references. The independent name index gives bounded O(n log n)
  * validation and logarithmic exact lookup. A scratch parser reuses its
@@ -132,8 +143,7 @@ static int span_interior(const Span*p,U n,U pos){
  return lo&&pos<p[lo-1].end;
 }
 static int name_order(const Sym*a,const Sym*b){
- for(U i=0;i<64;i++){if(a->name[i]!=b->name[i])return a->name[i]<b->name[i]?-1:1;}
- return 0;
+ return name_order_slice(a->name,b->name);
 }
 static int row_less(const Obj*o,U a,U b){
  int c=name_order(&o->sym[a],&o->sym[b]);return c<0||(!c&&a<b);
@@ -176,7 +186,7 @@ static Sym* find_symbol(const Obj*o,const Sym*s){
 // Canonical COFF names: literal short section name or a decimal
 // string-table offset in the section header. Symbol auxiliary names
 // use the ordinary 0/offset encoding instead.
-static int section_name(B*out,const B*p,const B*str,U stlen,int symbol){
+static int section_name(Name*out,const B*p,const B*str,U stlen,int symbol){
  U off=0,j=0;
  if(symbol&&!u32(p))off=u32(p+4);
  else if(!symbol&&p[0]=='/'){
@@ -189,22 +199,24 @@ static int section_name(B*out,const B*p,const B*str,U stlen,int symbol){
  }
  if(off){
   if(off<4||off>=stlen||(off>4&&str[off-1]))return 0;
-  for(j=0;j<63&&j<stlen-off&&str[off+j];j++)out[j]=str[off+j];
-  return j>=9&&j<stlen-off&&!str[off+j];
+  for(j=0;j<stlen-off&&str[off+j];j++);
+  if(j<9||j==stlen-off)return 0;
+  *out=(Name){str+off,j};return 1;
  }
- for(j=0;j<8&&p[j];j++)out[j]=p[j];
+ for(j=0;j<8&&p[j];j++);
  for(U k=j;k<8;k++)if(p[k])return 0;
- return j>0;
+ if(!j)return 0;*out=(Name){p,j};return 1;
 }
-static int section_kind(const B*p,U flag){
+static int section_kind(Name name,U flag){
+ const B*p=name.p;
  const B*base[4]={(const B*)".text",(const B*)".rdata",(const B*)".data",(const B*)".bss"};
  U sizes[4]={5,6,5,4};
  U flags[4]={0x60000020,0x40000040,0xc0000040,0xc0000080};
  for(U i=0;i<4;i++){
-  U j=sizes[i];if(!eq(p,base[i],j)||(flag&0xff0fffffu)!=flags[i])continue;
-  if(!p[j])return i+1;
-  if(p[j++]!='$'||!p[j])return 0;
-  for(;p[j];j++)if(!ident(p[j],1)&&p[j]!='.')return 0;
+  U j=sizes[i];if(name.n<j||!eq(p,base[i],j)||(flag&0xff0fffffu)!=flags[i])continue;
+  if(j==name.n)return i+1;
+  if(p[j++]!='$'||j==name.n)return 0;
+  for(;j<name.n;j++)if(!ident(p[j],1)&&p[j]!='.')return 0;
   return i+1;
  }
  return 0;
@@ -212,8 +224,7 @@ static int section_kind(const B*p,U flag){
 static int section_less(const Sec*a,const Sec*b){
  if(a->kind!=b->kind)return a->kind<b->kind;
  if(a->unwind!=b->unwind)return a->unwind<b->unwind;
- for(U i=0;i<64;i++)if(a->name[i]!=b->name[i])return a->name[i]<b->name[i];
- return a->ordinal<b->ordinal;
+ int c=name_order_slice(a->name,b->name);return c?c<0:a->ordinal<b->ordinal;
 }
 static void sift_sections(Sec**p,U root,U n){
  for(;;){
@@ -243,16 +254,16 @@ static int parse(Obj *o,const B*p,U n){
   const B*h=p+20+40*i;Sec*s=&o->s[i];U flag=u32(h+36),a=(flag>>20)&15;
   if(a>7||u32(h+8)||u32(h+12)||u32(h+28)||u16(h+34))return 0;
   s->comdat=(flag&0x1000)!=0;
-  if(!section_name(s->name,h,str,stlen,0))return 0;
+  if(!section_name(&s->name,h,str,stlen,0))return 0;
   /* LLVM address-significance metadata is link-remove, alignment one.
      This linker does not perform identical-code/data folding. Keep the
      raw span in validation, never assign it a loadable image address. */
-  if(eq(s->name,(const B*)".llvm_addrsig",14)){
+  if(name_exact(s->name,(const B*)".llvm_addrsig",13)){
    if(addrsig||flag!=0x00100800u||u16(h+32)||u32(h+24))return 0;
    addrsig=i+1;s->kind=ADDRSIG_SECTION;
-  }else if(eq(s->name,(const B*)".xdata",7)||eq(s->name,(const B*)".pdata",7)){
+  }else if(name_exact(s->name,(const B*)".xdata",6)||name_exact(s->name,(const B*)".pdata",6)){
    if((flag&~0x1000u)!=0x40300040u)return 0;
-   s->kind=2;s->unwind=s->name[1]=='x'?1:2;
+   s->kind=2;s->unwind=s->name.p[1]=='x'?1:2;
   }else if((s->kind=section_kind(s->name,flag&~0x1000u))==0)return 0;
   s->align=a?1u<<(a-1):16;s->len=u32(h+16);s->nrel=u16(h+32);
   U raw=u32(h+20),rel=u32(h+24);
@@ -309,18 +320,19 @@ static int parse(Obj *o,const B*p,U n){
   if(r[17]){
    if(r[17]!=1||i+1>=ns||s->cls!=3||!s->section||s->section==ABSSEC||s->value||s->type)return 0;
    Sec *q=&o->s[s->section-1];const B*aux=r+18;
-   B sn[64]={0};
-   if(!section_name(sn,r,str,stlen,1)||!eq(sn,q->name,64)||q->has_aux||u32(aux)!=q->len||u16(aux+4)!=q->nrel||u16(aux+6)||aux[15]||u16(aux+16))return 0;
+   Name sn={0};
+   if(!section_name(&sn,r,str,stlen,1)||name_order_slice(sn,q->name)||q->has_aux||u32(aux)!=q->len||u16(aux+4)!=q->nrel||u16(aux+6)||aux[15]||u16(aux+16))return 0;
    q->selection=aux[14];
    if(q->comdat?(q->selection<1||q->selection>7):q->selection!=0)return 0;
    U num=u16(aux+12);
    if(q->selection==5){if(!num||num>count||num==s->section)return 0;q->parent=num;}
    else if(num&&num!=s->section)return 0;
-   q->has_aux=1;s->section_record=1;s->name[0]='.';
-   if(s->section<=16)s->name[1]=(B)('0'+s->section);
+   q->has_aux=1;s->section_record=1;s->synthetic[0]='.';
+   if(s->section<=16){s->synthetic[1]=(B)('0'+s->section);s->name=(Name){s->synthetic,2};}
    else{ /* Internal only: outside the legal normal symbol alphabet. */
-    U id=s->section;s->name[1]='!';
-    for(U k=0;k<4;k++){s->name[2+k]=(B)('A'+(id&15));id>>=4;}
+    U id=s->section;s->synthetic[1]='!';
+    for(U k=0;k<4;k++){s->synthetic[2+k]=(B)('A'+(id&15));id>>=4;}
+    s->name=(Name){s->synthetic,6};
    }
    if(q->kind==ADDRSIG_SECTION)s->aux=1;
    o->sym[++i].aux=1;continue;
@@ -421,7 +433,7 @@ static int select_comdats(State*m){
   for(U a=0;a<=i;a++){Obj*other=&m->objs[a];for(U b=0;b<(a==i?j:other->nsec);b++){
    Sec*t=&other->s[b];if(!t->comdat||t->selection==5||t->drop||!same(key,&other->sym[t->key]))continue;
    if(q->selection!=t->selection||q->selection==1||q->kind!=t->kind||
-      !eq(q->name,t->name,64)||key->type!=other->sym[t->key].type||
+      name_order_slice(q->name,t->name)||key->type!=other->sym[t->key].type||
       q->align!=t->align)return 0;
    if(q->selection==3&&q->len!=t->len)return 0;
    if(q->selection==4&&!exact_match(o,q,other,t))return 0;
@@ -494,12 +506,11 @@ static int import_reindex(State*m){
  m->impkeys=k;m->nkeynames=m->nimp;return 1;
 }
 static int import_index(State*m,const Sym*s){
- if(!eq(s->name,(const B*)"__imp_",6)||s->name[38])return -1;
- return import_key_find(m->impkeys,m->nkeynames,s->name+6);
+ if(s->name.n<6||!eq(s->name.p,(const B*)"__imp_",6))return -1;
+ return import_key_find_slice(m->impkeys,m->nkeynames,s->name.p+6,s->name.n-6);
 }
 static int import_direct(State*m,const Sym*s){
- if(s->name[32])return -1;
- return import_key_find(m->impkeys,m->nkeynames,s->name);
+ return import_key_find_slice(m->impkeys,m->nkeynames,s->name.p,s->name.n);
 }
 static int direct_slot(const Sec*q,U pos,U typ,I add,U last){
  if(add)return 0;
@@ -688,9 +699,11 @@ static int archive_select(State*m){
   * appended archive candidates must not mask duplicate demanded members. */
  for(U i=0;i<m->narch;i++){
   Import*q=&m->archive[i];int demand=0;
-  Sym indirect={0},direct={0};const B*prefix=(const B*)"__imp_";
-  for(U k=0;k<6;k++)indirect.name[k]=prefix[k];
-  for(U k=0;k<32;k++)direct.name[k]=indirect.name[6+k]=q->symbol[k];
+  Sym indirect={0},direct={0};const B*prefix=(const B*)"__imp_";B prefixed[38];U len=0;
+  while(q->symbol[len])len++;
+  for(U k=0;k<6;k++)prefixed[k]=prefix[k];
+  for(U k=0;k<len;k++)prefixed[6+k]=q->symbol[k];
+  direct.name=(Name){q->symbol,len};indirect.name=(Name){prefixed,6+len};
   int pinned=import_key_find(m->impkeys,m->nkeynames,q->symbol)>=0;
   for(U j=0;j<m->count;j++){
    Obj*o=m->objs+j;
@@ -882,7 +895,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   put(d+2,IAT_RVA+16*i-(code_rva+off+6));
  }
  // Resolve every global row now (including unused ones), rejecting duplicates and missing names.
- U ent=0,kind=0,start=0,end=0;Sym entry={0};const B*en=(const B*)"cao_pfn";for(U i=0;i<7;i++)entry.name[i]=en[i];entry.type=0x20;
+ U ent=0,kind=0,start=0,end=0;Sym entry={0};entry.name=(Name){(const B*)"cao_pfn",7};entry.type=0x20;
  if(!resolve(m,0,&entry,&ent,&kind,&start,&end)||kind!=1)return 0;
  for(U i=0;i<m->count;i++){Obj*o=&m->objs[i];for(U j=0;j<o->nsym;j++){Sym*s=&o->sym[j];U z,k;
   if(!s->aux&&(s->cls==2||s->cls==105)){

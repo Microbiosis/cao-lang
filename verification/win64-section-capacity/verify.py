@@ -126,7 +126,7 @@ with tempfile.TemporaryDirectory() as td:
   result['negative'].append(name)
  if not native:
   for exe in ('cao-coff-multi-link','cao-coff-provider','cao-coff-build'):
-   tool(exe,packet,1,{'CAO_PE_ALLOC_FAIL_EXACT':str(8192*168)})
+   tool(exe,packet,1,{'CAO_PE_ALLOC_FAIL_EXACT':str(8192*120)})
   result['negative'].append('section_span_allocation_failure')
  # Native declared-object workspace and caolib explicit fixed CMX1.
  code,cs=app(rw=True);xs=[code,target];packet=frame(*xs);c,pe=build(packet)

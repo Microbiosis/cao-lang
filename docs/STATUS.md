@@ -4,6 +4,7 @@
 
 ## 1. 架构与自举
 
+- [Win64 COFF 动态符号／节名](../verification/win64-coff-name-capacity/README.md)：原始 CWP1/2 与 CMX 去除 63 字节符号名额度，CMX 分组节名使用已校验快照切片；真实 LLVM 4,097 字节名称、1,048,577 字节符号与节名跨对象／归档实跑 42，实际 8,389,097 字节归档包、1,025 字节名称锁重放及 caolib 一致。每符号及索引 100→60 字节，节及跨度 168→120；32,767 节同输入 CPU 54.94→43.81 ms、RSS 19,456→16,648 KiB。CWP/ABI/CWB 不变；短导入 31 字节字段仍独立。Linux Win64 ABI harness，非 Windows OS。
 - [Win64 短导入精确索引](../verification/win64-import-index/README.md)：名称／DLL+序号实际键堆排序、二分查询、归档候选按对象符号索引查找；独立 CWP7/8 写入器也进行精确去重，保留所有实际 IAT 顺序、旧载荷及锁。16,385 个显式与归档选中导入实跑，1,445,376 字节 PE 与上一版完全一致。4,097 同输入 12 次 CPU 中位数：显式 306.48→13.95 ms（约22倍），归档 557.92→19.99 ms（约28倍），独立写入器 45.06→3.49 ms（约13倍）；11 类负例。Win64 Linux ABI harness，非 Windows OS。
 - [Win64 最终短导入动态容量](../verification/win64-import-capacity/README.md)：取消固定六导入和旧名称池额度，按实际 IAT/ILT、描述符与名称规划 .idata；CWP7/8 按页移动 RX/RW 及 DIR64，保留 SDK IAT 及旧合法 CWP4/5 精确字节。7 个真实 DLL 名称函数/数据导入、4,097 个测试专用混合名称/序号导入（299,796 字节 .idata、364,032 字节 PE、RVA 0x4b000）、46/47 跨 4 KiB、257 个归档选中导入及 caolib 锁重放实跑均通过。实际容量及分配失败检查保留。Linux Win64 ABI harness，非 Windows OS；大规模 DLL 为测试专用映射。
 - [Win64 CMX 动态归档成员容量](../verification/win64-archive-capacity/README.md)：取消归档 4,096 全局记录以及普通对象、短导入候选固定表，按验证后的实际候选动态分配，保留所有未选中候选结构校验与原顺序递归选择。普通和短导入各 16,385 成员实际链接执行；4,096 个未选中对象后 129 个活成员全部提取；混合 8,194 个成员加元数据的单归档与分归档、原生工作区及 caolib 锁重放一致。当时 ABI/CWP/CWB 不变，六个最终短导入额度已由 CWP7/8 后续解除；Linux Win64 ABI harness，非真实 Windows OS。

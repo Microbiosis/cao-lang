@@ -153,7 +153,9 @@ with tempfile.TemporaryDirectory() as td:
         if label!='relocation-row-outside-table':tool('cao-coff-multi-link',frame(app,helper(4),const,archive(x)),1)
         receipt['negative'].append(label)
     if not native:
-        r=run(dist/'cao-coff-multi-link.exe',data=packet,extra={'CAO_PE_ALLOC_FAIL_ABOVE':'2097152'})
+        # Dynamic name slices shrink each Sym + index from 100 to 60 bytes.
+        # Reject the exact geometric 32768-row allocation, not a stale 2 MiB threshold.
+        r=run(dist/'cao-coff-multi-link.exe',data=packet,extra={'CAO_PE_ALLOC_FAIL_EXACT':str(32768*60)})
         assert r.returncode==1 and not r.stdout
         receipt['negative'].append('symbol-allocation-failure')
     # Native full lock author and exact build consume the high-row packet.

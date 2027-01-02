@@ -473,3 +473,7 @@ The six-selected-import and fixed name-pool limits of CWP4/5 have been removed b
 ## Exact import lookup and duplicate index
 
 Selected import order and all CWP4/5/7/8 formats remain unchanged. Explicit and complete selected cohorts use independent sorted exact-name and DLL+ordinal keys, with binary lookup. Archive short-import demand checks the existing object symbol indexes for direct and IAT spellings, and preserves the explicit pin and duplicate-demand rules. The independent expanded PE writer checks exact key uniqueness by sorting its validated records. [Acceptance and same-input benchmark](../../win64-import-index/README.md).
+
+## Actual-length COFF symbol and grouped section names
+
+Raw symbol names and CMX symbol/grouped contribution names no longer impose a 63-byte limit. The CMX parser references exact immutable input slices; sorting and comparisons include all bytes and length, including COMDAT/auxiliary and recursive archives. The short-import fixed record names remain a separate format limit. See [dynamic COFF names](../../win64-coff-name-capacity/README.md).
