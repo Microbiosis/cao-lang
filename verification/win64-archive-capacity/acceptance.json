@@ -1,0 +1,120 @@
+{
+  "runtime": "Linux Win64 ABI harness",
+  "native_windows_os_acceptance": false,
+  "fixture": "independent ordinary AMD64 COFF and ar records",
+  "cases": [
+    {
+      "kind": "ordinary",
+      "members": 4095,
+      "archive_bytes": 614294,
+      "packet_bytes": 614435,
+      "selected_members": 2,
+      "exit": 42,
+      "sha256": "d0d59660469ffe9b5ab19e677792bbfa53ccfb89f6ebe89bd7f2e0daa1fcea83"
+    },
+    {
+      "kind": "ordinary",
+      "members": 4096,
+      "archive_bytes": 614444,
+      "packet_bytes": 614585,
+      "selected_members": 2,
+      "exit": 42,
+      "sha256": "d0d59660469ffe9b5ab19e677792bbfa53ccfb89f6ebe89bd7f2e0daa1fcea83"
+    },
+    {
+      "kind": "ordinary",
+      "members": 4097,
+      "archive_bytes": 614594,
+      "packet_bytes": 614735,
+      "selected_members": 2,
+      "exit": 42,
+      "sha256": "d0d59660469ffe9b5ab19e677792bbfa53ccfb89f6ebe89bd7f2e0daa1fcea83"
+    },
+    {
+      "kind": "ordinary",
+      "members": 16385,
+      "archive_bytes": 2457794,
+      "packet_bytes": 2457935,
+      "selected_members": 2,
+      "exit": 42,
+      "sha256": "d0d59660469ffe9b5ab19e677792bbfa53ccfb89f6ebe89bd7f2e0daa1fcea83"
+    },
+    {
+      "kind": "short-import",
+      "members": 4095,
+      "archive_bytes": 434068,
+      "packet_bytes": 434473,
+      "selected_members": 1,
+      "exit": 42,
+      "sha256": "6c34289be424eb40af75706347af128b67d57aebb1089d800be9316c17023c0d"
+    },
+    {
+      "kind": "short-import",
+      "members": 4096,
+      "archive_bytes": 434174,
+      "packet_bytes": 434579,
+      "selected_members": 1,
+      "exit": 42,
+      "sha256": "6c34289be424eb40af75706347af128b67d57aebb1089d800be9316c17023c0d"
+    },
+    {
+      "kind": "short-import",
+      "members": 4097,
+      "archive_bytes": 434280,
+      "packet_bytes": 434685,
+      "selected_members": 1,
+      "exit": 42,
+      "sha256": "6c34289be424eb40af75706347af128b67d57aebb1089d800be9316c17023c0d"
+    },
+    {
+      "kind": "short-import",
+      "members": 16385,
+      "archive_bytes": 1736808,
+      "packet_bytes": 1737213,
+      "selected_members": 1,
+      "exit": 42,
+      "sha256": "6c34289be424eb40af75706347af128b67d57aebb1089d800be9316c17023c0d"
+    }
+  ],
+  "negative": [
+    "truncated_final_record",
+    "trailing_garbage",
+    "unused_late_coff",
+    "unused_late_import",
+    "unresolved_tail",
+    "duplicate_demanded_import",
+    "bad_member_pad",
+    "long_name_interior",
+    "metadata_only",
+    "invalid_member_size",
+    "static_vector_allocation",
+    "import_vector_allocation",
+    "lock_tamper"
+  ],
+  "mixed": {
+    "ordinary": 4097,
+    "short_imports": 4097,
+    "metadata": 2,
+    "archive_bytes": 1049060,
+    "packet_bytes": 1049201,
+    "one_or_two_archives_exact": true,
+    "exit": 42,
+    "sha256": "6c34289be424eb40af75706347af128b67d57aebb1089d800be9316c17023c0d"
+  },
+  "live_cohort": {
+    "candidate_members": 4225,
+    "selected_members": 129,
+    "archive_bytes": 638366,
+    "exit": 42,
+    "explicit_exact": true
+  },
+  "managed": {
+    "archive_members": 8194,
+    "objects": 2,
+    "lock_bytes": 1049828,
+    "image_bytes": 2048,
+    "exact_author_review_replay_caolib": true,
+    "exit": 42
+  },
+  "prior_checked": true
+}

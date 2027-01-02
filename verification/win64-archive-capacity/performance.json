@@ -1,0 +1,82 @@
+{
+  "ordinary-prior16": {
+    "members": 16,
+    "packet_bytes": 2585,
+    "runs": 12,
+    "wall_ms_median": 1.8146834999868133,
+    "CPU_ms_median": 1.6064999999999998,
+    "max_RSS_KiB_median": 10084.0
+  },
+  "ordinary-new16": {
+    "members": 16,
+    "packet_bytes": 2585,
+    "runs": 12,
+    "wall_ms_median": 1.8441094999985808,
+    "CPU_ms_median": 1.6204999999999998,
+    "max_RSS_KiB_median": 10088.0
+  },
+  "ordinary-prior4096": {
+    "members": 4096,
+    "packet_bytes": 614585,
+    "runs": 12,
+    "wall_ms_median": 16.121950999988144,
+    "CPU_ms_median": 15.518999999999998,
+    "max_RSS_KiB_median": 12020.0
+  },
+  "ordinary-new4096": {
+    "members": 4096,
+    "packet_bytes": 614585,
+    "runs": 12,
+    "wall_ms_median": 17.373459499992805,
+    "CPU_ms_median": 16.8705,
+    "max_RSS_KiB_median": 13220.0
+  },
+  "ordinary-new16385": {
+    "members": 16385,
+    "packet_bytes": 2457935,
+    "runs": 12,
+    "wall_ms_median": 61.72462550000546,
+    "CPU_ms_median": 60.89099999999999,
+    "max_RSS_KiB_median": 16584.0
+  },
+  "import-prior16": {
+    "members": 16,
+    "packet_bytes": 2099,
+    "runs": 12,
+    "wall_ms_median": 2.0724700000016583,
+    "CPU_ms_median": 1.8804999999999998,
+    "max_RSS_KiB_median": 11312.0
+  },
+  "import-new16": {
+    "members": 16,
+    "packet_bytes": 2099,
+    "runs": 12,
+    "wall_ms_median": 2.147740999987491,
+    "CPU_ms_median": 1.887,
+    "max_RSS_KiB_median": 11312.0
+  },
+  "import-prior4096": {
+    "members": 4096,
+    "packet_bytes": 434579,
+    "runs": 12,
+    "wall_ms_median": 3.9534984999960443,
+    "CPU_ms_median": 3.7744999999999997,
+    "max_RSS_KiB_median": 12776.0
+  },
+  "import-new4096": {
+    "members": 4096,
+    "packet_bytes": 434579,
+    "runs": 12,
+    "wall_ms_median": 4.506149000008008,
+    "CPU_ms_median": 4.259,
+    "max_RSS_KiB_median": 13200.0
+  },
+  "import-new16385": {
+    "members": 16385,
+    "packet_bytes": 1737213,
+    "runs": 12,
+    "wall_ms_median": 11.148903999995241,
+    "CPU_ms_median": 10.747,
+    "max_RSS_KiB_median": 18400.0
+  }
+}

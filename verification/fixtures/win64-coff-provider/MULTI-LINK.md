@@ -461,3 +461,7 @@ section/symbol/relocation limits and fixed ABI remain; the ordinary 64 KiB linke
 ### Dynamic ordinary COFF section capacity
 
 The CMX parser now allocates its section table and raw/relocation span scratch from actual ordinary COFF counts. The supported maximum is the signed positive section-symbol range 1–32,767, not a fixed 16-entry table. Auxiliary presence and association traversal are per-section; iterative memoized COMDAT roots avoid the old bit mask, and raw-span and stable selected-section ordering use heap sorting. Section ordering retains input order for equal names. BigObj and additional section classes are not introduced. The ABI and CWP/CWB envelopes are unchanged. [Focused tests](../../win64-section-capacity/README.md).
+
+### Dynamic archive candidate capacity
+
+The historical 4,096 aggregate ar-record cap and fixed ordinary/short-import candidate tables were replaced by actual validated candidate vectors. Existing order and recursive extraction semantics remain; unused candidates are still parsed and rejected if malformed. The final selected import count is independently limited. See [focused acceptance](../../win64-archive-capacity/README.md).

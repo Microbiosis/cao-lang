@@ -10,7 +10,6 @@ typedef long long I;
 #define COFF_SECTION_MAX 32767u /* ordinary signed section symbol index */
 #define ABSSEC 0xffffu
 #define MAXIMP 6
-#define MAXARCHMEM 4096
 #define IAT_RVA 0x1120u
 #define IMPORT_KIND 5u
 #define IMPORT_DIRECT_KIND 6u
@@ -23,7 +22,7 @@ typedef struct {U start,end;} Span;
 typedef struct {Sec *s; Span *spans; Sym *sym; U *index; U nsec,nsym,stamp,cap,nindex,seccap;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
 typedef struct {const B *raw; U len,used;} ArchiveObj;
-typedef struct {Obj scratch,*objs; U capacity; B *image; U count,size,entry,nimp,narch,nstatic,arrecords; ArchiveObj statics[MAXARCHMEM]; Import imports[MAXIMP],archive[MAXARCHMEM];} State;
+typedef struct {Obj scratch,*objs; U capacity; B *image; U count,size,entry,nimp,narch,nstatic,archcap,staticcap; ArchiveObj *statics; Import *archive,imports[MAXIMP];} State;
 /* Grow only as qualified object records are encountered, including
  * archive extraction. Old buffers live until process exit (geometric
  * total); no pointer into objs survives an insertion. */
@@ -37,6 +36,31 @@ static int reserve_object(State*m){
  if(!next)return 0;
  for(U i=0;i<m->count;i++)next[i]=m->objs[i];
  m->objs=next;m->capacity=cap;return 1;
+}
+/* Archive index/long-name/meta records need no candidate storage.
+ * Store only validated short imports and ordinary candidates, in arrival
+ * order. The enclosing U32 packet and each checked 60-byte ar header
+ * bound total record count; allocation failure leaves no partial output.
+ * Geometric old buffers live until exit, as with the object vector. */
+static int reserve_archive_static(State*m){
+ if(m->nstatic<m->staticcap)return 1;
+ if(m->nstatic==~0u)return 0;
+ U cap=m->staticcap?m->staticcap:4;
+ if(cap<=m->nstatic)cap=cap>~0u/2?m->nstatic+1:cap*2;
+ ArchiveObj*next=API(0x401098,ArchiveObj*,void*,Q,U,U)(0,(Q)cap*sizeof(ArchiveObj),0x3000,4);
+ if(!next)return 0;
+ for(U i=0;i<m->nstatic;i++)next[i]=m->statics[i];
+ m->statics=next;m->staticcap=cap;return 1;
+}
+static int reserve_archive_import(State*m){
+ if(m->narch<m->archcap)return 1;
+ if(m->narch==~0u)return 0;
+ U cap=m->archcap?m->archcap:4;
+ if(cap<=m->narch)cap=cap>~0u/2?m->narch+1:cap*2;
+ Import*next=API(0x401098,Import*,void*,Q,U,U)(0,(Q)cap*sizeof(Import),0x3000,4);
+ if(!next)return 0;
+ for(U i=0;i<m->narch;i++)next[i]=m->archive[i];
+ m->archive=next;m->archcap=cap;return 1;
 }
 static U u16(const B*p){return p[0]|((U)p[1]<<8);}
 static U u32(const B*p){return u16(p)|(u16(p+2)<<16);}
@@ -565,9 +589,9 @@ static int ar_dec(const B*p,U n,U*out){
 }
 static int archive_read(State*m,const B*p,U n){
  if(n<8||!eq(p,(const B*)"!<arch>\n",8))return 0;
- U at=8,table=0,ts=0,indexes=0,first=m->narch+m->nstatic;
+ U at=8,table=0,ts=0,indexes=0,first_import=m->narch,first_static=m->nstatic;
  while(at<n){
-  if(++m->arrecords>MAXARCHMEM||!range(at,60,n))return 0;
+  if(!range(at,60,n))return 0;
   const B*h=p+at;U nn=16,sz=10,z=0;
   while(nn&&h[nn-1]==' ')nn--;while(sz&&h[48+sz-1]==' ')sz--;
   if(!nn||h[58]!=96||h[59]!=10||!ar_dec(h+48,sz,&z))return 0;
@@ -587,15 +611,16 @@ static int archive_read(State*m,const B*p,U n){
    for(U j=0;j<nn;j++)if(h[j]<33||h[j]>126||h[j]=='/'||h[j]=='\\')return 0;
   }
   if(z>=20&&!u16(q)&&u16(q+2)==0xffff){
-   if(m->narch==MAXARCHMEM||!import_read(&m->archive[m->narch],q,z))return 0;
-   m->narch++;
+   Import candidate={0};
+   if(!import_read(&candidate,q,z)||!reserve_archive_import(m))return 0;
+   m->archive[m->narch++]=candidate;
   }else if(!archive_meta(q,z)){
    // Validate all ordinary candidates, even when not eventually selected.
-   if(m->nstatic==MAXARCHMEM||!parse(&m->scratch,q,z))return 0;
+   if(!parse(&m->scratch,q,z)||!reserve_archive_static(m))return 0;
    m->statics[m->nstatic++]=(ArchiveObj){q,z,0};
   }
  }
- return at==n&&first<m->narch+m->nstatic;
+ return at==n&&(first_import<m->narch||first_static<m->nstatic);
 }
 static int archive_match(const Import*q,const Sym*s){
  return (eq(s->name,q->symbol,32)&&!s->name[32])||
