@@ -117,8 +117,6 @@ _start:
     jnz fail
     cmp eax,2
     jb fail
-    cmp eax,43690
-    ja fail
     cmp [rdi+44],eax
     ja fail
     mov r9d,eax
@@ -163,7 +161,7 @@ _start:
     je .packet_size
     lea r12d,[r10*4]
 .packet_size:
-    imul r13d,r9d,24
+    imul r13,r9,24
     mov rdx,r14
     sub rdx,rbx
     lea rdx,[rdx+r11+1]
@@ -639,11 +637,10 @@ materialize_map:
 .equ DINPUT,0x3020
 .equ DFRAME_PTR,0x3008
 .equ DOUT_PTR,0x3010
-.equ DSYM_BUF,0x180000
 .equ DCARRIER,0x10000
 .equ DMAP,0x3018
 .equ DENTRY,1600
-.equ DPATCH,0x120000
+.equ DPATCH,0x3000
 .equ DCAP,0x240000
 .equ DPATH,96
 .equ DRAW,128
@@ -766,18 +763,38 @@ dispatch:
     jne fail
     lea rbx,[r15+DINPUT]
     mov [rbx+8],ecx
-    lea rsi,[r15+DSYM_BUF]
+    # Exact decoded symbol receipt snapshot, independently size checked.
     mov rdi,[r12+64]
-    mov edx,1048562
-    call snapshot_read
-    cmp eax,49
+    call snapshot_open
+    mov rax,[r15+DSTAT+48]
+    cmp rax,49
     jb fail
+    mov edx,0xfffffffe
+    cmp rax,rdx
+    ja fail
+    push rdi
+    push rax
+    lea rdi,[rax+1]
+    call alloc_exact
+    mov [r15+DSYM],rax
+    mov rsi,rax
+    pop rdx
+    pop rdi
+    push rdx
+    inc rdx
+    call read_bounded
+    pop rdx
+    cmp rax,rdx
+    jne fail
+    call dispatch_close
+    lea rbx,[r15+DINPUT]
+    # dispatch_close may clobber eax; use the validated length from stat.
+    mov rax,[r15+DSTAT+48]
     dec eax
-    cmp byte ptr [r15+DSYM_BUF+rax],0xa8
+    mov rsi,[r15+DSYM]
+    cmp byte ptr [rsi+rax],0xa8
     jne fail
     mov [rbx+12],eax
-    lea rax,[r15+DSYM_BUF]
-    mov [r15+DSYM],rax
 
     # Hash the exact separate snapshots without constructing duplicate buffers.
     mov rsi,[r15+DRAW]
@@ -852,8 +869,7 @@ dispatch:
     test edx,edx
     jne fail
     add r14d,eax
-    cmp r14d,43690
-    ja fail
+    jc fail
 .next_count_section:
     add r8,64
     dec ecx
@@ -961,7 +977,12 @@ dispatch:
     call copy_symbols
     mov rdi,[r15+DPATH+8]
     lea ecx,[r14*8+1]
-    lea r8,[r15+DPATCH]
+    push rdi
+    lea rdi,[rcx+1]
+    call alloc_exact
+    mov [r15+DPATCH],rax
+    mov r8,rax
+    pop rdi
     call native_run
 
     # Stage 4: produce the provider payload only after all prior seals.
@@ -976,7 +997,7 @@ dispatch:
     add rdi,20
     call copy_raw
     call copy_map
-    lea rsi,[r15+DPATCH]
+    mov rsi,[r15+DPATCH]
     lea ecx,[r14*8]
     rep movsb
     call end_packet

@@ -1385,10 +1385,10 @@ receipts:
     mov ecx,0xa8
     call inspect_file
     # Independent pure Cao RELA preflight must seal exactly one
-    # widened 11-byte receipt for each framed 24-byte raw row.
+    # widened 13-byte receipt for each framed 24-byte raw row.
     mov rdi,[r12+48]
     mov esi,1
-    mov edx,1092251
+    mov edx,-1
     mov ecx,0xa6
     call inspect_file
     dec eax
@@ -1397,7 +1397,7 @@ receipts:
     div ecx
     test edx,edx
     jne fail
-    imul esi,eax,11
+    imul esi,eax,13
     inc esi
     mov edx,esi
     mov ecx,0xa8

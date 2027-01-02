@@ -18,8 +18,8 @@ The layout stage collects nonempty file-backed intervals into a separate
 count-sized array, heapsorts packed endpoint pairs and rejects overlap
 using adjacent intervals. This replaces quadratic prior-section scans.
 It preserves exact file spans, alignments, accepted section-type flags,
-map offsets, ABI and relocation rules. Unrelated 43,690 symbol/relocation
-row limits, U32 raw/image fields, section-kind and alignment restrictions
+map offsets, ABI and relocation rules. The then-independent 43,690 symbol/relocation
+row limits were later removed; U32 raw/image fields, section-kind and alignment restrictions
 remain. Extended ELF numbering is not supported.
 
 GNU as generates actual section tables with 255, 256, 257, 1,024 and

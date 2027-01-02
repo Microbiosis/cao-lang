@@ -23,7 +23,7 @@ def symout(s):
 def rela(site=0,typ=2,idx=1,add=-4):
  return struct.pack('<QQq',site,(idx<<32)|typ,add)
 def relaout(r):
- return r[:4]+r[8:9]+r[12:14]+r[16:20]
+ return r[:4]+r[8:9]+r[12:16]+r[16:20]
 hdr=bytearray((R/'examples/native/provider/ember.o').read_bytes()[:64])
 cases=0;negative=0
 def positive(tool,raw,expected):
@@ -66,11 +66,12 @@ for i in range(51):negative_case('symbols',frame([bytes(24),sym(0x1000001)])[:i]
 rows=[]
 for x in [0,1,0xffffff,0x1000000,0x1000001,0x7fffffff,0xffffffff]:
  for a in [-0x80000000,-129,-1,0,127,128,0x7fffffff]:
-  r=rela(x,2,65535,a);rows.append(r)
+  r=rela(x,2,0xffffffff,a);rows.append(r)
  rows.append(rela(x,4,1,-4))
 positive('rela',frame(rows),b''.join(relaout(x) for x in rows)+b'\xa8')
 positive('rela',b'\xa6',b'\xa8')
-for x in [rela(0x100000000),rela(0xffffffffffffffff),rela(1,1),rela(1,4,1,-3),rela(1,2,0),rela(1,2,65536),rela(1,2,1,-0x80000001),rela(1,2,1,0x80000000)]:
+positive('rela',frame([rela(1,2,65536)]),relaout(rela(1,2,65536))+b'\xa8')
+for x in [rela(0x100000000),rela(0xffffffffffffffff),rela(1,1),rela(1,4,1,-3),rela(1,2,0),rela(1,2,1,-0x80000001),rela(1,2,1,0x80000000)]:
  negative_case('rela',frame([x]))
 for i in range(26):negative_case('rela',frame([rela(0x1000001)])[:i])
 # Exercise sign handling across all 256 possible high addend bytes.

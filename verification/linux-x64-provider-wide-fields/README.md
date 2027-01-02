@@ -5,7 +5,8 @@ U32 section-table file offsets, symbol-name offsets and relocation positions.
 At this milestone the private header receipt was 8 bytes (now 9 bytes
 with a full U16 section-name index, see ../linux-x64-provider-section-count/README.md);
 symbol rows are 24 bytes, and RELA
-rows are 11 bytes. The original ELF64 offset fields remain checked for a
+rows were 11 bytes (now 13 bytes with U32 symbol index; see
+../linux-x64-provider-row-count/README.md). The original ELF64 offset fields remain checked for a
 zero high dword, because the provider transaction represents raw length
 and locations in U32. Symbol section/visibility, accepted PC32/PLT32
 types, nonzero symbol index, sign extension and PLT32 addend still apply.

@@ -88,10 +88,10 @@ def records(symbols):
             p.set(enough,1)
         branch(first,1,initial,later)
     def rela_row():
-        for i in [4,5,6,7,9,10,11,14,15]:require(b[i],0)
+        for i in [4,5,6,7,9,10,11]:require(b[i],0)
         anyof([(b[8],2),(b[8],4)])
-        # Nonzero u16 symbol index.
-        branch(b[12],0,lambda:nonzero(b[13]),lambda:None)
+        # Nonzero full U32 ELF64 r_info symbol index.
+        branch(b[12],0,lambda:branch(b[13],0,lambda:branch(b[14],0,lambda:nonzero(b[15]),lambda:None),lambda:None),lambda:None)
         # Full sign extension of the low signed i32 addend. Detect high bit
         # via 128-step wrap, without changing the original field.
         count=p.cell();aux=p.cell();backup2=p.cell();wrap=p.cell();sign=p.cell()
@@ -107,7 +107,7 @@ def records(symbols):
         for x in b:p.read(x)
         p.set(v,1)
         if symbols:symbol_row();order=[6,7,4,5,0,1,2,3]+list(range(8,24))
-        else:rela_row();order=[0,1,2,3,8,12,13,16,17,18,19]
+        else:rela_row();order=[0,1,2,3,8,12,13,14,15,16,17,18,19]
         def valid():
             for i in order:p.write(b[i])
             p.set(active,1)

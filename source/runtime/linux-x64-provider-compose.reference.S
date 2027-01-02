@@ -11,7 +11,6 @@
 .equ MARK,0x280000
 .equ CAP,0x160000
 .equ SLOT,1048576
-.equ MAX_PATCHES,43690
 _start:
     cld
     cmp qword ptr [rsp],1
@@ -57,7 +56,9 @@ _start:
     cmp word ptr [r11+14],0
     jne fail
     mov ebp,[r11+16]
-    cmp ebp,MAX_PATCHES
+    mov ecx,r13d
+    shr ecx,2
+    cmp ebp,ecx
     ja fail
     imul ecx,r14d,16
     cmp byte ptr [r15+1],0

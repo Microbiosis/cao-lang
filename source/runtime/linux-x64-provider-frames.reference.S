@@ -12,7 +12,8 @@
 .equ SECTION_LIMIT,0xfeff
 .equ SECTION_FACT,52
 .equ SYM_BYTES,24
-.equ ROW_LIMIT,43690
+.equ FACT_COUNT,544
+.equ PASS,548
 _start:
     cld
     mov r12,rsp
@@ -162,13 +163,11 @@ _start:
     div ecx
     test edx,edx
     jnz fail
+    mov [r15+FACT_COUNT],eax
     mov r14d,eax
     xor ebp,ebp
-    # Symbol/RELA row budget is independent of section count.
-    mov edi,25*ROW_LIMIT+1
-    call alloc_exact
-    mov [r15+OUT],rax
-    mov rdi,rax
+    # First validate and count actual selected rows without allocating output;
+    # second pass emits exactly that many framed rows into an exact mapping.
 .next_section:
     test r14d,r14d
     jz .done_sections
@@ -203,8 +202,15 @@ _start:
     test edx,edx
     jnz fail
     add ebp,eax
-    cmp ebp,ROW_LIMIT
+    jc fail
+    # Frame length is U32 (25 bytes per row plus final seal).
+    imul rdx,rbp,25
+    inc rdx
+    mov ecx,-1
+    cmp rdx,rcx
     ja fail
+    cmp byte ptr [r15+PASS],0
+    je .next_step
     mov r8d,eax
     mov r9d,SYM_BYTES
     mov rsi,[r15+RAW_PTR]
@@ -216,9 +222,22 @@ _start:
     jmp .next_section
 .done_sections:
     cmp byte ptr [r15+MODE],'y'
-    jne .table_done
+    jne .rows_counted
     cmp ebp,2
     jb fail
+.rows_counted:
+    cmp byte ptr [r15+PASS],0
+    jne .table_done
+    imul rdi,rbp,25
+    inc rdi
+    call alloc_exact
+    mov [r15+OUT],rax
+    mov rdi,rax
+    mov byte ptr [r15+PASS],1
+    mov r14d,[r15+FACT_COUNT]
+    mov rbx,[r15+META]
+    xor ebp,ebp
+    jmp .next_section
 .table_done:
     mov al,0xa6
     stosb

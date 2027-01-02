@@ -1,0 +1,105 @@
+{
+  "cases": [
+    {
+      "symbol_rows": 10,
+      "relocation_rows": 3,
+      "highest_live_symbol_index": 9,
+      "object_bytes": 1360,
+      "symbol_frame_bytes": 251,
+      "rela_frame_bytes": 76,
+      "rela_receipt_bytes": 40,
+      "result": "0c06ffff",
+      "exact_same_layout": true,
+      "build_seconds": 0.148
+    },
+    {
+      "symbol_rows": 43690,
+      "relocation_rows": 43690,
+      "highest_live_symbol_index": 43689,
+      "object_bytes": 2753392,
+      "symbol_frame_bytes": 1092251,
+      "rela_frame_bytes": 1092251,
+      "rela_receipt_bytes": 567971,
+      "result": "0c06ffff",
+      "exact_same_layout": true,
+      "build_seconds": 1.278
+    },
+    {
+      "symbol_rows": 43691,
+      "relocation_rows": 43690,
+      "highest_live_symbol_index": 43690,
+      "object_bytes": 2753432,
+      "symbol_frame_bytes": 1092276,
+      "rela_frame_bytes": 1092251,
+      "rela_receipt_bytes": 567971,
+      "result": "0c06ffff",
+      "exact_same_layout": true,
+      "build_seconds": 1.282
+    },
+    {
+      "symbol_rows": 10,
+      "relocation_rows": 43691,
+      "highest_live_symbol_index": 9,
+      "object_bytes": 1224624,
+      "symbol_frame_bytes": 251,
+      "rela_frame_bytes": 1092276,
+      "rela_receipt_bytes": 567984,
+      "result": "0c06ffff",
+      "exact_same_layout": true,
+      "build_seconds": 0.597
+    },
+    {
+      "symbol_rows": 10,
+      "relocation_rows": 70000,
+      "highest_live_symbol_index": 9,
+      "object_bytes": 1961272,
+      "symbol_frame_bytes": 251,
+      "rela_frame_bytes": 1750001,
+      "rela_receipt_bytes": 910001,
+      "result": "0c06ffff",
+      "exact_same_layout": true,
+      "build_seconds": 0.884
+    },
+    {
+      "symbol_rows": 70011,
+      "relocation_rows": 3,
+      "highest_live_symbol_index": 70010,
+      "object_bytes": 2451400,
+      "symbol_frame_bytes": 1750276,
+      "rela_frame_bytes": 76,
+      "rela_receipt_bytes": 40,
+      "result": "0c06ffff",
+      "exact_same_layout": true,
+      "build_seconds": 1.004
+    },
+    {
+      "symbol_rows": 70011,
+      "relocation_rows": 70000,
+      "highest_live_symbol_index": 70010,
+      "object_bytes": 4411312,
+      "symbol_frame_bytes": 1750276,
+      "rela_frame_bytes": 1750001,
+      "rela_receipt_bytes": 910001,
+      "result": "0c06ffff",
+      "exact_same_layout": true,
+      "build_seconds": 1.947
+    }
+  ],
+  "negative": [
+    "symbol-index-equals-count",
+    "symbol-index-u32-max",
+    "zero-symbol-index",
+    "bad-relocation-type",
+    "overlapping-patches",
+    "relocation-out-of-section",
+    "late-unknown-symbol-section",
+    "truncated-table",
+    "stale-lock",
+    "old-11-byte-receipt"
+  ],
+  "prior_checked": true,
+  "workspace_lock": true,
+  "caolib_raw": true,
+  "native_linux_x64": true,
+  "empty_path": true
+}

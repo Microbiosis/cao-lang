@@ -3,11 +3,11 @@
 .intel_syntax noprefix
 .text
 .global _start
-.equ SPOOL_BUF,0x120000
+.equ SPOOL_BUF,0x1000
 .equ CAP,0x220000
-.equ OUT,0x1000
+.equ OUT,72
 .equ MARK_PTR,64
-.equ ROWS,0x60000
+.equ ROWS,80
 .equ NSECS,0
 .equ NSYMS,4
 .equ REST,8
@@ -19,7 +19,7 @@ _start:
     cmp qword ptr [rsp],1
     jne fail
     xor edi,edi
-    mov esi,0x130000
+    mov esi,0x11000
     mov edx,3
     mov r10d,34
     mov r8,-1
@@ -50,15 +50,16 @@ _start:
     mov r9d,[rbx+8]
     cmp r9d,2
     jb fail
-    cmp r9d,43690
-    ja fail
     mov r10d,[rbx+12]
-    cmp r10d,43690
-    ja fail
     mov r11d,[rbx+16]
     test r11d,r11d
     jz fail
     cmp r11d,0xffffffdf
+    ja fail
+    # Each validated patch occupies four distinct image bytes.
+    mov ecx,r11d
+    shr ecx,2
+    cmp r10d,ecx
     ja fail
     mov [r15+NSECS],r8d
     mov [r15+NSYMS],r9d
@@ -74,7 +75,7 @@ _start:
     je .packet_size
     lea r12d,[r8*4]
 .packet_size:
-    imul r13d,r9d,24
+    imul r13,r9,24
     mov r14d,[rbx+20]
     cmp r14d,64
     jb fail
@@ -158,7 +159,21 @@ _start:
     jb .check_section
 .symbol_head:
     mov [r15+SYMS],r14
-    lea rbp,[r15+ROWS]
+    mov eax,[r15+REST]
+    imul rdi,rax,24
+    mov edx,[r15+32]
+    cmp rdi,rdx
+    ja fail
+    # A 20-byte raw row retains the full U32 symbol index.
+    imul rdi,rax,20
+    inc rdi
+    call alloc_exact
+    mov [r15+ROWS],rax
+    mov eax,[r15+REST]
+    lea rdi,[rax*8+1]
+    call alloc_exact
+    mov [r15+OUT],rax
+    mov rbp,[r15+ROWS]
     xor r11d,r11d
     mov r8d,1
 .raw_section:
@@ -209,17 +224,15 @@ _start:
     mov eax,[rsi+8]
     cmp eax,255
     ja fail
-    mov [rbp+8],al
+    mov [rbp+8],eax
     mov eax,[rsi+12]
-    cmp eax,65535
-    ja fail
-    mov [rbp+10],ax
+    mov [rbp+12],eax
     movsxd rax,dword ptr [rsi+16]
     cmp rax,[rsi+16]
     jne fail
-    mov [rbp+12],eax
+    mov [rbp+16],eax
     inc r11d
-    add rbp,16
+    add rbp,20
     add rsi,24
     sub r10,24
     jmp .raw_row
@@ -229,8 +242,8 @@ _start:
 .raw_done:
     cmp r11d,[r15+REST]
     jne fail
-    lea rbx,[r15+ROWS]
-    lea rbp,[r15+OUT]
+    mov rbx,[r15+ROWS]
+    mov rbp,[r15+OUT]
 .reloc:
     cmp dword ptr [r15+REST],0
     je .finish
@@ -245,7 +258,7 @@ _start:
     cmp dword ptr [rsi+8],0
     je fail
     mov r8d,[rbx+4]              # full offset u32
-    movzx r9d,byte ptr [rbx+8]
+    mov r9d,[rbx+8]
     lea rdx,[r8+4]
     mov eax,[rsi]
     cmp rdx,rax
@@ -257,7 +270,7 @@ _start:
     cmp r9d,4
     jne fail
 .type_ok:
-    movzx eax,word ptr [rbx+10]   # symbol index
+    mov eax,[rbx+12]   # symbol index
     test eax,eax
     jz fail
     cmp eax,[r15+NSYMS]
@@ -284,7 +297,7 @@ _start:
     sub rax,r12
     cmp r13,rax
     ja fail
-    movsxd r10,dword ptr [rbx+12]
+    movsxd r10,dword ptr [rbx+16]
     cmp r9d,4
     jne .reference
     cmp edx,2
@@ -315,13 +328,13 @@ _start:
     mov [rbp],r8d
     mov [rbp+4],r12d
     add rbp,8
-    add rbx,16
+    add rbx,20
     dec dword ptr [r15+REST]
     jmp .reloc
 .finish:
     mov byte ptr [rbp],0xa8
     mov edi,1
-    lea rsi,[r15+OUT]
+    mov rsi,[r15+OUT]
     lea rdx,[rbp+1]
     sub rdx,rsi
     call write_all
