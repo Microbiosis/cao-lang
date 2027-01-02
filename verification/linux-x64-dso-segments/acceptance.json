@@ -1,0 +1,73 @@
+{
+  "native_linux_x64": true,
+  "empty_path": true,
+  "cases": [
+    {
+      "file": "libph256dy65536.so",
+      "bytes": 82728,
+      "program_headers": 256,
+      "dynamic_header_index": 255,
+      "dynamic_bytes": 65536,
+      "first_real_dynamic_tag_index": 0,
+      "result": "9a06ffff",
+      "exact": true,
+      "exceeds_old_limit": false
+    },
+    {
+      "file": "libph257dy65536.so",
+      "bytes": 82728,
+      "program_headers": 257,
+      "dynamic_header_index": 256,
+      "dynamic_bytes": 65536,
+      "first_real_dynamic_tag_index": 0,
+      "result": "9a06ffff",
+      "exact": true,
+      "exceeds_old_limit": true
+    },
+    {
+      "file": "libph256dy65552.so",
+      "bytes": 82744,
+      "program_headers": 256,
+      "dynamic_header_index": 255,
+      "dynamic_bytes": 65552,
+      "first_real_dynamic_tag_index": 0,
+      "result": "9a06ffff",
+      "exact": true,
+      "exceeds_old_limit": true
+    },
+    {
+      "file": "libph300dy131072.so",
+      "bytes": 152360,
+      "program_headers": 300,
+      "dynamic_header_index": 299,
+      "dynamic_bytes": 131072,
+      "first_real_dynamic_tag_index": 4097,
+      "result": "9a06ffff",
+      "exact": true,
+      "exceeds_old_limit": true
+    }
+  ],
+  "negative": [
+    "zero-phnum",
+    "unsupported-PN_XNUM",
+    "truncated-phdr-span",
+    "bad-phentsize",
+    "bad-phoff",
+    "phoff-over-header",
+    "duplicate-dynamic",
+    "empty-dynamic",
+    "odd-dynamic-size",
+    "dynamic-over-memsz",
+    "dynamic-unmapped",
+    "dynamic-file-offset-mismatch",
+    "missing-terminator",
+    "dynamic-span-overflow"
+  ],
+  "managed": {
+    "libph300dy131072.so": {
+      "native_locked": true,
+      "caolib_raw_and_pin": true
+    }
+  },
+  "prior_checked": true
+}

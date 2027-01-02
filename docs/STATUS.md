@@ -4,6 +4,7 @@
 
 ## 1. 架构与自举
 
+- [Linux x64 DSO 程序头与动态表容量](../verification/linux-x64-dso-segments/README.md)：解除 256 程序头与 64 KiB 动态表人为限额；真实 300 程序头、131,072 字节动态表、第 4,097 行起的真实动态标签，直接/固定哈希/原生工作区及 caolib 构建运行一致，14 类异常拒绝；普通 U16 程序头字段和实际加载段边界保留，PN_XNUM 扩展编号未支持。
 - [Linux x64 DSO 动态符号与版本定义容量](../verification/linux-x64-dso-loader-count/README.md)：解除实际 loader-view 65,536 动态符号及 2,048 版本定义额度；GNU/SysV 哈希按真实映射、U32 字段与链边界验证，版本按 15 位索引一次校验和查找。真实 GNU/SysV/双哈希 300,001 符号、末行高位调用与 2,052 版本定义实跑；去节头、raw/pin、原生工作区与 caolib 精确一致，19 类畸形输入拒绝。锁格式不变，其他 ELF/ABI 容量仍独立。
 
 - [Linux x64 自动 DSO 发现与声明式组合锁动态容量](../verification/linux-x64-auto-dso-count/README.md)：解除自动 raw/pin 快照、导入/SONAME/已使用标记和声明式 DSO 角色/组合锁八槽额度；ET_REL 实际符号与重定位记录、基名哈希索引和精确版本匹配；保留唯一匹配、SHA 快照、格式与资源边界。实际 4,097 导入、257 DSO 原始/pin/显式结果一致，原生工作区及 caolib raw/pin 实跑；33 个声明式 DSO、末端版本化数据 GOT、CAO-COHORT2 审核重放及 9 DSO+归档 CAO-COHORT4 通过。原八槽输出精确一致。

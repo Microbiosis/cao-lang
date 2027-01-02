@@ -291,7 +291,10 @@ static void row(U index,U type,U off,U size,U entsize,U link,U info){
 static int loader_view(void){
  const Elf64_Ehdr *e=(const void*)elf;
  phnum=e->e_phnum;
- if(!phnum||phnum>256||e->e_phentsize!=56||(e->e_phoff&7))return 1;
+ // Ordinary ELF e_phnum is U16. PN_XNUM needs a section-zero
+ // extended count; this section-independent loader does not support it.
+ // Validate the entire actual table before visiting its rows.
+ if(!phnum||phnum==PN_XNUM||e->e_phentsize!=56||(e->e_phoff&7)||e->e_phoff<64)return 1;
  phdr=(const void*)span(e->e_phoff,phnum*56);
  if(!phdr)return 1;
  const Elf64_Phdr *dy=0;
@@ -301,7 +304,7 @@ static int loader_view(void){
   if(p->p_type==PT_LOAD&&(!span(p->p_offset,p->p_filesz)||
       p->p_filesz>p->p_memsz||p->p_memsz>~0UL-p->p_vaddr))return 1;
  }
- if(!dy||!dy->p_filesz||dy->p_filesz>65536||(dy->p_filesz%16)||
+ if(!dy||!dy->p_filesz||dy->p_filesz>dy->p_memsz||(dy->p_filesz%16)||
     map_va(dy->p_vaddr,dy->p_filesz,0)!=dy->p_offset||dy->p_offset==~0UL)return 1;
  U tags[]={DT_STRTAB,DT_STRSZ,DT_SYMTAB,DT_SYMENT,DT_HASH,DT_GNU_HASH,DT_VERSYM,DT_VERDEF,DT_VERDEFNUM};
  U values[9]={0},seen=0;int terminated=0;
@@ -377,7 +380,7 @@ static int dso_exports(const char *path,const char *original,U lib){
  if(open_elf(path,ET_DYN)||loader_view())return 1;
  const Elf64_Shdr *s=one(SHT_DYNSYM),*d=one(SHT_DYNAMIC),*names=strings(s);
  const unsigned char *p=records(s,24),*entries=records(d,16);
- if(!p||!entries||!names||strings(d)!=names||d->sh_size>65536)return 1;
+ if(!p||!entries||!names||strings(d)!=names)return 1;
  const char *name=0; int terminated=0;
  for(U i=0;i<d->sh_size;i+=16){
   U tag=g(entries+i,8);
