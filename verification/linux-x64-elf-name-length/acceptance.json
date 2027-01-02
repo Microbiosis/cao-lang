@@ -1,0 +1,88 @@
+{
+  "cases": [
+    {
+      "name_bytes": 63,
+      "six_distinct_names": true,
+      "shared_prefix_bytes": 62,
+      "inputs_bytes": 4568,
+      "output": "0c06ffff",
+      "byte_identical": true,
+      "sha256": "01291d6a4f20f37d60adcccde3b05336469ccda121ad2b1804994453278f20da"
+    },
+    {
+      "name_bytes": 64,
+      "six_distinct_names": true,
+      "shared_prefix_bytes": 63,
+      "inputs_bytes": 4584,
+      "output": "0c06ffff",
+      "byte_identical": true,
+      "sha256": "01291d6a4f20f37d60adcccde3b05336469ccda121ad2b1804994453278f20da"
+    },
+    {
+      "name_bytes": 65,
+      "six_distinct_names": true,
+      "shared_prefix_bytes": 64,
+      "inputs_bytes": 4592,
+      "output": "0c06ffff",
+      "byte_identical": true,
+      "sha256": "01291d6a4f20f37d60adcccde3b05336469ccda121ad2b1804994453278f20da"
+    },
+    {
+      "name_bytes": 127,
+      "six_distinct_names": true,
+      "shared_prefix_bytes": 126,
+      "inputs_bytes": 5336,
+      "output": "0c06ffff",
+      "byte_identical": true,
+      "sha256": "01291d6a4f20f37d60adcccde3b05336469ccda121ad2b1804994453278f20da"
+    },
+    {
+      "name_bytes": 128,
+      "six_distinct_names": true,
+      "shared_prefix_bytes": 127,
+      "inputs_bytes": 5352,
+      "output": "0c06ffff",
+      "byte_identical": true,
+      "sha256": "01291d6a4f20f37d60adcccde3b05336469ccda121ad2b1804994453278f20da"
+    },
+    {
+      "name_bytes": 1024,
+      "six_distinct_names": true,
+      "shared_prefix_bytes": 1023,
+      "inputs_bytes": 16104,
+      "output": "0c06ffff",
+      "byte_identical": true,
+      "sha256": "01291d6a4f20f37d60adcccde3b05336469ccda121ad2b1804994453278f20da"
+    },
+    {
+      "name_bytes": 8192,
+      "six_distinct_names": true,
+      "shared_prefix_bytes": 8191,
+      "inputs_bytes": 102120,
+      "output": "0c06ffff",
+      "byte_identical": true,
+      "sha256": "01291d6a4f20f37d60adcccde3b05336469ccda121ad2b1804994453278f20da"
+    },
+    {
+      "name_bytes": 65536,
+      "six_distinct_names": true,
+      "shared_prefix_bytes": 65535,
+      "inputs_bytes": 790248,
+      "output": "0c06ffff",
+      "byte_identical": true,
+      "sha256": "01291d6a4f20f37d60adcccde3b05336469ccda121ad2b1804994453278f20da"
+    }
+  ],
+  "negative": [
+    "ref-unterminated",
+    "def-unterminated",
+    "common-unterminated",
+    "ref-out-of-range",
+    "def-wrong-suffix",
+    "common-out-of-range"
+  ],
+  "prior_checked": true,
+  "native_linux_x64": true,
+  "empty_path": true,
+  "scope": "internal ELF static cross-object names; ABI entry and dynamic names unchanged"
+}

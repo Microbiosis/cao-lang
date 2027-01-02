@@ -91,6 +91,8 @@ python3 "$sdk/verification/linux-x64-provider-transaction-capacity/verify.py" "$
 python3 "$sdk/verification/linux-x64-provider-wide-fields/verify.py" "$sdk"
 python3 "$sdk/verification/linux-x64-provider-section-count/verify.py" "$sdk" --receipt "$result/wide-provider-sections.json"
 python3 "$sdk/verification/linux-x64-provider-row-count/verify.py" "$sdk" --receipt "$result/wide-provider-rows.json"
+python3 "$sdk/verification/linux-x64-common-count/verify.py" "$sdk" --receipt "$result/wide-common-count.json"
+python3 "$sdk/verification/linux-x64-elf-name-length/verify.py" "$sdk" --receipt "$result/wide-elf-name-length.json"
 bash "$sdk/verification/four-object-large/verify.sh"
 bash "$sdk/verification/four-object/verify-native-archive.sh" "$sdk"
 bash "$sdk/verification/four-object/verify-many-small.sh"

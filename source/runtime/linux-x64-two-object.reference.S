@@ -821,15 +821,13 @@ collect_common:
     je fail
     mov r11,rax
     mov rsi,rax
-    mov ecx,64
 .cc_name:
     cmp rsi,[r13+48]
     jae fail
     lodsb
     test al,al
     jz .cc_find
-    loop .cc_name
-    jmp fail
+    jmp .cc_name
 .cc_find:
     call common_find
     jnc .cc_merge
@@ -933,7 +931,9 @@ record_size:
 .rs_done:
     ret
 
-// rdi bounded NUL-terminated name; strong > common > default-visible weak.
+// rdi validated NUL-terminated name; strong > common > default-visible weak.
+// ELF candidate reads are bounded by each object's actual string table.
+// Public ABI entry and dynamic import profiles remain independent.
 // First weak in object/symbol order wins when no strong definition exists.
 resolve:
     push r13
@@ -970,7 +970,6 @@ resolve:
     jae fail
     mov rsi,rax
     mov rdi,r11
-    mov ecx,64
 .eq:
     cmp rsi,[r13+48]
     jae fail
@@ -979,8 +978,7 @@ resolve:
     jne .nextsi
     test al,al
     jz .found
-    loop .eq
-    jmp fail
+    jmp .eq
 .found:
     // Reject matching unsupported definitions; SHN_ABS constants are
     // distinct from image addresses and cannot supply the ABI entry.
@@ -1410,15 +1408,13 @@ patch:
     cmp rdi,[r13+48]
     jae fail
     mov rsi,rdi
-    mov ecx,64
 .terminated:
     cmp rsi,[r13+48]
     jae fail
     lodsb
     test al,al
     jz .lookup
-    loop .terminated
-    jmp fail
+    jmp .terminated
 .lookup:
     mov byte ptr [r15+0xab8],1
     call resolve
