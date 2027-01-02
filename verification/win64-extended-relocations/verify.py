@@ -181,7 +181,12 @@ with tempfile.TemporaryDirectory(prefix='cao-reloc-overflow-') as tmp:
   broken.write_bytes(emitter(mutated));run(rebuild,'--emit-native',broken,refused,want=1);assert not refused.exists();neg+=1
  if not native:
   run(rebuild,'--emit-native',wide_src,refused,want=1,e={**env,'CAO_PE_ALLOC_FAIL_ABOVE':str(32768)});assert not refused.exists();neg+=1
-  limited=d/'limited.exe';run(rebuild,'--emit-native',wide_src,limited,e={**env,'CAO_PE_ALLOC_FAIL_ABOVE':str(128*1024)});assert limited.read_bytes()==wide.read_bytes()
+  # The exact allocation is governed by decoded PE bytes, not source size.
+  # With a 4 KiB frame tail, the geometric output buffer can exceed 128 KiB
+  # when a subsequent SDK helper grows past 64 KiB.
+  max_allocation=max(65536,1<<(max(4096,wide.stat().st_size)-1).bit_length())+4096
+  run(rebuild,'--emit-native',wide_src,refused,want=1,e={**env,'CAO_PE_ALLOC_FAIL_ABOVE':str(max_allocation-1)});assert not refused.exists();neg+=1
+  limited=d/'limited.exe';run(rebuild,'--emit-native',wide_src,limited,e={**env,'CAO_PE_ALLOC_FAIL_ABOVE':str(max_allocation)});assert limited.read_bytes()==wide.read_bytes()
  # Independently synthesize a valid >1 MiB native PE whose entry jumps
  # to an actual far instruction. Native emitter must decode a substantive
  # >2 MiB source, then execute the produced image, not just count bytes.

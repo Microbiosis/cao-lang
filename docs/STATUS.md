@@ -4,6 +4,8 @@
 
 ## 1. 架构与自举
 
+- [Win64 CMX 普通 COFF 与 BigObj 节号扩展](../verification/win64-bigobj/README.md)：普通 LLVM COFF 支持完整 0xfeff 非保留节号，BigObj v2 使用 56 字节头、20 字节符号行与 U32 节号；保留保留值、GUID、跨度、辅助行及全宽关联 COMDAT 验证。真实普通 65,279 节与 BigObj 65,538 节、131,081 符号行实跑 88；高位 REL32、CMX2 换基址间接调用、归档提取与声明式锁/审核/caolib 一致；20 类负例。原始单对象仍限普通 COFF，ABI/CWP/CWB 不变；Linux Win64 ABI harness，非 Windows OS。
+
 - [Win64 普通 COFF 扩展重定位与原生流式重建器](../verification/win64-extended-relocations/README.md)：原始及 CMX 统一校验 U16 溢出标志、实际 U32 首记录计数和完整非重叠跨度；首记录仅计数，不参与重定位，原普通 65,535 行保持。真实 LLVM 单节 65,537 REL32、65,537 ADDR64 换基址及 65,538 .pdata 重定位（21,846 procedure）实跑。原生锁、审查重放与 caolib 一致；重建器 64 KiB 读块与实际输出增长解除旧 2 MiB 源和 65,535 字节 PE 额度，旧代先重建新小种子，再重建 65,536 字节工作区工具；6,315,727 字节源码发射 1,050,624 字节 PE 实跑远跳转。保留既有签名映像与格式边界；53 项拒绝。Linux Win64 ABI harness，非 Windows OS。
 - [Win64 短导入可变名称与 CWP9/CWPA](../verification/win64-variable-import-names/README.md)：解除 31 字节符号/DLL 名称额度，精确切片键、实际长度规范化、可变记录与独立写入校验；保留原 CWP4/5/7/8 合法输出精确字节。真实 32 字节 Kernel32 导入、LLVM dlltool 归档、1,048,577 字节测试专用导入符号、65,537 字节测试 DLL 名称和 4,097 个变长导入实跑。1,025/65 字节归档导入锁、caolib 重放一致；24 项实跑、28 类拒绝。Linux Win64 ABI harness，不是 Windows OS。
 - [Win64 COFF 动态符号／节名](../verification/win64-coff-name-capacity/README.md)：原始 CWP1/2 与 CMX 去除 63 字节符号名额度，CMX 分组节名使用已校验快照切片；真实 LLVM 4,097 字节名称、1,048,577 字节符号与节名跨对象／归档实跑 42，实际 8,389,097 字节归档包、1,025 字节名称锁重放及 caolib 一致。每符号及索引 100→60 字节，节及跨度 168→120；32,767 节同输入 CPU 54.94→43.81 ms、RSS 19,456→16,648 KiB。CWP/ABI/CWB 不变；短导入 31 字节字段仍独立。Linux Win64 ABI harness，非 Windows OS。

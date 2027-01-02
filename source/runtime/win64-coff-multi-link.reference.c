@@ -7,8 +7,9 @@ typedef long long I;
 #define CAO_WIN_FRAME_NO_ENTRY
 #include "win64-coff-frame.reference.h"
 #include "win64-coff-limits.reference.h"
-#define COFF_SECTION_MAX 32767u /* ordinary signed section symbol index */
-#define ABSSEC 0xffffu
+#define COFF_SECTION_MAX 0xfeffu /* ordinary COFF: 0xff00..0xffff reserved */
+#define ABSSEC (~0u)
+#define DEBUGSEC (~1u)
 #include "win64-coff-import-layout.reference.h"
 #include "win64-coff-import-index.reference.h"
 #define IAT_RVA 0x1120u
@@ -110,13 +111,13 @@ static int reserve_symbols(Obj*o,U n){
  o->nindex=0;
  return 1;
 }
-/* Ordinary COFF uses signed 16-bit section numbers; 0 and negative
- * special numbers are not positive section IDs. Allocate exactly according
+/* Section counts are validated against their actual file header span.
+ * Special symbol section numbers are not positive section IDs. Allocate according
  * to observed counts, with reusable geometric scratch for archive probes. */
 static int reserve_sections(Obj*o,U n){
  if(n>o->seccap){
   U cap=o->seccap?o->seccap:1;
-  while(cap<n)cap*=2;
+  while(cap<n)cap=cap>~0u/2?n:cap*2;
   Q bytes=(Q)cap*(sizeof(Sec)+2*sizeof(Span));
   Sec*next=API(0x401098,Sec*,void*,Q,U,U)(0,bytes,0x3000,4);
   if(!next)return 0;
@@ -240,18 +241,31 @@ static void sort_sections(Sec**p,U n){
  for(U i=n;i>1;){--i;Sec*t=p[0];p[0]=p[i];p[i]=t;sift_sections(p,0,i);}
 }
 static int parse(Obj *o,const B*p,U n){
- if(n<64||u16(p)!=0x8664||u32(p+16))return 0;
- U count=u16(p+2),ns=u32(p+12),so=u32(p+8),at=20+40*count;
- if(!count||count>COFF_SECTION_MAX||!ns||so<at||!range(at,0,n)||!range(so,4,n)||ns>(n-so-4)/18)return 0;
- const B*str=p+so+ns*18;U stlen=u32(str);if(stlen<4||stlen!=n-(so+ns*18)||str[stlen-1])return 0;
+ if(n<64)return 0;
+ U big=(!u16(p)&&u16(p+2)==0xffff),head=big?56:20,row=big?20:18;
+ U count,ns,so,stamp;
+ if(big){
+  /* MS BigObj version 2, distinct from version-zero short imports.
+   * Reject unsupported anonymous object metadata/flags. */
+  const B clsid[16]={0xc7,0xa1,0xba,0xd1,0xee,0xba,0xa9,0x4b,0xaf,0x20,0xfa,0xf6,0x6a,0xa4,0xdc,0xb8};
+  if(u16(p+4)!=2||u16(p+6)!=0x8664||!eq(p+12,clsid,16)||u32(p+28)||u32(p+32)||u32(p+36)||u32(p+40))return 0;
+  count=u32(p+44);so=u32(p+48);ns=u32(p+52);stamp=u32(p+8);
+ }else{
+  if(u16(p)!=0x8664||u32(p+16))return 0;
+  count=u16(p+2);ns=u32(p+12);so=u32(p+8);stamp=u32(p+4);
+ }
+ if(!count||count>(big?0x7fffffffu:COFF_SECTION_MAX)||count>(n-head)/40)return 0;
+ U at=head+40*count;
+ if(!ns||so<at||!range(so,4,n)||ns>(n-so-4)/row)return 0;
+ const B*str=p+so+ns*row;U stlen=u32(str);if(stlen<4||stlen!=n-(so+ns*row)||str[stlen-1])return 0;
  if(!reserve_sections(o,count)||!reserve_symbols(o,ns))return 0;
- o->nsec=count;o->nsym=ns;o->stamp=u32(p+4);
+ o->nsec=count;o->nsym=ns;o->stamp=stamp;
  /* COFF permits data and relocation tables in either file order.
     Track every occupied span, then require disjoint, bounded ranges.
     Padding between occupied spans must be zero. */
  Span*spans=o->spans;U nranges=0,addrsig=0;
  for(U i=0;i<count;i++){
-  const B*h=p+20+40*i;Sec*s=&o->s[i];U flag=u32(h+36),a=(flag>>20)&15;
+  const B*h=p+head+40*i;Sec*s=&o->s[i];U flag=u32(h+36),a=(flag>>20)&15;
   if(a>7||u32(h+8)||u32(h+12)||u32(h+28)||u16(h+34))return 0;
   s->comdat=(flag&0x1000)!=0;
   if(!section_name(&s->name,h,str,stlen,0))return 0;
@@ -290,19 +304,22 @@ static int parse(Obj *o,const B*p,U n){
  /* Empty contributions are metadata only. A nonzero raw pointer must
     refer to a boundary, not bytes in another contribution. */
  for(U i=0;i<count;i++)if(!o->s[i].len){
-  U raw=u32(p+20+40*i+20);
+  U raw=u32(p+head+40*i+20);
   if(span_interior(spans,nranges,raw))return 0;
  }
  for(U i=0;i<ns;i++){
-  const B*r=p+so+i*18;Sym*s=&o->sym[i];s->value=u32(r+8);s->section=u16(r+12);s->type=u16(r+14);s->cls=r[16];
+  const B*r=p+so+i*row;Sym*s=&o->sym[i];s->value=u32(r+8);
+  U sec=big?u32(r+12):u16(r+12);
+  s->section=big?sec:sec==0xffff?ABSSEC:sec==0xfffe?DEBUGSEC:sec;
+  s->type=u16(r+row-4);s->cls=r[row-2];
   /* IMAGE_SYM_CLASS_FILE, DEBUG section (-2): inert filename auxiliary
      rows. They are never definitions, imports or relocation targets. */
   if(s->cls==103){
-   U aux=r[17];const B *f=r+18;
-   if(!eq(r,(const B*)".file\0\0\0",8)||s->section!=0xfffe||s->value||s->type||
+   U aux=r[row-1];const B *f=r+row;
+   if(!eq(r,(const B*)".file\0\0\0",8)||s->section!=DEBUGSEC||s->value||s->type||
       !aux||aux>4||i+aux>=ns||!f[0])return 0;
-   U n=0;while(n<18*aux&&f[n])n++;
-   for(U j=n;j<18*aux;j++)if(f[j])return 0;
+   U n=0;while(n<row*aux&&f[n])n++;
+   for(U j=n;j<row*aux;j++)if(f[j])return 0;
    for(U j=0;j<=aux;j++)o->sym[i+j].aux=1;
    i+=aux;continue;
   }
@@ -310,24 +327,26 @@ static int parse(Obj *o,const B*p,U n){
   if(s->cls==105){
    // IMAGE_SYM_CLASS_WEAK_EXTERNAL, SEARCH_ALIAS only. A local
    // defined fallback is explicitly named by its primary row index.
-   if(r[17]!=1||i+1>=ns||s->section||s->value||!name(s,r,str,stlen))return 0;
-   const B*aux=r+18;s->alias=u32(aux);
-   if(s->alias>=ns||u32(aux+4)!=3||u64(aux+8)||u16(aux+16))return 0;
+   if(r[row-1]!=1||i+1>=ns||s->section||s->value||!name(s,r,str,stlen))return 0;
+   const B*aux=r+row;s->alias=u32(aux);
+   if(s->alias>=ns||u32(aux+4)!=3||u64(aux+8)||u16(aux+16)||(big&&u16(aux+18)))return 0;
    o->sym[++i].aux=1;continue;
   }
-  if(r[17]){
-   if(r[17]!=1||i+1>=ns||s->cls!=3||!s->section||s->section==ABSSEC||s->value||s->type)return 0;
-   Sec *q=&o->s[s->section-1];const B*aux=r+18;
+  if(r[row-1]){
+   if(r[row-1]!=1||i+1>=ns||s->cls!=3||!s->section||s->section==ABSSEC||s->value||s->type)return 0;
+   Sec *q=&o->s[s->section-1];const B*aux=r+row;
    Name sn={0};
-   if(!section_name(&sn,r,str,stlen,1)||name_order_slice(sn,q->name)||q->has_aux||u32(aux)!=q->len||u16(aux+4)!=coff_aux_count(q->nrel)||u16(aux+6)||aux[15]||u16(aux+16))return 0;
+   if(!section_name(&sn,r,str,stlen,1)||name_order_slice(sn,q->name)||q->has_aux||u32(aux)!=q->len||u16(aux+4)!=coff_aux_count(q->nrel)||u16(aux+6)||aux[15]||(!big&&u16(aux+16))||(big&&u16(aux+18)))return 0;
    q->selection=aux[14];
    if(q->comdat?(q->selection<1||q->selection>7):q->selection!=0)return 0;
-   U num=u16(aux+12);
+   U num=u16(aux+12);if(big)num|=u16(aux+16)<<16;
    if(q->selection==5){if(!num||num>count||num==s->section)return 0;q->parent=num;}
    else if(num&&num!=s->section)return 0;
    q->has_aux=1;s->section_record=1;s->synthetic[0]='.';
    if(s->section<=16){s->synthetic[1]=(B)('0'+s->section);s->name=(Name){s->synthetic,2};}
-   else{ /* Internal only: outside the legal normal symbol alphabet. */
+   else if(s->section>0xffffu){ /* Full-width, disjoint from ordinary synthetic rows. */
+    s->synthetic[1]='#';put(s->synthetic+2,s->section);s->name=(Name){s->synthetic,6};
+   }else{ /* Internal only: outside the legal normal symbol alphabet. */
     U id=s->section;s->synthetic[1]='!';
     for(U k=0;k<4;k++){s->synthetic[2+k]=(B)('A'+(id&15));id>>=4;}
     s->name=(Name){s->synthetic,6};
@@ -659,7 +678,7 @@ static int archive_read(State*m,const B*p,U n){
    if(h[nn-1]=='/')nn--;if(!nn)return 0;
    for(U j=0;j<nn;j++)if(h[j]<33||h[j]>126||h[j]=='/'||h[j]=='\\')return 0;
   }
-  if(z>=20&&!u16(q)&&u16(q+2)==0xffff){
+  if(z>=20&&!u16(q)&&u16(q+2)==0xffff&&!u16(q+4)){
    Import candidate={0};
    if(!import_read(&candidate,q,z)||!reserve_archive_import(m))return 0;
    m->archive[m->narch++]=candidate;
@@ -793,7 +812,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   if(!range(at,4,n))return 0;U z=u32(p+at);at+=4;
   if(!range(at,z,n)||z<20)return 0;
   if(z>=8&&eq(p+at,(const B*)"!<arch>\n",8)){if(!archive_read(m,p+at,z))return 0;}
-  else if(!u16(p+at)&&u16(p+at+2)==0xffff){if(!import_parse(m,p+at,z))return 0;}
+  else if(!u16(p+at)&&u16(p+at+2)==0xffff&&!u16(p+at+4)){if(!import_parse(m,p+at,z))return 0;}
   else {if(!reserve_object(m)||!parse(&m->objs[m->count],p+at,z))return 0;m->count++;}
   at+=z;
  }

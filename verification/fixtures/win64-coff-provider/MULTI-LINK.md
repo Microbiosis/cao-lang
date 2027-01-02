@@ -481,3 +481,7 @@ Raw symbol names and CMX symbol/grouped contribution names no longer impose a 63
 ## Variable short-import records (CWP9/CWPA)
 
 The 31-byte symbol/DLL fields of the previous compact profiles are no longer a linker name quota. New variable records use actual lengths, ordinal and zero-padded bytes; CWP9 fixed and CWPA ASLR share the previously scalable PE import layout. Existing valid CWP4/5/7/8 bytes are preserved. See [variable short-import names](../../win64-variable-import-names/README.md) for the wire format, real DLL reference, test-only huge identifiers and locked build verification.
+
+### Full-width COFF section IDs / BigObj
+
+CMX1/CMX2 accepts ordinary LLVM COFF IDs through 0xfeff and AMD64 BigObj version 2 with 32-bit section and auxiliary association indices. The historical 32,767 boundary above is superseded. The native declared-object, archive and locked routes share the parser; raw canonical single-object CWP1/2 is not extended to BigObj. [Reproducible fixtures and acceptance](../../win64-bigobj/README.md).

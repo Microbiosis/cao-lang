@@ -1,0 +1,70 @@
+{
+  "schema": "cao-win64-extended-relocations-v1",
+  "native_windows_os_acceptance": false,
+  "empty_path": true,
+  "raw_rel32_boundaries": [
+    {
+      "rel32_count": 65534,
+      "raw_bytes": 1114266,
+      "raw_sha256": "8207ac9ce3461ad513a5a41fc07d4efd1dbc280a6b8cf28662b9320f2dbb2a46",
+      "carrier_sha256": "be7d9e7ffaa6cdd3fdc58643f235aa51259b983129d5959a2f7e05f06497dcb6",
+      "direct_sha256": "59f8e69b4eedc22f096709756489b35fe2fda92ac1d32866b17e9466e1b9c7ed",
+      "cmx_sha256": "cadc2763475e369069a98f132877505ab723dc1a2281f57171d12bdea669b471",
+      "exit": 55,
+      "overflow_flag": false
+    },
+    {
+      "rel32_count": 65535,
+      "raw_bytes": 1114293,
+      "raw_sha256": "67f56e8ce1c9ac0e51aae928eca24cff4e818f753a2fe1532ffb407e0375e6ce",
+      "carrier_sha256": "137140e825fdde6ba7f449a152a9142fee00b86abdcd44bbaab33cee3b968f02",
+      "direct_sha256": "00e6e39ff41d6357f3ba03c39aab85e0d1d740d0cb65703ff1c626f56ebc17ab",
+      "cmx_sha256": "14a14f6aec53f89c45078ef8bd61bb8adf80b95882b4ff856d1efc7441cdf46b",
+      "exit": 55,
+      "overflow_flag": true
+    },
+    {
+      "rel32_count": 65536,
+      "raw_bytes": 1114310,
+      "raw_sha256": "bf6b04905f2767fd78f82401688fe0e6ff63ea40bc40211941d81d379c48748b",
+      "carrier_sha256": "08484eeeedb3a56a024d30cbed81a1a3956eb538f4407de720a9f61ce7d5cc9a",
+      "direct_sha256": "178257774e84b675712793b896c69ea2eddaf814c32d52171e888699cbdacdc8",
+      "cmx_sha256": "43ee04805e9a136ba77afbb74545b8944b89a14956e3a68eda9f81dfbe605cfc",
+      "exit": 55,
+      "overflow_flag": true
+    },
+    {
+      "rel32_count": 65537,
+      "raw_bytes": 1114327,
+      "raw_sha256": "1883c7a715268568eb290c432f3b91c7a5f466ffa745c52fdbd70cc91f659ef8",
+      "carrier_sha256": "c7b507b7632d88999352b09b598c49b656ecbf3c8079309c157b6f1dab5fad3f",
+      "direct_sha256": "63db3eb87239e1451fd0ac611115500cfdc7188bf50a86939376652430f5af91",
+      "cmx_sha256": "8bb0a8338de8bc22f3e2ded04a7f384a6f27f59f325f70564dba8a8cb66dc2da",
+      "exit": 55,
+      "overflow_flag": true
+    }
+  ],
+  "ordinary_max_valid": true,
+  "raw_writable_extended_count": 65537,
+  "raw_writable_object_bytes": 917757,
+  "raw_writable_exit": 55,
+  "exact_dir64_directory_bytes": 132108,
+  "single_section_dir64_count": 65537,
+  "dir64_object_bytes": 1179813,
+  "dir64_image_bytes": 659968,
+  "dir64_image_sha256": "1a3da564357c7acbaea6a99fa9b4bb3cd8a28cfbcae1871815bb1134769b01bb",
+  "aslr_alternate_base": true,
+  "native_locked_managed_caolib": true,
+  "locked_bytes": 1114954,
+  "locked_app_sha256": "60968f7c15011256384b6b128fd6c2705e7410dd85c592b89498177ca063c264",
+  "rebuilder_image_bytes": 66048,
+  "rebuilder_source_bytes": 4137451,
+  "large_executed_PE_bytes": 1050624,
+  "large_nonpadding_source_bytes": 6315727,
+  "token_splits": 5,
+  "previous_seed_transition": false,
+  "refusals": 54,
+  "genuine_llvm": [],
+  "genuine_dir64": null,
+  "genuine_unwind": null
+}

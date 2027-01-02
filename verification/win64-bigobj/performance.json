@@ -1,0 +1,28 @@
+{
+  "16": {
+    "prior": {
+      "median_cpu_ms": 1.2435,
+      "median_peak_KiB": 640.0
+    },
+    "new": {
+      "median_cpu_ms": 1.037,
+      "median_peak_KiB": 640.0
+    }
+  },
+  "32767": {
+    "prior": {
+      "median_cpu_ms": 44.829,
+      "median_peak_KiB": 15360.0
+    },
+    "new": {
+      "median_cpu_ms": 47.316500000000005,
+      "median_peak_KiB": 15360.0
+    }
+  },
+  "65538": {
+    "new": {
+      "median_cpu_ms": 101.7375,
+      "median_peak_KiB": 30592.0
+    }
+  }
+}

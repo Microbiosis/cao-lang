@@ -1,0 +1,64 @@
+{
+  "runtime": "Linux Win64 ABI harness",
+  "native_windows_os_acceptance": false,
+  "compiler": "LLVM MC 19.1.7 x86_64-pc-windows-msvc",
+  "cases": [
+    {
+      "sections": 65538,
+      "object_bytes": 6553898,
+      "symbol_rows": 131081,
+      "PE_bytes": 264704,
+      "exit": 88,
+      "sha256": "0f96af36b0e5b0674c7a0cda0dd54bd2f234bfc99e3d9a7b9f2f1418a2781f41",
+      "object_sha256": "9a56edba53cfe1ca2cd529f8e2d1f5fb02f3afba6a62b5f8fd7d7b963588a17a"
+    }
+  ],
+  "negative": [
+    "ordinary_reserved_section_count",
+    "ordinary_reserved_section_index",
+    "bad_guid",
+    "bad_version",
+    "wrong_machine",
+    "metadata",
+    "impossible_count",
+    "bad_sym_count",
+    "bad_sym_pointer",
+    "truncated",
+    "bigobj_reloc_aux_row",
+    "bigobj_reloc_oob",
+    "invalid_negative_section",
+    "out_of_range_section",
+    "bad_high_aux_index",
+    "bad_aux_padding",
+    "bad_associative_parent",
+    "bad_associative_cycle",
+    "section_span_allocation_failure",
+    "lock_tamper"
+  ],
+  "ordinary_max": {
+    "sections": 65279,
+    "symbol_rows": 130563,
+    "object_bytes": 6266836,
+    "PE_bytes": 263680,
+    "exit": 88,
+    "sha256": "994261bd57f41a6447f71ae19a177c8b0decd05aa41df7a56cf54151b2fa2d29",
+    "object_sha256": "8ad77c079dd14b4a08d77ed7a68ddbdc5f1d6d0f0b786ee52002d07d269e0fee"
+  },
+  "cmx2_dir64_high_function": true,
+  "special_section_and_weak_rows_exact": true,
+  "archive_exact": true,
+  "association": {
+    "child": 65536,
+    "root_section": 65538,
+    "archive_exact": true
+  },
+  "managed": {
+    "sections": 65538,
+    "objects": 2,
+    "lock_bytes": 6554816,
+    "image_bytes": 264704,
+    "exact_author_review_replay_caolib": true,
+    "exit": 88
+  },
+  "prior_checked": true
+}
