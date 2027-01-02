@@ -1,0 +1,26 @@
+{
+  "runtime": "native Linux x86-64",
+  "cases": [
+    {
+      "DSOs": 9,
+      "imports": 9,
+      "archives": 1,
+      "versioned_last_data": true,
+      "plan_bytes": 795,
+      "cohort_bytes": 1397,
+      "lock_bytes": 1614,
+      "app_bytes": 29080,
+      "app_sha256": "f17d464a57c952387dd09ccf3c1d2cb8b828c7009181f7580009bd7a6a1ced2a",
+      "result_hex": "9206ffff",
+      "author_seconds": 11.463,
+      "reviewed_exact": true
+    }
+  ],
+  "negative": [
+    "missing-last-role",
+    "last-dso-digest",
+    "last-dso-source",
+    "no-overwrite"
+  ],
+  "prior_checked": false
+}

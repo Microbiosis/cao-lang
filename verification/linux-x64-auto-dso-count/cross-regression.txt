@@ -1,0 +1,14 @@
+Base 518ead4f0faece98c0bc7066a46db95656517713
+Linux x64: final corrected full link gate exit 0 and full workspace gate exit 0; 86 linker/23 workspace products G1/G2 exact. Former ninth-rejection test replaced with positive real call/caolib parity.
+Both rebuilt static profiles combined: 86 linker SDK and 23 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.
+Win64: all 12 artifacts G1/G2 exact; full Linux Win64 ABI harness exit0 and wide-det 244, not Windows OS
+PASS: Linux Win64 ABI fixture harness; not Windows OS
+Existing caolib is not rebuilt; not a full Windows SDK closure.
+ARM64/RISC-V64: unchanged compiler pairs, native bound package replay exit 0/0 under QEMU user, not physical hardware
+caolib 2.0.0
+caolib 2.0.0
+Zig 0.17.1 checked official archive SHA256 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a; four independent G1/G2 Zig manager outputs identical (Windows cross-build).
+9c616c45146942c5eb5eae1e0e1356bd22b1f1156b9a699ee3fd1031eb00c558  linux-x64/caolib
+cea3e54d8a55307e1ecfe3aef826ce98a8757ee95da3a9ddb8a37ebfc401fb27  linux-arm64/caolib
+cdfb100bb54be5e85a60eb6bbeb9ae7a699bbf3ecbde44a20d8650a232a47513  linux-riscv64/caolib
+c7aed456cac057e95f16fd6de438a8e0ddffffe08de19fe85bf3067606334b6f  win64/caolib.exe

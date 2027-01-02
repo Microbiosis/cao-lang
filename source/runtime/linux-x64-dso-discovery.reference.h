@@ -67,14 +67,21 @@ static const unsigned char *records(const Elf64_Shdr *s,U size){
  return s&&s->sh_size&&s->sh_entsize==size&&!(s->sh_size%size)?section(s):0;
 }
 // Temporary ET_REL references include symbols eventually resolved by other
-// static objects. They must not consume the eight final dynamic import slots.
+// static objects. They must not consume slots in the final dynamic import vector.
 struct import_ref {
  char name[128],version[64];
  unsigned defined,needed,match,types,pointer_load,branch_reference,tls_reference,copy_reference,copy_size;
  U absolute_addend;
 };
 static struct import_ref *refs;
-static char soname[8][128];
+static char (*soname)[128];
+static char (*link_name)[129], (*elf_name)[128];
+static U *base_head,*base_next,base_capacity;
+/* Allocate by validated counts, with product checks independent of format. */
+static void *dso_vector(U count,U width){
+ if(!count||count>~0UL/width)return 0;
+ long p=map_image(count*width);return p<0?0:(void*)p;
+}
 static U nimports,ref_capacity,*ref_index,index_capacity;
 static U ref_hash(const char *s){
  U h=14695981039346656037UL;while(*s){h^=(unsigned char)*s++;h*=1099511628211UL;}return h;
@@ -109,14 +116,16 @@ static int object_names(const char *path,int gather){
  if(open_elf(path,ET_REL))return 1;
  const Elf64_Shdr *s=one(SHT_SYMTAB),*names=strings(s);
  const unsigned char *p=records(s,24);
- if(!p||!names||s->sh_size>4096*24)return 1;
- unsigned char referenced[4096]={0};
- U addends[4096]={0};
+ if(!p||!names||s->sh_size/24>0xffffffffUL)return 1;
+ U rows=s->sh_size/24;
+ unsigned char *referenced=gather?dso_vector(rows,sizeof(*referenced)):0;
+ U *addends=gather?dso_vector(rows,sizeof(*addends)):0;
+ if(gather&&(!referenced||!addends))return 1;
  if(gather)for(U j=0;j<sh_count;j++){
   const Elf64_Shdr *r=sections+j;
   if(r->sh_type!=SHT_RELA||r->sh_link!=(U)(s-sections)||!r->sh_size)continue;
   const unsigned char *rel=records(r,24);
-  if(!rel||r->sh_size>65536*24||r->sh_info>=sh_count)return 1;
+  if(!rel||r->sh_info>=sh_count)return 1;
   if(!(sections[r->sh_info].sh_flags&SHF_ALLOC))continue;
   for(U k=0;k<r->sh_size;k+=24){
    U sym=g(rel+k+12,4);
@@ -177,6 +186,7 @@ static int object_names(const char *path,int gather){
    }
   }else if(index_capacity){U pos=ref_slot(name);if(ref_index[pos])refs[ref_index[pos]-1].defined=1;}
  }
+ if(gather){sc(11,(long)referenced,rows*sizeof(*referenced),0);sc(11,(long)addends,rows*sizeof(*addends),0);}
  return 0;
 }
 static const char *version_name(const Elf64_Shdr *vd,const Elf64_Shdr *names,U want){
@@ -203,6 +213,20 @@ static const char *version_name(const Elf64_Shdr *vd,const Elf64_Shdr *names,U w
 static int base_eq(const char *sym,const char *request){
  while(*sym&&*sym==*request){sym++;request++;}
  return !*sym&&(!*request||*request=='@');
+}
+/* One bucket per observed base-name hash, with exact comparison in
+ * collision chains. A base may have multiple requested versions. */
+static U base_hash(const char *s){
+ U h=14695981039346656037UL;while(*s&&*s!='@'){h^=(unsigned char)*s++;h*=1099511628211UL;}return h;
+}
+static int build_base_index(void){
+ U cap=1;
+ while(cap<nimports*2){if(cap>~0UL/2)return 1;cap*=2;}
+ base_head=dso_vector(cap,sizeof(*base_head));base_next=dso_vector(nimports,sizeof(*base_next));
+ if(!base_head||!base_next)return 1;
+ base_capacity=cap;
+ for(U i=nimports;i;){--i;U b=base_hash(refs[i].name)&(cap-1);base_next[i]=base_head[b];base_head[b]=i+1;}
+ return 0;
 }
 static const char *requested_version(const char *s){
  while(*s&&*s!='@')s++;
@@ -363,7 +387,9 @@ static int dso_exports(const char *path,const char *original,U lib){
   if(kind==STT_GNU_IFUNC)kind=STT_FUNC;
   if(!g(p+k+6,2)||(bind!=STB_GLOBAL&&bind!=STB_WEAK)||(vis!=STV_DEFAULT&&vis!=STV_PROTECTED))continue;
   const char *sym=str_at(names,g(p+k,4));if(!sym)return 1;
-  for(U i=0;i<nimports;i++)if(refs[i].needed&&!refs[i].defined&&base_eq(sym,refs[i].name)){
+  for(U row=base_capacity?base_head[base_hash(sym)&(base_capacity-1)]:0;row;row=base_next[row-1]){
+   U i=row-1;
+   if(!base_eq(sym,refs[i].name))continue;
    U vindex=ver?g(ver+2*(k/24),2):VER_NDX_GLOBAL;
    const char *wanted=requested_version(refs[i].name);
    if(!vindex||(!wanted&&(vindex&0x8000)))continue;
@@ -392,27 +418,34 @@ static int dso_exports(const char *path,const char *original,U lib){
  }
  return 0;
 }
-static char link_name[8][129], elf_name[8][128];
 static int discover(const char*const *v,int count,int libs,const char **dso,const char **original,
-                    const char **pnames,const char **dynamic){
+                    const char ***pnames_out,const char ***dynamic_out){
  for(int phase=1;phase>=0;phase--)for(int i=0;i<count;i++)if(object_names(v[8+2*i],phase))return -1;
  // Compact only after both ET_REL passes, preserving first-use order.
  U unresolved=0;
  for(U i=0;i<nimports;i++)if(refs[i].needed&&!refs[i].defined){
-  if(unresolved==8)return -1;
   refs[unresolved++]=refs[i];
  }
  nimports=unresolved;
+ if(!nimports||!libs||nimports>0x7fffffffUL||build_base_index())return -1;
+ /* The compacted rows determine the final pointer and name storage.
+  * Do not size this from DSO count: one library can export many names. */
+ soname=dso_vector((U)libs,sizeof(*soname));
+ link_name=dso_vector(nimports,sizeof(*link_name));
+ elf_name=dso_vector(nimports,sizeof(*elf_name));
+ const char **pnames=dso_vector(nimports,sizeof(*pnames)),**dynamic=dso_vector(nimports,4*sizeof(*dynamic));
+ unsigned char *used=dso_vector((U)libs,1);
+ if(!soname||!link_name||!elf_name||!pnames||!dynamic||!used)return -1;
  for(int i=0;i<libs;i++)if(dso_exports(dso[i],original[i],i))return -1;
  close_elf();
- int dyn=0;unsigned used=0;
+ int dyn=0;
  for(U i=0;i<nimports;i++)if(refs[i].needed&&!refs[i].defined){
   const int weak=refs[i].needed==2;
   const int tls=refs[i].types==STT_TLS;
   if((refs[i].tls_reference&4)&&(!tls||weak||!refs[i].match||refs[i].tls_reference!=4))return -1;
   if(tls&&refs[i].tls_reference!=4)return -1;
-  if((!refs[i].match&&(!weak||requested_version(refs[i].name)))||dyn==8)return -1;
-  if(refs[i].match)used|=1U<<(refs[i].match-1);
+  if(!refs[i].match&&(!weak||requested_version(refs[i].name)))return -1;
+  if(refs[i].match)used[refs[i].match-1]=1;
   const int object=refs[i].types==STT_OBJECT;
   const int func_pointer=!weak&&!object&&refs[i].pointer_load;
   const int weak_call=weak&&refs[i].branch_reference;
@@ -425,12 +458,13 @@ static int discover(const char*const *v,int count,int libs,const char **dso,cons
   // An unmatched weak lookup adds no new DT_NEEDED: attach its record
   // to an already supplied library while the actual lookup is unscoped.
   // Every supplied library still has to satisfy a real match below.
-  dynamic[4*dyn]=soname[refs[i].match?refs[i].match-1:0];
-  dynamic[4*dyn+1]=elf_name[dyn];
-  dynamic[4*dyn+2]=tls?"tls":refs[i].copy_size==1?"copy1":refs[i].copy_size==2?"copy2":refs[i].copy_size==4?"copy4":refs[i].copy_size==8?"copy8":weak_call?"weak-call":weak?(object?"weak-object":refs[i].types==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
-  dynamic[4*dyn+3]=refs[i].match?refs[i].version:"-";
+  dynamic[4UL*(U)dyn]=soname[refs[i].match?refs[i].match-1:0];
+  dynamic[4UL*(U)dyn+1]=elf_name[dyn];
+  dynamic[4UL*(U)dyn+2]=tls?"tls":refs[i].copy_size==1?"copy1":refs[i].copy_size==2?"copy2":refs[i].copy_size==4?"copy4":refs[i].copy_size==8?"copy8":weak_call?"weak-call":weak?(object?"weak-object":refs[i].types==STT_FUNC?"weak-func":"weak-notype"):object?"object":func_pointer?"func-pointer":"func";
+  dynamic[4UL*(U)dyn+3]=refs[i].match?refs[i].version:"-";
   dyn++;
  }
- if(used!=(1U<<libs)-1)return -1;
+ for(int j=0;j<libs;j++)if(!used[j])return -1;
+ *pnames_out=pnames;*dynamic_out=dynamic;
  return dyn;
 }

@@ -121,8 +121,11 @@ static long managed_build(long argc,char **a,int replay_mode){
     }
     if(at<n){
         if(n-at<5+65||!selector_prefix(managed_plan+at,"DSO1\n")||(n-at-5)%65)goto done;
-        if((n-at-5)/65>8)goto done;
         managed_dso_count=(n-at-5)/65;
+        managed_dso_names=memory((unsigned long)managed_dso_count*sizeof(*managed_dso_names));
+        managed_dso_paths=memory((unsigned long)managed_dso_count*sizeof(*managed_dso_paths));
+        managed_dso_hashes=memory((unsigned long)managed_dso_count*sizeof(*managed_dso_hashes));
+        if(!managed_dso_names||!managed_dso_paths||!managed_dso_hashes)goto done;
         for(int p=at+5;p<n;p+=65)if(managed_plan[p+64]!='\n')goto done;
     }
     if(!managed_arc_count&&count<2)goto done;
@@ -205,7 +208,7 @@ static long managed_build(long argc,char **a,int replay_mode){
         if(!join(managed_libdir,bundle,"/lib")||S(mkdir,managed_libdir,0700,0)||
            !join(managed_dso_identity,stage,"/soname"))goto done;
         for(unsigned i=0;i<managed_dso_count;i++){
-            char leaf[]="/dso-0.so",source[CSP_NAME_BYTES];leaf[5]='0'+i;csp_name(source,(unsigned long)dso_first+i,1);
+            char leaf[32],source[CSP_NAME_BYTES];managed_name(leaf,"/dso-",i,".so");csp_name(source,(unsigned long)dso_first+i,1);
             if(!join(managed_dso_temp,stage,leaf)||!join(snap,fresh_plan,source))goto done;
             char *compile[]={managed_tools[2],"linux-x64",snap,managed_emitter,0};
             char *emit[]={managed_emitter,0};
@@ -273,7 +276,7 @@ done:
             if(join(snap,fresh_plan,name))S(unlink,snap,0,0);
         }
         S(unlink,bundle_csp,0,0);S(rmdir,fresh_plan,0,0);
-        for(unsigned i=0;i<managed_dso_count;i++)if(*managed_dso_paths[i])S(unlink,managed_dso_paths[i],0,0);
+        for(unsigned i=0;i<managed_dso_count;i++)if(managed_dso_paths&&*managed_dso_paths[i])S(unlink,managed_dso_paths[i],0,0);
         if(*managed_libdir)S(rmdir,managed_libdir,0,0);
         S(unlink,bundle_app,0,0);S(unlink,fresh_lock,0,0);
         if(*cohort_published)S(unlink,cohort_published,0,0);
@@ -293,6 +296,9 @@ done:
     if(arc_cmd)S(munmap,arc_cmd,arc_args*sizeof(char*),0);
     if(explicit_paths)S(munmap,explicit_paths,explicit_slots*sizeof(*explicit_paths),0);
     if(managed_arc_paths)S(munmap,managed_arc_paths,arc_slots*sizeof(*managed_arc_paths),0);
+    if(managed_dso_names)S(munmap,managed_dso_names,(unsigned long)managed_dso_count*sizeof(*managed_dso_names),0);
+    if(managed_dso_paths)S(munmap,managed_dso_paths,(unsigned long)managed_dso_count*sizeof(*managed_dso_paths),0);
+    if(managed_dso_hashes)S(munmap,managed_dso_hashes,(unsigned long)managed_dso_count*sizeof(*managed_dso_hashes),0);
     if(*managed_dso_temp)S(unlink,managed_dso_temp,0,0);
     if(*managed_dso_identity)S(unlink,managed_dso_identity,0,0);
     if(*managed_emitter)S(unlink,managed_emitter,0,0);

@@ -130,7 +130,7 @@ static unsigned decimal(char *dst,unsigned long n){
 }
 static unsigned managed_dso_count,managed_arc_count;
 static char (*managed_arc_paths)[4096];
-static char managed_dso_names[8][128],managed_dso_paths[8][4096],managed_dso_hashes[8][65];
+static char (*managed_dso_names)[128],(*managed_dso_paths)[4096],(*managed_dso_hashes)[65];
 static int cohort_append(const char *p,int n) {
     if(n<0||(unsigned long)n>record_capacity-(unsigned long)cohort_len)return 0;
     for(int i=0;i<n;i++)cohort_record[cohort_len++]=p[i];
@@ -185,7 +185,7 @@ static int cohort_hash(const char *tool,char *file) {
 }
 static int cohort_prepare(long argc,char **a,int count) {
     unsigned long total=0;
-    if(count<2||managed_dso_count>8)return 0;
+    if(count<2)return 0;
     cohort_capacity=5+2*(unsigned long)count;
     if(cohort_capacity>~0UL/sizeof(*cohort_paths))return 0;
     // 65 bytes per input digest; exact upper bound on small headers/name rows.
@@ -480,7 +480,7 @@ __attribute__((used,noinline)) static long main_entry(long argc,char **a){
             for(int base=16;base<argc;base+=2){
                 if(eq(a[base],"--shared")||eq(a[base],"--shared-pin")||eq(a[base],"--dynamic")){
                     dynamic_work=(int)(argc-base);
-                    if(dynamic_work>24&&!eq(a[base],"--dynamic"))return 1;
+
                     return sdk_bound(argc,a,(base-12)/2);
                 }
             }

@@ -1,0 +1,51 @@
+{
+  "runtime": "native Linux x86-64",
+  "cases": [
+    {
+      "DSOs": 8,
+      "imports": 8,
+      "versioned_last_data": true,
+      "plan_bytes": 725,
+      "cohort_bytes": 1252,
+      "lock_bytes": 1513,
+      "app_bytes": 29504,
+      "app_sha256": "a3cb77a1f708b5d80491d5eb69d1f9a13a71b36d6e6cc9781ac6d192f4c8341e",
+      "result_hex": "9306ffff",
+      "author_seconds": 8.838,
+      "reviewed_exact": true
+    },
+    {
+      "DSOs": 9,
+      "imports": 9,
+      "versioned_last_data": true,
+      "plan_bytes": 790,
+      "cohort_bytes": 1330,
+      "lock_bytes": 1614,
+      "app_bytes": 29080,
+      "app_sha256": "f17d464a57c952387dd09ccf3c1d2cb8b828c7009181f7580009bd7a6a1ced2a",
+      "result_hex": "9206ffff",
+      "author_seconds": 9.745,
+      "reviewed_exact": true
+    },
+    {
+      "DSOs": 33,
+      "imports": 33,
+      "versioned_last_data": true,
+      "plan_bytes": 2350,
+      "cohort_bytes": 3203,
+      "lock_bytes": 4038,
+      "app_bytes": 29656,
+      "app_sha256": "8cbdacb3c3247d9b9871d14345a44386788babfb092c313458a706b0c9d06d21",
+      "result_hex": "7a06ffff",
+      "author_seconds": 32.42,
+      "reviewed_exact": true
+    }
+  ],
+  "negative": [
+    "missing-last-role",
+    "last-dso-digest",
+    "last-dso-source",
+    "no-overwrite"
+  ],
+  "prior_checked": true
+}

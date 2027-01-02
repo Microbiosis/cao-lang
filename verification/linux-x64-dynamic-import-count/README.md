@@ -47,3 +47,5 @@ the new 1,025-import writer measured 1.3705 ms. These are short
 process measurements, not universal speedups; kernel RSS sampling on
 such fast tasks is not reliable. The entire native linker is not timed
 by this isolated writer measurement.
+
+The separate automatic/declared eight-slot budget described above is superseded by the [automatic DSO count upgrade](../linux-x64-auto-dso-count/README.md).

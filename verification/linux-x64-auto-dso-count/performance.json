@@ -1,0 +1,18 @@
+{
+  "8": {
+    "prior": {
+      "median_wall_seconds": 0.20600590600002988,
+      "median_child_cpu_seconds": 0.20372400000000024
+    },
+    "new": {
+      "median_wall_seconds": 0.19653990550000344,
+      "median_child_cpu_seconds": 0.19407900000000056
+    }
+  },
+  "4097": {
+    "new": {
+      "median_wall_seconds": 0.6018424530000175,
+      "median_child_cpu_seconds": 0.5949159999999982
+    }
+  }
+}

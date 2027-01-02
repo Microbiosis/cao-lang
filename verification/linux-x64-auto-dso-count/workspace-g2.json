@@ -1,0 +1,50 @@
+{
+  "runtime": "native Linux x86-64",
+  "empty_path": true,
+  "cases": [
+    {
+      "imports": 9,
+      "DSOs": 1,
+      "image_bytes": 49384,
+      "result_hex": "9206ffff",
+      "sha256": "474835d0f1a4fbf0a0b7a3fce4b318e2fa8d4b542a9914dc64aee240c3887472",
+      "raw_pin_explicit_exact": true
+    },
+    {
+      "imports": 9,
+      "DSOs": 9,
+      "image_bytes": 49512,
+      "result_hex": "9206ffff",
+      "sha256": "f85a7147bec5a9d962081a48a0ffb4dbf863b3ecfc3ff2974df07150d0a3c2ab",
+      "raw_pin_explicit_exact": true
+    },
+    {
+      "imports": 4097,
+      "DSOs": 1,
+      "image_bytes": 442536,
+      "result_hex": "9a06ffff",
+      "sha256": "318b4e864e6c5a480cce91e082194bb97b5160e720f63c3244dc2cc7ead234aa",
+      "raw_pin_explicit_exact": true
+    },
+    {
+      "imports": 4097,
+      "DSOs": 257,
+      "image_bytes": 446632,
+      "result_hex": "9a06ffff",
+      "sha256": "3ca65164d6aa516c549637f55bdb7329b93db606bd7f1e050c91ee4799ac793c",
+      "raw_pin_explicit_exact": true
+    }
+  ],
+  "negative": [
+    "missing",
+    "duplicate-soname",
+    "bad-high-pin",
+    "unused-high-dso"
+  ],
+  "managed": {
+    "native_workspace": true,
+    "imports": 4097,
+    "exact": true
+  },
+  "prior_checked": false
+}

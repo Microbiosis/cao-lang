@@ -513,7 +513,7 @@ static unsigned discovered_capacity;
 static struct discovered_object discovered[OBJECT_DISCOVERED];
 #endif
 #ifndef CAO_TARGET_REPLAY
-static struct discovered_object discovered_dso[8],*discovered_arc;static unsigned dso_count,arc_count,arc_capacity;
+static struct discovered_object *discovered_dso,*discovered_arc;static unsigned dso_count,dso_capacity,arc_count,arc_capacity;
 #endif
 // Sparse adjacency and iterative DFS. All requirements are checked before
 // traversal, including duplicate edges; no bit-width or recursion-depth quota.
@@ -663,15 +663,16 @@ static int collect_manifest(int dir,const char *name,const char *version,const c
         struct discovered_object *list;
         unsigned *count;
         if(same(r[2],"dso-",4)&&r[2][4]){
-            if(dso_count==8)goto out;
+            if(dso_count>=OBJECT_CAP-discovered_count-arc_count||
+               !grow_vector((void**)&discovered_dso,&dso_capacity,dso_count+1,sizeof *discovered_dso))goto out;
             list=discovered_dso;count=&dso_count;
         }else if(same(r[2],"arc-",4)&&r[2][4]){
-            if(arc_count>=OBJECT_CAP-discovered_count||
+            if(arc_count>=OBJECT_CAP-discovered_count-dso_count||
                !grow_vector((void**)&discovered_arc,&arc_capacity,arc_count+1,sizeof *discovered_arc))goto out;
             list=discovered_arc;count=&arc_count;
         }else{
             if(!same(r[2],"obj-",4)||!r[2][4])continue;
-            if(discovered_count>=OBJECT_CAP-arc_count||
+            if(discovered_count>=OBJECT_CAP-arc_count-dso_count||
                !grow_vector((void**)&discovered,&discovered_capacity,discovered_count+1,sizeof *discovered))goto out;
             list=discovered;count=&discovered_count;
         }

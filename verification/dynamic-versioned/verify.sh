@@ -290,7 +290,17 @@ if [[ ${CAO_TEST_WIDE:-0} == 1 ]]; then
   lock "$w/too-many.o"
   keep=( "${objects[@]}" )
   objects[2]=$w/too-many.o; objects[3]=$w/too-many.o.lock
-  reject "$w/ninth-import" formal "${pair[@]}"
+  # The former ninth-import refusal was an artificial capacity guard.
+  # Keep the real ninth versioned/ordinary call live and verify both paths.
+  formal "$w/ninth-import" "${pair[@]}"
+  managed "$w/ninth-managed" "${pair[@]}"
+  cmp "$w/ninth-import" "$w/ninth-managed"
+  test "$(readelf -rWD "$w/ninth-import" | grep -c GLOB_DAT)" = 9
+  if [[ $default_version == 1 ]]; then
+    expect "$w/ninth-import" '\055\006\377\377'
+  else
+    expect "$w/ninth-import" '\216\006\377\377'
+  fi
   objects=( "${keep[@]}" )
 fi
 if [[ ${CAO_TEST_SECTIONLESS:-0} == 1 ]]; then

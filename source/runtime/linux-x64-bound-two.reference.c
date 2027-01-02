@@ -122,6 +122,18 @@ static int allocate_objects(U count){
  }
  return 0;
 }
+static char (*dso_paths)[96];
+static U dso_slots;
+static int allocate_dsos(U count){
+ if(!count||count>~0UL/sizeof(*dso_paths))return 1;
+ long p=map_image(count*sizeof(*dso_paths));if(p<0)return 1;
+ dso_paths=(void*)p;dso_slots=count;
+ for(U j=0;j<count;j++){
+  char name[40]="/dso-snapshot-";decimal(name+14,j);
+  if(join(dso_paths[j],sizeof(*dso_paths),dir,name))return 1;
+ }
+ return 0;
+}
 static char (*archive_paths)[96];
 static U archive_slots;
 static int allocate_archives(U count){
@@ -268,7 +280,7 @@ static int build(const char* const*v,int count,int dynamic,const char **pnames,c
   }
  }else{
   dyn[2]="--imports";
-  for(int x=0;x<4*dynamic;x++)dyn[3+x]=imports[x];
+  for(U x=0;x<4UL*(U)dynamic;x++)dyn[3+x]=imports[x];
  }
  if(run(dyn[0],dyn,0,t[10]))return 1;
  U size=read_image(t[10]);return !size||publish_bytes(v[3],size);
@@ -289,7 +301,8 @@ __attribute__((used)) void start(U* sp) {
  // Internal managed-library identity probe: loader-view validation and
  // safe SONAME (or original basename), no execution of the DSO.
  if(argc==3&&equal(v[1],"--dso-identity")){
-  if(dso_exports(v[2],v[2],0))sc(60,1,0,0);
+  soname=dso_vector(1,sizeof(*soname));
+  if(!soname||dso_exports(v[2],v[2],0))sc(60,1,0,0);
   U n=0;while(soname[0][n])n++;
   if(sc(1,1,(long)soname[0],n)!=(long)n)sc(60,1,0,0);
   sc(60,0,0,0);__builtin_unreachable();
@@ -308,26 +321,25 @@ __attribute__((used)) void start(U* sp) {
            argc>=17&&equal(v[1],"--native-bound-four")?4:many;
  U base=9+2*(U)count;
  const U extra=argc>=base?argc-base:99;
- U slots=extra/2+1;if(slots<8)slots=8;
- const char **pnames=(const char**)map_image(slots*sizeof(*pnames)),
-            **imports=(const char**)map_image(4*slots*sizeof(*imports));
- if((long)pnames<0||(long)imports<0)sc(60,1,0,0);
+ const char **pnames=0,**imports=0;
  int dynamic=-1, shared=0,libs=0;
  if(count&&extra<=0x7fffffffUL){
   if(!extra)dynamic=0;
   else if(!(extra%3)&&equal(v[base],"--dynamic")){
    dynamic=(int)(extra/3);
+   pnames=dso_vector((U)dynamic,sizeof(*pnames));imports=dso_vector((U)dynamic,4*sizeof(*imports));
+   if(!pnames||!imports)sc(60,1,0,0);
    for(int i=0;i<dynamic;i++){
     if(!equal(v[base+3*i],"--dynamic")){dynamic=-1;break;}
     pnames[i]=v[base+3*i+2];
     if(!*pnames[i]||(pnames[i][0]=='+'||pnames[i][0]=='?'||pnames[i][0]=='!'||pnames[i][0]=='~'||pnames[i][0]=='^'||pnames[i][0]=='%'||pnames[i][0]==':'||pnames[i][0]==';'||pnames[i][0]=='&')){dynamic=-1;break;}
-    imports[4*i]=v[base+3*i+1];
-    imports[4*i+1]=pnames[i];
-    imports[4*i+2]="func";imports[4*i+3]="-";
+    imports[4UL*(U)i]=v[base+3*i+1];
+    imports[4UL*(U)i+1]=pnames[i];
+    imports[4UL*(U)i+2]="func";imports[4UL*(U)i+3]="-";
    }
-  }else if(!(extra%2)&&extra<=16&&equal(v[base],"--shared")){
+  }else if(!(extra%2)&&equal(v[base],"--shared")){
    shared=1;libs=(int)(extra/2);
-  }else if(!(extra%3)&&extra<=24&&equal(v[base],"--shared-pin")){
+  }else if(!(extra%3)&&equal(v[base],"--shared-pin")){
    shared=2;libs=(int)(extra/3);
   }
   if(shared){
@@ -370,15 +382,15 @@ __attribute__((used)) void start(U* sp) {
        }
       }
       if(!fail&&shared){
-       const char *original[8],*dso[8];
-       if(allocate_objects((U)count))fail=1;
+       const char **original=dso_vector((U)libs,sizeof(*original)),**dso=dso_vector((U)libs,sizeof(*dso));
+       if(!original||!dso||allocate_objects((U)count)||allocate_dsos((U)libs))fail=1;
        for(int j=0;j<count&&!fail;j++){
         fail=snapshot(v[8+2*j],object_paths[j],(1UL<<61)-1);
         inputs[8+2*j]=object_paths[j];
        }
        for(int j=0;j<libs&&!fail;j++){
         U pos=base+(shared+1)*j;
-        original[j]=v[pos+1];dso[j]=t[19+j];
+        original[j]=v[pos+1];dso[j]=dso_paths[j];
         fail=snapshot(original[j],dso[j],(1UL<<61)-1);
         if(!fail&&shared==2){
          const char *hash=v[pos+2],*hex="0123456789abcdef";
@@ -396,13 +408,14 @@ __attribute__((used)) void start(U* sp) {
          sc(87,(long)t[27],0,0);
         }
        }
-       if(!fail){dynamic=discover(inputs,count,libs,dso,original,pnames,imports);if(dynamic<=0)fail=1;}
+       if(!fail){dynamic=discover(inputs,count,libs,dso,original,&pnames,&imports);if(dynamic<=0)fail=1;}
       }
       if(!fail)fail=build(inputs,count,dynamic,pnames,imports,shared);
   }}
  }
  if(made){
   for(U i=0;i<object_slots;i++)if(*object_paths[i])sc(87,(long)object_paths[i],0,0);
+  for(U i=0;i<dso_slots;i++)if(*dso_paths[i])sc(87,(long)dso_paths[i],0,0);
   for(U i=0;i<archive_slots;i++)if(*archive_paths[i])sc(87,(long)archive_paths[i],0,0);
   for(U i=0;i<28;i++)sc(87,(long)t[i],0,0);
   sc(84,(long)dir,0,0);
