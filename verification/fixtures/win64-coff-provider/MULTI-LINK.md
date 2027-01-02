@@ -469,3 +469,7 @@ The historical 4,096 aggregate ar-record cap and fixed ordinary/short-import can
 ## Dynamic selected DLL import table (CWP7/8)
 
 The six-selected-import and fixed name-pool limits of CWP4/5 have been removed by the expanded profiles. For valid compact inputs, CWP4/5 output is byte-identical. CWP7/8 keep the same frame structure with new magic and computed RX RVAs, original SDK IAT at 0x1080, contiguous selected IAT from 0x1120, dynamically placed ILT and descriptors, exact initialized .idata extent and relocated RX/RW/DIR64. See [dynamic import capacity](../../win64-import-capacity/README.md) for direct, independent PE writer, archive selection and locked native/caolib validation. The 31-byte symbol/DLL record fields and supported import/relocation profiles are independent limits.
+
+## Exact import lookup and duplicate index
+
+Selected import order and all CWP4/5/7/8 formats remain unchanged. Explicit and complete selected cohorts use independent sorted exact-name and DLL+ordinal keys, with binary lookup. Archive short-import demand checks the existing object symbol indexes for direct and IAT spellings, and preserves the explicit pin and duplicate-demand rules. The independent expanded PE writer checks exact key uniqueness by sorting its validated records. [Acceptance and same-input benchmark](../../win64-import-index/README.md).

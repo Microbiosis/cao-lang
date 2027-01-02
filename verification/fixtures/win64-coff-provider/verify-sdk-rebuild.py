@@ -248,6 +248,12 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
         check=True, timeout=900)
     import_capacity_result = json.loads(import_capacity_receipt.read_text())
     assert import_capacity_result["native_windows_os_acceptance"] == native
+    import_index_receipt = root / "win64-import-index.json"
+    subprocess.run([sys.executable, "-B", repo / "verification/win64-import-index/verify.py", "--receipt", import_index_receipt],
+        env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
+        check=True, timeout=900)
+    import_index_result = json.loads(import_index_receipt.read_text())
+    assert import_index_result["native_windows_os_acceptance"] == native
     addrsig_receipt = root / "win64-addrsig.json"
     subprocess.run([sys.executable, "-B", here / "verify-addrsig.py", "--receipt", addrsig_receipt],
         env={**empty,"PATH":os.environ.get("PATH",""),"CAO_WIN64_TEST_SDK":str(g2)},
@@ -377,6 +383,7 @@ with tempfile.TemporaryDirectory(prefix="Cao Windows SDK ") as tmp:
             "native_section_capacity": section_capacity_result,
             "native_archive_capacity": archive_capacity_result,
             "native_import_capacity": import_capacity_result,
+            "native_import_index": import_index_result,
             "native_coff_import_archives_verified": True,
             "native_coff_recursive_static_archives_verified": True,
             "native_coff_archive_comdat_verified": True,

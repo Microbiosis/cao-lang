@@ -17,6 +17,7 @@ enum { CWP1=0x31505743, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=
 #include "win64-coff-frame.reference.h"
 #include "win64-coff-limits.reference.h"
 #include "win64-coff-import-layout.reference.h"
+#include "win64-coff-import-index.reference.h"
 typedef struct {U size,raw,rel,nrel,align,off,kind;} Sec;
 typedef struct {const B *name;U n,val,sec,kind;} Sym;
 static U get(const B *p){return (U)p[0]|(U)p[1]<<8|(U)p[2]<<16|(U)p[3]<<24;}
@@ -244,12 +245,14 @@ static int import_table(B*h,const B*records,U count){
 static int expanded_import_plan(const B*r,U n,ImportLayout*p){
  Q strings=0,legacy=0;
  if(!n)return 0;
+ ImportKey*k=API(0x401098,ImportKey*,void*,Q,U,U)(0,(Q)n*sizeof(*k),0x3000,4);
+ if(!k)return 0;
  for(U i=0;i<n;i++){
   const B*q=r+64ull*i;U a=0,b=import_len(q+32,1),ordinal=0;
   if(q[0]==0xff){ordinal=get16(q+1);if(!ordinal)return 0;for(U j=3;j<32;j++)if(q[j])return 0;}
   else a=import_len(q,0);
   if((!a&&!ordinal)||!b)return 0;
-  for(U j=0;j<i;j++)if(identical(r+64ull*j,q,ordinal?64:32))return 0;
+  k[i]=(ImportKey){ordinal?q+32:q,ordinal,i};
   U hn=ordinal?0:up(a+3,2),dn=up(b+1,2);
   strings+=hn+dn;legacy+=hn;
   U duplicate=0;
@@ -257,7 +260,7 @@ static int expanded_import_plan(const B*r,U n,ImportLayout*p){
   if(!duplicate)legacy+=dn;
  }
  if(n<=6&&legacy<=(n>3?0x80:0xb0))return 0;
- return import_layout(n,strings,p);
+ return import_keys_unique(k,n)&&import_layout(n,strings,p);
 }
 static U expanded_import_pe(B*h,B*payload,const B*frame,B**outpayload){
  U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20);

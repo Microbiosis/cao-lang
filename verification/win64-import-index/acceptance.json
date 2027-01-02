@@ -1,0 +1,220 @@
+{
+  "runtime": "Linux Win64 ABI harness",
+  "native_windows_os_acceptance": false,
+  "prior_checked": true,
+  "cases": [
+    {
+      "case": "real-seven-False",
+      "packet_bytes": 1000,
+      "carrier_bytes": 622,
+      "pe_bytes": 3072,
+      "sha256": "2613e3cbe5aa5f37d6302b38d4860eca016a9a75b583807fce8a86e1e6cbca4c",
+      "exit": 42
+    },
+    {
+      "case": "real-seven-True",
+      "packet_bytes": 1119,
+      "carrier_bytes": 658,
+      "pe_bytes": 4096,
+      "sha256": "903c9b2413708281505ffecbcee15040b127d9e3248046696a49bff023424f2f",
+      "exit": 42
+    },
+    {
+      "case": "compact-1",
+      "packet_bytes": 334,
+      "carrier_bytes": 142,
+      "pe_bytes": 2048,
+      "sha256": "9ed2a39881318542e1fa35d9a68ff17c94cc2d42ed3c177d9def02ac736ffbc4",
+      "exit": 42
+    },
+    {
+      "case": "compact-3",
+      "packet_bytes": 528,
+      "carrier_bytes": 302,
+      "pe_bytes": 2048,
+      "sha256": "0f6190d5f7acc3aa21d4074e900b75ef4834f4d225227d2b5c0aa66e51a83298",
+      "exit": 42
+    },
+    {
+      "case": "compact-6",
+      "packet_bytes": 875,
+      "carrier_bytes": 542,
+      "pe_bytes": 2048,
+      "sha256": "82362fc1142366cce468e05016f9a55e3c52cc918b63ea1295d978b226947302",
+      "exit": 42
+    },
+    {
+      "case": "explicit-7",
+      "packet_bytes": 1098,
+      "carrier_bytes": 658,
+      "pe_bytes": 4096,
+      "sha256": "fb37e3879dee6d89944075b8c1c3c8447b8715cc639ff1fa8ede6d1adb7667fd",
+      "exit": 42
+    },
+    {
+      "case": "archive-7",
+      "packet_bytes": 1509,
+      "carrier_bytes": 658,
+      "pe_bytes": 4096,
+      "sha256": "fb37e3879dee6d89944075b8c1c3c8447b8715cc639ff1fa8ede6d1adb7667fd",
+      "exit": 42
+    },
+    {
+      "case": "explicit-257",
+      "packet_bytes": 28598,
+      "carrier_bytes": 20402,
+      "pe_bytes": 26112,
+      "sha256": "8193fc0132d531eecb0cbbc95b665d01ad31e434bea7636f0c7eba198e76306a",
+      "exit": 42
+    },
+    {
+      "case": "archive-257",
+      "packet_bytes": 43259,
+      "carrier_bytes": 20402,
+      "pe_bytes": 26112,
+      "sha256": "8193fc0132d531eecb0cbbc95b665d01ad31e434bea7636f0c7eba198e76306a",
+      "exit": 42
+    },
+    {
+      "case": "explicit-4097",
+      "packet_bytes": 450998,
+      "carrier_bytes": 323762,
+      "pe_bytes": 364032,
+      "sha256": "b4fea83007cb5c795a07d55e26d25f39418ace38598754f229cd44e907dbb9b9",
+      "exit": 42
+    },
+    {
+      "case": "archive-4097",
+      "packet_bytes": 684539,
+      "carrier_bytes": 323762,
+      "pe_bytes": 364032,
+      "sha256": "b4fea83007cb5c795a07d55e26d25f39418ace38598754f229cd44e907dbb9b9",
+      "exit": 42
+    },
+    {
+      "case": "explicit-16385",
+      "packet_bytes": 1802678,
+      "carrier_bytes": 1294514,
+      "pe_bytes": 1445376,
+      "sha256": "e7fa3c662a79cfda2db1ada4d0d723e361d7b45859c76bc04fcc10da3b3b258d",
+      "exit": 42
+    },
+    {
+      "case": "archive-16385",
+      "packet_bytes": 2736635,
+      "carrier_bytes": 1294514,
+      "pe_bytes": 1445376,
+      "sha256": "e7fa3c662a79cfda2db1ada4d0d723e361d7b45859c76bc04fcc10da3b3b258d",
+      "exit": 42
+    },
+    {
+      "case": "ordered-1025",
+      "packet_bytes": 113078,
+      "carrier_bytes": 81074,
+      "pe_bytes": 93696,
+      "sha256": "7d54af66d53c75c61cf5ed09efe12f3cbb50c8e49abfe53ea00ac9e5a3ddc13e",
+      "exit": 42
+    },
+    {
+      "case": "reverse-explicit",
+      "packet_bytes": 113078,
+      "carrier_bytes": 81074,
+      "pe_bytes": 93696,
+      "sha256": "36936248c706ed2682a28d3ec91a7d4967f1ed87fbe82913be425184d8ccfbc1",
+      "exit": 42
+    },
+    {
+      "case": "reverse-archive",
+      "packet_bytes": 171515,
+      "carrier_bytes": 81074,
+      "pe_bytes": 93696,
+      "sha256": "36936248c706ed2682a28d3ec91a7d4967f1ed87fbe82913be425184d8ccfbc1",
+      "exit": 42
+    },
+    {
+      "case": "shuffle-explicit",
+      "packet_bytes": 113078,
+      "carrier_bytes": 81074,
+      "pe_bytes": 93696,
+      "sha256": "41fc3db7dfae0be58ce38b16cb5d8962f8bb4ba73b54c1ee14b26c94709f2736",
+      "exit": 42
+    },
+    {
+      "case": "shuffle-archive",
+      "packet_bytes": 171515,
+      "carrier_bytes": 81074,
+      "pe_bytes": 93696,
+      "sha256": "41fc3db7dfae0be58ce38b16cb5d8962f8bb4ba73b54c1ee14b26c94709f2736",
+      "exit": 42
+    },
+    {
+      "case": "exact-case-prefix-dual-spelling",
+      "packet_bytes": 1155,
+      "carrier_bytes": 674,
+      "pe_bytes": 4096,
+      "sha256": "0b9b9afc835c2f1b33d3ceb025b02b164f1db1bfb05c3df508b4218504c80338",
+      "exit": 42
+    },
+    {
+      "case": "dual-archive",
+      "packet_bytes": 1564,
+      "carrier_bytes": 674,
+      "pe_bytes": 4096,
+      "sha256": "0b9b9afc835c2f1b33d3ceb025b02b164f1db1bfb05c3df508b4218504c80338",
+      "exit": 42
+    },
+    {
+      "case": "same-ordinal-distinct-DLLs",
+      "packet_bytes": 1319,
+      "carrier_bytes": 818,
+      "pe_bytes": 4096,
+      "sha256": "da70bd201103dcc75dcb09dbd74692a3f38440aa521a8ac778cfa5b6404cebfa",
+      "exit": 42
+    },
+    {
+      "case": "same-ordinal-distinct-DLLs-archive",
+      "packet_bytes": 1843,
+      "carrier_bytes": 818,
+      "pe_bytes": 4096,
+      "sha256": "da70bd201103dcc75dcb09dbd74692a3f38440aa521a8ac778cfa5b6404cebfa",
+      "exit": 42
+    },
+    {
+      "case": "pinned-baseline",
+      "packet_bytes": 28598,
+      "carrier_bytes": 20402,
+      "pe_bytes": 26112,
+      "sha256": "8193fc0132d531eecb0cbbc95b665d01ad31e434bea7636f0c7eba198e76306a",
+      "exit": 42
+    },
+    {
+      "case": "explicit-pin-and-unused-duplicate",
+      "packet_bytes": 43626,
+      "carrier_bytes": 20402,
+      "pe_bytes": 26112,
+      "sha256": "8193fc0132d531eecb0cbbc95b665d01ad31e434bea7636f0c7eba198e76306a",
+      "exit": 42
+    }
+  ],
+  "negative": [
+    "duplicate-symbol-across-DLLs",
+    "duplicate-ordinal-case-normalized",
+    "duplicate-demanded-archive",
+    "duplicate-demanded-ordinal-archive",
+    "malformed-unused-archive",
+    "missing-last",
+    "writer-named-key-across-DLLs",
+    "writer-ordinal-DLL-key",
+    "explicit-index-allocation",
+    "post-archive-index-allocation",
+    "writer-index-allocation"
+  ],
+  "managed": {
+    "selected": 257,
+    "lock_bytes": 43886,
+    "image_bytes": 26112,
+    "prior_exact": true,
+    "fresh_review_replay_caolib_exact": true,
+    "exit": 42
+  }
+}

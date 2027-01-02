@@ -10,6 +10,7 @@ typedef long long I;
 #define COFF_SECTION_MAX 32767u /* ordinary signed section symbol index */
 #define ABSSEC 0xffffu
 #include "win64-coff-import-layout.reference.h"
+#include "win64-coff-import-index.reference.h"
 #define IAT_RVA 0x1120u
 #define IMPORT_KIND 5u
 #define IMPORT_DIRECT_KIND 6u
@@ -22,7 +23,7 @@ typedef struct {U start,end;} Span;
 typedef struct {Sec *s; Span *spans; Sym *sym; U *index; U nsec,nsym,stamp,cap,nindex,seccap;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
 typedef struct {const B *raw; U len,used;} ArchiveObj;
-typedef struct {Obj scratch,*objs; U capacity; B *image; U count,size,entry,nimp,narch,nstatic,archcap,staticcap,impcap; ArchiveObj *statics; Import *archive,*imports;} State;
+typedef struct {Obj scratch,*objs; U capacity; B *image; U count,size,entry,nimp,narch,nstatic,archcap,staticcap,impcap,nkeynames; ArchiveObj *statics; Import *archive,*imports; ImportKey*impkeys;} State;
 /* Grow only as qualified object records are encountered, including
  * archive extraction. Old buffers live until process exit (geometric
  * total); no pointer into objs survives an insertion. */
@@ -158,12 +159,16 @@ static int index_symbols(Obj*o){
     same(&o->sym[o->index[i-1]],&o->sym[o->index[i]]))return 0;
  return 1;
 }
-static Sym* find_symbol(const Obj*o,const Sym*s){
+static U symbol_lower_bound(const Obj*o,const Sym*s){
  U lo=0,hi=o->nindex;
  while(lo<hi){
   U mid=lo+(hi-lo)/2;
   if(name_order(&o->sym[o->index[mid]],s)<0)lo=mid+1;else hi=mid;
  }
+ return lo;
+}
+static Sym* find_symbol(const Obj*o,const Sym*s){
+ U lo=symbol_lower_bound(o,s);
  if(lo<o->nindex&&same(&o->sym[o->index[lo]],s))return &o->sym[o->index[lo]];
  return 0;
 }
@@ -456,8 +461,6 @@ static int import_read(Import*q,const B*p,U n){
  return 1;
 }
 static int import_add(State*m,const Import*q){
- for(U j=0;j<m->nimp;j++)if(eq(q->symbol,m->imports[j].symbol,32)||
-   (q->ordinal&&q->ordinal==m->imports[j].ordinal&&eq(q->dll,m->imports[j].dll,32)))return 0;
  if(m->nimp==m->impcap){
   if(m->nimp==~0u)return 0;
   U cap=m->impcap?m->impcap:4;
@@ -470,14 +473,33 @@ static int import_add(State*m,const Import*q){
  m->imports[m->nimp++]=*q;return 1;
 }
 static int import_parse(State*m,const B*p,U n){Import q={0};return import_read(&q,p,n)&&import_add(m,&q);}
+/* Validate the complete selected set in two distinct phases:
+ * before ordinary archive extraction (explicit imports satisfy demand),
+ * and after short-import selection (all selected keys must be unique).
+ * The index points into immutable name fields in old geometric buffers;
+ * indices remain valid while selected records are appended in input order. */
+static int import_reindex(State*m){
+ if(m->nimp==m->nkeynames)return 1;
+ Q n=m->nimp;
+ for(U i=0;i<m->nimp;i++)if(m->imports[i].ordinal)n++;
+ if(n>~0u)return 0;
+ ImportKey*k=API(0x401098,ImportKey*,void*,Q,U,U)(0,n*sizeof(*k),0x3000,4);
+ if(!k)return 0;
+ U at=0;
+ for(U i=0;i<m->nimp;i++){
+  Import*q=m->imports+i;k[at++]=(ImportKey){q->symbol,0,i};
+  if(q->ordinal)k[at++]=(ImportKey){q->dll,q->ordinal,i};
+ }
+ if(at!=n||!import_keys_unique(k,at))return 0;
+ m->impkeys=k;m->nkeynames=m->nimp;return 1;
+}
 static int import_index(State*m,const Sym*s){
- if(!eq(s->name,(const B*)"__imp_",6))return -1;
- for(U i=0;i<m->nimp;i++)if(eq(s->name+6,m->imports[i].symbol,32)&&!s->name[38])return (int)i;
- return -1;
+ if(!eq(s->name,(const B*)"__imp_",6)||s->name[38])return -1;
+ return import_key_find(m->impkeys,m->nkeynames,s->name+6);
 }
 static int import_direct(State*m,const Sym*s){
- for(U i=0;i<m->nimp;i++)if(eq(s->name,m->imports[i].symbol,32)&&!s->name[32])return (int)i;
- return -1;
+ if(s->name[32])return -1;
+ return import_key_find(m->impkeys,m->nkeynames,s->name);
 }
 static int direct_slot(const Sec*q,U pos,U typ,I add,U last){
  if(add)return 0;
@@ -630,10 +652,6 @@ static int archive_read(State*m,const B*p,U n){
  }
  return at==n&&(first_import<m->narch||first_static<m->nstatic);
 }
-static int archive_match(const Import*q,const Sym*s){
- return (eq(s->name,q->symbol,32)&&!s->name[32])||
-   (eq(s->name,(const B*)"__imp_",6)&&eq(s->name+6,q->symbol,32)&&!s->name[38]);
-}
 /* Select ordinary archive members in input order, to a fixed point.
  * Only unresolved strong externals pull a member; an explicit object or
  * explicit short import satisfies the demand first. COMDAT winners and
@@ -662,19 +680,34 @@ static int archive_static_select(State*m){
  }
 }
 static int archive_select(State*m){
- U explicit=m->nimp;
+ /* Probe the two exact candidate spellings in the sorted object index
+  * rather than re-scanning every symbol for each archive member. Inspect
+  * equal-row ranges too: section-record primaries are permitted to share
+  * names; only unresolved strong external rows can demand extraction.
+  * Explicit pins are looked up using the pre-extraction index; newly
+  * appended archive candidates must not mask duplicate demanded members. */
  for(U i=0;i<m->narch;i++){
   Import*q=&m->archive[i];int demand=0;
-  for(U j=0;j<m->count;j++)for(U k=0;k<m->objs[j].nsym;k++){
-   Sym*s=&m->objs[j].sym[k];U a,b,c,d;
-   if(s->aux||s->section||s->cls!=2||!archive_match(q,s))continue;
-   int defined=lookup(m,s,&a,&b,&c,&d);if(defined<0)return 0;if(defined)continue;
-   int pinned=0;for(U t=0;t<explicit;t++)if(archive_match(&m->imports[t],s)){pinned=1;break;}
-   if(!pinned)demand=1;
+  Sym indirect={0},direct={0};const B*prefix=(const B*)"__imp_";
+  for(U k=0;k<6;k++)indirect.name[k]=prefix[k];
+  for(U k=0;k<32;k++)direct.name[k]=indirect.name[6+k]=q->symbol[k];
+  int pinned=import_key_find(m->impkeys,m->nkeynames,q->symbol)>=0;
+  for(U j=0;j<m->count;j++){
+   Obj*o=m->objs+j;
+   for(U form=0;form<2;form++){
+    Sym*key=form?&indirect:&direct;
+    for(U k=symbol_lower_bound(o,key);k<o->nindex;k++){
+     Sym*s=o->sym+o->index[k];if(!same(s,key))break;
+     if(s->aux||s->section||s->cls!=2)continue;
+     U a,b,c,d;int defined=lookup(m,s,&a,&b,&c,&d);
+     if(defined<0)return 0;
+     if(!defined&&!pinned)demand=1;
+    }
+   }
   }
   if(demand&&!import_add(m,q))return 0;
  }
- return 1;
+ return import_reindex(m);
 }
 static int unwind_rows(Obj*o,Sec*q,B*dest){
  for(U at=0;at<q->len;at+=12){
@@ -743,7 +776,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   else {if(!reserve_object(m)||!parse(&m->objs[m->count],p+at,z))return 0;m->count++;}
   at+=z;
  }
- if(at!=n||!m->count||!select_comdats(m)||!archive_static_select(m)||m->count<2||!archive_select(m))return 0;
+ if(at!=n||!m->count||!import_reindex(m)||!select_comdats(m)||!archive_static_select(m)||m->count<2||!archive_select(m))return 0;
  // Stable global grouping by base kind then lexical full section name.
  // Equal names preserve object/section input order.
  U writable=0,nsort=0,unwind=0,code_end=0,xs=0,xn=0,ps=0;

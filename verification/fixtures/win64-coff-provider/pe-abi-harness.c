@@ -80,7 +80,7 @@ static int fixture_imports(unsigned char*m,const unsigned char*b){
    if(!strcmp(lib,"kernel32.dll")&&id==102)sym="lstrlenA";
    if(!strcmp(lib,"msvcrt.dll")&&id==101)sym="abs";
    if(!strcmp(lib,"msvcrt.dll")&&id==102)sym="_fmode";
-   if(!sym&&!(expanded&&getenv("CAO_PE_TEST_SYNTHETIC_IMPORTS")&&!strcmp(lib,"cao-test.dll")))return 0;
+   if(!sym&&!(expanded&&getenv("CAO_PE_TEST_SYNTHETIC_IMPORTS")&&(!strcmp(lib,"cao-test.dll")||!strcmp(lib,"cao-test2.dll"))))return 0;
   }
   if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcessId")){fn=fixture_pid;bit=1;}
   if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"lstrlenA")){fn=fixture_strlen;bit=2;}
@@ -89,7 +89,7 @@ static int fixture_imports(unsigned char*m,const unsigned char*b){
   if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcess")){fn=fixture_process;bit=16;}
   if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentThread")){fn=fixture_thread;bit=32;}
   if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentThreadId")){fn=fixture_thread_id;bit=64;}
-  if(expanded&&getenv("CAO_PE_TEST_SYNTHETIC_IMPORTS")&&!strcmp(lib,"cao-test.dll")){
+  if(expanded&&getenv("CAO_PE_TEST_SYNTHETIC_IMPORTS")&&(!strcmp(lib,"cao-test.dll")||!strcmp(lib,"cao-test2.dll"))){
    if(ordinal||!strncmp(sym,"probe_",6))fn=fixture_synthetic;
   }
   if(!fn||(seen&bit))return 0;seen|=bit;memcpy(m+slot,&fn,8);

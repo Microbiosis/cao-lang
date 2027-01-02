@@ -1,11 +1,12 @@
 # 草语言：当前能力与验收
 
-更新：2027-01-01。本页只记录现有能力、验收边界与缺口；具体协议和测试在对应技术文档。
+更新：2027-01-02。本页只记录现有能力、验收边界与缺口；具体协议和测试在对应技术文档。
 
 ## 1. 架构与自举
 
+- [Win64 短导入精确索引](../verification/win64-import-index/README.md)：名称／DLL+序号实际键堆排序、二分查询、归档候选按对象符号索引查找；独立 CWP7/8 写入器也进行精确去重，保留所有实际 IAT 顺序、旧载荷及锁。16,385 个显式与归档选中导入实跑，1,445,376 字节 PE 与上一版完全一致。4,097 同输入 12 次 CPU 中位数：显式 306.48→13.95 ms（约22倍），归档 557.92→19.99 ms（约28倍），独立写入器 45.06→3.49 ms（约13倍）；11 类负例。Win64 Linux ABI harness，非 Windows OS。
 - [Win64 最终短导入动态容量](../verification/win64-import-capacity/README.md)：取消固定六导入和旧名称池额度，按实际 IAT/ILT、描述符与名称规划 .idata；CWP7/8 按页移动 RX/RW 及 DIR64，保留 SDK IAT 及旧合法 CWP4/5 精确字节。7 个真实 DLL 名称函数/数据导入、4,097 个测试专用混合名称/序号导入（299,796 字节 .idata、364,032 字节 PE、RVA 0x4b000）、46/47 跨 4 KiB、257 个归档选中导入及 caolib 锁重放实跑均通过。实际容量及分配失败检查保留。Linux Win64 ABI harness，非 Windows OS；大规模 DLL 为测试专用映射。
-- [Win64 CMX 动态归档成员容量](../verification/win64-archive-capacity/README.md)：取消归档 4,096 全局记录以及普通对象、短导入候选固定表，按验证后的实际候选动态分配，保留所有未选中候选结构校验与原顺序递归选择。普通和短导入各 16,385 成员实际链接执行；4,096 个未选中对象后 129 个活成员全部提取；混合 8,194 个成员加元数据的单归档与分归档、原生工作区及 caolib 锁重放一致。ABI/CWP/CWB 不变，仍有六个最终短导入等独立边界；Linux Win64 ABI harness，非真实 Windows OS。
+- [Win64 CMX 动态归档成员容量](../verification/win64-archive-capacity/README.md)：取消归档 4,096 全局记录以及普通对象、短导入候选固定表，按验证后的实际候选动态分配，保留所有未选中候选结构校验与原顺序递归选择。普通和短导入各 16,385 成员实际链接执行；4,096 个未选中对象后 129 个活成员全部提取；混合 8,194 个成员加元数据的单归档与分归档、原生工作区及 caolib 锁重放一致。当时 ABI/CWP/CWB 不变，六个最终短导入额度已由 CWP7/8 后续解除；Linux Win64 ABI harness，非真实 Windows OS。
 - [Win64 CMX 单对象动态节表](../verification/win64-section-capacity/README.md)：取消固定 16 节额度，按实际节数分配节表和跨度索引、按节记录辅助元数据、迭代记忆化关联 COMDAT 根，跨度与全局稳定布局堆排序。真实 LLVM 普通 COFF 达 32,767 节、65,536 符号行，实际调用高位函数并读取高位可写节退出 49；4,097 节声明式原生构建/审核/重放/caolib 一致，4,092 个关联节及归档提取通过。旧 15/16 节输出字节一致、17 节新版通过。保留普通 COFF 正有符号 16 位节号、现有节类别与其他独立边界，非 BigObj；Linux Win64 ABI harness，非真实 Windows OS。
 - [Win64 CWP6 解栈元数据动态容量](../verification/win64-unwind-capacity/README.md)：取消 256 procedure 固定额度，按实际 .xdata 生成记录起点位索引、完整三元组堆排序；.pdata 按实际页数校验布局，以较小真实区段作旋转临时空间。两份原始 LLVM COFF 共 43,688 行（每份 21,844 行、65,532 条节内重定位），524,256 字节 .pdata 与 349,504 字节 .xdata 逐项验证，2,536,960 字节 PE 实际调用末端函数并读 RW 退出 49；反序记录输出字节一致。4,097 行声明式工作区、锁/caolib 实跑一致，13 页额外映像边界与异常输入拒绝通过。普通 COFF 单节 U16、固定地址非处理器版本1解栈格式等独立限制保留；Linux Win64 ABI harness，仅验证正常调用和解栈元数据，不等同 Windows OS 堆栈解栈实测。
 - [Win64 DIR64 重定位元数据动态容量](../verification/win64-dir64-capacity/README.md)：取消 CMX2/CWP3/CWP5 固定 256 记录额度，按实际选中 COFF ADDR64 表分配记录向量、堆排序；实际页块字节数决定 .reloc 原始和虚拟 extent，独立 PE 写入器按精确需要扩大载荷。跨两个对象 65,537 个真实 DIR64 记录（单节 65,535 + 2），CWP3 与 CWP5 换基址实跑 42，CWP5 进一步实跑 131,070 记录（两个反序输入节各 65,535）；4,097 独立页、49,164 字节重定位目录、16,825,856 字节 PE 实跑；1,025 记录声明式工作区与 caolib 映像一致。U32 帧、signed 2 GiB 以及单节 U16 真实 COFF 格式仍检查；当时的 256 unwind 行额度随后解除；六短导入等独立边界保留。ABI/CWP/CWB 不变；Linux Win64 ABI harness，非真实 Windows OS。
