@@ -65,8 +65,8 @@ _start:
     mov r10d,[rbx+12]
     cmp r10d,4
     jb fail
-    cmp r10d,256
-    ja fail
+    cmp r10d,0xff00
+    jae fail
     cmp r10w,[rbp+60]
     jne fail
     mov rsi,[rbp+40]
@@ -182,12 +182,14 @@ _start:
     je .direct_map
     mov rsi,r14
     mov rdi,[r15+80]
-    lea rdx,[r15+0x1000]
+    imul edi,dword ptr [r15+NSECS],12
+    call alloc_exact
+    mov [r15+SECS],rax
+    mov rdx,rax
+    mov rdi,[r15+80]
     mov ecx,[r15+NSECS]
     mov r8d,0xffffffdf
     call materialize_map
-    lea rax,[r15+0x1000]
-    mov [r15+SECS],rax
     mov r14,rsi
     jmp .symbol_head
 .direct_map:
@@ -373,8 +375,8 @@ section_map:
     mov r14d,[rbx+8]
     cmp r14d,4
     jb fail
-    cmp r14d,256
-    ja fail
+    cmp r14d,0xff00
+    jae fail
     cmp r14w,[rbp+60]
     jne fail
     mov r11,[rbp+40]
@@ -388,6 +390,12 @@ section_map:
     cmp r10,r12
     ja fail
     lea rbp,[rbp+r11]
+    lea edi,[r14*4+5]
+    call alloc_exact
+    mov [r15+88],rax
+    lea edi,[r14*8]
+    call alloc_exact
+    mov [r15+96],rax
     mov rbx,rbp
     xor r13d,r13d            # used
     xor r9d,r9d              # ordinal
@@ -433,28 +441,22 @@ section_map:
     cmp rcx,r11
     ja fail
 .sm_prior:
-    lea rcx,[rbp+64]
-.sm_prior_loop:
-    cmp rcx,rbx
-    jae .sm_check_type
-    cmp dword ptr [rcx+4],8
-    je .sm_prior_next
-    cmp qword ptr [rcx+32],0
-    je .sm_prior_next
-    push rdx
-    mov rdx,[rcx+24]
-    add rdx,[rcx+32]
-    cmp rsi,rdx
-    pop rdx
-    jae .sm_prior_next
+    # Store one packed [start,end) interval per nonempty file-backed
+    # section; bounds validated above, both endpoints fit U32.
+    mov rcx,rsi
+    shl rcx,32
     push rdx
     lea rdx,[rsi+rdi]
-    cmp rdx,[rcx+24]
+    or rcx,rdx
     pop rdx
-    ja fail
-.sm_prior_next:
-    add rcx,64
-    jmp .sm_prior_loop
+    push rax
+    mov rax,[r15+104]
+    push r8
+    mov r8,[r15+96]
+    mov [r8+rax*8],rcx
+    pop r8
+    inc qword ptr [r15+104]
+    pop rax
 .sm_check_type:
     cmp eax,6
     je fail
@@ -467,7 +469,8 @@ section_map:
     cmp eax,19
     jbe fail
 .sm_classify:
-    mov dword ptr [r15+r9*4+68],-1
+    mov rcx,[r15+88]
+    mov dword ptr [rcx+r9*4+4],-1
     test r8b,2
     jz .sm_advance
     test rdi,rdi
@@ -496,7 +499,10 @@ section_map:
     lea rcx,[r13+rdx]
     not rdx
     and rcx,rdx
-    mov [r15+r9*4+68],ecx
+    push rax
+    mov rax,[r15+88]
+    mov [rax+r9*4+4],ecx
+    pop rax
     lea r13,[rcx+rdi]
     mov eax,0xffffffdf
     cmp r13,rax
@@ -508,14 +514,74 @@ section_map:
     jb .sm_next
     cmp byte ptr [r15+60],1
     jne fail
-    mov [r15+64],r13d
-    mov byte ptr [r15+r14*4+68],0xa8
+    call validate_intervals
+    mov rsi,[r15+88]
+    mov [rsi],r13d
+    mov byte ptr [rsi+r14*4+4],0xa8
     mov edi,1
-    lea rsi,[r15+64]
     lea rdx,[r14*4+5]
     call write_all
     xor edi,edi
     jmp exit_now
+
+# Sort packed U32 ranges by start in O(n log n), then reject overlap.
+validate_intervals:
+    mov rdi,[r15+96]
+    mov r8,[r15+104]
+    cmp r8,2
+    jb .vi_done
+    mov r9,r8
+    shr r9,1
+.vi_build:
+    dec r9
+    mov r10,r9
+    call .vi_sift
+    test r9,r9
+    jnz .vi_build
+.vi_extract:
+    dec r8
+    jz .vi_check
+    mov rax,[rdi]
+    xchg rax,[rdi+r8*8]
+    mov [rdi],rax
+    xor r10d,r10d
+    call .vi_sift
+    jmp .vi_extract
+.vi_sift:
+    lea rcx,[r10*2+1]
+    cmp rcx,r8
+    jae .vi_ret
+    lea rdx,[rcx+1]
+    cmp rdx,r8
+    jae .vi_pick
+    mov rax,[rdi+rcx*8]
+    cmp rax,[rdi+rdx*8]
+    cmovb rcx,rdx
+.vi_pick:
+    mov rax,[rdi+r10*8]
+    cmp rax,[rdi+rcx*8]
+    jae .vi_ret
+    xchg rax,[rdi+rcx*8]
+    mov [rdi+r10*8],rax
+    mov r10,rcx
+    jmp .vi_sift
+.vi_ret:
+    ret
+.vi_check:
+    mov r8,[r15+104]
+    mov ecx,1
+    mov eax,[rdi]
+.vi_next:
+    mov rdx,[rdi+rcx*8]
+    shr rdx,32
+    cmp rax,rdx
+    ja fail
+    mov eax,[rdi+rcx*8]
+    inc rcx
+    cmp rcx,r8
+    jb .vi_next
+.vi_done:
+    ret
 
 # Compact CSM1 offsets plus raw ELF headers -> local lookup rows.
 # rsi=offsets, rdi=headers, rdx=output, ecx=count, r8d=output limit.
@@ -575,7 +641,7 @@ materialize_map:
 .equ DOUT_PTR,0x3010
 .equ DSYM_BUF,0x180000
 .equ DCARRIER,0x10000
-.equ DMAP,512
+.equ DMAP,0x3018
 .equ DENTRY,1600
 .equ DPATCH,0x120000
 .equ DCAP,0x240000
@@ -740,8 +806,8 @@ dispatch:
     movzx ecx,word ptr [rax+60]
     cmp ecx,4
     jb fail
-    cmp ecx,256
-    ja fail
+    cmp ecx,0xff00
+    jae fail
     mov [r15+NSECS],ecx
     mov rsi,[rax+40]
     cmp rsi,64
@@ -833,9 +899,15 @@ dispatch:
     lea edx,[r12+21]
     mov eax,[r15+NSECS]
     lea ecx,[rax*4+5]
-    lea r8,[r15+DMAP]
+    push rdi
+    mov edi,ecx
+    call alloc_exact
+    mov [r15+DMAP],rax
+    mov r8,rax
+    pop rdi
     call native_run
-    mov eax,[r15+DMAP]
+    mov rax,[r15+DMAP]
+    mov eax,[rax]
     test eax,eax
     jz fail
     cmp eax,0xffffffdf
@@ -1063,7 +1135,8 @@ copy_raw:
     rep movsb
     ret
 copy_map:
-    lea rsi,[r15+DMAP+4]
+    mov rsi,[r15+DMAP]
+    add rsi,4
     mov ecx,[r15+NSECS]
     rep movsd
     ret

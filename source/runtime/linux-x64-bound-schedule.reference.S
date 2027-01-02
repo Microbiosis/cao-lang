@@ -1380,8 +1380,8 @@ receipts:
     mov rdi,[r12+32]
     call digest_receipt
     mov rdi,[r12+40]
-    mov esi,8
-    mov edx,8
+    mov esi,9
+    mov edx,9
     mov ecx,0xa8
     call inspect_file
     # Independent pure Cao RELA preflight must seal exactly one

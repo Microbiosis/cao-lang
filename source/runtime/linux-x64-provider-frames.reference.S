@@ -6,10 +6,10 @@
 .equ STAT,256
 .equ MODE,512
 .equ RAW_PTR,520
-.equ META,0x1000
-.equ OUT,0x5000
+.equ META,528
+.equ OUT,536
 .equ SLOT,0xffffffff
-.equ SECTION_LIMIT,256
+.equ SECTION_LIMIT,0xfeff
 .equ SECTION_FACT,52
 .equ SYM_BYTES,24
 .equ ROW_LIMIT,43690
@@ -43,7 +43,7 @@ _start:
     jne usage
 .allocate:
     xor edi,edi
-    mov esi,0x120000
+    mov esi,4096
     mov edx,3
     mov r10d,34
     mov r8,-1
@@ -85,26 +85,49 @@ _start:
 .meta:
     mov rdi,[r12+32]
     call open_regular
-    lea rsi,[r15+META]
-    mov edx,SECTION_FACT*SECTION_LIMIT+2
+    mov rax,[r15+STAT+48]
+    test rax,rax
+    jle fail
+    cmp rax,SECTION_FACT*SECTION_LIMIT+1
+    ja fail
+    push rdi
+    push rax
+    lea rdi,[rax+1]
+    call alloc_exact
+    mov [r15+META],rax
+    mov rsi,rax
+    pop rdx
+    pop rdi
+    push rdx
+    inc rdx
     call read_bounded
+    pop rdx
+    cmp rax,rdx
+    jne fail
+    push rax
+    mov eax,3
+    syscall
+    test eax,eax
+    jne fail
+    pop rax
+    mov rbx,[r15+META]
     cmp byte ptr [r15+MODE],'s'
     jne .section_facts
-    cmp rax,8
+    cmp rax,9
     jne fail
-    cmp byte ptr [r15+META+7],0xa8
+    cmp byte ptr [rbx+8],0xa8
     jne fail
-    mov eax,[r15+META]
+    mov eax,[rbx]
     cmp eax,64
     jb fail
     cmp rax,r13
     ja fail
-    movzx r8d,word ptr [r15+META+4]
+    movzx r8d,word ptr [rbx+4]
     cmp r8d,4
     jb fail
     cmp r8d,SECTION_LIMIT
     ja fail
-    movzx ecx,byte ptr [r15+META+6]
+    movzx ecx,word ptr [rbx+6]
     test ecx,ecx
     jz fail
     cmp ecx,r8d
@@ -116,7 +139,13 @@ _start:
     ja fail
     mov rsi,[r15+RAW_PTR]
     add rsi,rax
-    lea rdi,[r15+OUT]
+    push rax
+    imul edi,r8d,65
+    inc edi
+    call alloc_exact
+    mov [r15+OUT],rax
+    mov rdi,rax
+    pop rax
     mov r9d,64
     call append_rows
     jmp .table_done
@@ -125,7 +154,7 @@ _start:
     jb fail
     cmp rax,SECTION_FACT*SECTION_LIMIT+1
     ja fail
-    cmp byte ptr [r15+META+rax-1],0xa8
+    cmp byte ptr [rbx+rax-1],0xa8
     jne fail
     dec eax
     xor edx,edx
@@ -135,8 +164,11 @@ _start:
     jnz fail
     mov r14d,eax
     xor ebp,ebp
-    lea rbx,[r15+META]
-    lea rdi,[r15+OUT]
+    # Symbol/RELA row budget is independent of section count.
+    mov edi,25*ROW_LIMIT+1
+    call alloc_exact
+    mov [r15+OUT],rax
+    mov rdi,rax
 .next_section:
     test r14d,r14d
     jz .done_sections
@@ -190,7 +222,7 @@ _start:
 .table_done:
     mov al,0xa6
     stosb
-    lea rsi,[r15+OUT]
+    mov rsi,[r15+OUT]
     mov rdx,rdi
     sub rdx,rsi
 .flush:

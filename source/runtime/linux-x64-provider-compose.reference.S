@@ -52,8 +52,8 @@ _start:
     movzx r14d,word ptr [r11+12]
     test r14d,r14d
     jz fail
-    cmp r14d,256
-    ja fail
+    cmp r14d,0xff00
+    jae fail
     cmp word ptr [r11+14],0
     jne fail
     mov ebp,[r11+16]

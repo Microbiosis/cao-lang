@@ -65,10 +65,10 @@ def header():
     for x in b:p.read(x)
     fixed={0:127,1:69,2:76,3:70,4:2,5:1,6:1,7:0,8:0,16:1,17:0,18:62,19:0,20:1,
            **{i:0 for i in range(21,40)},**{i:0 for i in range(44,52)},
-           52:64,53:0,54:0,55:0,56:0,57:0,58:64,59:0,63:0,64:165}
+           52:64,53:0,54:0,55:0,56:0,57:0,58:64,59:0,64:165}
     for i,k in fixed.items():require(b[i],k)
     def output():
-        for i in [40,41,42,43,60,61,62]:p.write(b[i])
+        for i in [40,41,42,43,60,61,62,63]:p.write(b[i])
         p.set(v,168);p.write(v);p.zero(v)
     p.once(v,output);p.file('header')
 
@@ -84,7 +84,7 @@ def records(symbols):
             anyof([(b[5],i) for i in range(4)])
             def regular():nonzero(b[6])
             def absolute():require(b[7],255);require(b[6],241)
-            branch(b[7],0,regular,absolute)
+            branch(b[7],0,regular,lambda:branch(b[7],255,absolute,lambda:None))
             p.set(enough,1)
         branch(first,1,initial,later)
     def rela_row():

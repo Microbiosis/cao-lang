@@ -45,8 +45,8 @@ _start:
     mov r8d,[rbx+4]
     cmp r8d,4
     jb fail
-    cmp r8d,256
-    ja fail
+    cmp r8d,0xff00
+    jae fail
     mov r9d,[rbx+8]
     cmp r9d,2
     jb fail
@@ -118,12 +118,14 @@ _start:
     je .direct_map
     mov rsi,r14
     mov rdi,[r15+48]
-    lea rdx,[r15+0x110000]
+    imul edi,dword ptr [r15+NSECS],12
+    call alloc_exact
+    mov [r15+SECS],rax
+    mov rdx,rax
+    mov rdi,[r15+48]
     mov ecx,[r15+NSECS]
     mov r8d,[r15+USED]
     call materialize_map
-    lea rax,[r15+0x110000]
-    mov [r15+SECS],rax
     mov r14,rsi
     jmp .symbol_head
 .direct_map:

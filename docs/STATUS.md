@@ -4,7 +4,8 @@
 
 ## 1. 架构与自举
 
-- [Linux x64 多对象 ELF 普通节计数](../verification/linux-x64-elf-section-count/README.md)：预链接器 64 节、DSO 自动扫描 4,096 节人为上限解除；真实 65,279 节、活代码节 65,273 和重定位、符号表高位索引，静态及动态直接/原生工作区/caolib 运行一致；11 类异常拒绝。单提供者 CSE/CSM/CRP 256 节与扩展编号仍独立。
+- [Linux x64 单提供者 ELF 普通节计数](../verification/linux-x64-provider-section-count/README.md)：CSE/CSM/CRP/CPO 全链解除 256 节额度，头回执升级至 9 字节（旧 8 字节拒绝），范围堆排序替代逐节二次扫描。实测 65,279 节真实 ELF（大部分为非空非分配节）、活代码高索引及 4.24 MB 节帧，原生与 caolib 真实锁定构建运行一致，11 类异常拒绝。扩展编号及独立符号/重定位行数、类型等限制保留。
+- [Linux x64 多对象 ELF 普通节计数](../verification/linux-x64-elf-section-count/README.md)：预链接器 64 节、DSO 自动扫描 4,096 节人为上限解除；真实 65,279 节、活代码节 65,273 和重定位、符号表高位索引，静态及动态直接/原生工作区/caolib 运行一致；11 类异常拒绝。单提供者 CSE/CSM/CRP 当时 256 节限制已在后续解除，扩展编号仍独立。
 - [Linux x64 DSO 程序头与动态表容量](../verification/linux-x64-dso-segments/README.md)：解除 256 程序头与 64 KiB 动态表人为限额；真实 300 程序头、131,072 字节动态表、第 4,097 行起的真实动态标签，直接/固定哈希/原生工作区及 caolib 构建运行一致，14 类异常拒绝；普通 U16 程序头字段和实际加载段边界保留，PN_XNUM 扩展编号未支持。
 - [Linux x64 DSO 动态符号与版本定义容量](../verification/linux-x64-dso-loader-count/README.md)：解除实际 loader-view 65,536 动态符号及 2,048 版本定义额度；GNU/SysV 哈希按真实映射、U32 字段与链边界验证，版本按 15 位索引一次校验和查找。真实 GNU/SysV/双哈希 300,001 符号、末行高位调用与 2,052 版本定义实跑；去节头、raw/pin、原生工作区与 caolib 精确一致，19 类畸形输入拒绝。锁格式不变，其他 ELF/ABI 容量仍独立。
 

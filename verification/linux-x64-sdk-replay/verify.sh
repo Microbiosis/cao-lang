@@ -89,6 +89,7 @@ printf 'G1, G2 and distribution: both dynamic ELF writers match; using rebuilt G
 CAO_TEST_LARGE_PROVIDER=2097152 bash "$sdk/verification/four-object/verify-entrypoints.sh" "$sdk"
 python3 "$sdk/verification/linux-x64-provider-transaction-capacity/verify.py" "$sdk"
 python3 "$sdk/verification/linux-x64-provider-wide-fields/verify.py" "$sdk"
+python3 "$sdk/verification/linux-x64-provider-section-count/verify.py" "$sdk" --receipt "$result/wide-provider-sections.json"
 bash "$sdk/verification/four-object-large/verify.sh"
 bash "$sdk/verification/four-object/verify-native-archive.sh" "$sdk"
 bash "$sdk/verification/four-object/verify-many-small.sh"

@@ -1,0 +1,88 @@
+{
+  "cases": [
+    {
+      "sections": 255,
+      "object_bytes": 23672,
+      "code_index": 249,
+      "symbol_table_index": 252,
+      "shstrndx": 254,
+      "rela_sections": 1,
+      "section_frame_bytes": 16576,
+      "facts_bytes": 13261,
+      "result": "0c06ffff",
+      "exact": true,
+      "build_seconds": 0.159
+    },
+    {
+      "sections": 256,
+      "object_bytes": 23760,
+      "code_index": 250,
+      "symbol_table_index": 253,
+      "shstrndx": 255,
+      "rela_sections": 1,
+      "section_frame_bytes": 16641,
+      "facts_bytes": 13313,
+      "result": "0c06ffff",
+      "exact": true,
+      "build_seconds": 0.15
+    },
+    {
+      "sections": 257,
+      "object_bytes": 23856,
+      "code_index": 251,
+      "symbol_table_index": 254,
+      "shstrndx": 256,
+      "rela_sections": 1,
+      "section_frame_bytes": 16706,
+      "facts_bytes": 13365,
+      "result": "0c06ffff",
+      "exact": true,
+      "build_seconds": 0.153
+    },
+    {
+      "sections": 1024,
+      "object_bytes": 93648,
+      "code_index": 1018,
+      "symbol_table_index": 1021,
+      "shstrndx": 1023,
+      "rela_sections": 1,
+      "section_frame_bytes": 66561,
+      "facts_bytes": 53249,
+      "result": "0c06ffff",
+      "exact": true,
+      "build_seconds": 0.175
+    },
+    {
+      "sections": 65279,
+      "object_bytes": 5940856,
+      "code_index": 65273,
+      "symbol_table_index": 65276,
+      "shstrndx": 65278,
+      "rela_sections": 1,
+      "section_frame_bytes": 4243136,
+      "facts_bytes": 3394509,
+      "result": "0c06ffff",
+      "exact": true,
+      "build_seconds": 2.596
+    }
+  ],
+  "negative": [
+    "reserved-section-count",
+    "zero-extended-count",
+    "bad-shstrndx",
+    "truncated-section-table",
+    "bad-table-offset",
+    "bad-symbol-link",
+    "bad-relocation-target",
+    "bad-symbol-section",
+    "late-nonalloc-overlap",
+    "real-extended-count",
+    "old-header-receipt"
+  ],
+  "reordered_intervals_exact": true,
+  "prior_checked": true,
+  "workspace_lock": true,
+  "caolib_raw": true,
+  "native_linux_x64": true,
+  "empty_path": true
+}

@@ -40,7 +40,7 @@ def negative_case(tool,raw):
  negative+=1
 for x in [0,64,0xffffff,0x1000000,0x1000001,0x7fffffff,0xffffffff]:
  raw=hdr.copy();struct.pack_into('<Q',raw,40,x)
- positive('header',bytes(raw)+b'\xa5',struct.pack('<I',x)+raw[60:63]+b'\xa8')
+ positive('header',bytes(raw)+b'\xa5',struct.pack('<I',x)+raw[60:64]+b'\xa8')
  if OLD and x<=0xffffff:
   z=dec('header',bytes(raw)+b'\xa5',P(OLD).resolve());assert z==struct.pack('<I',x)[:3]+raw[60:63]+b'\xa8'
 for x in [0x100000000,0xffffffffffffffff]:
@@ -49,16 +49,16 @@ for i in range(65):negative_case('header',(bytes(hdr)+b'\xa5')[:i])
 # Byte-accurate compatibility for each low field. New outputs have exactly
 # one extra byte in the formerly narrow field.
 fixed={0:127,1:69,2:76,3:70,4:2,5:1,6:1,7:0,8:0,16:1,17:0,18:62,19:0,20:1,
-       **{i:0 for i in range(21,40)},**{i:0 for i in range(44,52)},52:64,53:0,54:0,55:0,56:0,57:0,58:64,59:0,63:0}
+       **{i:0 for i in range(21,40)},**{i:0 for i in range(44,52)},52:64,53:0,54:0,55:0,56:0,57:0,58:64,59:0}
 for i,k in fixed.items():
  b=hdr.copy();b[i]=(k+1)%256;negative_case('header',bytes(b)+b'\xa5')
 rows=[bytes(24)]
 for i,x in enumerate([0,1,0xffffff,0x1000000,0x1000001,0x7fffffff,0xffffffff]):
  rows.append(sym(x,18,i%4,1+i,0x100000000+i,0x200000000+i))
 positive('symbols',frame(rows),b''.join(symout(x) for x in rows)+b'\xa8')
-for sec in [1,2,127,255,0xfff1]:
+for sec in [1,2,127,255,256,257,0xfeff,0xfff1]:
  row=sym(0x1000001,18,3,sec,123,456);positive('symbols',frame([bytes(24),row]),bytes(24)+symout(row)+b'\xa8')
-for s in [sym(1,18,4,1),sym(1,18,0,0),sym(1,18,0,256),sym(1,18,0,0xfff2)]:
+for s in [sym(1,18,4,1),sym(1,18,0,0),sym(1,18,0,0xff00),sym(1,18,0,0xfff2)]:
  negative_case('symbols',frame([bytes(24),s]))
 negative_case('symbols',frame([bytes(24)]))
 negative_case('symbols',frame([sym(1),sym(2)]))
