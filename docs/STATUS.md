@@ -4,6 +4,8 @@
 
 ## 1. 架构与自举
 
+- [Linux x64 DSO 动态符号与版本定义容量](../verification/linux-x64-dso-loader-count/README.md)：解除实际 loader-view 65,536 动态符号及 2,048 版本定义额度；GNU/SysV 哈希按真实映射、U32 字段与链边界验证，版本按 15 位索引一次校验和查找。真实 GNU/SysV/双哈希 300,001 符号、末行高位调用与 2,052 版本定义实跑；去节头、raw/pin、原生工作区与 caolib 精确一致，19 类畸形输入拒绝。锁格式不变，其他 ELF/ABI 容量仍独立。
+
 - [Linux x64 自动 DSO 发现与声明式组合锁动态容量](../verification/linux-x64-auto-dso-count/README.md)：解除自动 raw/pin 快照、导入/SONAME/已使用标记和声明式 DSO 角色/组合锁八槽额度；ET_REL 实际符号与重定位记录、基名哈希索引和精确版本匹配；保留唯一匹配、SHA 快照、格式与资源边界。实际 4,097 导入、257 DSO 原始/pin/显式结果一致，原生工作区及 caolib raw/pin 实跑；33 个声明式 DSO、末端版本化数据 GOT、CAO-COHORT2 审核重放及 9 DSO+归档 CAO-COHORT4 通过。原八槽输出精确一致。
 
 - [Linux x64 显式动态导入动态容量](../verification/linux-x64-dynamic-import-count/README.md)：显式 --dynamic 解除八导入/DSO 数量和 prelink 每对象 256 符号/重定位行额度；高位 U32 标记、实际 ELF 字符串/符号/哈希/RELA/版本/DYNAMIC/GOT 布局、实际映像映射。真实 1,025 导入、257 不同 DSO 执行，151,720 字节 ELF 与原生工作区、caolib 一致；旧八导入保持精确字节，33 版本 DSO 与高位对象 GOT 独立实跑。自动 --shared/--shared-pin 和声明式 DSO 发现与组合锁的八槽额度仍独立待升级；保留真实格式与资源约束。

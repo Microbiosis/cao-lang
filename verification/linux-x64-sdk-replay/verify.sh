@@ -121,3 +121,4 @@ bash "$sdk/verification/dynamic-many/verify-writer.sh" "$sdk/native-toolchain/dy
 python3 "$sdk/verification/linux-x64-dynamic-import-count/verify-writer.py" "$sdk/native-toolchain/dynamic/linux-x64/cao-dyn-bound" --receipt "$result/wide-dynamic-writer.json"
 python3 "$sdk/verification/linux-x64-dynamic-import-count/verify.py" "$sdk" --receipt "$result/wide-dynamic-import-count.json" --counts 8 9 257
 python3 "$sdk/verification/linux-x64-auto-dso-count/verify.py" "$sdk" --receipt "$result/wide-auto-dso.json" --counts 8 9 257
+python3 "$sdk/verification/linux-x64-dso-loader-count/verify.py" "$sdk" --receipt "$result/wide-dso-loader.json"

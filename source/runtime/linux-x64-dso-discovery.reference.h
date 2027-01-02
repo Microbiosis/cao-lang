@@ -189,26 +189,38 @@ static int object_names(const char *path,int gather){
  if(gather){sc(11,(long)referenced,rows*sizeof(*referenced),0);sc(11,(long)addends,rows*sizeof(*addends),0);}
  return 0;
 }
-static const char *version_name(const Elf64_Shdr *vd,const Elf64_Shdr *names,U want){
- const unsigned char *data=vd&&strings(vd)==names?section(vd):0;
- if(!data||vd->sh_info>2048)return 0;
- const char *result=0;
+// The index space is defined by Elf64_Versym (15-bit index plus hidden
+// bit), not an arbitrary count of version definitions. Validate each record
+// once; multiple imports of a version need no repeated list walk.
+static const char **versions;
+static int index_versions(const Elf64_Shdr *vd,const Elf64_Shdr *names){
+ if(!vd)return 0;
+ const unsigned char *data=strings(vd)==names?section(vd):0;
+ U n=vd->sh_info;
+ if(!data||!n||n>0x7fff||n>vd->sh_size/20)return 1;
+ versions=dso_vector(0x8000,sizeof(*versions));if(!versions)return 1;
  U off=0;
- for(U i=0;i<vd->sh_info;i++){
-  if(off>vd->sh_size||vd->sh_size-off<20)return 0;
+ for(U i=0;i<n;i++){
+  if(off>vd->sh_size||vd->sh_size-off<20)return 1;
   const unsigned char *p=data+off;
-  U aux=g(p+12,4),next=g(p+16,4);
-  if(g(p,2)!=1||!g(p+6,2)||aux<20||aux>vd->sh_size-off||vd->sh_size-off-aux<8)return 0;
-  if(g(p+4,2)==want){
-   if(result)return 0;
-   result=str_at(names,g(p+aux,4));
-   if(!result||!*result)return 0;
+  U aux=g(p+12,4),next=g(p+16,4),ndx=g(p+4,2),cnt=g(p+6,2);
+  U remaining=vd->sh_size-off;
+  if(g(p,2)!=1||!cnt||!ndx||ndx>0x7fff||versions[ndx])return 1;
+  if(i+1==n){if(next)return 1;}
+  else {if(next<20||next>remaining)return 1;remaining=next;}
+  if(aux<20||aux>remaining||remaining-aux<8)return 1;
+  for(U j=0;j<cnt;j++){
+   if(aux>remaining||remaining-aux<8)return 1;
+   const char *name=str_at(names,g(p+aux,4));
+   if(!name||!*name)return 1;
+   if(!j)versions[ndx]=name;
+   U step=g(p+aux+4,4);
+   if(j+1==cnt){if(step)return 1;}
+   else {if(step<8||step>remaining-aux)return 1;aux+=step;}
   }
-  if(i+1==vd->sh_info){if(next)return 0;break;}
-  if(next<20||next>vd->sh_size-off)return 0;
   off+=next;
  }
- return result;
+ return 0;
 }
 static int base_eq(const char *sym,const char *request){
  while(*sym&&*sym==*request){sym++;request++;}
@@ -249,23 +261,25 @@ static U map_va(U va,U need,U *avail){
  }
  return result;
 }
-static U gnu_symbols(U addr){
+static U gnu_symbols(U addr,U maxsym){
  U len=0,off=map_va(addr,16,&len);
  if(off==~0UL)return 0;
  const unsigned char *p=elf+off;
  U buckets=g(p,4),first=g(p+4,4),bloom=g(p+8,4);
- if(!buckets||buckets>65536||!first||first>65536||!bloom||bloom>65536||
+ if(!buckets||!first||first>maxsym||!bloom||
     (bloom&(bloom-1))||g(p+12,4)>=64)return 0;
+ // Header components are U32 and products fit U64; validate the actual
+ // mapped span before visiting any bucket or chain word.
  U bo=16+8*bloom,co=bo+4*buckets;
  if(co>len)return 0;
  U last=0;
  for(U i=0;i<buckets;i++){
   U b=g(p+bo+i*4,4);
-  if(b&&(b<first||b>=65536||(b-first)>=(len-co)/4))return 0;
+  if(b&&(b<first||b>=maxsym||(b-first)>=(len-co)/4))return 0;
   if(b>last)last=b;
  }
  if(!last)return first;
- for(U i=last;i<65536&&(i-first)<(len-co)/4;i++)
+ for(U i=last;i<maxsym&&(i-first)<(len-co)/4;i++)
   if(g(p+co+4*(i-first),4)&1)return i+1;
  return 0;
 }
@@ -301,14 +315,19 @@ static int loader_view(void){
   }
  }
  if(!terminated||(seen&15)!=15||!values[1]||values[3]!=24||!(seen&48))return 1;
+ U sylen=0;
+ if(map_va(values[2],24,&sylen)==~0UL)return 1;
+ U maxsym=sylen/24;if(maxsym>0xffffffffUL)maxsym=0xffffffffUL;
  U n=0;
  if(seen&16){
   U off=map_va(values[4],8,0);if(off==~0UL)return 1;
   U nb=g(elf+off,4);n=g(elf+off+4,4);
-  if(!nb||nb>65536||!n||n>65536||map_va(values[4],8+4*(nb+n),0)==~0UL)return 1;
+  if(!nb||!n||n>maxsym||map_va(values[4],8+4*(nb+n),0)==~0UL)return 1;
+  // SysV bucket and chain fields are symbol indices.
+  for(U j=0;j<nb+n;j++)if(g(elf+off+8+j*4,4)>=n)return 1;
  }
  if(seen&32){
-  U m=gnu_symbols(values[5]);
+  U m=gnu_symbols(values[5],maxsym);
   if(!m||(n&&m!=n))return 1;
   n=m;
  }
@@ -323,8 +342,8 @@ static int loader_view(void){
   row(4,SHT_GNU_versym,vs,2*n,2,2,0);
  }
  if(seen&384){
-  if((seen&384)!=384||!(seen&64)||!values[8]||values[8]>2048)return 1;
-  U len=0,vd=map_va(values[7],20,&len);if(vd==~0UL)return 1;
+  if((seen&384)!=384||!(seen&64)||!values[8]||values[8]>0x7fff)return 1;
+  U len=0,vd=map_va(values[7],20,&len);if(vd==~0UL||values[8]>len/20)return 1;
   row(5,SHT_GNU_verdef,vd,len,0,1,values[8]);
  }
  sections=view;sh_count=6;return 0;
@@ -358,7 +377,7 @@ static int dso_exports(const char *path,const char *original,U lib){
  if(open_elf(path,ET_DYN)||loader_view())return 1;
  const Elf64_Shdr *s=one(SHT_DYNSYM),*d=one(SHT_DYNAMIC),*names=strings(s);
  const unsigned char *p=records(s,24),*entries=records(d,16);
- if(!p||!entries||!names||strings(d)!=names||s->sh_size>65536*24||d->sh_size>65536)return 1;
+ if(!p||!entries||!names||strings(d)!=names||d->sh_size>65536)return 1;
  const char *name=0; int terminated=0;
  for(U i=0;i<d->sh_size;i+=16){
   U tag=g(entries+i,8);
@@ -381,6 +400,7 @@ static int dso_exports(const char *path,const char *original,U lib){
   if(ver||x->sh_link!=(U)(s-sections)||x->sh_size!=s->sh_size/12||!(ver=records(x,2)))return 1;
  }
  const Elf64_Shdr *vd=one(SHT_GNU_verdef);
+ versions=0;if(index_versions(vd,names))return 1;
  for(U k=24;k<s->sh_size;k+=24){
   U bind=p[k+4]>>4,kind=p[k+4]&15,vis=p[k+5]&3;
   // The runtime loader resolves a shared GNU IFUNC before the callable GOT slot is used.
@@ -394,7 +414,7 @@ static int dso_exports(const char *path,const char *original,U lib){
    const char *wanted=requested_version(refs[i].name);
    if(!vindex||(!wanted&&(vindex&0x8000)))continue;
    U actual=vindex&0x7fff;
-   const char *version=actual>1?version_name(vd,names,actual):"-";
+   const char *version=actual>1?(versions?versions[actual]:0):"-";
    if(!version)return 1;
    // Explicit weak version requirements must match a pinned export.
    // Unversioned optional lookups cannot silently acquire a version.
@@ -416,6 +436,7 @@ static int dso_exports(const char *path,const char *original,U lib){
    refs[i].match=(unsigned)lib+1; refs[i].types=(unsigned)kind;
   }
  }
+ if(versions)sc(11,(long)versions,0x8000*sizeof(*versions),0);versions=0;
  return 0;
 }
 static int discover(const char*const *v,int count,int libs,const char **dso,const char **original,

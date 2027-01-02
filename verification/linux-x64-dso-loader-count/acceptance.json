@@ -1,0 +1,85 @@
+{
+  "native_linux_x64": true,
+  "empty_path": true,
+  "cases": [
+    {
+      "file": "libgnu.so",
+      "bytes": 22403176,
+      "name": "f100277",
+      "version": null,
+      "result": "9a06ffff",
+      "exact": true,
+      "style": "gnu",
+      "symbol_count": 300001,
+      "symbol_index": 300000,
+      "gnu_buckets": 32771
+    },
+    {
+      "file": "libsysv.so",
+      "bytes": 22141032,
+      "name": "f113803",
+      "version": null,
+      "result": "9a06ffff",
+      "exact": true,
+      "style": "sysv",
+      "symbol_count": 300001,
+      "symbol_index": 300000,
+      "sysv_buckets": 32771
+    },
+    {
+      "file": "libboth.so",
+      "bytes": 23734440,
+      "name": "f100277",
+      "version": null,
+      "result": "9a06ffff",
+      "exact": true,
+      "style": "both",
+      "symbol_count": 300001,
+      "symbol_index": 300000,
+      "gnu_buckets": 32771,
+      "sysv_buckets": 32771
+    },
+    {
+      "file": "libversions.so",
+      "bytes": 222312,
+      "name": "high_version",
+      "version": "V2051",
+      "result": "9a06ffff",
+      "exact": true,
+      "version_index": 2052,
+      "version_definitions": 2052
+    }
+  ],
+  "negative": [
+    "gnu-bad-bloom",
+    "gnu-bad-first",
+    "gnu-bad-bucket-span",
+    "gnu-bad-bucket-index",
+    "sysv-bad-nbucket",
+    "sysv-bad-nchain",
+    "sysv-bad-index",
+    "both-bad-bloom",
+    "both-bad-first",
+    "both-bad-bucket-span",
+    "both-bad-bucket-index",
+    "both-bad-nbucket",
+    "both-bad-nchain",
+    "both-bad-index",
+    "both-hash-disagreement",
+    "verdef-zero-next",
+    "verdef-duplicate",
+    "verdef-bad-aux",
+    "verdef-missing-index"
+  ],
+  "managed": {
+    "libboth.so": {
+      "native_locked": true,
+      "caolib_raw_and_pin": true
+    },
+    "libversions.so": {
+      "native_locked": true,
+      "caolib_raw_and_pin": true
+    }
+  },
+  "prior_checked": true
+}
