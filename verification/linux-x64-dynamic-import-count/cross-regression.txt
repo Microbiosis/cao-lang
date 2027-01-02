@@ -1,0 +1,15 @@
+Base d750ae00034cfd1e6fe0f72eb8138ac3e2560869
+Linux x64: prior exact compiler, fresh changed tools G1/G2 from Cao sources; 86 linker products and 23 workspace products exact; final native full link and workspace replay 0/0
+{"runtime": "linux-x86-64", "path_empty": true, "compiler_generations_identical": true, "compiler_sha256": "dce56b08d7bcd3b82ca3da1050468c8f24843e22126a1889d44d5ed5d6987a26", "workspace_tools_unchanged": true, "object_generations_identical": true, "object_sha256": "d7bf6647062ef7e193dbe073cf09b93ae7fd3cf84a0d7e42d67e1c8fe6b934df", "methods": ["det 1\u20138"], "suite": "wide-det", "case_count": 61, "application_runs": 4, "method_comparisons_lower_bound": 244, "error_output_unchanged": true, "managed_workspace_verified": true, "wrong_oracle_rejected": true, "negative_build_cases": 2, "provider_upgrade_and_old_lock": true, "linalg_version_upgrade_and_old_lock": false, "old_stdout_hex": "1d06ffff", "new_stdout_hex": "1a06ffff"}
+Both rebuilt static profiles combined: 86 linker SDK and 23 workspace files per generation; isolated exact/range/locked and two/three/four ELF cohort (including archive selectors) and three/four direct builds passed.
+Win64: all 12 artifacts G1/G2 exact, full ABI harness exit0 and wide-det 244; not Windows OS
+PASS: Linux Win64 ABI fixture harness; not Windows OS
+Existing caolib is not rebuilt; not a full Windows SDK closure.
+ARM64/RISC-V64: unchanged compiler pairs and native bound package replay 0/0 under QEMU user, not physical hardware
+caolib 2.0.0
+caolib 2.0.0
+Zig 0.17.1 checked official archive SHA256 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a; four independent G1/G2 Zig manager outputs identical (Windows cross-build).
+80d72466e264f0185fcbd9be3665cf5256d8657b5fba3af9d21bcd7be304df55  linux-x64/caolib
+24a5d2d5840e90d86d662bc72fb2150b53d1008bdeba31d15c17685ed0af8982  linux-arm64/caolib
+16b1fb2ad51b40cd25673821f1541fda02ff57d3b3751639163fb3420696403b  linux-riscv64/caolib
+5f9879b57f3038fe7750ca740830e57b7a3a7c6cff7fc4677be2c66e9f5d732f  win64/caolib.exe

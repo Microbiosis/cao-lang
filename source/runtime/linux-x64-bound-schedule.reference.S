@@ -53,20 +53,14 @@ _start:
 .bound_two:
     cmp qword ptr [r12],13
     jb fail
-    cmp qword ptr [r12],37
-    ja fail
     jmp .bound_root
 .bound_three:
     cmp qword ptr [r12],15
     jb fail
-    cmp qword ptr [r12],39
-    ja fail
     jmp .bound_root
 .bound_four:
     cmp qword ptr [r12],17
     jb fail
-    cmp qword ptr [r12],41
-    ja fail
     jmp .bound_root
 .bound_many:
     mov rax,[r12]

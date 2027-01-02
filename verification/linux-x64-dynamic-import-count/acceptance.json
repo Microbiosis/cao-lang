@@ -1,0 +1,75 @@
+{
+  "runtime": "native Linux x86-64",
+  "empty_path": true,
+  "cases": [
+    {
+      "imports": 8,
+      "DSOs": 1,
+      "image_bytes": 49984,
+      "result_hex": "9306ffff",
+      "sha256": "d20a57aacd7b5420ec8c7aff968a51df75b86f973d0d8689951ec15633c4b02d"
+    },
+    {
+      "imports": 8,
+      "DSOs": 8,
+      "image_bytes": 49984,
+      "result_hex": "9306ffff",
+      "sha256": "cca887cd4edfdfb27bc848866342e1dc9cf30c811bc4d52cdef5d997c0401a17"
+    },
+    {
+      "imports": 9,
+      "DSOs": 1,
+      "image_bytes": 49384,
+      "result_hex": "9206ffff",
+      "sha256": "474835d0f1a4fbf0a0b7a3fce4b318e2fa8d4b542a9914dc64aee240c3887472"
+    },
+    {
+      "imports": 9,
+      "DSOs": 9,
+      "image_bytes": 49512,
+      "result_hex": "9206ffff",
+      "sha256": "f85a7147bec5a9d962081a48a0ffb4dbf863b3ecfc3ff2974df07150d0a3c2ab"
+    },
+    {
+      "imports": 257,
+      "DSOs": 1,
+      "image_bytes": 71848,
+      "result_hex": "9a06ffff",
+      "sha256": "671f49f71d06117e22c5c61549a41de359356506f34f3a20bb5f30f8f148c8c6"
+    },
+    {
+      "imports": 257,
+      "DSOs": 257,
+      "image_bytes": 75944,
+      "result_hex": "9a06ffff",
+      "sha256": "235ba1573bdcd8073a18bf1e6bbaf1ed39117b432fecefed7fb6f82824969b31"
+    },
+    {
+      "imports": 1025,
+      "DSOs": 1,
+      "image_bytes": 143528,
+      "result_hex": "9a06ffff",
+      "sha256": "14ea42c784c6519447c7f34d6cf536d3e1d30aebc1075bd58260f82ddbe36d08"
+    },
+    {
+      "imports": 1025,
+      "DSOs": 257,
+      "image_bytes": 151720,
+      "result_hex": "9a06ffff",
+      "sha256": "169f6e2c5d8af4254e231c0ec324dbeb5d6fe4a9ae2335ebb63638af96077ad7"
+    }
+  ],
+  "negative": [
+    "missing",
+    "duplicate",
+    "wrong-symbol",
+    "unused-import"
+  ],
+  "managed": {
+    "native_workspace": true,
+    "imports": 1025,
+    "exact": true,
+    "caolib": true
+  },
+  "prior_checked": true
+}

@@ -258,7 +258,9 @@ static int build(const char* const*v,int count,int dynamic,const char **pnames,c
  if(run(end[0],end,0,0))return 1;
  if(!dynamic)return split[1]&&publish_rw(v[3]);
  if(split[1]&&publish_rw(t[9]))return 1;
- const char *dyn[36]={exe[5],split[1]?t[9]:t[8]};
+ const char **dyn=(const char**)map_image((4UL*(U)dynamic+4)*sizeof(*dyn));
+ if((long)dyn<0)return 1;
+ dyn[0]=exe[5];dyn[1]=split[1]?t[9]:t[8];
  if(!shared&&dynamic<=2){
   for(int x=0;x<dynamic;x++){
    dyn[2+2*x]=imports[4*x];
@@ -306,9 +308,12 @@ __attribute__((used)) void start(U* sp) {
            argc>=17&&equal(v[1],"--native-bound-four")?4:many;
  U base=9+2*(U)count;
  const U extra=argc>=base?argc-base:99;
- const char *pnames[8]={0},*imports[32]={0};
+ U slots=extra/2+1;if(slots<8)slots=8;
+ const char **pnames=(const char**)map_image(slots*sizeof(*pnames)),
+            **imports=(const char**)map_image(4*slots*sizeof(*imports));
+ if((long)pnames<0||(long)imports<0)sc(60,1,0,0);
  int dynamic=-1, shared=0,libs=0;
- if(count&&extra<=24){
+ if(count&&extra<=0x7fffffffUL){
   if(!extra)dynamic=0;
   else if(!(extra%3)&&equal(v[base],"--dynamic")){
    dynamic=(int)(extra/3);
@@ -322,7 +327,7 @@ __attribute__((used)) void start(U* sp) {
    }
   }else if(!(extra%2)&&extra<=16&&equal(v[base],"--shared")){
    shared=1;libs=(int)(extra/2);
-  }else if(!(extra%3)&&equal(v[base],"--shared-pin")){
+  }else if(!(extra%3)&&extra<=24&&equal(v[base],"--shared-pin")){
    shared=2;libs=(int)(extra/3);
   }
   if(shared){

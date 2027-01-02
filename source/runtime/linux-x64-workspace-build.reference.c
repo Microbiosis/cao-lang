@@ -480,7 +480,7 @@ __attribute__((used,noinline)) static long main_entry(long argc,char **a){
             for(int base=16;base<argc;base+=2){
                 if(eq(a[base],"--shared")||eq(a[base],"--shared-pin")||eq(a[base],"--dynamic")){
                     dynamic_work=(int)(argc-base);
-                    if(dynamic_work>24)return 1;
+                    if(dynamic_work>24&&!eq(a[base],"--dynamic"))return 1;
                     return sdk_bound(argc,a,(base-12)/2);
                 }
             }

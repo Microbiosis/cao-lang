@@ -118,3 +118,5 @@ CAO_TEST_DYNAMIC_NO_PLT=1 bash "$sdk/verification/dynamic-auto/verify.sh" "$g2/c
 CAO_TEST_WIDE=1 CAO_TEST_BRANCH_GOT=1 CAO_TEST_SECTIONLESS=1 \
   bash "$sdk/verification/dynamic-versioned/verify.sh" "$g2/cao"
 bash "$sdk/verification/dynamic-many/verify-writer.sh" "$sdk/native-toolchain/dynamic/linux-x64/cao-dyn-bound"
+python3 "$sdk/verification/linux-x64-dynamic-import-count/verify-writer.py" "$sdk/native-toolchain/dynamic/linux-x64/cao-dyn-bound" --receipt "$result/wide-dynamic-writer.json"
+python3 "$sdk/verification/linux-x64-dynamic-import-count/verify.py" "$sdk" --receipt "$result/wide-dynamic-import-count.json" --counts 8 9 257

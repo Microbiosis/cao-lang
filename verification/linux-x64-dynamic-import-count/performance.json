@@ -1,0 +1,18 @@
+{
+  "8": {
+    "prior": {
+      "median_cpu_ms": 0.16,
+      "median_peak_KiB": 0.0
+    },
+    "new": {
+      "median_cpu_ms": 0.1785,
+      "median_peak_KiB": 0.0
+    }
+  },
+  "1025": {
+    "new": {
+      "median_cpu_ms": 1.3705,
+      "median_peak_KiB": 154.0
+    }
+  }
+}

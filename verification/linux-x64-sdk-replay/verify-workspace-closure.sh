@@ -75,6 +75,7 @@ bash verification/workspace-replay/verify-x64-locked-bound-multi.sh "$a" "$b" "$
 CAO_TEST_WEAK_GOT=1 bash verification/workspace-replay/verify-x64-cohort.sh "$a" "$b" "$a" "$b"
 bash verification/workspace-replay/verify-x64-many-cohort.sh "$a" "$b" "$a" "$b"
 CAO_TEST_DSO_PIN=1 bash verification/dynamic-versioned/verify-many.sh "$a" "$b" "$a" "$b"
+python3 verification/linux-x64-dynamic-import-count/verify.py "$b" --workspace-sdk "$a" --receipt "$result/wide-dynamic-managed.json" --counts 9 1025
 CAO_TEST_DSO_BYTES=1 bash verification/dynamic-versioned/verify-many.sh "$a" "$b" "$a" "$b"
 CAO_TEST_OBJECT_CAPACITY=1 CAO_TEST_CAPACITY_GATE=1 bash verification/dynamic-versioned/verify-many.sh "$a" "$b" "$a" "$b"
 bash verification/dynamic-versioned/verify-weak-imports.sh "$a" "$b" "$a" "$b"

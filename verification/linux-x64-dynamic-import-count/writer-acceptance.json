@@ -1,0 +1,14 @@
+{
+  "versioned_DSOs": 33,
+  "imports": 33,
+  "wide_object_GOT": true,
+  "image_bytes": 13272,
+  "exit": 33,
+  "negative": [
+    "wide_duplicate",
+    "wide_noncanonical",
+    "wide_oob",
+    "bad_claim",
+    "legacy_above_eight"
+  ]
+}

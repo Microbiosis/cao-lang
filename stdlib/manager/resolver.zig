@@ -1635,7 +1635,7 @@ fn dynamicBoundSuffix(args: []const [:0]const u8) usize {
         const tail = args[n..];
         const shared = eq(tail[0], "--shared");
         const step: usize = if (shared) 2 else if (eq(tail[0], "--dynamic")) 3 else continue;
-        if (tail.len % step != 0 or tail.len > step * 8) continue;
+        if (tail.len % step != 0 or (shared and tail.len > step * 8)) continue;
         var i: usize = 0;
         while (i < tail.len and eq(tail[i], tail[0])) : (i += step) {}
         if (i == tail.len) return tail.len;

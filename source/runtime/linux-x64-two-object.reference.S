@@ -10,6 +10,8 @@
 .equ ARENA_SIZE,0x12000
 .equ PROVIDER_FRAME_RAW_MAX,0xffffffff-152 # U32 CSE5: 20 header + 63 name + 20 map + 48 symbols + seal
 // The metadata arena, loaded file bytes, patch claims and output have independent mappings.
+.equ IMPORT_NAMES, 0xae0
+.equ IMPORT_OFFSETS, 0xae8
 .equ DESCRIPTORS, 0xaf0
 .equ DESCRIPTOR_SIZE, 336
 _start:
@@ -48,8 +50,10 @@ _start:
 .layout_import:
     cmp rcx,[r15+0xac8]
     jae .imports_laid_out
-    mov [r15+rcx*8+0xb40],rax
-    mov rdx,[r15+rcx*8+0xb00]
+    mov rdx,[r15+IMPORT_OFFSETS]
+    mov [rdx+rcx*8],rax
+    mov rdx,[r15+IMPORT_NAMES]
+    mov rdx,[rdx+rcx*8]
     add rax,18
     jc fail
     cmp byte ptr [rdx],'+'
@@ -623,8 +627,6 @@ load_obj:
     div rcx
     test edx,edx
     jnz fail
-    cmp rax,256
-    ja fail
     mov [r8+8],rax
     mov [r13+104],rbp
     mov eax,[r10+40]
@@ -702,8 +704,6 @@ load_rela:
     div rcx
     test edx,edx
     jnz fail
-    cmp rax,256
-    ja fail
     mov [r8+8],rax
 .loaded:
     ret
@@ -720,8 +720,6 @@ load_rela:
     div rcx
     test edx,edx
     jnz fail
-    cmp rax,256
-    ja fail
     ret
 extent:
     cmp rax,[r13]
@@ -1454,7 +1452,8 @@ patch:
     cmp r10,[r15+0xac8]
     jae fail
     mov rsi,r11
-    mov rdi,[r15+r10*8+0xb00]
+    mov rdi,[r15+IMPORT_NAMES]
+    mov rdi,[rdi+r10*8]
     xor r8d,r8d
     cmp byte ptr [rdi],'&'
     je .dyn_weak_call_prefix
@@ -1787,7 +1786,8 @@ patch:
     cmp qword ptr [r14+16],0
     jne fail
 .dyn_absolute_data:
-    mov rax,[r15+r10*8+0xb40]
+    mov rax,[r15+IMPORT_OFFSETS]
+    mov rax,[rax+r10*8]
     mov rdi,r12
     add rdi,rax
     movzx ecx,word ptr [rdi+18]
@@ -1802,9 +1802,7 @@ patch:
     mov [rdi+20+rcx*4],edx
     inc word ptr [rdi+18]
     lea rsi,[rip+dyn_data_one]
-    mov ecx,18
-    rep movsb
-    add byte ptr [rdi-1],r10b
+    call emit_import_marker
     mov rax,[r14+16]
     mov edx,8
     jmp .claim_patch
@@ -1815,7 +1813,8 @@ patch:
     jne fail
 .dyn_record_pointer:
     mov byte ptr [r15+0xad0],1
-    mov rax,[r15+r10*8+0xb40]
+    mov rax,[r15+IMPORT_OFFSETS]
+    mov rax,[rax+r10*8]
     mov rdi,r12
     add rdi,rax
     movzx ecx,word ptr [rdi+18]
@@ -1828,12 +1827,11 @@ patch:
 .dyn_combined_marker:
     lea rsi,[rip+dyn_data_one]
 .dyn_emit:
-    mov rax,[r15+r10*8+0xb40]
+    mov rax,[r15+IMPORT_OFFSETS]
+    mov rax,[rax+r10*8]
     mov rdi,r12
     add rdi,rax
-    mov ecx,18
-    rep movsb
-    add byte ptr [rdi-1],r10b
+    call emit_import_marker
 .target:
     cmp byte ptr [r15+0xad1],22
     je fail
@@ -2086,6 +2084,27 @@ patch:
     jmp .rec
 .patched:
     ret
+emit_import_marker:
+    cmp r10,8
+    jb .legacy_mark
+    lea rcx,[rip+dyn_data_one]
+    cmp rsi,rcx
+    jne .wide_function
+    lea rsi,[rip+dyn_data_wide]
+    jmp .wide_mark
+.wide_function:
+    lea rsi,[rip+dyn_stub_wide]
+.wide_mark:
+    mov ecx,14
+    rep movsb
+    mov [rdi],r10d
+    add rdi,4
+    ret
+.legacy_mark:
+    mov ecx,18
+    rep movsb
+    add byte ptr [rdi-1],r10b
+    ret
 same_import:
     mov ecx,64
 .same_byte:
@@ -2105,6 +2124,10 @@ dyn_stub_one: .byte 15,11
     .ascii "CAO-DYN-IMPORT-1"
 dyn_data_one: .byte 15,11
     .ascii "CAO-DYN-DATA---1"
+dyn_stub_wide: .byte 15,11
+    .ascii "CAO-DYN-IMP!"
+dyn_data_wide: .byte 15,11
+    .ascii "CAO-DYN-DAT!"
 fail:
     mov edi,1
 quit:
@@ -2155,19 +2178,11 @@ locked_init:
     dec rax
     cmp rax,1
     jb fail
-    cmp rax,8
+    cmp rax,0x7fffffff
     ja fail
     mov [r15+0xac8],rax
-    xor ecx,ecx
     lea rdx,[r12+8*r8+16]
-.many_import_copy:
-    cmp rcx,rax
-    jae .many_import_done
-    mov rsi,[rdx+8*rcx]
-    mov [r15+0xb00+8*rcx],rsi
-    inc ecx
-    jmp .many_import_copy
-.many_import_done:
+    mov [r15+IMPORT_NAMES],rdx
     mov rax,r8
     jmp .many_count
 .many_exec:
@@ -2210,18 +2225,11 @@ locked_init:
 .private_argc:
     mov [r15+0xac0],rdx
     sub rax,rdx
-    cmp rax,8
+    cmp rax,0x7fffffff
     ja fail
     mov [r15+0xac8],rax
-    xor ecx,ecx
     lea r8,[r12+8*rdx+8]
-.copy_import:
-    cmp rcx,rax
-    jae .static_count
-    mov rsi,[r8+8*rcx]
-    mov [r15+0xb00+8*rcx],rsi
-    inc ecx
-    jmp .copy_import
+    mov [r15+IMPORT_NAMES],r8
 .static_count:
     mov eax,2
     mov rdx,[r12+96]
@@ -2304,6 +2312,24 @@ locked_init:
     jne fail
 .arg_verified:
     mov [r15+0xd70],rdx
+    // Exact import offset vector; names already point into immutable argv.
+    push rax
+    mov rsi,[r15+0xac8]
+    test rsi,rsi
+    jz .offsets_ready
+    shl rsi,3
+    mov eax,9
+    xor edi,edi
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    syscall
+    cmp rax,-4095
+    jae fail
+    mov [r15+IMPORT_OFFSETS],rax
+.offsets_ready:
+    pop rax
     // Allocate descriptors by actual arity. Each independently locked
     // object gets its own actual-size anonymous snapshot in load_obj.
     mov rbx,rax

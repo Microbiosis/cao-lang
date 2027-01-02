@@ -1,0 +1,46 @@
+{
+  "runtime": "native Linux x86-64",
+  "empty_path": true,
+  "cases": [
+    {
+      "imports": 9,
+      "DSOs": 1,
+      "image_bytes": 49384,
+      "result_hex": "9206ffff",
+      "sha256": "474835d0f1a4fbf0a0b7a3fce4b318e2fa8d4b542a9914dc64aee240c3887472"
+    },
+    {
+      "imports": 9,
+      "DSOs": 9,
+      "image_bytes": 49512,
+      "result_hex": "9206ffff",
+      "sha256": "f85a7147bec5a9d962081a48a0ffb4dbf863b3ecfc3ff2974df07150d0a3c2ab"
+    },
+    {
+      "imports": 1025,
+      "DSOs": 1,
+      "image_bytes": 143528,
+      "result_hex": "9a06ffff",
+      "sha256": "14ea42c784c6519447c7f34d6cf536d3e1d30aebc1075bd58260f82ddbe36d08"
+    },
+    {
+      "imports": 1025,
+      "DSOs": 257,
+      "image_bytes": 151720,
+      "result_hex": "9a06ffff",
+      "sha256": "169f6e2c5d8af4254e231c0ec324dbeb5d6fe4a9ae2335ebb63638af96077ad7"
+    }
+  ],
+  "negative": [
+    "missing",
+    "duplicate",
+    "wrong-symbol",
+    "unused-import"
+  ],
+  "managed": {
+    "native_workspace": true,
+    "imports": 1025,
+    "exact": true
+  },
+  "prior_checked": false
+}
