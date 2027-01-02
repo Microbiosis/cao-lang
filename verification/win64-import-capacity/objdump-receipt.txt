@@ -1,0 +1,28 @@
+GNU objdump (GNU Binutils for Debian) 2.44
+Real 7 selected imports + 2 SDK descriptors:
+	DLL Name: KERNEL32.dll
+	DLL Name: SHELL32.dll
+	DLL Name: kernel32.dll
+	DLL Name: kernel32.dll
+	DLL Name: msvcrt.dll
+	DLL Name: kernel32.dll
+	DLL Name: kernel32.dll
+	DLL Name: msvcrt.dll
+	DLL Name: kernel32.dll
+Entry 1 00000000000012a0 000000c8 Import Directory [parts of .idata]
+Entry b 0000000000000000 00000000 Bound Import Directory
+Entry c 0000000000001080 00000110 Import Address Table Directory
+Entry d 0000000000000000 00000000 Delay Import Directory
+	00001180  <none>  0000  GetCurrentThreadId
+	reloc    0 offset    0 [3000] DIR64
+Synthetic 4097 selected + 2 SDK descriptors:
+AddressOfEntryPoint	000000000004b000
+BaseOfCode		000000000004b000
+SizeOfImage		0005d000
+Entry 1 00000000000211e0 00014050 Import Directory [parts of .idata]
+Entry b 0000000000000000 00000000 Bound Import Directory
+Entry c 0000000000001080 000100b0 Import Address Table Directory
+Entry d 0000000000000000 00000000 Delay Import Directory
+4099
+903c9b2413708281505ffecbcee15040b127d9e3248046696a49bff023424f2f  work/import-real.exe
+b4fea83007cb5c795a07d55e26d25f39418ace38598754f229cd44e907dbb9b9  work/import-large.exe

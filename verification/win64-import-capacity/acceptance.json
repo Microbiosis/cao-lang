@@ -1,0 +1,203 @@
+{
+  "runtime": "Linux Win64 ABI harness",
+  "native_windows_os_acceptance": false,
+  "cases": [
+    {
+      "count": 7,
+      "aslr": false,
+      "packet_bytes": 1000,
+      "carrier_bytes": 622,
+      "image_sha256": "2613e3cbe5aa5f37d6302b38d4860eca016a9a75b583807fce8a86e1e6cbca4c",
+      "pe": 3072,
+      "idata": 1278,
+      "text_rva": 8192,
+      "image": 12288
+    },
+    {
+      "count": 7,
+      "aslr": true,
+      "packet_bytes": 1119,
+      "carrier_bytes": 658,
+      "image_sha256": "903c9b2413708281505ffecbcee15040b127d9e3248046696a49bff023424f2f",
+      "pe": 4096,
+      "idata": 1278,
+      "text_rva": 8192,
+      "image": 20480
+    },
+    {
+      "count": 7,
+      "aslr": true,
+      "packet_bytes": 1098,
+      "carrier_bytes": 658,
+      "image_sha256": "fb37e3879dee6d89944075b8c1c3c8447b8715cc639ff1fa8ede6d1adb7667fd",
+      "pe": 4096,
+      "idata": 1226,
+      "text_rva": 8192,
+      "image": 20480
+    },
+    {
+      "count": 46,
+      "aslr": true,
+      "packet_bytes": 5388,
+      "carrier_bytes": 3730,
+      "image_sha256": "f6e318e55353d1b7ef60dfc89b7531f4f246c22d4bf25efb79f07b0e2261880b",
+      "pe": 7168,
+      "idata": 4066,
+      "text_rva": 8192,
+      "image": 20480
+    },
+    {
+      "count": 47,
+      "aslr": true,
+      "packet_bytes": 5498,
+      "carrier_bytes": 3810,
+      "image_sha256": "37427e7e2c65fa1aa7889dcc975f5a45b7ba8b08dca858795f86bc718e02bcb7",
+      "pe": 7680,
+      "idata": 4146,
+      "text_rva": 12288,
+      "image": 24576
+    },
+    {
+      "count": 48,
+      "aslr": true,
+      "packet_bytes": 5608,
+      "carrier_bytes": 3890,
+      "image_sha256": "57e171858b4f60acf3f33c26580b8d31d06df47804f79d51914f2f5d022add14",
+      "pe": 7680,
+      "idata": 4212,
+      "text_rva": 12288,
+      "image": 24576
+    },
+    {
+      "count": 63,
+      "aslr": true,
+      "packet_bytes": 7258,
+      "carrier_bytes": 5074,
+      "image_sha256": "1361bd6dd9585de1db03682cf65a3b12993b12234b5ddd22e059c8aac1115886",
+      "pe": 9216,
+      "idata": 5314,
+      "text_rva": 12288,
+      "image": 24576
+    },
+    {
+      "count": 64,
+      "aslr": true,
+      "packet_bytes": 7368,
+      "carrier_bytes": 5154,
+      "image_sha256": "e0368ee0a3de4f486abee54dc628fb8e2860fc5843f58536d43a8795a318166a",
+      "pe": 9216,
+      "idata": 5380,
+      "text_rva": 12288,
+      "image": 24576
+    },
+    {
+      "count": 65,
+      "aslr": true,
+      "packet_bytes": 7478,
+      "carrier_bytes": 5234,
+      "image_sha256": "102611c8b55bdf122a54677963cb364916107c8f5905de8fc5c8f7a265a36cc9",
+      "pe": 9216,
+      "idata": 5460,
+      "text_rva": 12288,
+      "image": 24576
+    },
+    {
+      "count": 257,
+      "aslr": true,
+      "packet_bytes": 28598,
+      "carrier_bytes": 20402,
+      "image_sha256": "8193fc0132d531eecb0cbbc95b665d01ad31e434bea7636f0c7eba198e76306a",
+      "pe": 26112,
+      "idata": 19476,
+      "text_rva": 24576,
+      "image": 36864
+    },
+    {
+      "count": 1025,
+      "aslr": true,
+      "packet_bytes": 113078,
+      "carrier_bytes": 81074,
+      "image_sha256": "7d54af66d53c75c61cf5ed09efe12f3cbb50c8e49abfe53ea00ac9e5a3ddc13e",
+      "pe": 93696,
+      "idata": 75540,
+      "text_rva": 81920,
+      "image": 106496
+    },
+    {
+      "count": 4097,
+      "aslr": true,
+      "packet_bytes": 450998,
+      "carrier_bytes": 323762,
+      "image_sha256": "b4fea83007cb5c795a07d55e26d25f39418ace38598754f229cd44e907dbb9b9",
+      "pe": 364032,
+      "idata": 299796,
+      "text_rva": 307200,
+      "image": 380928
+    },
+    {
+      "count": 6,
+      "aslr": false,
+      "packet_bytes": 1109,
+      "carrier_bytes": 526,
+      "image_sha256": "80df384039b2a0520b14878cba674afbc2ae7aa54fc933426a5dfc360f740cb9",
+      "pe": 3072,
+      "idata": 1308,
+      "text_rva": 8192,
+      "image": 12288
+    },
+    {
+      "count": 257,
+      "aslr": false,
+      "packet_bytes": 28479,
+      "carrier_bytes": 20366,
+      "image_sha256": "0a8793f2f8ef6a74ec03fbddd2c9aae1080c279b45b4a572b2935e25a867b21b",
+      "pe": 26624,
+      "idata": 21268,
+      "text_rva": 28672,
+      "image": 32768
+    },
+    {
+      "count": 257,
+      "aslr": true,
+      "packet_bytes": 43259,
+      "carrier_bytes": 20402,
+      "image_sha256": "8193fc0132d531eecb0cbbc95b665d01ad31e434bea7636f0c7eba198e76306a",
+      "pe": 26112,
+      "idata": 19476,
+      "text_rva": 24576,
+      "image": 36864
+    }
+  ],
+  "negatives": [
+    "truncated",
+    "trailing bytes",
+    "non-record count",
+    "incorrect count",
+    "empty name",
+    "invalid DLL",
+    "duplicate record",
+    "wrong legacy magic",
+    "selected import vector allocation",
+    "exact PE output allocation",
+    "zero DIR64 count",
+    "incorrect import count",
+    "DIR64 into IAT",
+    "ordinal zero",
+    "nonzero ordinal padding",
+    "missing selected import",
+    "duplicate selected symbol",
+    "duplicate ordinal",
+    "unused selected import",
+    "tampered lock"
+  ],
+  "legacy_1_3_6_exact": true,
+  "managed": {
+    "selected_imports": 257,
+    "archive_bytes": 27250,
+    "lock_bytes": 43886,
+    "pe_bytes": 26112,
+    "explicit_archive_exact": true,
+    "fresh_review_replay_caolib_exact": true,
+    "exit": 42
+  }
+}

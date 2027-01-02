@@ -32,20 +32,39 @@ static MS int fixture_abs(int x){return abs(x);}
 static uint32_t fixture_fmode=0;
 static MS intptr_t fixture_process(void){return -1;}
 static MS intptr_t fixture_thread(void){return -2;}
+static MS unsigned fixture_thread_id(void){return (unsigned)getpid();}
+static MS unsigned fixture_synthetic(void){return 42;}
 /* Interpret the newly emitted named import directory and lookup/IAT
  * tables. Only these known test exports get Linux ABI stubs. */
 static int fixture_imports(unsigned char*m,const unsigned char*b){
  uint32_t dir,size,iat,isz;memcpy(&dir,b+0x110,4);memcpy(&size,b+0x114,4);memcpy(&iat,b+0x168,4);memcpy(&isz,b+0x16c,4);
- if((dir!=0x1000&&dir!=0x1348)||iat!=0x1080)return 0;
+ if(iat!=0x1080)return 0;
+ unsigned expanded=dir!=0x1000&&dir!=0x1348;
+ uint32_t import_end;memcpy(&import_end,b+0x190,4);import_end+=0x1000;
+ if(expanded){
+  if(size<80||size%20||size>import_end-0x1000||dir<0x1000||dir>import_end-size)return 0;
+ }
  if(size==60)return isz==160;
- if(size<80||size>180||size%20||isz!=160+16*(size/20-3))return 0;
+ if(size<80||(!expanded&&size>180)||size%20||isz!=160+16*(size/20-3))return 0;
  unsigned n=size/20-3;unsigned seen=0;
- if(dir!=(n>3?0x1348:0x1000))return 0;
- uint32_t lo=n>3?0x1000:0x1350,hi=n>3?0x1080:0x1400;
+ uint32_t iltbase=0x11a0;
+ if(expanded){
+  iltbase=0x1120+16*n+160;
+  if(dir!=iltbase+16*n||dir+size+200>=import_end)return 0;
+  // Verify both original descriptors are still present and use the
+  // identical ABI slots and relocated lookup tables.
+  for(unsigned j=0;j<2;j++){
+   uint32_t *desc=(uint32_t*)(m+dir+20*j);
+   uint32_t slot=j?0x1110:0x1080;
+   if(desc[0]!=iltbase-160+slot-0x1080||desc[1]||desc[2]||desc[4]!=slot||
+      desc[3]<dir+size||desc[3]>=dir+size+32)return 0;
+  }
+ }else if(dir!=(n>3?0x1348:0x1000))return 0;
+ uint32_t lo=expanded?dir+size+200:n>3?0x1000:0x1350,hi=expanded?import_end:n>3?0x1080:0x1400;
  for(unsigned i=0;i<n;i++){
   uint32_t ilt,dll,slot;unsigned char*d=m+dir+40+20*i;
   memcpy(&ilt,d,4);memcpy(&dll,d+12,4);memcpy(&slot,d+16,4);
-  if(ilt!=0x11a0+16*i||slot!=0x1120+16*i||dll<lo||dll>=hi||!memchr(m+dll,0,hi-dll))return 0;
+  if(ilt!=iltbase+16*i||slot!=0x1120+16*i||dll<lo||dll>=hi||!memchr(m+dll,0,hi-dll))return 0;
   uint64_t name,initial,zero;memcpy(&name,m+ilt,8);memcpy(&initial,m+slot,8);memcpy(&zero,m+ilt+8,8);
   if(name!=initial||zero)return 0;
   int ordinal=(name>>63)!=0;
@@ -61,14 +80,18 @@ static int fixture_imports(unsigned char*m,const unsigned char*b){
    if(!strcmp(lib,"kernel32.dll")&&id==102)sym="lstrlenA";
    if(!strcmp(lib,"msvcrt.dll")&&id==101)sym="abs";
    if(!strcmp(lib,"msvcrt.dll")&&id==102)sym="_fmode";
-   if(!sym)return 0;
+   if(!sym&&!(expanded&&getenv("CAO_PE_TEST_SYNTHETIC_IMPORTS")&&!strcmp(lib,"cao-test.dll")))return 0;
   }
-  if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcessId")){fn=fixture_pid;bit=1;}
-  if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"lstrlenA")){fn=fixture_strlen;bit=2;}
-  if(!strcmp(lib,"msvcrt.dll")&&!strcmp(sym,"abs")){fn=fixture_abs;bit=4;}
-  if(!strcmp(lib,"msvcrt.dll")&&!strcmp(sym,"_fmode")){fn=&fixture_fmode;bit=8;}
-  if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcess")){fn=fixture_process;bit=16;}
-  if(!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentThread")){fn=fixture_thread;bit=32;}
+  if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcessId")){fn=fixture_pid;bit=1;}
+  if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"lstrlenA")){fn=fixture_strlen;bit=2;}
+  if(sym&&!strcmp(lib,"msvcrt.dll")&&!strcmp(sym,"abs")){fn=fixture_abs;bit=4;}
+  if(sym&&!strcmp(lib,"msvcrt.dll")&&!strcmp(sym,"_fmode")){fn=&fixture_fmode;bit=8;}
+  if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentProcess")){fn=fixture_process;bit=16;}
+  if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentThread")){fn=fixture_thread;bit=32;}
+  if(sym&&!strcmp(lib,"kernel32.dll")&&!strcmp(sym,"GetCurrentThreadId")){fn=fixture_thread_id;bit=64;}
+  if(expanded&&getenv("CAO_PE_TEST_SYNTHETIC_IMPORTS")&&!strcmp(lib,"cao-test.dll")){
+   if(ordinal||!strncmp(sym,"probe_",6))fn=fixture_synthetic;
+  }
   if(!fn||(seen&bit))return 0;seen|=bit;memcpy(m+slot,&fn,8);
  }
  for(unsigned i=0;i<20;i++)if(m[dir+40+20*n+i])return 0;

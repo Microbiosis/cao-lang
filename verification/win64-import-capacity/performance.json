@@ -1,0 +1,30 @@
+{
+  "old-six": {
+    "packet_bytes": 875,
+    "runs": 12,
+    "wall_ms_median": 3.1239524999762125,
+    "cpu_ms_median": 2.6834999999999996,
+    "rss_KiB_median": 12840.0
+  },
+  "new-six": {
+    "packet_bytes": 875,
+    "runs": 12,
+    "wall_ms_median": 3.0494480000129442,
+    "cpu_ms_median": 2.659,
+    "rss_KiB_median": 12840.0
+  },
+  "new-257": {
+    "packet_bytes": 28598,
+    "runs": 12,
+    "wall_ms_median": 7.895092500007195,
+    "cpu_ms_median": 6.301,
+    "rss_KiB_median": 12840.0
+  },
+  "new-4097": {
+    "packet_bytes": 450998,
+    "runs": 12,
+    "wall_ms_median": 414.44119749999686,
+    "cpu_ms_median": 411.7415,
+    "rss_KiB_median": 12840.0
+  }
+}

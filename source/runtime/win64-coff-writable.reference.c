@@ -10,12 +10,13 @@ typedef unsigned long long Q;
 typedef long long I;
 #define MS __attribute__((ms_abi))
 #define API(addr,ret,...) (*(ret (MS **)(__VA_ARGS__))(addr))
-enum { CWP1=0x31505743, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743 };
+enum { CWP1=0x31505743, CWP2=0x32505743, CWP3=0x33505743, CWP4=0x34505743, CWP5=0x35505743, CWP6=0x36505743, CWP7=0x37505743, CWP8=0x38505743 };
 
 #include "win64-unwind.reference.h"
 #define CAO_WIN_FRAME_NO_ENTRY
 #include "win64-coff-frame.reference.h"
 #include "win64-coff-limits.reference.h"
+#include "win64-coff-import-layout.reference.h"
 typedef struct {U size,raw,rel,nrel,align,off,kind;} Sec;
 typedef struct {const B *name;U n,val,sec,kind;} Sym;
 static U get(const B *p){return (U)p[0]|(U)p[1]<<8|(U)p[2]<<16|(U)p[3]<<24;}
@@ -75,6 +76,8 @@ static int writable_shape(U magic,U entry,U rx,U dl,U mem,U count){
  if(magic==CWP4)return count&&count<=96&&count%16==0;
  if(magic==CWP5)return count>=19&&count<=((Q)rx+dl)/8+98;
  if(magic==CWP6)return count==4&&rx>=12;
+ if(magic==CWP7)return count&&count%16==0;
+ if(magic==CWP8)return count>=19;
  return 0;
 }
 int win_pe_frame_valid(const B *p,U n){
@@ -235,6 +238,129 @@ static int import_table(B*h,const B*records,U count){
  put(h+0x114,20*(3+n));put(h+0x16c,160+16*n);
  return 1;
 }
+/* CWP7/8 independently derive the actual table layout from every
+ * validated record. Keep the original six-or-fewer byte profile only
+ * when its old name pool fits. The original SDK IAT RVA never changes. */
+static int expanded_import_plan(const B*r,U n,ImportLayout*p){
+ Q strings=0,legacy=0;
+ if(!n)return 0;
+ for(U i=0;i<n;i++){
+  const B*q=r+64ull*i;U a=0,b=import_len(q+32,1),ordinal=0;
+  if(q[0]==0xff){ordinal=get16(q+1);if(!ordinal)return 0;for(U j=3;j<32;j++)if(q[j])return 0;}
+  else a=import_len(q,0);
+  if((!a&&!ordinal)||!b)return 0;
+  for(U j=0;j<i;j++)if(identical(r+64ull*j,q,ordinal?64:32))return 0;
+  U hn=ordinal?0:up(a+3,2),dn=up(b+1,2);
+  strings+=hn+dn;legacy+=hn;
+  U duplicate=0;
+  if(n>3&&n<=6)for(U j=0;j<i;j++)if(identical(r+64ull*j+32,q+32,32))duplicate=1;
+  if(!duplicate)legacy+=dn;
+ }
+ if(n<=6&&legacy<=(n>3?0x80:0xb0))return 0;
+ return import_layout(n,strings,p);
+}
+static U expanded_import_pe(B*h,B*payload,const B*frame,B**outpayload){
+ U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20);
+ U both=get(frame)==CWP8,nsite=0,nimp=0;
+ const B*sites=payload+rx+dl,*records;
+ if(both){
+  nsite=get(sites);nimp=get(sites+4);
+  if(!nsite||nsite>((Q)rx+dl)/8||!nimp||(Q)count!=2ull+nsite+16ull*nimp)return 0;
+  sites+=8;records=sites+4ull*nsite;
+ }else{nimp=count/16;records=sites;}
+ ImportLayout p;
+ if(!expanded_import_plan(records,nimp,&p))return 0;
+ U relsize=both?pe_dir64_size(sites,nsite):0;
+ if((both&&!relsize)||!import_image_valid(&p,rx,dl,mem,relsize))return 0;
+ U code=128+rx,cr=up(code,512),dr=up(dl,512),relraw=up(relsize,512);
+ U rva=p.text+up(code,4096),end=rva+up(mem,4096),code_rva=p.text+128;
+ for(U i=0;i<nsite;i++){
+  U at=get(sites+4ull*i),off;
+  if(at>=code_rva&&span(at-code_rva,8,rx))off=at-code_rva;
+  else if(at>=rva&&span(at-rva,8,dl))off=rx+at-rva;
+  else return 0;
+  Q target=get64(payload+off);
+  if(target<0x400000||target-0x400000>=end)return 0;
+  U addr=(U)(target-0x400000);
+  if(!((addr>=code_rva&&addr-code_rva<rx)||(addr>=rva&&addr-rva<mem)))return 0;
+ }
+ Q output=(Q)p.raw+cr+dr+relraw;
+ if(output>~0u)return 0;
+ B*d=API(0x401098,B*,void*,Q,U,U)(0,output,0x3000,4);
+ if(!d)return 0;
+ /* VirtualAlloc is zero initialized: all terminators and file padding
+  * are implicit; copy only the original known SDK names and rewrite
+  * their actual thunk pointers, leaving the ABI slots at 0x1080. */
+ B*old=h+0x200;
+ if(get(h+0x110)!=0x1000||get(h+0x114)!=60||get(h+0x168)!=0x1080||get(h+0x16c)!=160)return 0;
+ cp(d+p.names,old+0x180,32);cp(d+p.names+32,old+0x2a0,168);
+ for(U i=0;i<160;i+=8){
+  U name=get(old+0x80+i);
+  if(name){if(name<0x12a0||name>=0x1348)return 0;
+   U moved=0x1000+p.names+32+name-0x12a0;
+   put(d+0x80+i,moved);put(d+p.ilt+i,moved);
+  }
+ }
+ for(U i=0;i<2;i++){
+  B*desc=d+p.desc+20*i;U slot=get(old+20*i+16),name=get(old+20*i+12);
+  if(slot<0x1080||slot>=0x1120||name<0x1180||name>=0x11a0)return 0;
+  put(desc,0x1000+p.ilt+slot-0x1080);put(desc+12,0x1000+p.names+name-0x1180);put(desc+16,slot);
+ }
+ U at=p.names+200;
+ for(U i=0;i<nimp;i++){
+  const B*q=records+64ull*i;U a=0,b=import_len(q+32,1),ordinal=0;
+  if(q[0]==0xff)ordinal=get16(q+1);else a=import_len(q,0);
+  U hint=at;
+  if(!ordinal){cp(d+at+2,q,a);at+=up(a+3,2);}
+  U dll=at;cp(d+at,q+32,b);at+=up(b+1,2);
+  U slot=0x120+16*i,ilt=p.ilt+160+16*i;
+  U value=ordinal?ordinal:0x1000+hint;
+  put(d+slot,value);put(d+ilt,value);
+  if(ordinal){put(d+slot+4,0x80000000);put(d+ilt+4,0x80000000);}
+  B*desc=d+p.desc+40+20*i;
+  put(desc,0x1000+ilt);put(desc+12,0x1000+dll);put(desc+16,0x1000+slot);
+ }
+ if(at!=p.size)return 0;
+ B*stub=d+p.raw;cp(stub,h+0x600,128);cp(stub+128,payload,rx);cp(stub+cr,payload+rx,dl);
+ if(both){
+  const B abs_exit[]={0xff,0x14,0x25,0xa8,0x10,0x40,0};U found=0;
+  for(U i=0;i+7<=128;i++)if(identical(stub+i,abs_exit,7)){
+   stub[i+1]=0x15;put(stub+i+2,0x10a8u-(p.text+i+6));stub[i+6]=0x90;found++;i+=6;
+  }
+  if(!found||found>2)return 0;
+  B*rel=stub+cr+dr;U used=0;
+  for(U i=0;i<nsite;){
+   U page=get(sites+4ull*i)&~4095u,start=used;put(rel+used,page);used+=8;
+   do{U v=0xa000|(get(sites+4ull*i)&4095);rel[used++]=(B)v;rel[used++]=(B)(v>>8);i++;}
+   while(i<nsite&&(get(sites+4ull*i)&~4095u)==page);
+   if((used-start)&3)used+=2;
+   put(rel+start+4,used-start);
+  }
+  if(used!=relsize)return 0;
+ }
+ /* Use a 1024-byte header; the new .idata and stub are in the
+  * exact allocated output payload. Code and data RVAs were planned
+  * by the producer using the same independently recomputed extent. */
+ zero(h+0x200,0x200);put(h+0xd4,0x400);put(h+0x904,0x400);
+ put(h+0x110,0x1000+p.desc);put(h+0x114,20*(3+nimp));
+ put(h+0x168,0x1080);put(h+0x16c,160+16*nimp);
+ put(h+0x190,p.size);put(h+0x198,p.raw);put(h+0x19c,0x400);
+ put(h+0xa8,p.text);put(h+0xac,p.text);
+ put(h+0x1b8,code);put(h+0x1bc,p.text);put(h+0x1c0,cr);put(h+0x1c4,0x400+p.raw);
+ put(h+0x9c,cr);put(h+0xa0,p.raw+dr+relraw);put(h+0xa4,mem-dl);
+ h[0x86]=2+(mem!=0)+both;h[0x87]=0;
+ B*s=h+0x1d8;
+ if(mem){
+  zero(s,40);cp(s,(const B*)(dl?".data":".bss"),dl?5:4);
+  put(s+8,mem);put(s+12,rva);put(s+16,dr);put(s+20,dl?0x400+p.raw+cr:0);put(s+36,dl?0xc0000040:0xc0000080);s+=40;
+ }
+ if(both){
+  zero(s,40);cp(s,(const B*)".reloc",6);put(s+8,relsize);put(s+12,end);
+  put(s+16,relraw);put(s+20,0x400+p.raw+cr+dr);put(s+36,0x42000040);
+  h[0x96]&=~1u;h[0xde]|=0x60;put(h+0x130,end);put(h+0x134,relsize);
+ }
+ put(h+0xd0,end+up(relsize,4096));*outpayload=d;return (U)output;
+}
 /* The procedure table has its own read-only PE section. Preserve the
  * existing RX-relative code/xdata RVAs and the originally planned RW
  * base; the table has no program-visible symbols and can move after RW. */
@@ -282,6 +408,7 @@ U win_writable_pe(B *h,B *payload,const B *frame,B**outpayload){
  U rx=get(frame+8),dl=get(frame+12),mem=get(frame+16),count=get(frame+20),magic=get(frame);
  int unwind=magic==CWP6,both=magic==CWP5,aslr=magic==CWP3||both, imports=magic==CWP4||both;
  if(!writable_shape(magic,get(frame+4),rx,dl,mem,count))return 0;
+ if(magic==CWP7||magic==CWP8)return expanded_import_pe(h,payload,frame,outpayload);
  const B*tail=payload+rx+dl;
  U tail_count=count;*outpayload=payload;
  if(unwind){

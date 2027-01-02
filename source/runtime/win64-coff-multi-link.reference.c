@@ -9,7 +9,7 @@ typedef long long I;
 #include "win64-coff-limits.reference.h"
 #define COFF_SECTION_MAX 32767u /* ordinary signed section symbol index */
 #define ABSSEC 0xffffu
-#define MAXIMP 6
+#include "win64-coff-import-layout.reference.h"
 #define IAT_RVA 0x1120u
 #define IMPORT_KIND 5u
 #define IMPORT_DIRECT_KIND 6u
@@ -22,7 +22,7 @@ typedef struct {U start,end;} Span;
 typedef struct {Sec *s; Span *spans; Sym *sym; U *index; U nsec,nsym,stamp,cap,nindex,seccap;} Obj;
 typedef struct {B symbol[32],dll[32]; U used,thunk,data,ordinal;} Import;
 typedef struct {const B *raw; U len,used;} ArchiveObj;
-typedef struct {Obj scratch,*objs; U capacity; B *image; U count,size,entry,nimp,narch,nstatic,archcap,staticcap; ArchiveObj *statics; Import *archive,imports[MAXIMP];} State;
+typedef struct {Obj scratch,*objs; U capacity; B *image; U count,size,entry,nimp,narch,nstatic,archcap,staticcap,impcap; ArchiveObj *statics; Import *archive,*imports;} State;
 /* Grow only as qualified object records are encountered, including
  * archive extraction. Old buffers live until process exit (geometric
  * total); no pointer into objs survives an insertion. */
@@ -456,9 +456,17 @@ static int import_read(Import*q,const B*p,U n){
  return 1;
 }
 static int import_add(State*m,const Import*q){
- if(m->nimp==MAXIMP)return 0;
  for(U j=0;j<m->nimp;j++)if(eq(q->symbol,m->imports[j].symbol,32)||
    (q->ordinal&&q->ordinal==m->imports[j].ordinal&&eq(q->dll,m->imports[j].dll,32)))return 0;
+ if(m->nimp==m->impcap){
+  if(m->nimp==~0u)return 0;
+  U cap=m->impcap?m->impcap:4;
+  if(cap<=m->nimp)cap=cap>~0u/2?m->nimp+1:cap*2;
+  Import*next=API(0x401098,Import*,void*,Q,U,U)(0,(Q)cap*sizeof(Import),0x3000,4);
+  if(!next)return 0;
+  for(U i=0;i<m->nimp;i++)next[i]=m->imports[i];
+  m->imports=next;m->impcap=cap;
+ }
  m->imports[m->nimp++]=*q;return 1;
 }
 static int import_parse(State*m,const B*p,U n){Import q={0};return import_read(&q,p,n)&&import_add(m,&q);}
@@ -757,6 +765,22 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   * narrowing is preceded by a signed image bound; BSS and tentative
   * storage contribute virtual extent only. The exact ASLR directory
   * extent is finalized after relocation; unwind uses the actual rows. */
+ U dynamic=0,text=0x2000;ImportLayout il={0};
+ if(m->nimp){
+  Q strings=0,legacy=0;
+  for(U i=0;i<m->nimp;i++){
+   Import*q=&m->imports[i];U a=0,b=0;
+   while(q->symbol[a])a++;while(q->dll[b])b++;
+   U hn=q->ordinal?0:(a+4)&~1u,dn=(b+2)&~1u;
+   strings+=hn+dn;legacy+=hn;
+   U duplicate=0;
+   if(m->nimp>3&&m->nimp<=6)for(U j=0;j<i;j++)if(eq(q->dll,m->imports[j].dll,32))duplicate=1;
+   if(!duplicate)legacy+=dn;
+  }
+  dynamic=m->nimp>6||legacy>(m->nimp>3?0x80:0xb0);
+  if(dynamic){if(!import_layout(m->nimp,strings,&il))return 0;text=il.text;}
+ }
+ U code_rva=text+128;
  U feature=aslr||m->nimp||unwind;
  U hdr=(writable||feature)?24:12,k=0;
  Q used=0;
@@ -776,7 +800,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   if(used+6>=0x80000000ull)return 0;
   m->imports[k].thunk=(U)used+1;used+=6;
  }
- if(!pe_layout_valid(used,0,0))return 0;
+ if(dynamic?!import_image_valid(&il,used,0,0,0):!pe_layout_valid(used,0,0))return 0;
  U rx=(U)used,rw=(U)(alignq(128+used,4096)-128);
  Q dl=0,mem=0;
  for(;k<nsort;k++){
@@ -794,7 +818,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
   if((Q)rw+mem+s->value>=0x80000000ull)return 0;
   s->common_off=(U)(rw+mem);mem+=s->value;
  }
- if((writable&&!mem)||!pe_feature_layout_valid(rx,dl,mem,aslr?12:0,aslr||unwind))return 0;
+ if((writable&&!mem)||(dynamic?!import_image_valid(&il,rx,dl,mem,aslr?12:0):!pe_feature_layout_valid(rx,dl,mem,aslr?12:0,aslr||unwind)))return 0;
  if(unwind&&(!xn||ps!=xs+xn||!pe_unwind_layout_valid(rx,dl,mem,ps)))return 0;
  /* Count potentially live ADDR64 records from the actual selected
   * section tables. Scalar absolute rows do not consume claim slots;
@@ -822,7 +846,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
  }
  for(U i=0;i<m->nimp;i++)if(m->imports[i].thunk){
   U off=m->imports[i].thunk-1;B*d=m->image+hdr+off;d[0]=0xff;d[1]=0x25;
-  put(d+2,IAT_RVA+16*i-(0x2080+off+6));
+  put(d+2,IAT_RVA+16*i-(code_rva+off+6));
  }
  // Resolve every global row now (including unused ones), rejecting duplicates and missing names.
  U ent=0,kind=0,start=0,end=0;Sym entry={0};const B*en=(const B*)"cao_pfn";for(U i=0;i<7;i++)entry.name[i]=en[i];entry.type=0x20;
@@ -891,7 +915,7 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
    I t=(I)target+add;
    if(tgtkind==IMPORT_KIND){
     if(!import_slot(q,pos,typ,add,last,m->imports[(target-IAT_RVA)/16].data))return 0;
-    I disp=(I)target-(0x2080+(I)q->off+pos+4);
+    I disp=(I)target-(code_rva+(I)q->off+pos+4);
     if(disp<(-2147483647LL-1)||disp>2147483647LL)return 0;
     put(dst,(U)disp);m->imports[(target-IAT_RVA)/16].used=1;last=pos+4;continue;
    }
@@ -912,9 +936,9 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
     if(aslr&&typ==2)return 0; /* no base-dependent 32-bit virtual addresses */
     if(aslr&&typ==1){
      if(nsite>=sitecap)return 0;
-     sites[nsite++]=q->off+pos+0x2080;
+     sites[nsite++]=q->off+pos+code_rva;
     }
-    Q value=(Q)t+0x2080u+(typ==3?0:0x400000u);
+    Q value=(Q)t+code_rva+(typ==3?0:0x400000u);
     put(dst,(U)value);if(typ==1)put(dst+4,(U)(value>>32));
    }else if(typ==10){
     // Final PE section table: .idata=1, merged RX=2, optional RW=3.
@@ -939,21 +963,10 @@ static int link(State*m,const B*p,U n){if(n<12||(u32(p)!=0x31584d43&&u32(p)!=0x3
  if(aslr){
   sort_sites(sites,nsite);
   U relbytes=pe_dir64_size((const B*)sites,nsite);
-  if(!relbytes||!pe_feature_layout_valid(rx,dl,mem,relbytes,1))return 0;
+  if(!relbytes||(dynamic?!import_image_valid(&il,rx,dl,mem,relbytes):!pe_feature_layout_valid(rx,dl,mem,relbytes,1)))return 0;
  }
- if(m->nimp){
-  U size=0;
-  for(U i=0;i<m->nimp;i++){
-   Import*q=&m->imports[i];if(!q->used)return 0;
-   U a=0,b=0;while(q->symbol[a])a++;while(q->dll[b])b++;
-   if(!q->ordinal)size+=(a+3+1)&~1u;
-   U duplicate=0;
-   if(m->nimp>3)for(U j=0;j<i;j++)if(eq(q->dll,m->imports[j].dll,32))duplicate=1;
-   if(!duplicate)size+=(b+1+1)&~1u;
-  }
-  if(size>(m->nimp>3?0x80:0xb0))return 0; /* wide names reuse original descriptor area */
- }
- put(m->image,unwind?CWP6:m->nimp?(aslr?0x35505743:0x34505743):aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
+ for(U i=0;i<m->nimp;i++)if(!m->imports[i].used)return 0;
+ put(m->image,unwind?CWP6:m->nimp?(dynamic?(aslr?0x38505743:0x37505743):(aslr?0x35505743:0x34505743)):aslr?0x33505743:writable?0x32505743:0x31505743);put(m->image+4,ent);put(m->image+8,rx);
  if(writable||aslr||m->nimp||unwind){put(m->image+12,(U)dl);put(m->image+16,(U)mem);put(m->image+20,unwind?4:m->nimp?(aslr?2+nsite+16*m->nimp:16*m->nimp):nsite);}
  m->size=hdr+rx+(U)dl;
  if(unwind){put(m->image+m->size,code_end);put(m->image+m->size+4,xs);put(m->image+m->size+8,xn);put(m->image+m->size+12,ps);m->size+=16;}

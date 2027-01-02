@@ -4,6 +4,7 @@
 
 ## 1. 架构与自举
 
+- [Win64 最终短导入动态容量](../verification/win64-import-capacity/README.md)：取消固定六导入和旧名称池额度，按实际 IAT/ILT、描述符与名称规划 .idata；CWP7/8 按页移动 RX/RW 及 DIR64，保留 SDK IAT 及旧合法 CWP4/5 精确字节。7 个真实 DLL 名称函数/数据导入、4,097 个测试专用混合名称/序号导入（299,796 字节 .idata、364,032 字节 PE、RVA 0x4b000）、46/47 跨 4 KiB、257 个归档选中导入及 caolib 锁重放实跑均通过。实际容量及分配失败检查保留。Linux Win64 ABI harness，非 Windows OS；大规模 DLL 为测试专用映射。
 - [Win64 CMX 动态归档成员容量](../verification/win64-archive-capacity/README.md)：取消归档 4,096 全局记录以及普通对象、短导入候选固定表，按验证后的实际候选动态分配，保留所有未选中候选结构校验与原顺序递归选择。普通和短导入各 16,385 成员实际链接执行；4,096 个未选中对象后 129 个活成员全部提取；混合 8,194 个成员加元数据的单归档与分归档、原生工作区及 caolib 锁重放一致。ABI/CWP/CWB 不变，仍有六个最终短导入等独立边界；Linux Win64 ABI harness，非真实 Windows OS。
 - [Win64 CMX 单对象动态节表](../verification/win64-section-capacity/README.md)：取消固定 16 节额度，按实际节数分配节表和跨度索引、按节记录辅助元数据、迭代记忆化关联 COMDAT 根，跨度与全局稳定布局堆排序。真实 LLVM 普通 COFF 达 32,767 节、65,536 符号行，实际调用高位函数并读取高位可写节退出 49；4,097 节声明式原生构建/审核/重放/caolib 一致，4,092 个关联节及归档提取通过。旧 15/16 节输出字节一致、17 节新版通过。保留普通 COFF 正有符号 16 位节号、现有节类别与其他独立边界，非 BigObj；Linux Win64 ABI harness，非真实 Windows OS。
 - [Win64 CWP6 解栈元数据动态容量](../verification/win64-unwind-capacity/README.md)：取消 256 procedure 固定额度，按实际 .xdata 生成记录起点位索引、完整三元组堆排序；.pdata 按实际页数校验布局，以较小真实区段作旋转临时空间。两份原始 LLVM COFF 共 43,688 行（每份 21,844 行、65,532 条节内重定位），524,256 字节 .pdata 与 349,504 字节 .xdata 逐项验证，2,536,960 字节 PE 实际调用末端函数并读 RW 退出 49；反序记录输出字节一致。4,097 行声明式工作区、锁/caolib 实跑一致，13 页额外映像边界与异常输入拒绝通过。普通 COFF 单节 U16、固定地址非处理器版本1解栈格式等独立限制保留；Linux Win64 ABI harness，仅验证正常调用和解栈元数据，不等同 Windows OS 堆栈解栈实测。
