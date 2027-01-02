@@ -43,7 +43,7 @@ static int open_elf(const char *path,int kind){
  if(g(elf,7)!=0x010102464c457fUL||e->e_type!=kind||e->e_machine!=EM_X86_64||
     e->e_version!=EV_CURRENT||e->e_ehsize!=64)return 1;
  if(kind==ET_DYN)return 0; // Loader view; section headers are not used.
- if(e->e_shentsize!=64||!e->e_shnum||e->e_shnum>4096||(e->e_shoff&7))return 1;
+ if(e->e_shentsize!=64||e->e_shnum<4||e->e_shnum>=SHN_LORESERVE||e->e_shoff<64||(e->e_shoff&7))return 1;
  sh_count=e->e_shnum;sections=(const void*)span(e->e_shoff,sh_count*64);
  return !sections;
 }

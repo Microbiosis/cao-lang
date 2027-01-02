@@ -441,13 +441,18 @@ load_obj:
     cmp word ptr [r14+58],64
     jne fail
     movzx ebx,word ptr [r14+60]
-    cmp ebx,64
-    ja fail
+    // Ordinary ELF section count; SHN_LORESERVE and extended numbering are not ordinary counts.
+    cmp ebx,0xff00
+    jae fail
     cmp ebx,4
     jb fail
     mov rdx,rbx
     shl rdx,6
     mov rax,[r14+40]
+    cmp rax,64
+    jb fail
+    test rax,7
+    jnz fail
     call extent
     mov r9,rax
     mov [r13+88],r9

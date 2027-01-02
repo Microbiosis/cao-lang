@@ -1,0 +1,81 @@
+{
+  "native_linux_x64": true,
+  "empty_path": true,
+  "cases": [
+    {
+      "sections": 64,
+      "live_code_index": 58,
+      "rela_index": 59,
+      "symtab_index": 61,
+      "file_bytes": 5248,
+      "static_result": "9a06ffff",
+      "dynamic_result": "9a06ffff",
+      "exact_small": true
+    },
+    {
+      "sections": 65,
+      "live_code_index": 59,
+      "rela_index": 60,
+      "symtab_index": 62,
+      "file_bytes": 5328,
+      "static_result": "9a06ffff",
+      "dynamic_result": "9a06ffff",
+      "exact_small": true
+    },
+    {
+      "sections": 4096,
+      "live_code_index": 4090,
+      "rela_index": 4091,
+      "symtab_index": 4093,
+      "file_bytes": 327808,
+      "static_result": "9a06ffff",
+      "dynamic_result": "9a06ffff",
+      "exact_small": true
+    },
+    {
+      "sections": 4097,
+      "live_code_index": 4091,
+      "rela_index": 4092,
+      "symtab_index": 4094,
+      "file_bytes": 327888,
+      "static_result": "9a06ffff",
+      "dynamic_result": "9a06ffff",
+      "exact_small": true
+    },
+    {
+      "sections": 65279,
+      "live_code_index": 65273,
+      "rela_index": 65274,
+      "symtab_index": 65276,
+      "file_bytes": 5222448,
+      "static_result": "9a06ffff",
+      "dynamic_result": "9a06ffff",
+      "exact_small": true
+    }
+  ],
+  "negative": [
+    "zero-count-extended",
+    "reserved-count",
+    "short-count",
+    "out-of-file-table",
+    "table-over-header",
+    "unaligned-table",
+    "truncated-table",
+    "bad-rela-target",
+    "bad-rela-link",
+    "bad-symbol-section",
+    "real-extended-count"
+  ],
+  "managed": {
+    "static": {
+      "native_locked": true,
+      "caolib": true
+    },
+    "dynamic": {
+      "native_locked": true,
+      "caolib": true
+    }
+  },
+  "prior_checked": true,
+  "extended_numbering_supported": false
+}

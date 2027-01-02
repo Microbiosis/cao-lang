@@ -79,6 +79,7 @@ python3 verification/linux-x64-dynamic-import-count/verify.py "$b" --workspace-s
 python3 verification/linux-x64-auto-dso-count/verify.py "$b" --workspace-sdk "$a" --receipt "$result/wide-auto-managed.json" --counts 9 4097
 python3 verification/linux-x64-dso-loader-count/verify.py "$b" --workspace-sdk "$a" --receipt "$result/wide-dso-loader-managed.json"
 python3 verification/linux-x64-dso-segments/verify.py "$b" --workspace-sdk "$a" --receipt "$result/wide-dso-segments-managed.json"
+python3 verification/linux-x64-elf-section-count/verify.py "$b" --workspace-sdk "$a" --receipt "$result/wide-elf-sections-managed.json"
 python3 verification/linux-x64-auto-dso-count/verify-declared.py "$a" "$b" "$a" "$b" --counts 9 --mixed --receipt "$result/wide-declared-dso.json"
 CAO_TEST_DSO_BYTES=1 bash verification/dynamic-versioned/verify-many.sh "$a" "$b" "$a" "$b"
 CAO_TEST_OBJECT_CAPACITY=1 CAO_TEST_CAPACITY_GATE=1 bash verification/dynamic-versioned/verify-many.sh "$a" "$b" "$a" "$b"
